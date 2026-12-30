@@ -10,11 +10,13 @@ import net.dumbcode.projectnublar.entity.vehicle.rule.StateSender;
 import net.dumbcode.projectnublar.entity.vehicle.rule.VehicleHandling;
 import net.dumbcode.projectnublar.entity.vehicle.rule.WheelGround;
 import net.dumbcode.projectnublar.entity.vehicle.rule.WinchRule;
+import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.InterpolationHandler;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -54,6 +56,9 @@ public final class VehicleDrive {
     private static final double WHEELS_NEAR_GROUND = 0.05;
 
     private static final double TICKS_PER_SECOND = 20.0;
+
+    /** The keys with which a driver frees a car that is fixed on another vehicle. */
+    private static final int GO_KEYS = CarInput.GAS | CarInput.BRAKE;
 
     private VehicleDrive() {
         throw new AssertionError("No instances");
@@ -136,6 +141,50 @@ public final class VehicleDrive {
         state.drawnZ = vehicle.getZ() - z;
     }
 
+    // ---- On the deck of another vehicle ----
+
+    /**
+     * Keeps a car at rest for one tick while it is fixed on another vehicle, on both sides: its car
+     * model does not run and sees no key. It takes the place of {@link #tick} and {@link #follow}.
+     * When it is free again, whoever runs it then starts it from rest.
+     *
+     * @param vehicle the vehicle on top
+     */
+    static void rideAlong(VehicleEntity vehicle) {
+        State state = vehicle.drive;
+        if (!state.followed) {
+            restart(vehicle, 0.0);
+            state.followed = true;
+            // The server fixes no car whose driver gives gas, so a key that he holds now is a wish.
+            state.goKeysHeld = 0;
+        }
+        state.drawnX = 0.0;
+        state.drawnZ = 0.0;
+        if (vehicle.level().isClientSide()) {
+            askToBeFree(vehicle);
+        }
+        VehicleLashing.ride(vehicle);
+    }
+
+    /**
+     * Tells the server that the local driver of a fixed car wants to drive off: he presses the gas
+     * or the brake. It goes once per press of each key. A key that he held when he got in does not
+     * count, but one that he held when the car was fixed does.
+     */
+    private static void askToBeFree(VehicleEntity vehicle) {
+        State state = vehicle.drive;
+        boolean drives = vehicle.driver() instanceof Player driver && driver.isLocalPlayer();
+        int held = drives ? VehicleClientHooks.localHeld.getAsInt() & GO_KEYS : GO_KEYS;
+        if (drives && (held & ~state.goKeysHeld) != 0) {
+            vehicle.level()
+                    .sendPacketToServer(
+                            new ServerboundCustomPayloadPacket(
+                                    new VehicleActionPayload(
+                                            vehicle.getId(), VehicleActionPayload.UNLASH)));
+        }
+        state.goKeysHeld = held;
+    }
+
     /**
      * Drives a vehicle by one whole tick: {@link #stepPose}, the mover and what the car does after
      * the move. It tells nobody: it sends no packet, writes no synced value and reports no fall and
@@ -206,7 +255,7 @@ public final class VehicleDrive {
             return !rests;
         }
         boolean rolls = car.speed != 0.0 || car.oldSpeed != 0.0 || car.slides || turnsOnly;
-        if (vehicle.spec().winchPoint() != null) {
+        if (vehicle.spec().winchPoint() != null || car.winch.isPulling()) {
             noteThePull(vehicle, car.winch, car);
         }
         if (car.winch.isLifted()) {
@@ -232,8 +281,9 @@ public final class VehicleDrive {
     // ---- The winch ----
 
     /**
-     * Returns whether a vehicle hangs on its winch at a bank, as this side knows it. One that jumps
-     * from a ramp with a loose cable and the gas held has the same two bits, but it is faster.
+     * Returns whether a vehicle hangs at a bank, on its own winch or on that of the one that drags
+     * it, as this side knows it. One that jumps from a ramp with a loose cable and the gas held has
+     * the same two bits, but it is faster, and so is one that is dragged over a drop.
      *
      * @param vehicle the vehicle
      */
@@ -241,10 +291,24 @@ public final class VehicleDrive {
         if (!vehicle.drive.followed) {
             return vehicle.car().winch.isLifted();
         }
-        return vehicle.flag(CarModel.AIR)
-                && vehicle.flag(VehicleEntity.WINCH_PULL)
+        if (!vehicle.flag(CarModel.AIR)) {
+            return false;
+        }
+        VehicleEntity puller =
+                vehicle.flag(VehicleEntity.WINCH_PULL)
+                        ? vehicle
+                        : VehicleWinch.isDragged(vehicle) ? VehicleWinch.puller(vehicle) : null;
+        return puller != null
                 && WinchRule.isAsSlowAsACable(
-                        speedHere(vehicle), vehicle.kind().handling().extras());
+                        speedHere(vehicle), puller.kind().handling().extras());
+    }
+
+    /**
+     * Returns whether a vehicle hangs on a cable, as far as this side knows: to one that only
+     * follows it, a vehicle on its cable and one in a jump look the same.
+     */
+    static boolean hangs(VehicleEntity vehicle) {
+        return vehicle.drive.followed ? vehicle.flag(CarModel.AIR) : vehicle.car().winch.isLifted();
     }
 
     /** Lets the cable lift the car over the bank that has stopped it in this tick. */
@@ -263,20 +327,39 @@ public final class VehicleDrive {
         if (!WinchRule.mayLift(winch)) {
             return;
         }
-        Vec3 way = VehicleWinch.wayToBlock(vehicle);
-        if (way != null && (way.y > 0.0 || VehicleMover.isBankLow(vehicle, winch, real))) {
-            WinchRule.lift(winch, car);
+        if (isPulledUp(vehicle) || VehicleMover.isBankLow(vehicle, winch, real)) {
+            WinchRule.lift(winch, car, isHookedAtTheTail(vehicle));
         }
     }
 
-    /** Holds a car with its nose on the cable, and sets it down on the bank at the end. */
+    /** Returns whether the hook of another vehicle is on the tail of this one. */
+    private static boolean isHookedAtTheTail(VehicleEntity vehicle) {
+        VehicleEntity puller = VehicleWinch.puller(vehicle);
+        return puller != null && puller.winchOffset().x() < 0.0F;
+    }
+
+    /**
+     * Returns whether the other end of the cable that pulls a vehicle is higher than its own one.
+     */
+    private static boolean isPulledUp(VehicleEntity vehicle) {
+        VehicleEntity puller = VehicleWinch.puller(vehicle);
+        if (puller != null) {
+            return VehicleWinch.heightAtTheOutlet(puller) > vehicle.getY();
+        }
+        Vec3 way = VehicleWinch.wayToBlock(vehicle);
+        return way != null && way.y > 0.0;
+    }
+
+    /** Holds a car with one end on the cable, and sets it down on the bank at the end. */
     private static void hangOnTheCable(VehicleEntity vehicle, CarState car) {
+        VehicleSpec spec = vehicle.spec();
+        int raised = car.winch.isTailFirst() ? spec.wheelForward().length - 1 : 0;
         WinchRule.hang(
                 car.winch,
                 car,
                 vehicle.getY(),
-                VehicleTerrain.groundUnderAxle(vehicle, 0),
-                vehicle.spec().baseline());
+                VehicleTerrain.groundUnderAxle(vehicle, raised),
+                spec.baseline());
         if (!car.winch.isLifted() && car.airTicks == 0) {
             setDown(vehicle, car);
         }
@@ -417,10 +500,22 @@ public final class VehicleDrive {
                 flat <= WinchRule.SHORTEST
                         && !car.winch.hasArrived()
                         && VehicleWinch.isBelowTheBankOfItsHook(vehicle);
-        boolean pulls = WinchRule.pulls(car.winch, reels, flat, isBelow);
+        VehicleEntity puller =
+                VehicleWinch.isDragged(vehicle, car.winch.isLifted())
+                        ? VehicleWinch.puller(vehicle)
+                        : null;
+        boolean pulls = puller == null && WinchRule.pulls(car.winch, reels, flat, isBelow);
+        if (puller != null) {
+            WinchRule.tighten(car.winch);
+        }
+        CarInput keys =
+                puller == null
+                        ? WinchRule.keys(car.winch, car, input)
+                        : WinchRule.dragKeys(car, input);
         CarModel.step(
                 car,
-                WinchRule.keys(car.winch, car, input),
+                // The cable still gets the keys that the driver holds.
+                VehicleTerrain.isStalled(vehicle) ? keys.withoutPedals() : keys,
                 handling,
                 spec.wheelbase(),
                 ground.speed,
@@ -434,10 +529,14 @@ public final class VehicleDrive {
                     new WinchRule.Cable(
                             cable.x,
                             cable.z,
-                            cable.y,
+                            VehicleWinch.hookHeight(vehicle),
                             spec.winchPoint().forward() - spec.rearPoint()),
                     vehicle.getY(),
                     handling.extras());
+        } else if (puller != null) {
+            drag(vehicle, car, input, puller);
+        } else if (car.speed != 0.0 && vehicle.winchEntityId() != 0) {
+            WinchRule.slowThePuller(car, VehicleWinch.cableLength(vehicle), handling);
         }
         slowInLeaves(vehicle, car, handling.hits());
 
@@ -456,14 +555,39 @@ public final class VehicleDrive {
             pose.yaw = yaw;
         }
         pose.pitch = car.airTicks > 0 ? (float) -car.airPitch : 0.0F;
-        if (way != 0.0 && vehicle.winchBlock() != null) {
+        if (way != 0.0 && VehicleWinch.isOnACable(vehicle)) {
             holdAtTheEnd(vehicle, car, stepX, stepZ, pose);
         }
     }
 
+    /** Brings a car after the one whose cable is tight between them ({@link WinchRule#drag}). */
+    private static void drag(
+            VehicleEntity vehicle, CarState car, CarInput input, VehicleEntity puller) {
+        Vec3 cable = VehicleWinch.wayAlongTheCable(vehicle);
+        if (cable == null) {
+            return;
+        }
+        VehicleSpec spec = vehicle.spec();
+        double mostTurn = vehicle.kind().handling().largestHeadingTurnDegrees(spec.wheelbase());
+        WinchRule.drag(
+                car.winch,
+                car,
+                input,
+                new WinchRule.Cable(
+                        cable.x,
+                        cable.z,
+                        VehicleWinch.heightAtTheOutlet(puller),
+                        puller.winchOffset().x() - spec.rearPoint()),
+                VehicleWinch.beyondRange(puller),
+                vehicle.getY(),
+                puller.kind().handling(),
+                Math.toRadians(mostTurn));
+    }
+
     /**
-     * Holds a car whose hook is on a block at the end of its cable, as a wall does: it loses what
-     * leads it away from the hook, and that much of its speed.
+     * Holds a car at the end of its cable: it loses what leads it away from the other end, and its
+     * speed with it ({@link WinchRule#slowAtTheEnd}). A vehicle at the other end holds it too, and
+     * so does the one that has its hook on this car.
      *
      * @param stepX the way that the rear point wants to go in this tick, in blocks to the east
      * @param stepZ the same way to the south
@@ -471,22 +595,28 @@ public final class VehicleDrive {
      */
     private static void holdAtTheEnd(
             VehicleEntity vehicle, CarState car, double stepX, double stepZ, Pose pose) {
-        Vec3 before = VehicleWinch.wayToBlock(vehicle);
-        Vec3 after = VehicleWinch.wayToBlock(vehicle, pose.x, pose.y, pose.z, pose.yaw);
-        if (before == null || after == null) {
+        Vec3 back = VehicleWinch.wayBack(vehicle, pose.x, pose.y, pose.z, pose.yaw);
+        if (back == null) {
             return;
         }
-        double flat = after.horizontalDistance();
-        double range = vehicle.kind().handling().extras().winchRange();
-        double back = WinchRule.beyondTheEnd(before.horizontalDistance(), flat, after.y, range);
-        if (back == 0.0) {
-            return;
+        Vec3 cable = VehicleWinch.wayAlongTheCable(vehicle);
+        double beyond = back.horizontalDistance();
+        double left = WinchRule.slowAtTheEnd(car, stepX, stepZ, cable.x, cable.z, beyond);
+        if (car.speed == 0.0) {
+            // It stops here, so its wheels do not turn it either.
+            car.heading = car.oldHeading;
+            pose.x = vehicle.getX() + left * stepX;
+            pose.z = vehicle.getZ() + left * stepZ;
+            pose.yaw = vehicle.getYRot();
+        } else {
+            pose.x -= (1.0 - left) * stepX;
+            pose.z -= (1.0 - left) * stepZ;
         }
-        double backX = after.x / flat * back;
-        double backZ = after.z / flat * back;
-        pose.x += backX;
-        pose.z += backZ;
-        CarModel.afterMove(car, stepX, stepZ, stepX + backX, stepZ + backZ, true);
+        back = VehicleWinch.wayBack(vehicle, pose.x, pose.y, pose.z, pose.yaw);
+        if (back != null) {
+            pose.x += back.x;
+            pose.z += back.z;
+        }
     }
 
     /**
@@ -514,10 +644,14 @@ public final class VehicleDrive {
         State state = vehicle.drive;
         double speed = CarModel.possibleSpeed(speedHere(vehicle), vehicle.kind().handling());
         double fall = state.followed ? 0.0 : car.verticalSpeed;
+        boolean hangs = isOnItsCable(vehicle);
         state.followed = false;
         restart(vehicle, speed);
         car.verticalSpeed = fall;
         flyOn(vehicle);
+        if (hangs) {
+            hangOn(vehicle, car);
+        }
     }
 
     /**
@@ -527,7 +661,11 @@ public final class VehicleDrive {
      * @param vehicle the vehicle, already at its place
      */
     public static void corrected(VehicleEntity vehicle) {
+        boolean hangs = isOnItsCable(vehicle);
         restart(vehicle, 0.0);
+        if (hangs) {
+            hangOn(vehicle, vehicle.car());
+        }
         vehicle.drive.leftAt = vehicle.position();
     }
 
@@ -605,10 +743,14 @@ public final class VehicleDrive {
         }
 
         if (state.followed) {
+            boolean hangs = isOnItsCable(vehicle);
             state.followed = false;
             state.sender.forget();
             restart(vehicle, CarModel.possibleSpeed(seenSpeed, vehicle.kind().handling()));
             flyOn(vehicle);
+            if (hangs) {
+                hangOn(vehicle, vehicle.car());
+            }
         } else if (moving || !vehicle.position().closerThan(state.leftAt, TELEPORT_BLOCKS)) {
             // No drawing of the way between the two places.
             vehicle.setOldPosAndRot();
@@ -631,6 +773,24 @@ public final class VehicleDrive {
         return Math.abs(seen.y - told.y) < SAME_HEIGHT
                 && seen.closerThan(told, DRAWN_BEHIND)
                 && !seen.closerThan(told, SAME_PLACE);
+    }
+
+    /**
+     * Lets a car that hung on its cable until now hang on, with its tilt, when another side runs it
+     * from now on. Only that side knew the ground from which it was lifted, so this one looks for
+     * it. A car that is over the edge already stands there.
+     *
+     * @param vehicle the vehicle
+     * @param car the new state of the car; it is changed
+     */
+    public static void hangOn(VehicleEntity vehicle, CarState car) {
+        VehicleEntity puller = VehicleWinch.puller(vehicle);
+        VehicleKind kind = puller == null ? vehicle.kind() : puller.kind();
+        double down = VehicleTerrain.wayDown(vehicle, kind.handling().extras().winchRange());
+        if (down > WinchRule.ON_THE_BANK) {
+            WinchRule.hangOn(car.winch, car, vehicle.getY() - down, isHookedAtTheTail(vehicle));
+            car.airPitch = -vehicle.getXRot();
+        }
     }
 
     /** Lets a car that is in the air for everybody else fly on with its tilt. */
@@ -731,6 +891,11 @@ public final class VehicleDrive {
 
         /** The place after the last tick of the local driver. */
         private Vec3 leftAt = Vec3.ZERO;
+
+        /**
+         * The {@link #GO_KEYS} that the driver of a fixed car held in the last tick, on his client.
+         */
+        private int goKeysHeld;
 
         /** The way that a followed car went here in the last tick. */
         private double drawnX;

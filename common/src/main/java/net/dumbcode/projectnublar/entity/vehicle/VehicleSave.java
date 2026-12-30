@@ -1,9 +1,11 @@
 package net.dumbcode.projectnublar.entity.vehicle;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import net.dumbcode.projectnublar.entity.vehicle.rule.LashRule;
 import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.world.item.DyeColor;
@@ -17,6 +19,18 @@ import net.minecraft.world.level.storage.ValueOutput;
  */
 final class VehicleSave {
     private static final Codec<List<Byte>> PART_ORDER_CODEC = Codec.BYTE.listOf();
+
+    /** Forward, left, up and the yaw, in the frame of the vehicle that carries this one. */
+    private static final Codec<LashRule.Place> PLACE_CODEC =
+            Codec.FLOAT
+                    .listOf(4, 4)
+                    .xmap(
+                            of -> new LashRule.Place(of.get(0), of.get(1), of.get(2), of.get(3)),
+                            at -> List.of(at.forward(), at.left(), at.up(), at.yaw()))
+                    .validate(at ->
+                            at.isFinite()
+                                    ? DataResult.success(at)
+                                    : DataResult.error(() -> "No place: " + at));
 
     private VehicleSave() {
         throw new AssertionError("No instances");
@@ -44,6 +58,8 @@ final class VehicleSave {
         if (!vehicle.disc().isEmpty()) {
             output.store("Disc", ItemStack.CODEC, vehicle.disc());
         }
+        output.storeNullable("Carrier", UUIDUtil.CODEC, VehicleLashing.savedCarrier(vehicle));
+        output.storeNullable("CarrierPlace", PLACE_CODEC, VehicleLashing.savedPlace(vehicle));
         output.putBoolean("ManualLights", vehicle.manualLights);
         output.putBoolean("Lights", vehicle.flag(VehicleEntity.LIGHTS));
     }
@@ -74,6 +90,10 @@ final class VehicleSave {
                 input.read("Seats", SavedSeats.codec()).orElse(Map.of()), vehicle.seatCount());
         vehicle.dotOwner = input.read("DotOwner", UUIDUtil.CODEC).orElse(null);
         vehicle.setDisc(input.read("Disc", ItemStack.CODEC).orElse(ItemStack.EMPTY));
+        VehicleLashing.restore(
+                vehicle,
+                input.read("Carrier", UUIDUtil.CODEC).orElse(null),
+                input.read("CarrierPlace", PLACE_CODEC).orElse(null));
         vehicle.manualLights = input.getBooleanOr("ManualLights", false);
         vehicle.setFlag(VehicleEntity.LIGHTS, input.getBooleanOr("Lights", false));
     }

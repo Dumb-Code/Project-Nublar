@@ -23,7 +23,6 @@ import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
 import net.dumbcode.projectnublar.entity.dinosaur.WaterNodes;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount;
 import net.dumbcode.projectnublar.registry.BlockInit;
-import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.FluidTags;
@@ -47,10 +46,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The dinosaurs' node evaluator: vanilla walking paths with these changes.
  * <ul>
- *   <li>Electric fences and wire are {@link PathType#FENCE} (impassable) unless every need of the
- *       animal is at zero, when they are open and the animal walks up to break them. The exemption covers
- *       a node whose own footprint (the columns that the search types, {@link BlockReads#cells} square) holds the
- *       fence.</li>
+ *   <li>Electric fences and wire are {@link PathType#FENCE} (impassable) for every animal. The search never reads
+ *       its needs: hunger opens no fence. An animal that can clear one gets a jump (below).</li>
  *   <li>A node at which the movement box of the animal does not fit is {@link PathType#BLOCKED}
  *       ({@link PathProbe#fitsAt}), for every dinosaur, with a herd or alone, at the real size of the box.
  *       Vanilla looks at the types of whole blocks and takes a trapdoor or a carpet as passable without a
@@ -84,8 +81,8 @@ import org.jetbrains.annotations.Nullable;
  *   <li>A block that the animal goes through, such as leaves, reads as air in each test ({@link BlockFilter}), so
  *       a leaf wall is a way and a canopy is no floor.</li>
  *   <li>Two-block jump (D754, {@link JumpEdge}): for an animal that jumps, a side with no place to walk to can have a
- *       jump: up a ledge, or onto or over a fence with no power. The whole flight is tested here, and again at the
- *       launch. No animal that jumps gets a place on top of a post or a wire with power.</li>
+ *       jump: up a ledge, over a fence with power or without, or onto one without. The whole flight is tested here,
+ *       and again at the launch. No animal that jumps gets a place on top of a post or a wire with power.</li>
  *   <li>Start (D387, {@link #getStart}): the search of a wide animal starts at the place that its body covers.
  *       Vanilla starts at the block of its middle, up to a block beside it, where the body can lie in a wall.</li>
  *   <li>Goal ({@link #getTargetNodeAt}): it is its own place, also when it shares its node number with the start.</li>
@@ -100,10 +97,8 @@ import org.jetbrains.annotations.Nullable;
  * {@code getCachedPathType}, which keeps {@link #getPathTypeOfMob} results per position for one path
  * computation and clears them in {@link #done}. {@code getPathTypeOfMob} types every block of the body
  * ({@code getPathTypeWithinMobBB}) through {@link #getPathType}, so a fence anywhere in the body reaches the
- * one-block check, and {@code fenceOpened} is set before the node's type is stored. {@link PathfindingContext}
- * caches only vanilla's block-state type ({@code getPathTypeFromState}, the server level's shared
- * {@code PathTypeCache}); {@link PathfindingContext#getBlockState} is not cached, so the fence test runs on
- * every call and one animal's open fence never enters a cache another animal reads.
+ * one-block check. {@link PathfindingContext} caches only vanilla's block-state type
+ * ({@code getPathTypeFromState}, the server level's shared {@code PathTypeCache}).
  */
 public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
 
@@ -145,8 +140,6 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     private BlockFilter filter = BlockFilter.VANILLA;
     /** The blocks that count as air when they lie on water, for the path being computed. */
     private Predicate<BlockState> readAsAir = NO_BLOCK;
-    /** Set while a node's blocks are typed when a fence in them was opened for a desperate animal. */
-    private boolean fenceOpened;
     /** The highest rise that the body steps on this path, in blocks. */
     private double step;
     /** Where the feet of the body stand at the node whose neighbours are searched. */
@@ -165,8 +158,6 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     private final PathProbe.Tops tops = new CachedTops();
     /** What a step of the search costs besides its length. */
     private final Steps steps = new Steps();
-    /** Whether the animal of the search goes at a fence as if nothing stood there. */
-    private boolean isDesperate;
     /** The hazards that this search opened, with the prices that they had before. */
     private final Map<PathType, Float> openedHazards = new EnumMap<>(PathType.class);
     /** The opened hazard that the body touches at the node whose type is asked, or null. */
@@ -239,12 +230,10 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         this.jumps.clear();
         this.jumper = null;
         this.isJumper = false;
-        this.isDesperate = false;
         this.visitedNodes = 0;
         if (mob instanceof Dinosaur dinosaur) {
             this.prepareFor(blocks, dinosaur);
         }
-        this.fenceOpened = false;
         this.step = mob.maxUpStep();
         this.stepUp = Math.min(this.step, this.stepLimit);
     }
@@ -255,8 +244,7 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         this.probe = BodyFit.pathProbe(dinosaur, this.readAsAir);
         this.edges = BodyFit.nodeSupport(dinosaur);
         PathCosts.of(dinosaur).applyTo(dinosaur, this.swimShare);
-        this.isDesperate = DinoNeedsUtils.allNeedsAtZero(dinosaur);
-        this.water.begin(blocks, dinosaur, this.readAsAir, this.isDesperate, !this.swimAllowed);
+        this.water.begin(blocks, dinosaur, this.readAsAir, !this.swimAllowed);
         this.currentContext = this.water.view(blocks, dinosaur);
         JumpEdge.Jumper body = JumpEdge.Jumper.of(dinosaur);
         this.isJumper = body != null;
@@ -272,8 +260,7 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         if (body.riseLimit() <= this.jumpLimit) {
             return body;
         }
-        return this.jumpLimit > body.step()
-                ? new JumpEdge.Jumper(body.width(), body.height(), body.step(), this.jumpLimit, body.filter()) : null;
+        return this.jumpLimit > body.step() ? body.withRiseLimit(this.jumpLimit) : null;
     }
 
     /**
@@ -442,18 +429,14 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     }
 
     /** The types of one column of the body: vanilla's own rule, for a body of one column. */
-    private SearchCache.ColumnTypes readColumnTypes(int x, int y, int z) {
-        boolean wasOpened = this.fenceOpened;
+    private Set<PathType> readColumnTypes(int x, int y, int z) {
         int width = this.entityWidth;
         int depth = this.entityDepth;
-        this.fenceOpened = false;
         this.entityWidth = 1;
         this.entityDepth = 1;
         try {
-            Set<PathType> types = super.getPathTypeWithinMobBB(this.currentContext, x, y, z);
-            return new SearchCache.ColumnTypes(types, this.fenceOpened);
+            return super.getPathTypeWithinMobBB(this.currentContext, x, y, z);
         } finally {
-            this.fenceOpened = wasOpened;
             this.entityWidth = width;
             this.entityDepth = depth;
         }
@@ -461,13 +444,11 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
 
     /**
      * The node check: vanilla's whole-body typing, then the cliff-edge rules (fix P12c), then the clearance
-     * box. A node whose fence was opened keeps its vanilla type, so the walk up to the fence stays as it was;
-     * a node vanilla refused is not read again. A place with only swim water under the body is closed for a walk.
-     * One beside such water keeps its ground and costs what a shore costs.
+     * box. A node vanilla refused is not read again. A place with only swim water under the body is closed for a
+     * walk. One beside such water keeps its ground and costs what a shore costs.
      */
     @Override
     public PathType getPathTypeOfMob(PathfindingContext context, int x, int y, int z, Mob mob) {
-        this.fenceOpened = false;
         this.touchedHazard = null;
         if (this.isOverSwimWaterOnly(context, x, y, z)) {
             return PathType.BLOCKED;
@@ -480,7 +461,7 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
             // For a wide body vanilla lowers the price of a place that is a hazard only in part.
             type = this.touchedHazard;
         }
-        if (this.fenceOpened || mob.getPathfindingMalus(type) < 0F) {
+        if (mob.getPathfindingMalus(type) < 0F) {
             return type;
         }
         if (this.water.hasWater() && this.water.isUnderRoof(x, y, z)) {
@@ -516,10 +497,9 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
      */
     @Override
     public PathType getPathType(PathfindingContext context, int x, int y, int z) {
-        // For a desperate animal the answer is more than the type: it notes an opened fence.
-        return this.isDesperate || !this.isOfSearch(context)
-                ? this.readPathType(context, x, y, z)
-                : this.cache.blockTypes.at(x, y, z, this::readBlockType);
+        return this.isOfSearch(context)
+                ? this.cache.blockTypes.at(x, y, z, this::readBlockType)
+                : this.readPathType(context, x, y, z);
     }
 
     /** Whether a question belongs to the search that runs. Vanilla also asks for a type outside a search. */
@@ -533,10 +513,6 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
 
     private PathType readPathType(PathfindingContext context, int x, int y, int z) {
         if (this.isFenceOrWire(context.getBlockState(new BlockPos(x, y, z)))) {
-            if (this.isDesperate) {
-                this.fenceOpened = true;
-                return PathType.OPEN;
-            }
             return PathType.FENCE;
         }
         PathType type = super.getPathType(context, x, y, z);
@@ -608,10 +584,7 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         Set<PathType> types = EnumSet.noneOf(PathType.class);
         for (int dx = 0; dx < this.entityWidth; dx++) {
             for (int dz = 0; dz < this.entityDepth; dz++) {
-                SearchCache.ColumnTypes column =
-                        this.cache.columnTypes.at(x + dx, y, z + dz, this::readColumnTypes);
-                types.addAll(column.types());
-                this.fenceOpened |= column.hasOpenedFence();
+                types.addAll(this.cache.columnTypes.at(x + dx, y, z + dz, this::readColumnTypes));
             }
         }
         return types;
@@ -825,6 +798,11 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
 
     private static int bitOf(Direction side) {
         return 1 << side.get2DDataValue();
+    }
+
+    /** Returns whether a path comes to a node by a jump, whose flight the search has tested. */
+    public static boolean isJumpLanding(Node node) {
+        return node instanceof JumpEdge.Landing;
     }
 
     /** Whether the last search found a jump from one node to the other. */
@@ -1121,8 +1099,8 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     }
 
     /**
-     * Whether something lies in a cell that can carry the body. A door panel and an opened fence are beside or in
-     * front of the body, not under it. A lily pad that the body breaks and leaves that it goes through are nothing.
+     * Whether something lies in a cell that can carry the body. A door panel and a fence are beside or in front of
+     * the body, not under it. A lily pad that the body breaks and leaves that it goes through are nothing.
      */
     private boolean readLayer(int x, int y, int z) {
         BlockGetter level = this.currentContext.level();

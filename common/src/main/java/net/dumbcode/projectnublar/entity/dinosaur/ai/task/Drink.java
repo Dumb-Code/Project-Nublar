@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
@@ -25,7 +27,8 @@ import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
 /**
  * A thirsty animal drinks from the water in its reach: it stands still for a moment, and then it
  * plays whole rounds of its drink clip until its thirst bar is full. Each round fills a part of the
- * bar at its end. A drink that something stops pays for the ticks that its clip played.
+ * bar at its end. A drink that something stops pays for the ticks that its clip played, but not in
+ * a tick in which the animal cannot drink from where it is ({@link #canDrink}).
  *
  * <p>An animal that drank enough stays at the water for a while ({@link Dinosaur#linger}).
  */
@@ -45,6 +48,8 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
     protected Predicate<E> canTargetPredicate = (dinosaur) -> true;
     /** The block this drink is at. The sensor can change or clear the memory during the drink. */
     private @Nullable BlockPos drinkSpot;
+    /** The water of the last drink. */
+    private @Nullable Aim aim;
     private final DrinkRounds rounds = new DrinkRounds();
     private final HeldPlace place = new HeldPlace();
     /** The game time at which the clip starts if the animal stands still until then. */
@@ -70,9 +75,23 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
         return MEMORY_REQUIREMENTS;
     }
 
-    /** Returns whether the animal can drink from the water block at {@code water} where it stands. */
-    static boolean inReach(Dinosaur dinosaur, BlockPos water) {
-        return dinosaur.distanceToSqr(Vec3.atCenterOf(water)) <= REACH_SQR;
+    /** Returns a water block as the aim of a drink. */
+    static Aim aimOf(BlockPos water) {
+        Vec3 middle = Vec3.atCenterOf(water);
+        return new Aim(
+                middle,
+                animal -> animal.distanceToSqr(middle) <= REACH_SQR,
+                ActReach.HALF_ANGLE);
+    }
+
+    /**
+     * Returns whether the animal can drink where it is: from its water ({@link ActReach#canAct}),
+     * or from that around it, which has no direction and which nothing holds back.
+     *
+     * @param water the water ({@link #aimOf})
+     */
+    static boolean canDrink(Dinosaur dinosaur, Aim water) {
+        return ActReach.canAct(dinosaur, water) || waterAround(dinosaur) != null;
     }
 
     @Override
@@ -81,9 +100,15 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
         if (this.drinkSpot == null) {
             this.drinkSpot =
                     WaterSpots.keepIfWater(dinosaur, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
-            if (this.drinkSpot == null || !inReach(dinosaur, this.drinkSpot)) {
-                return false;
-            }
+        }
+        if (this.drinkSpot == null) {
+            return false;
+        }
+        if (this.aim == null || !BlockPos.containing(this.aim.place()).equals(this.drinkSpot)) {
+            this.aim = aimOf(this.drinkSpot);
+        }
+        if (!canDrink(dinosaur, this.aim)) {
+            return false;
         }
 
         return !dinosaur.isInterrupted()
@@ -108,17 +133,17 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
     }
 
     /**
-     * Ends the drink at once when its spot is no longer water, when something took the animal away
-     * from its water, when the bar is full, and when a hit or a startle takes the place of its
-     * clip: the clip would start from its first frame again. This runs before each tick, the one
-     * that fills the thirst bar included, so only water fills it.
+     * Ends the drink at once when its spot is no longer water, when the animal cannot drink there
+     * any more, as after a push, when the bar is full, and when a hit or a startle takes the place
+     * of its clip: the clip would start from its first frame again. This runs before each tick, the
+     * one that fills the thirst bar included, so only water fills it.
      */
     @Override
     protected boolean shouldKeepRunning(E dinosaur) {
         return !this.isFull
                 && this.drinkSpot != null
                 && WaterSpots.isWater(dinosaur.level(), this.drinkSpot)
-                && (inReach(dinosaur, this.drinkSpot) || waterAround(dinosaur) != null)
+                && canDrink(dinosaur, this.aim)
                 && !dinosaur.isInterrupted();
     }
 
@@ -178,7 +203,7 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
                             now,
                             entity.getSpeciesData().stats().stayAfterDrinkTicks(),
                             entity.getRandom());
-        } else {
+        } else if (canDrink(entity, this.aim)) {
             this.sip(entity, now);
         }
         DinoAnimationUtils.setAnimationState(entity, "drink", false);

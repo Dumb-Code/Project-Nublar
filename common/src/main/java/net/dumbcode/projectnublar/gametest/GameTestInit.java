@@ -2299,6 +2299,8 @@ public final class GameTestInit {
                 () -> PreyGameTests::aStarvingStrongHunterTakesATrustedPlayerInTheOpen);
         TEST_FUNCTIONS.register("astarvinganimaldoesnotbreakafence",
                 () -> FenceGameTests::aStarvingAnimalDoesNotBreakAFence);
+        TEST_FUNCTIONS.register("allneedsatzerogivenopaththroughafence",
+                () -> FenceGameTests::allNeedsAtZeroGiveNoPathThroughAFence);
         // F1.15: a hunter with no way to its prey.
         TEST_FUNCTIONS.register("ahunterwithnowaytoitspreygivesuptensecondsafteritsfirstpath",
                 () -> PreyGameTests::aHunterWithNoWayToItsPreyGivesUpTenSecondsAfterItsFirstPath);
@@ -2952,6 +2954,8 @@ public final class GameTestInit {
                 () -> WaterFenceGameTests::noSwimmerLeavesAPenWithAFenceWithNoPower);
         TEST_FUNCTIONS.register("noswimmerleavesapenwithafencewithpower",
                 () -> WaterFenceGameTests::noSwimmerLeavesAPenWithAFenceWithPower);
+        TEST_FUNCTIONS.register("allneedsatzerogivenopaththroughafenceinwater",
+                () -> WaterFenceGameTests::allNeedsAtZeroGiveNoPathThroughAFenceInWater);
         TEST_FUNCTIONS.register("aswimmergoesthroughanopengateinafenceandnotthroughaclosedone",
                 () -> WaterFenceGameTests::aSwimmerGoesThroughAnOpenGateInAFenceAndNotThroughAClosedOne);
         TEST_FUNCTIONS.register("aswimmergoesthroughanopendoorinafenceandnotthroughaclosedone",
@@ -3075,6 +3079,31 @@ public final class GameTestInit {
                 () -> SwimEffortGameTests::aTiredThirstySwimmerDoesNotDrinkBeforeItIsOnItsFirstBank);
         TEST_FUNCTIONS.register("aloneanimalstandsbetweentwostrolls",
                 () -> LingerGameTests::aLoneAnimalStandsBetweenTwoStrolls);
+        // F2.2 W17: what an animal can do where it stands.
+        TEST_FUNCTIONS.register("behindawall",
+                () -> ActReachGameTests::behindAWall);
+        TEST_FUNCTIONS.register("behindaclosedgate",
+                () -> ActReachGameTests::behindAClosedGate);
+        TEST_FUNCTIONS.register("throughanopengate",
+                () -> ActReachGameTests::throughAnOpenGate);
+        TEST_FUNCTIONS.register("themouthgoesoveraslabandtowaterunderalilypad",
+                () -> ActReachGameTests::theMouthGoesOverASlabAndToWaterUnderALilyPad);
+        TEST_FUNCTIONS.register("whattheheadtouchesisnotwalkedto",
+                () -> ActReachGameTests::whatTheHeadTouchesIsNotWalkedTo);
+        TEST_FUNCTIONS.register("foodmovedawaybetweenthestartandthebitefeedsnobody",
+                () -> ActReachGameTests::foodMovedAwayBetweenTheStartAndTheBiteFeedsNobody);
+        TEST_FUNCTIONS.register("whatliesbehinditisreachedbyaturn",
+                () -> ActReachGameTests::whatLiesBehindItIsReachedByATurn);
+        TEST_FUNCTIONS.register("itliesdownonlyafteritstopped",
+                () -> ActReachGameTests::itLiesDownOnlyAfterItStopped);
+        TEST_FUNCTIONS.register("astoppeddrinkpaysnothinginatickinwhichitcannotact",
+                () -> DrinkGameTests::aStoppedDrinkPaysNothingInATickInWhichItCannotAct);
+        TEST_FUNCTIONS.register("abiteatpreythatsteppedbehinditmisses",
+                () -> TargetGameTests::aBiteAtPreyThatSteppedBehindItMisses);
+        TEST_FUNCTIONS.register("acarcassbehindaraptoriseatenafteraturn",
+                () -> CarcassChoiceGameTests::aCarcassBehindARaptorIsEatenAfterATurn);
+        TEST_FUNCTIONS.register("aplantbesideitiseatenafteraturn",
+                () -> GrazeGameTests::aPlantBesideItIsEatenAfterATurn);
         // F1.15 D6b: a meal lasts whole rounds of the eat clip.
         TEST_FUNCTIONS.register("afeedermealtakesonepieceeachthreeseconds",
                 () -> MealGameTests::aFeederMealTakesOnePieceEachThreeSeconds);
@@ -3361,14 +3390,10 @@ public final class GameTestInit {
                 () -> JumpGameTests::aReversingVelociraptorMakesNoJumpUntilTheReverseEnds);
         TEST_FUNCTIONS.register("ajumpthatlandsinwaterendsitsoperationinthattick",
                 () -> JumpGameTests::aJumpThatLandsInWaterEndsItsOperationInThatTick);
-        TEST_FUNCTIONS.register("agallimimusbesideaoneblockmoundstaysinapoweredlowsecuritypaddockforsixthousandticks",
-                () -> JumpGameTests::aGallimimusBesideAOneBlockMoundStaysInAPoweredLowSecurityPaddockForSixThousandTicks);
-        TEST_FUNCTIONS.register("agallimimusjumpsoutfromthemoundwiththepoweroff",
-                () -> JumpGameTests::aGallimimusJumpsOutFromTheMoundWithThePowerOff);
+        TEST_FUNCTIONS.register("agallimimusjumpsoutfromthemoundwiththepoweron",
+                () -> JumpGameTests::aGallimimusJumpsOutFromTheMoundWithThePowerOn);
         TEST_FUNCTIONS.register("onlevelgrounditmakesnojumpatalowsecurityfence",
                 () -> JumpGameTests::onLevelGroundItMakesNoJumpAtALowSecurityFence);
-        TEST_FUNCTIONS.register("powerswitchedonbetweenplanningandlaunchstopsthelaunch",
-                () -> JumpGameTests::powerSwitchedOnBetweenPlanningAndLaunchStopsTheLaunch);
         TEST_FUNCTIONS.register("onehundredgallimimusplantheirjumpsoverroughground",
                 () -> JumpGameTests::oneHundredGallimimusPlanTheirJumpsOverRoughGround);
         TEST_FUNCTIONS.register("avelociraptorthatstepsdowntoitstakeoffplacejumpsfromthere",
@@ -3389,6 +3414,29 @@ public final class GameTestInit {
                 () -> JumpGameTests::aJumpEndsInTheTickInWhichTheBodyRisesIntoWater);
         TEST_FUNCTIONS.register("ajumpbesidewatergoeson",
                 () -> JumpGameTests::aJumpBesideWaterGoesOn);
+        // F2.2: the one jump rule with the jump gene.
+        TEST_FUNCTIONS.register("acalmonejumpsafenceinitsrise",
+                () -> JumpRuleGameTests::aCalmOneJumpsAFenceInItsRise);
+        TEST_FUNCTIONS.register("athreeblockfenceholdsit",
+                () -> JumpRuleGameTests::aThreeBlockFenceHoldsIt);
+        TEST_FUNCTIONS.register("withtheplusthirtygeneitclearsthepoweredthreeblockfence",
+                () -> JumpRuleGameTests::withThePlusThirtyGeneItClearsThePoweredThreeBlockFence);
+        TEST_FUNCTIONS.register("therollofthehatchchangesnojump",
+                () -> JumpRuleGameTests::theRollOfTheHatchChangesNoJump);
+        TEST_FUNCTIONS.register("ayoungwiththegenejumpsitsshare",
+                () -> JumpRuleGameTests::aYoungWithTheGeneJumpsItsShare);
+        TEST_FUNCTIONS.register("thehighestgenedoesnotcleareightblocks",
+                () -> JumpRuleGameTests::theHighestGeneDoesNotClearEightBlocks);
+        TEST_FUNCTIONS.register("powerthatgoesonduringthewalkstopsajumpontothefence",
+                () -> JumpRuleGameTests::powerThatGoesOnDuringTheWalkStopsAJumpOntoTheFence);
+        TEST_FUNCTIONS.register("ablockedlandinggivesnojump",
+                () -> JumpRuleGameTests::aBlockedLandingGivesNoJump);
+        TEST_FUNCTIONS.register("alowroofgivesnojump",
+                () -> JumpRuleGameTests::aLowRoofGivesNoJump);
+        TEST_FUNCTIONS.register("hungerchangesnojumplimit",
+                () -> JumpRuleGameTests::hungerChangesNoJumpLimit);
+        TEST_FUNCTIONS.register("thesearchthetakeoffandthestuckstepsagree",
+                () -> JumpRuleGameTests::theSearchTheTakeOffAndTheStuckStepsAgree);
         TEST_FUNCTIONS.register("everyitemblockanimalandtabofthemodhasanenglishline",
                 () -> LanguageGameTests::everyItemBlockAnimalAndTabOfTheModHasAnEnglishLine);
         TEST_FUNCTIONS.register("eachlabblockhasthemachinevalues",
@@ -4240,8 +4288,8 @@ public final class GameTestInit {
                 () -> ReplanGameTests::aPostRemovedInFrontOfARaptorThatWalksRoundAFenceLetsItThroughWithinFortyTicks);
         TEST_FUNCTIONS.register("wireblockstakenbyacommandbeforearaptorthatwalksroundafenceletitthroughwithinfortyticks",
                 () -> ReplanGameTests::wireBlocksTakenByACommandBeforeARaptorThatWalksRoundAFenceLetItThroughWithinFortyTicks);
-        TEST_FUNCTIONS.register("withthepoweroffaraptoratalowfencewithatakeoffstepjumpsitwithinfortyticks",
-                () -> ReplanGameTests::withThePowerOffARaptorAtALowFenceWithATakeOffStepJumpsItWithinFortyTicks);
+        TEST_FUNCTIONS.register("withthepoweronaraptoratalowfencewithatakeoffstepjumpsitanddoesnotgoround",
+                () -> ReplanGameTests::withThePowerOnARaptorAtALowFenceWithATakeOffStepJumpsItAndDoesNotGoRound);
         TEST_FUNCTIONS.register("withthepoweroffanintactfencethatistoohighstaysclosedandtheraptorstays",
                 () -> ReplanGameTests::withThePowerOffAnIntactFenceThatIsTooHighStaysClosedAndTheRaptorStays);
         TEST_FUNCTIONS.register("apowerchangereportseachwireoftherun",

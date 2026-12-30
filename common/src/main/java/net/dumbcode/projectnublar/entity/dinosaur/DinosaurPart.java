@@ -13,6 +13,7 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileDeflection;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -90,7 +91,22 @@ public class DinosaurPart extends PartEntity{
             slices.removeIf(DinosaurPart::isRemoved);
         }
         for (int i = 0; i < slices.size(); i++) {
-            slices.get(i).followBody(animal, box);
+            slices.get(i).followBody(box, animal.getX(), animal.getY(), animal.getZ());
+        }
+    }
+
+    /**
+     * Client: puts the slices of an animal to where it is drawn on a vehicle, so that a click on its
+     * picture finds it. The next tick of the animal takes them back ({@link #follow}).
+     *
+     * @param animal the animal
+     * @param feet the place of its picture
+     */
+    public static void moveToPicture(Dinosaur animal, Vec3 feet) {
+        List<DinosaurPart> slices = animal.bodyParts();
+        EntityDimensions box = animal.bodyBox();
+        for (int i = 0; i < slices.size(); i++) {
+            slices.get(i).followBody(box, feet.x, feet.y, feet.z);
         }
     }
 
@@ -118,7 +134,7 @@ public class DinosaurPart extends PartEntity{
     private static DinosaurPart spawn(ServerLevel level, Dinosaur animal, int slice) {
         DinosaurPart part = new DinosaurPart(animal, slice);
         // In its place before a client hears of it.
-        part.followBody(animal, animal.bodyBox());
+        part.followBody(animal.bodyBox(), animal.getX(), animal.getY(), animal.getZ());
         level.addFreshEntity(part);
         return part;
     }
@@ -132,14 +148,14 @@ public class DinosaurPart extends PartEntity{
         return Mth.clamp((int) wanted, 1, MOST_SLICES);
     }
 
-    private void followBody(Dinosaur animal, EntityDimensions box) {
+    private void followBody(EntityDimensions box, double x, double feet, double z) {
         if (this.sizedFor != box) {
             this.sizedFor = box;
             this.refreshDimensions();
         }
-        double y = animal.getY() + this.slice() * (double) this.getBbHeight();
-        if (this.getX() != animal.getX() || this.getY() != y || this.getZ() != animal.getZ()) {
-            this.setPos(animal.getX(), y, animal.getZ());
+        double y = feet + this.slice() * (double) this.getBbHeight();
+        if (this.getX() != x || this.getY() != y || this.getZ() != z) {
+            this.setPos(x, y, z);
         }
     }
 

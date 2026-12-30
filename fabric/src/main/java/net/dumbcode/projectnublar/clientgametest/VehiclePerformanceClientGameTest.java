@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.clientgametest.StillAnimalScene.Body;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehiclePaint;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -22,6 +23,7 @@ import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -29,19 +31,20 @@ import net.minecraft.world.phys.Vec3;
 /**
  * What vehicles cost in the frames and in the ticks of the server: eight of them stand, drive by
  * day, drive in rain, drive at night with every light on and with one kind of light off, and drive
- * past the herds of {@link HerdCostCases}, which walk about. The window has 2560 x 1440 pixels.
- * With {@link RegularWorld} on, the land is a regular world with every graphics option at its most;
- * else it is flat, with those of the client tests. {@link FramePerformance} says what each number
- * means.
+ * past the herds of {@link HerdCostCases}, which walk about. Each of them has a dye on every place
+ * that takes one, so it draws as many passes as it can. The window has 2560 x 1440 pixels. With
+ * {@link RegularWorld} on, the land is a regular world with every graphics option at its most; else
+ * it is flat, with those of the client tests. {@link FramePerformance} says what each number means.
  *
  * <p>At the end the player looks through his own eyes, out of a Jeep and out of a truck, with the
  * gauge on the screen and without it (F1.15 V14b): the median frame with the gauge may be 0.1 ms
  * longer.
  *
  * <p>Every stage saves a picture of its end. A correct one shows the row of vehicles on the stone
- * road from behind the player's Jeep. The herds stand at the left of the road, and the row has
- * passed them by then. Those of the gauge show the driver's view at night, with three lamps and the
- * message of the winch on the gauge of the Jeep and two lamps on that of the truck.
+ * road from behind the player's Jeep, each part of a vehicle in another colour. The herds stand at
+ * the left of the road, and the row has passed them by then. Those of the gauge show the driver's
+ * view at night, with three lamps and the message of the winch on the gauge of the Jeep and two
+ * lamps on that of the truck.
  *
  * <p>Opt-in, as it takes long: the test runs only when the selection names it.
  */
@@ -76,6 +79,9 @@ public final class VehiclePerformanceClientGameTest implements FabricClientGameT
     private static final double SPEED = 10;
 
     private static final double LEAST_WAY_BLOCKS = 30;
+
+    /** A dye on each zone, each one another colour. A vehicle draws those that its model has. */
+    private static final int ALL_ZONES = allZones();
 
     /** The variation of the Jeep with a closed roof. */
     private static final int SOFT_TOP = 2;
@@ -140,6 +146,14 @@ public final class VehiclePerformanceClientGameTest implements FabricClientGameT
                     () -> run.pastTheHerds("8 vehicles drive by day past 30 walking dinosaurs"));
             scene.report();
         }
+    }
+
+    private static int allZones() {
+        int paint = 0;
+        for (VehiclePaint.Zone zone : VehiclePaint.Zone.values()) {
+            paint = VehiclePaint.with(paint, zone, DyeColor.byId(zone.ordinal() + 1));
+        }
+        return paint;
     }
 
     /** The stages with their scene. GameTest thread only. */
@@ -357,6 +371,11 @@ public final class VehiclePerformanceClientGameTest implements FabricClientGameT
                 scene.seat(car, 0, scene.guest("Driver" + i, at.add(0, 3, 0)));
                 cars.add(car);
             }
+            scene.change(level -> {
+                for (UUID car : cars) {
+                    VehicleScene.vehicle(level, car).setPaint(ALL_ZONES);
+                }
+            });
             scene.ownView(CameraType.THIRD_PERSON_BACK);
             scene.turnView(0, 12);
             scene.settle();

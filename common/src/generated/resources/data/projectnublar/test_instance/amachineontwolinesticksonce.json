@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:away_replay",
+  "function": "projectnublar:amachineontwolinesticksonce",
+  "max_ticks": 1200,
+  "structure": "projectnublar:herd_arena"
+}

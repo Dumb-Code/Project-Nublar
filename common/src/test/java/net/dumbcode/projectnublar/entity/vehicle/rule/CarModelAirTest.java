@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.vehicle.rule;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -492,6 +493,51 @@ class CarModelAirTest {
             CarModel.step(car, GAS, VehicleHandling.JEEP_START, WHEELBASE, share, 1.0, false);
         }
         assertEquals(4.3, car.speed, 0.02);
+    }
+
+    /** The water takes 1 block per second in each tick, and the cable gives 3 all the same. */
+    @Test
+    void aCableStillPullsACarWhoseEngineDeepWaterHasStopped() {
+        CarState car = new CarState();
+        car.standing = true;
+        car.deepWater = true;
+        VehicleHandling jeep = VehicleHandling.JEEP_START;
+        WinchRule.Cable cable = new WinchRule.Cable(0.0, 15.0, 0.0, 4.49);
+        for (int tick = 0; tick < 40; tick++) {
+            assertTrue(WinchRule.pulls(car.winch, true, 15.0, false));
+            CarInput keys = WinchRule.keys(car.winch, car, GAS).withoutPedals();
+            CarModel.step(car, keys, jeep, WHEELBASE, 0.0, 1.0, false);
+            WinchRule.pull(car.winch, car, GAS, cable, 0.0, jeep.extras());
+        }
+        assertEquals(3.0, car.speed, EXACT);
+    }
+
+    /** The other end is 1 block beyond its range in each tick, so the cable takes in all it can. */
+    @Test
+    void aTowStillDragsACarWhoseEngineDeepWaterHasStopped() {
+        CarState car = new CarState();
+        car.standing = true;
+        car.deepWater = true;
+        VehicleHandling jeep = VehicleHandling.JEEP_START;
+        WinchRule.Cable cable = new WinchRule.Cable(0.0, 25.0, 0.0, 4.49);
+        for (int tick = 0; tick < 40; tick++) {
+            WinchRule.tighten(car.winch);
+            CarInput keys = WinchRule.dragKeys(car, GAS).withoutPedals();
+            CarModel.step(car, keys, jeep, WHEELBASE, 0.0, 1.0, false);
+            WinchRule.drag(car.winch, car, GAS, cable, 1.0, 0.0, jeep, 0.1);
+            assertEquals(WinchRule.towSpeed(jeep), car.speed, EXACT, "in tick " + tick);
+        }
+    }
+
+    @Test
+    void withoutPedalsTheSteeringAndTheHandbrakeStay() {
+        for (int side : new int[] {0, CarInput.LEFT, CarInput.RIGHT}) {
+            CarInput left = CarInput.ofBits(side | CarInput.HANDBRAKE);
+            CarInput all =
+                    CarInput.ofBits(side | CarInput.HANDBRAKE | CarInput.GAS | CarInput.BRAKE);
+            assertSame(left, all.withoutPedals());
+        }
+        assertSame(NONE, GAS.withoutPedals());
     }
 
     @Test

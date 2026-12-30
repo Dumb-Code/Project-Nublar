@@ -1,8 +1,7 @@
 package net.dumbcode.projectnublar.entity.vehicle;
 
-import it.unimi.dsi.fastutil.ints.IntArraySet;
-import it.unimi.dsi.fastutil.ints.IntIterator;
-import it.unimi.dsi.fastutil.ints.IntSet;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntList;
 import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -36,7 +35,9 @@ import org.joml.Vector3fc;
  * <p>A player takes the hook from the bumper with a click, walks with it and puts it on a block or
  * on another vehicle. There it stays until somebody takes it off, or until nothing holds it any
  * more ({@link #holds}). With the hook on a block the gas of the driver reels the vehicle in, and
- * so does the motor of the winch, which a click on the bumper starts and stops.
+ * so does the motor of the winch, which a click on the bumper starts and stops. A vehicle that
+ * holds the hook is not reeled in: it is dragged when the other one drives off ({@link
+ * #isDragged}).
  */
 public final class VehicleWinch {
     /**
@@ -54,6 +55,7 @@ public final class VehicleWinch {
     private static final String BLOCK_GONE = "message.projectnublar.vehicle.winch.block_gone";
     private static final String CABLE_ENDED = "message.projectnublar.vehicle.winch.cable_ended";
     private static final String CAME_LOOSE = "message.projectnublar.vehicle.winch.came_loose";
+    private static final String TIED_DOWN = "message.projectnublar.vehicle.winch.tied_down";
 
     /** Whoever is no farther from the vehicle or from its hook reads that it came loose. */
     private static final double READS_WITHIN = 16.0;
@@ -67,6 +69,9 @@ public final class VehicleWinch {
     /** A vehicle climbs a bank up to this height by itself, in blocks; the rest is rounding. */
     private static final double CLIMBS = VehicleSpec.STEP_HEIGHT + 1.0E-3;
 
+    /** Used for a vehicle in a client's level only, so on the client thread only. */
+    private static final VehicleAim CLIENT_AIM = new VehicleAim();
+
     /**
      * So deep a bank is at least along the way of the car, in blocks: a Jeep has all its wheels on
      * it.
@@ -78,8 +83,19 @@ public final class VehicleWinch {
      * its hook here, so it looks at a few vehicles and searches no space. Server and client have
      * levels of their own; each id is checked against its vehicle.
      */
-    private static final Map<Level, IntSet> OFF_THE_BUMPER =
+    private static final Map<Level, IntList> OFF_THE_BUMPER =
             Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** What a click with the main hand on a vehicle does with a hook. */
+    private enum Click {
+        /** The click is for something else. */
+        NOTHING,
+        PUT_BACK,
+        PUT_ON,
+        TAKE_OFF,
+        /** An empty hand on the bumper: see {@link #useBumper}. */
+        USE_BUMPER
+    }
 
     private VehicleWinch() {
         throw new AssertionError("No instances");
@@ -138,6 +154,85 @@ public final class VehicleWinch {
     }
 
     /**
+     * Returns the vehicle whose hook is on another one, or null. Both sides may ask in each tick.
+     *
+     * @param vehicle the vehicle that holds the hook
+     */
+    public static @Nullable VehicleEntity puller(VehicleEntity vehicle) {
+        int id = vehicle.towedById();
+        return id != 0
+                        && vehicle.level().getEntity(id) instanceof VehicleEntity puller
+                        && !puller.isRemoved()
+                        && puller.winchEntityId() == vehicle.getId()
+                ? puller
+                : null;
+    }
+
+    /**
+     * Returns whether the cable of another vehicle drags this one or holds it up ({@link
+     * WinchRule#drags}). The side that asks measures it between the two places that it knows.
+     *
+     * @param vehicle the vehicle that holds the hook
+     */
+    public static boolean isDragged(VehicleEntity vehicle) {
+        return isDragged(vehicle, VehicleDrive.hangs(vehicle));
+    }
+
+    /**
+     * As {@link #isDragged(VehicleEntity)}, for the side that runs the vehicle.
+     *
+     * @param vehicle the vehicle that holds the hook
+     * @param hangs whether it hangs on the cable already
+     */
+    static boolean isDragged(VehicleEntity vehicle, boolean hangs) {
+        VehicleEntity puller = puller(vehicle);
+        return puller != null && WinchRule.drags(beyondRange(puller), hangs);
+    }
+
+    /** Returns whether a vehicle has a cable to a block or to another vehicle, at either end. */
+    static boolean isOnACable(VehicleEntity vehicle) {
+        return isHooked(vehicle) || vehicle.towedById() != 0;
+    }
+
+    /**
+     * Returns the height that the vehicle with the hook on it has when its hooked end is as high as
+     * the winch of the one that drags it, in the coordinates of the world.
+     *
+     * @param puller the vehicle that drags
+     */
+    static double heightAtTheOutlet(VehicleEntity puller) {
+        VehicleSpec.Point winch = puller.spec().winchPoint();
+        // Two numbers of the same kind: else a drag on flat ground would seem to go up by a hair.
+        return winch == null
+                ? puller.getY()
+                : puller.getY() + (double) ((float) winch.up() - puller.winchOffset().z());
+    }
+
+    /** Returns how much longer than its range the cable of a vehicle is, in blocks; any sign. */
+    static double beyondRange(VehicleEntity vehicle) {
+        return cableLength(vehicle) - range(vehicle.kind());
+    }
+
+    /**
+     * Returns whether a vehicle that holds a hook would tear the cable with a move. An honest one
+     * does not get there: its own cable stops it before that.
+     *
+     * @param vehicle the vehicle that holds the hook
+     * @param place the place to which it wants to go
+     * @param yaw the yaw that it wants to have there
+     */
+    static boolean tearsTheCable(VehicleEntity vehicle, Vec3 place, float yaw) {
+        VehicleEntity puller = puller(vehicle);
+        if (puller == null) {
+            return false;
+        }
+        Vec3 cable = wayAlongTheCable(vehicle, place.x, place.y, place.z, yaw);
+        double length = cable == null ? 0.0 : cable.length();
+        return WinchRule.isTooLong(length, range(puller.kind()), false)
+                && length > cableLength(puller);
+    }
+
+    /**
      * Returns the player who carries the hook of a vehicle, or null when nobody does whom this side
      * knows.
      */
@@ -151,28 +246,33 @@ public final class VehicleWinch {
      * the synced values that say so.
      */
     static void noteHook(VehicleEntity vehicle) {
-        IntSet ids = OFF_THE_BUMPER.computeIfAbsent(vehicle.level(), _ -> new IntArraySet());
-        if (isOnBumper(vehicle)) {
-            ids.remove(vehicle.getId());
-        } else {
+        IntList ids = OFF_THE_BUMPER.computeIfAbsent(vehicle.level(), _ -> new IntArrayList());
+        ids.rem(vehicle.getId());
+        if (!isOnBumper(vehicle)) {
             ids.add(vehicle.getId());
         }
     }
 
-    /** Returns the vehicle whose hook a player carries, or null. Both sides may ask. */
+    /**
+     * Returns the vehicle whose hook a player carries, or null. Both sides may ask; the screen does
+     * so in each frame, so it makes no object.
+     */
     private static @Nullable VehicleEntity hookOf(Player player) {
-        return findHook(player.level(), jeep -> jeep.winchHolderId() == player.getId());
+        IntList ids = OFF_THE_BUMPER.get(player.level());
+        for (int i = 0; ids != null && i < ids.size(); i++) {
+            if (player.level().getEntity(ids.getInt(i)) instanceof VehicleEntity jeep
+                    && jeep.winchHolderId() == player.getId()) {
+                return jeep;
+            }
+        }
+        return null;
     }
 
     /** Returns a vehicle of a level whose hook is off the bumper and fits, or null. */
     private static @Nullable VehicleEntity findHook(Level level, Predicate<VehicleEntity> fits) {
-        IntSet ids = OFF_THE_BUMPER.get(level);
-        if (ids == null) {
-            return null;
-        }
-        IntIterator each = ids.iterator();
-        while (each.hasNext()) {
-            if (level.getEntity(each.nextInt()) instanceof VehicleEntity jeep && fits.test(jeep)) {
+        IntList ids = OFF_THE_BUMPER.get(level);
+        for (int i = 0; ids != null && i < ids.size(); i++) {
+            if (level.getEntity(ids.getInt(i)) instanceof VehicleEntity jeep && fits.test(jeep)) {
                 return jeep;
             }
         }
@@ -233,29 +333,91 @@ public final class VehicleWinch {
      * holds the hook. Both sides may ask.
      */
     static @Nullable Vec3 wayToBlock(VehicleEntity vehicle) {
-        return wayToBlock(
+        return vehicle.winchBlock() == null ? null : wayToHook(vehicle);
+    }
+
+    /**
+     * Returns the way from the winch of a vehicle to its hook, or null when nothing holds the hook.
+     */
+    static @Nullable Vec3 wayToHook(VehicleEntity vehicle) {
+        return wayToHook(
                 vehicle, vehicle.getX(), vehicle.getY(), vehicle.getZ(), vehicle.getYRot());
     }
 
-    /** As {@link #wayToBlock(VehicleEntity)}, if the vehicle stood at another place. */
-    static @Nullable Vec3 wayToBlock(
+    /**
+     * Returns the way from the end of the cable that is on a vehicle to the other end: from its
+     * winch to its hook, or from the hook on it to the winch of the one that drags it. Null when it
+     * has no cable.
+     */
+    static @Nullable Vec3 wayAlongTheCable(VehicleEntity vehicle) {
+        return wayAlongTheCable(
+                vehicle, vehicle.getX(), vehicle.getY(), vehicle.getZ(), vehicle.getYRot());
+    }
+
+    /** The same way, if the vehicle stood at a place. */
+    private static @Nullable Vec3 wayAlongTheCable(
             VehicleEntity vehicle, double x, double y, double z, float yaw) {
-        BlockPos block = vehicle.winchBlock();
-        VehicleSpec.Point winch = vehicle.spec().winchPoint();
-        if (block == null || winch == null) {
+        VehicleEntity puller = puller(vehicle);
+        if (puller == null) {
+            return wayToHook(vehicle, x, y, z, yaw);
+        }
+        Vec3 outlet = outlet(puller);
+        Vector3fc hook = puller.winchOffset();
+        return outlet == null
+                ? null
+                : new Vec3(
+                        outlet.x - x - VehicleSpec.offsetX(hook.x(), hook.y(), yaw),
+                        outlet.y - y - hook.z(),
+                        outlet.z - z - VehicleSpec.offsetZ(hook.x(), hook.y(), yaw));
+    }
+
+    /**
+     * Returns the way back toward the other end of the cable, over the ground, from a place beyond
+     * the longest one; null for every other place, and for a vehicle with no cable. One that is
+     * beyond the end already gets no farther. A vehicle with the hook of another one on it is held
+     * at the range; the one that drags gets some blocks farther ({@link WinchRule#heldAt}).
+     *
+     * @param vehicle the vehicle, still at its old place
+     * @param x the place to which it wants to go
+     * @param y the place to which it wants to go
+     * @param z the place to which it wants to go
+     * @param yaw the yaw that it wants to have there
+     */
+    static @Nullable Vec3 wayBack(VehicleEntity vehicle, double x, double y, double z, float yaw) {
+        Vec3 before = isOnACable(vehicle) ? wayAlongTheCable(vehicle) : null;
+        Vec3 after = before == null ? null : wayAlongTheCable(vehicle, x, y, z, yaw);
+        if (after == null) {
             return null;
         }
-        Vector3fc offset = vehicle.winchOffset();
-        return new Vec3(
-                block.getX()
-                        - x
-                        + offset.x()
-                        - VehicleSpec.offsetX(winch.forward(), winch.left(), yaw),
-                block.getY() - y + offset.y() - winch.up(),
-                block.getZ()
-                        - z
-                        + offset.z()
-                        - VehicleSpec.offsetZ(winch.forward(), winch.left(), yaw));
+        double flat = after.horizontalDistance();
+        VehicleEntity puller = puller(vehicle);
+        double end =
+                puller == null
+                        ? WinchRule.heldAt(range(vehicle.kind()), vehicle.winchBlock() != null)
+                        : range(puller.kind());
+        double back = WinchRule.beyondTheEnd(before.horizontalDistance(), flat, after.y, end);
+        return back == 0.0 ? null : new Vec3(after.x / flat * back, 0.0, after.z / flat * back);
+    }
+
+    /**
+     * Returns the way from the winch of a vehicle to its hook, if the vehicle stood at a place, or
+     * null when nothing holds the hook.
+     */
+    private static @Nullable Vec3 wayToHook(
+            VehicleEntity vehicle, double x, double y, double z, float yaw) {
+        Vec3 hook = hook(vehicle);
+        VehicleSpec.Point winch = vehicle.spec().winchPoint();
+        return hook == null || winch == null
+                ? null
+                : new Vec3(
+                        hook.x - x - VehicleSpec.offsetX(winch.forward(), winch.left(), yaw),
+                        hook.y - y - winch.up(),
+                        hook.z - z - VehicleSpec.offsetZ(winch.forward(), winch.left(), yaw));
+    }
+
+    /** Returns the height of the hook of a vehicle; a block must hold it. */
+    static double hookHeight(VehicleEntity vehicle) {
+        return vehicle.winchBlock().getY() + (double) vehicle.winchOffset().y();
     }
 
     /**
@@ -303,35 +465,51 @@ public final class VehicleWinch {
      * @return whether the click was for a hook; then it does nothing else
      */
     static boolean useOnVehicle(VehicleEntity vehicle, Player player, Vec3 place) {
-        boolean isServer = !vehicle.level().isClientSide();
         double forward = forwardInBody(vehicle, place);
-        VehicleEntity carried = hookOf(player);
-        if (carried != null) {
-            if (isServer && carried == vehicle && isOnTheBumper(vehicle, forward)) {
-                bringBack(vehicle);
-            } else if (isServer) {
-                attach(carried, player, vehicle, forward);
-            }
-            return endsThePress(player);
-        }
-        if (!player.getMainHandItem().isEmpty() || player.isSecondaryUseActive()) {
+        Click click = clickOn(vehicle, player, forward);
+        if (click == Click.NOTHING) {
             return false;
         }
-        VehicleEntity hooked =
-                findHook(player.level(), jeep -> isHookedToEnd(jeep, vehicle, forward));
-        if (hooked != null) {
-            if (isServer) {
-                bringBack(hooked);
+        if (!vehicle.level().isClientSide()) {
+            switch (click) {
+                case PUT_BACK -> bringBack(vehicle);
+                case PUT_ON -> attach(hookOf(player), player, vehicle, forward);
+                case TAKE_OFF -> bringBack(hookAt(vehicle, forward));
+                default -> useBumper(vehicle, player);
             }
-            return endsThePress(player);
-        }
-        if (!vehicle.isComplete() || !isOnTheBumper(vehicle, forward) || !canCarry(player)) {
-            return false;
-        }
-        if (isServer) {
-            useBumper(vehicle, player);
         }
         return endsThePress(player);
+    }
+
+    /**
+     * Returns whether a click with the main hand on a vehicle is for a hook, so that it does
+     * nothing else: no part goes on with it. It changes nothing, and both sides may ask.
+     *
+     * @param vehicle the vehicle
+     * @param player the player who aims at it
+     * @param place the aimed place in the level
+     */
+    public static boolean isForHook(VehicleEntity vehicle, Player player, Vec3 place) {
+        return clickOn(vehicle, player, forwardInBody(vehicle, place)) != Click.NOTHING;
+    }
+
+    /** Returns what a click so far ahead on a vehicle does with a hook. */
+    private static Click clickOn(VehicleEntity vehicle, Player player, double forward) {
+        VehicleEntity carried = hookOf(player);
+        if (carried != null) {
+            return carried == vehicle && isOnTheBumper(vehicle, forward)
+                    ? Click.PUT_BACK
+                    : Click.PUT_ON;
+        }
+        if (!player.getMainHandItem().isEmpty() || player.isSecondaryUseActive()) {
+            return Click.NOTHING;
+        }
+        if (hookAt(vehicle, forward) != null) {
+            return Click.TAKE_OFF;
+        }
+        return vehicle.isComplete() && isOnTheBumper(vehicle, forward) && canCarry(player)
+                ? Click.USE_BUMPER
+                : Click.NOTHING;
     }
 
     /** One press of the use key does one thing: held down, the game would click again and again. */
@@ -342,8 +520,14 @@ public final class VehicleWinch {
         return true;
     }
 
-    /** Returns how far a clicked place is ahead of a vehicle's place, along the body as it lies. */
+    /**
+     * Returns how far an aimed place is ahead of a vehicle's place, along the body as it lies. The
+     * client asks in each frame, so it takes its last read of the ground. The server measures anew.
+     */
     private static double forwardInBody(VehicleEntity vehicle, Vec3 place) {
+        if (vehicle.level().isClientSide()) {
+            return CLIENT_AIM.forwardInBody(vehicle, place);
+        }
         double[] placeInBody = new double[DyeTarget.AXES];
         DyeTarget.intoBodyFrame(vehicle, place, Vec3.ZERO, placeInBody, new double[DyeTarget.AXES]);
         return placeInBody[0];
@@ -356,11 +540,15 @@ public final class VehicleWinch {
                 && range(vehicle.kind()) > 0.0;
     }
 
-    /** Returns whether the hook of a Jeep is on that end of a vehicle at which a place is. */
-    private static boolean isHookedToEnd(
-            VehicleEntity jeep, VehicleEntity vehicle, double forward) {
-        return jeep.winchEntityId() == vehicle.getId()
-                && WinchRule.isAtEnd(forward, jeep.winchOffset().x());
+    /**
+     * Returns the vehicle whose hook is on that end of another one at which a place is, or null.
+     */
+    private static @Nullable VehicleEntity hookAt(VehicleEntity vehicle, double forward) {
+        return findHook(
+                vehicle.level(),
+                jeep ->
+                        jeep.winchEntityId() == vehicle.getId()
+                                && WinchRule.isAtEnd(forward, jeep.winchOffset().x()));
     }
 
     /**
@@ -369,12 +557,17 @@ public final class VehicleWinch {
      */
     private static void useBumper(VehicleEntity vehicle, Player player) {
         Player holder = holder(vehicle);
-        if (vehicle.winchBlock() != null) {
+        if (VehicleLashing.isLashed(vehicle)) {
+            VehicleBuild.tell(player, Component.translatable(TIED_DOWN));
+        } else if (vehicle.winchBlock() != null) {
             vehicle.setFlag(VehicleEntity.WINCH_MOTOR, !vehicle.flag(VehicleEntity.WINCH_MOTOR));
         } else if (isHooked(vehicle)) {
             VehicleBuild.tell(player, Component.translatable(NO_REEL));
         } else if (holder != null) {
             VehicleBuild.tell(player, Component.translatable(HELD_BY, holder.getDisplayName()));
+        } else if (vehicle.towedById() != 0) {
+            // With its own hook out it would be the middle of a chain.
+            VehicleBuild.tell(player, Component.translatable(ON_ANOTHER_CABLE));
         } else if (!VehicleDrive.isStanding(vehicle)) {
             VehicleBuild.tell(player, Component.translatable(STOP_FIRST));
         } else {
@@ -441,22 +634,41 @@ public final class VehicleWinch {
 
     /**
      * Puts a carried hook on the end of a vehicle that is nearer to the clicked place, or tells its
-     * holder why that does not work; then he keeps it. A vehicle whose own hook is off its bumper
-     * takes none. Server side.
+     * holder why that does not work; then he keeps it. Server side.
      */
     private static void attach(
             VehicleEntity jeep, Player holder, VehicleEntity anchor, double forward) {
-        if (anchor == jeep || !isOnBumper(anchor)) {
+        if (VehicleLashing.isLashed(anchor)) {
+            VehicleBuild.tell(holder, Component.translatable(TIED_DOWN));
+            return;
+        }
+        if (!takesHook(anchor, jeep)) {
             VehicleBuild.tell(holder, Component.translatable(ON_ANOTHER_CABLE));
             return;
         }
-        VehicleSpec spec = anchor.spec();
-        boolean isAtNose = forward > (spec.nose() + spec.tail()) / 2.0;
-        double end = isAtNose ? spec.nose() : spec.tail();
-        Vector3f offset = new Vector3f((float) end, 0.0F, HEIGHT_ON_A_VEHICLE);
+        Vector3fc offset = nearerEnd(anchor, forward);
         if (isInReach(jeep, holder, onVehicle(anchor, offset))) {
             jeep.hookWinch(anchor, offset);
         }
+    }
+
+    /**
+     * Returns whether a vehicle takes the hook of a Jeep. A cable joins two vehicles, never more:
+     * it takes none while its own hook is off its bumper, or while another one tows it. One that is
+     * fixed on a deck takes none either ({@link VehicleLashing}): the caller asks for that first.
+     */
+    private static boolean takesHook(VehicleEntity anchor, VehicleEntity jeep) {
+        return anchor != jeep && isOnBumper(anchor) && anchor.towedById() == 0;
+    }
+
+    /**
+     * Returns where a hook goes on a vehicle: to the end that is nearer to a place, in its frame.
+     */
+    private static Vector3fc nearerEnd(VehicleEntity anchor, double forward) {
+        VehicleSpec spec = anchor.spec();
+        boolean isAtNose = forward > (spec.nose() + spec.tail()) / 2.0;
+        double end = isAtNose ? spec.nose() : spec.tail();
+        return new Vector3f((float) end, 0.0F, HEIGHT_ON_A_VEHICLE);
     }
 
     /** Returns whether the cable is long enough for a place; else the holder reads both lengths. */
@@ -501,17 +713,17 @@ public final class VehicleWinch {
         }
 
         double forward = forwardInBody(vehicle, place);
-        if (vehicle == jeep && isOnTheBumper(vehicle, forward)) {
+        if (clickOn(vehicle, player, forward) == Click.PUT_BACK) {
             return HookAim.of(HookAim.Target.BUMPER, cableLength(jeep), range);
         }
-        if (vehicle == jeep || !isOnBumper(vehicle)) {
+        if (VehicleLashing.isLashed(vehicle)) {
+            return HookAim.of(HookAim.Target.VEHICLE_TIED_DOWN, cableLength(jeep), range);
+        }
+        if (!takesHook(vehicle, jeep)) {
             return HookAim.of(HookAim.Target.VEHICLE_ON_A_CABLE, cableLength(jeep), range);
         }
         // The hook goes to the end of the vehicle, so the cable is measured to there.
-        VehicleSpec spec = vehicle.spec();
-        boolean isAtNose = forward > (spec.nose() + spec.tail()) / 2.0;
-        double endForward = isAtNose ? spec.nose() : spec.tail();
-        Vec3 end = onVehicle(vehicle, new Vector3f((float) endForward, 0.0F, HEIGHT_ON_A_VEHICLE));
+        Vec3 end = onVehicle(vehicle, nearerEnd(vehicle, forward));
         return HookAim.of(HookAim.Target.VEHICLE, fromOutlet(jeep, end.x, end.y, end.z), range);
     }
 
@@ -589,7 +801,8 @@ public final class VehicleWinch {
     /**
      * Returns whether a vehicle stands in a hole or before a bank on which its hook is: on the bank
      * itself, or on a trunk or a post that stands there. It is none when the vehicle can drive up
-     * to it, and a pillar or a thin wall is none. Both sides ask it when the hook is near.
+     * to it. A pillar, a thin wall, a bridge and a roof are none: a vehicle that comes up to them
+     * would hang there. Both sides ask it when the hook is near.
      *
      * @param vehicle the vehicle with the winch
      */
@@ -610,10 +823,21 @@ public final class VehicleWinch {
                 return false;
             }
             if (top > 0.0 && isDeep(vehicle, hooked, y + top, drivable)) {
-                return true;
+                return isFullBelow(chunk, cell, Mth.floor(vehicle.getY()));
             }
         }
         return false;
+    }
+
+    /** Returns whether a bank has ground under it, down to a height. The cell is changed. */
+    private static boolean isFullBelow(BlockGetter chunk, BlockPos.MutableBlockPos cell, int y) {
+        while (cell.getY() > y) {
+            cell.move(Direction.DOWN);
+            if (topOf(chunk, cell) == 0.0) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Returns whether the ground at a hook goes on so far that a vehicle can stand on it. */
@@ -719,6 +943,7 @@ public final class VehicleWinch {
     private static boolean holds(VehicleEntity vehicle) {
         BlockPos block = vehicle.winchBlock();
         boolean isThere = block == null ? anchor(vehicle) != null : canHold(vehicle.level(), block);
-        return isThere && !WinchRule.isTooLong(cableLength(vehicle), range(vehicle.kind()));
+        return isThere
+                && !WinchRule.isTooLong(cableLength(vehicle), range(vehicle.kind()), block != null);
     }
 }

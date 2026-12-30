@@ -93,6 +93,17 @@ public final class PowerHooks {
     }
 
     /**
+     * Returns true when a generator or a lab machine may do only the ticks that its line allowed
+     * ({@link AwayMember#allowTick}).
+     *
+     * @param level the caller's level, or null
+     * @return true on a server level; false on the client and while the caller has no level
+     */
+    public static boolean awaitsVerdict(@Nullable Level level) {
+        return level instanceof ServerLevel;
+    }
+
+    /**
      * Returns whether the block is a network member, independent of the face.
      *
      * @param level the level, or any block getter that holds {@code pos}

@@ -112,6 +112,7 @@ public final class ProcessorFixtures {
     /** Advances one turbo run while the calling test holds a temporary config value. */
     public static void runTurboCycle(ServerLevel level, ProcessorBlockEntity machine) {
         for (int tick = 0; tick < MachineTurbo.RUN_TIME_TICKS; tick++) {
+            AllowedTick.allow(machine, level);
             MachineBlockEntity.serverTick(
                     level, machine.getBlockPos(), machine.getBlockState(), machine);
         }

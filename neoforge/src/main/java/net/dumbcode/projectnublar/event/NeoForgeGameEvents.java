@@ -293,6 +293,19 @@ public final class NeoForgeGameEvents {
     }
 
     /**
+     * Lets the power network manager of a server level say, before the level's tick, which
+     * generators and machines may tick ({@link PowerNetworkManager#beforeTick}).
+     *
+     * @param event the start of one level's tick, on the client or the server
+     */
+    @SubscribeEvent
+    public static void preparePowerNetworks(LevelTickEvent.Pre event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            PowerNetworkManager.get(level).beforeTick(level);
+        }
+    }
+
+    /**
      * Runs the power network manager of a server level at the end of the level's tick
      * ({@link PowerNetworkManager#tick}).
      *

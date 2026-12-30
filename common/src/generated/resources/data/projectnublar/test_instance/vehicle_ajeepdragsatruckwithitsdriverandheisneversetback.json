@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_ajeepdragsatruckwithitsdriverandheisneversetback",
+  "function": "projectnublar:vehicle_ajeepdragsatruckwithitsdriverandheisneversetback",
+  "max_ticks": 500,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

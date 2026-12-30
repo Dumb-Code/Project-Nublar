@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.electronwill.nightconfig.core.CommentedConfig;
 import com.mojang.serialization.JsonOps;
 import java.io.IOException;
 import java.io.InputStream;
@@ -14,15 +15,27 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
+import net.dumbcode.projectnublar.api.gene.GeneTable;
+import net.dumbcode.projectnublar.api.gene.Genes;
+import net.dumbcode.projectnublar.config.EditGates;
+import net.dumbcode.projectnublar.config.InMemoryConfig;
+import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.BodyMove;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.MoveOperation;
 import net.dumbcode.projectnublar.entity.dinosaur.herbivore.TriceratopsEntity;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,9 +47,18 @@ class MoveOperationTest {
     private FakeAnimal animal;
     private HerdMoveControl control;
 
+    /** The height of a jump needs the server file. */
     @BeforeAll
     static void bootstrap() {
         TestBootstrap.ensure();
+        CommentedConfig file = CommentedConfig.inMemory();
+        NublarConfig.SERVER_SPEC.correct(file);
+        NublarConfig.SERVER_SPEC.acceptConfig(new InMemoryConfig(file));
+    }
+
+    @AfterAll
+    static void unload() {
+        NublarConfig.SERVER_SPEC.acceptConfig(null);
     }
 
     /** A swimming Velociraptor: the climb-out, the jump and the reverse are open to it. */
@@ -95,6 +117,56 @@ class MoveOperationTest {
         assertFalse(triceratops.request(MoveOperation.JUMP, move(UP)));
         assertEquals(MoveOperation.NONE, triceratops.moveOperation());
         assertTrue(triceratops.request(MoveOperation.REVERSE, move(UP)));
+    }
+
+    @Test
+    void aJumpIsOpenToADilophosaurusWithARaisedJumpGeneOnly()
+            throws ReflectiveOperationException, IOException {
+        FakeAnimal dilophosaurus = FakeAnimal.of("dilophosaurus");
+        HerdMoveControl itsControl = new HerdMoveControl(dilophosaurus);
+        assertFalse(itsControl.request(MoveOperation.JUMP, move(UP)));
+
+        dilophosaurus.genes = jumpGenes(30, 1);
+        assertTrue(itsControl.request(MoveOperation.JUMP, move(UP)));
+    }
+
+    /** The hatch rolls each gene up or down by at most 8 %, and a roll raises no gene. */
+    @Test
+    void theRollOfTheHatchChangesNoJump() throws ReflectiveOperationException, IOException {
+        for (double roll : new double[] {0.92, 1, 1.08}) {
+            assertRise(0, "dilophosaurus", jumpGenes(0, roll));
+            assertRise(2, "velociraptor", jumpGenes(0, roll));
+            assertRise(3.125, "dilophosaurus", jumpGenes(30, roll));
+            assertRise(3.125, "velociraptor", jumpGenes(30, roll));
+        }
+    }
+
+    private static void assertRise(double blocks, String species, GeneFactors genes)
+            throws ReflectiveOperationException, IOException {
+        FakeAnimal animal = FakeAnimal.of(species);
+        animal.genes = genes;
+        assertEquals(blocks, JumpRules.riseBlocks(animal), 1e-6, species + " with " + genes);
+    }
+
+    private static GeneFactors jumpGenes(double percent, double roll) {
+        Genes.Gene jump = Genes.byName("jump");
+        DinoData genome = new DinoData();
+        genome.setGeneValue(jump, percent);
+        CloneVariation none = CloneVariation.EMPTY;
+        CloneVariation rolled =
+                new CloneVariation(
+                        Map.of(jump, roll),
+                        none.sizeFactor(),
+                        none.gender(),
+                        none.riskBehaviour(),
+                        none.randomGenePercents(),
+                        none.layerColours());
+        GeneTable.publishLoaded(Map.of());
+        return GeneFactors.of(
+                genome.withVariation(rolled),
+                GeneTable.loaded(),
+                EditGates.DEFAULTS,
+                RiskCoefficients.DEFAULTS);
     }
 
     @Test
@@ -180,9 +252,14 @@ class MoveOperationTest {
         }
     }
 
-    /** An animal with no level: it only knows its species' file, its water mode and its seat. */
+    /**
+     * An adult with no level: it only knows its species' file, its size, its genes, its water mode
+     * and its seat.
+     */
     private static final class FakeAnimal extends TriceratopsEntity {
         private SpeciesData species;
+        private SynchedEntityData states;
+        private GeneFactors genes;
         private Mode mode;
         private boolean rides;
 
@@ -193,6 +270,8 @@ class MoveOperationTest {
         static FakeAnimal of(String species) throws ReflectiveOperationException, IOException {
             FakeAnimal animal = withoutConstructor(FakeAnimal.class);
             animal.species = shippedFile(species);
+            animal.states = BareDinosaur.make().getEntityData();
+            animal.genes = GeneFactors.NEUTRAL;
             animal.mode = Mode.SWIM;
             return animal;
         }
@@ -200,6 +279,16 @@ class MoveOperationTest {
         @Override
         public SpeciesData getSpeciesData() {
             return this.species;
+        }
+
+        @Override
+        public SynchedEntityData getEntityData() {
+            return this.states;
+        }
+
+        @Override
+        public GeneFactors geneFactors() {
+            return this.genes;
         }
 
         @Override

@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
 import net.dumbcode.projectnublar.entity.vehicle.rule.StateSender;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
+import net.dumbcode.projectnublar.network.s2c.DeckRiderPayload;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -258,6 +259,20 @@ public final class VehicleTestRig {
         }
 
         /**
+         * Returns what the server told him about whoever rides on top of one vehicle. The watcher
+         * of a test also sees the animals and players of the test beside it, and hears of them.
+         *
+         * @param vehicle the vehicle of his own test
+         * @param rider the player or the animal of his own test
+         */
+        public List<DeckRiderPayload> wordsAbout(VehicleEntity vehicle, Entity rider) {
+            List<DeckRiderPayload> words = sentPayloads(DeckRiderPayload.class);
+            words.removeIf(
+                    word -> word.vehicleId() != vehicle.getId() && word.riderId() != rider.getId());
+            return words;
+        }
+
+        /**
          * Sends a move of the vehicle that he drives, as his client would. Nothing is checked here:
          * a test can send any place.
          *
@@ -411,8 +426,12 @@ public final class VehicleTestRig {
         }
 
         private void stopClientCar(VehicleEntity vehicle) {
+            boolean hangs = VehicleDrive.isOnItsCable(vehicle);
             clientCar.clear();
             clientCar.faceYaw(vehicle.getYRot());
+            if (hangs) {
+                VehicleDrive.hangOn(vehicle, clientCar);
+            }
         }
 
         /** Does what the server does each tick for a player on its list. */

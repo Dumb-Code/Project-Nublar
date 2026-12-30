@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.gametest.power;
 
+import static net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.makeMenuPlayer;
 import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures.CORE;
 import static net.dumbcode.projectnublar.gametest.power.AdvancedGeneratorFixtures.LEFT;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.blockEntityAt;
@@ -14,9 +15,12 @@ import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorSounds;
+import net.dumbcode.projectnublar.gametest.machine.AllowedTick;
+import net.dumbcode.projectnublar.gametest.machine.MachineAwayGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.platform.Services;
 import net.dumbcode.projectnublar.power.PowerNetwork;
+import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.power.api.AwayMember.Readiness;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -52,6 +56,9 @@ public final class GeneratorAwayGameTests {
     /** Beside {@link #BASIC} with one block of air between them, so they are on no line. */
     private static final BlockPos BASIC_TWIN = BASIC.east(2);
 
+    /** Beside {@link AdvancedGeneratorFixtures#CORE}, so far that the two sockets do not touch. */
+    private static final BlockPos ADVANCED_TWIN = CORE.east(3);
+
     private static final BlockPos CREATIVE = BASIC.south(2);
     private static final BlockPos CREATIVE_TWIN = BASIC_TWIN.south(2);
 
@@ -79,6 +86,12 @@ public final class GeneratorAwayGameTests {
     private static GeneratorBlockEntity creative(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, BlockInit.CREATIVE_GENERATOR.get());
         return helper.getBlockEntity(pos, GeneratorBlockEntity.class);
+    }
+
+    /** Places an Advanced Generator that is on no line with the one at the usual place. */
+    private static AdvancedGeneratorFixtures advancedTwin(GameTestHelper helper) {
+        return AdvancedGeneratorFixtures.place(
+                helper, makeMenuPlayer(helper, ADVANCED_TWIN), ADVANCED_TWIN, Direction.NORTH);
     }
 
     private static CompoundTag save(GameTestHelper helper, GeneratorBlockEntity generator) {
@@ -357,7 +370,7 @@ public final class GeneratorAwayGameTests {
      */
     public static void aRaisedClockKeepsTheTicksOfAnOpenStart(GameTestHelper helper) {
         AdvancedGeneratorFixtures raised = AdvancedGeneratorFixtures.place(helper);
-        AdvancedGeneratorFixtures skipped = AdvancedGeneratorFixtures.beside(helper);
+        AdvancedGeneratorFixtures skipped = advancedTwin(helper);
         raised.core().toggleSwitch();
         skipped.core().toggleSwitch();
         helper.startSequence()
@@ -403,7 +416,9 @@ public final class GeneratorAwayGameTests {
 
         void assertEqual(GameTestHelper helper) {
             helper.assertValueEqual(
-                    save(helper, away), save(helper, lived), "the save after a replay");
+                    MachineAwayGameTests.withoutCredit(helper, save(helper, away)),
+                    save(helper, lived),
+                    "the save after a replay");
             helper.assertTrue(
                     away.getBlockState() == lived.getBlockState(),
                     "the block " + away.getBlockState() + " is not " + lived.getBlockState());
@@ -412,8 +427,7 @@ public final class GeneratorAwayGameTests {
 
     private static Twins advancedTwins(GameTestHelper helper) {
         return new Twins(
-                AdvancedGeneratorFixtures.place(helper).core(),
-                AdvancedGeneratorFixtures.beside(helper).core());
+                AdvancedGeneratorFixtures.place(helper).core(), advancedTwin(helper).core());
     }
 
     /**
@@ -606,11 +620,12 @@ public final class GeneratorAwayGameTests {
         AdvancedGeneratorBlockEntity live = AdvancedGeneratorFixtures.place(helper).core();
         set(helper, live, 100, 0, 0);
         live.setRiding(true);
+        AllowedTick.allow(live, helper.getLevel());
         live.tick(helper.getLevel(), live.getBlockPos(), live.getBlockState(), live);
         live.setTripped(true);
         assertAlarms(helper, live, 1);
 
-        AdvancedGeneratorBlockEntity away = AdvancedGeneratorFixtures.beside(helper).core();
+        AdvancedGeneratorBlockEntity away = advancedTwin(helper).core();
         hold(helper, away, 100, 1, 0);
         away.beginReplay();
         away.setRiding(true);
@@ -631,60 +646,41 @@ public final class GeneratorAwayGameTests {
     // What the line and the cables of other mods see.
 
     /**
-     * The fuel ends in a replay. The network counts the supply again after the tick that burned the
-     * last of it, and after the first tick with no fire. A tick that changes nothing costs it
-     * nothing. The test replays the coming tick in each tick, so the network sees a generator that
-     * ticks.
+     * The line replays 10 ticks of its generator in one call. The network counts the supply in the
+     * first of them. While the fuel burns, no other tick costs it anything. When the fuel ends, it
+     * counts again after the tick that burned the last of it, and after the first tick with no
+     * fire.
      */
     public static void aReplayTellsTheNetworkWhenTheFuelEnds(GameTestHelper helper) {
         GeneratorBlockEntity generator = basic(helper, BASIC);
-        long[] before = new long[1];
         helper.startSequence()
                 .thenExecuteAfter(
                         5,
                         () -> {
-                            hold(helper, generator, 4, 0, 0);
-                            replay(helper, generator, 1);
-                        })
-                .thenExecuteAfter(
-                        1,
-                        () -> {
-                            before[0] = network(helper).sumsComputed();
-                            replay(helper, generator, 1);
-                        })
-                .thenExecuteAfter(
-                        1,
-                        () -> {
-                            assertSums(helper, before[0], "after a tick like the last one");
-                            replay(helper, generator, 1);
-                            helper.assertTrue(generator.hasFuel(), "one burn tick is no fuel");
-                        })
-                .thenExecuteAfter(
-                        1,
-                        () -> {
-                            assertSums(helper, before[0], "with one burn tick left");
-                            replay(helper, generator, 1);
-                            helper.assertFalse(generator.hasFuel(), "fuel after the last tick");
-                            helper.assertTrue(generator.isSyncedBurning(), "dark too early");
-                        })
-                .thenExecuteAfter(
-                        1,
-                        () -> {
-                            assertSums(helper, before[0] + 1, "after the last burn tick");
-                            replay(helper, generator, 1);
+                            helper.assertValueEqual(
+                                    sumsOfTenTicks(helper, generator, 100), 1L, "sums at work");
+                            assertHolds(helper, generator, 90, 0, 2000, "after 10 ticks of work");
+
+                            helper.assertValueEqual(
+                                    sumsOfTenTicks(helper, generator, 4),
+                                    3L,
+                                    "sums with the end of the fuel");
+                            assertHolds(helper, generator, 0, 0, 800, "after the last fuel");
                             helper.assertFalse(generator.isSyncedBurning(), "lit with no fuel");
                         })
-                .thenExecuteAfter(
-                        1, () -> assertSums(helper, before[0] + 2, "after the fire went out"))
                 .thenSucceed();
     }
 
-    private static PowerNetwork network(GameTestHelper helper) {
-        return PowerFlowFixtures.networkAt(helper, BASIC);
-    }
-
-    private static void assertSums(GameTestHelper helper, long expected, String when) {
-        helper.assertValueEqual(network(helper).sumsComputed(), expected, "sums " + when);
+    /** Replays the last 10 ticks of the generator's line and returns the sums of its network. */
+    private static long sumsOfTenTicks(
+            GameTestHelper helper, GeneratorBlockEntity generator, int burn) {
+        PowerNetworkManager manager = PowerNetworkManager.get(helper.getLevel());
+        PowerNetwork network = PowerFlowFixtures.networkAt(helper, BASIC);
+        long before = network.sumsComputed();
+        hold(helper, generator, burn, 0, 0);
+        manager.setBackForTests(generator.getBlockPos(), 10);
+        manager.settleForTests(generator.getBlockPos(), now(helper));
+        return network.sumsComputed() - before;
     }
 
     /** A generator, a cable that only takes pushes, and the cell and face that a pull asks at. */

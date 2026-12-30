@@ -2,7 +2,8 @@
 
 The artist's cubes stay as they are, each with its texels. They only move to the bones "door_left"
 and "door_right", which the game swings. The one cube that a door shares with the body, the sill, is
-cut in two on a line between two texels. No texture changes. See README.md.
+cut in two on a line between two texels. The mirrors stay in the body: a Jeep with its doors off
+keeps them. No texture changes. See README.md.
 
     python -B tools/vehicle-doors/split_doors.py            write the models that changed
     python -B tools/vehicle-doors/split_doors.py --check    write nothing, fail when one differs
@@ -32,17 +33,11 @@ DOORS = {
         ("panel", (10.95, 10.73, -4.17), (1.05, 7, 15.1)),
         ("top rail", (10.925, 17.85768, -4.64823), (1.1, 3, 7.1)),
         ("front corner", (10.925, 17.73, -4.17), (1.125, 3, 2.1)),
-        ("mirror foot", (11.9883, 19.73, -4.27687), (2, 1, 1.1)),
-        ("mirror", (13.9883, 21.73, -4.17687), (3, 3, 1.1)),
-        ("mirror arm", (16.19878, 15.35491, -4.27687), (3, 1, 1.1)),
     ),
     "door_right": (
         ("panel", (-12, 10.73, -4.17), (1.05, 7, 15.1)),
         ("top rail", (-12.025, 17.73, -2.17), (1.1, 3, 7.1)),
         ("front corner", (-12.05, 17.73, -4.17), (1.125, 3, 2.1)),
-        ("mirror", (-17, 21.73, -4.07), (3, 3, 1.1)),
-        ("mirror arm", (-15.47124, 18.22303, -4.17), (3, 1, 1.1)),
-        ("mirror foot", (-14, 19.73, -4.17), (2, 1, 1.1)),
     ),
 }
 

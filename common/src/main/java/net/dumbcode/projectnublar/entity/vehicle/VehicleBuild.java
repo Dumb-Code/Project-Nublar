@@ -31,6 +31,7 @@ public final class VehicleBuild {
 
     private static final String NO_ROOM = "message.projectnublar.vehicle.no_room";
     private static final String NOT_EMPTY = "message.projectnublar.vehicle.not_empty";
+    private static final String LOAD_FIRST = "message.projectnublar.vehicle.load_first";
 
     private VehicleBuild() {
         throw new AssertionError("No instances");
@@ -151,6 +152,7 @@ public final class VehicleBuild {
      * Takes the part off that went on last and drops it at the player; the body comes last, and the
      * vehicle goes with it. The goods of a truck drop before its deck. The colours of the part go
      * with it. Nothing happens to a vehicle that rolls or falls, and one with riders gives a text.
+     * So does a deck with another vehicle on it.
      */
     static void takeOffLastPart(VehicleEntity vehicle, ServerLevel level, Player player) {
         if (vehicle.isVehicle()) {
@@ -161,9 +163,13 @@ public final class VehicleBuild {
             return;
         }
 
+        int bit = vehicle.lastPart();
+        if (bit == vehicle.spec().deckBit() && VehicleLashing.load(vehicle) != null) {
+            tell(player, Component.translatable(LOAD_FIRST));
+            return;
+        }
         // A half-built vehicle takes no click on its radio, so the disc comes out first.
         dropDisc(vehicle, level, player);
-        int bit = vehicle.lastPart();
         if (bit == vehicle.spec().deckBit()) {
             dropGoods(vehicle, level, player);
         }
@@ -172,8 +178,7 @@ public final class VehicleBuild {
             vehicle.discard();
         } else {
             vehicle.removeLastPart();
-            VehiclePaint.Zone[] zones = VehiclePaint.zonesOf(vehicle.kind(), bit);
-            vehicle.setPaint(VehiclePaint.without(vehicle.paint(), zones));
+            vehicle.setPaint(VehiclePaint.afterTakenOff(vehicle, bit));
         }
         player.spawnAtLocation(level, part);
     }

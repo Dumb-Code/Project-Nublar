@@ -20,10 +20,13 @@ import java.util.function.ToIntFunction;
  * eat or drink; a tired one ({@link DinoNeedsUtils#isTired}) first rests until it is no longer
  * tired. An animal that is tired from a swim ({@link Dinosaur#isWaterTired}) counts as tired until it may swim again,
  * also a starving one: its food can lie behind the water. An animal that swims does not rest (F2.1).
+ * An animal lies down only after it has stopped ({@link StillTicks}). Until then it begins no
+ * stroll and no hunt ({@link #isDue}).
  *
  * @param <E> the dinosaur that rests
  */
 public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
+    private final StillTicks stillTicks = new StillTicks();
 
     /**
      * Creates the behaviour.
@@ -53,6 +56,36 @@ public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
     /** The animal gets up from a rest: the get-up state, or the getting-up memory (fix round 1, item 2). */
     private static boolean isRising(Dinosaur dinosaur) {
         return dinosaur.isRising() || BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.GETTING_UP.get());
+    }
+
+    /**
+     * Counts the ticks in a row in which the body of an animal did not move at all. It is a class
+     * of its own, because no unit test can load a behaviour.
+     */
+    static final class StillTicks {
+        /** An animal has stopped after so many of these ticks. */
+        static final int STOPPED_TICKS = 3;
+
+        private int ticks;
+        private long lastTime;
+
+        /**
+         * Counts one tick and returns whether the animal has stopped. A tick with no call begins
+         * the count again.
+         *
+         * @param now the game time
+         * @param isStill whether the body did not move in the last tick
+         */
+        boolean hasStopped(long now, boolean isStill) {
+            boolean goesOn = now == this.lastTime + 1;
+            this.lastTime = now;
+            if (!isStill) {
+                this.ticks = 0;
+            } else {
+                this.ticks = goesOn ? this.ticks + 1 : 1;
+            }
+            return this.ticks >= STOPPED_TICKS;
+        }
     }
 
     /** The plain logic of a rest. It is a class of its own, because no unit test can load a behaviour. */
@@ -88,8 +121,25 @@ public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
         }
     }
 
+    /** Only after the stop. The count comes first: an animal that stands lies down at once. */
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E dinosaur) {
+        return this.stillTicks.hasStopped(level.getGameTime(), isStill(dinosaur))
+                && isDue(dinosaur);
+    }
+
+    /** Whether the body did not move in the last tick and nothing is about to move it. */
+    private static boolean isStill(Dinosaur dinosaur) {
+        return dinosaur.getKnownSpeed().lengthSqr() == 0 && !dinosaur.isInMoveOperation()
+                // It can turn on the spot before its first step.
+                && !dinosaur.getNavigation().isInProgress();
+    }
+
+    /**
+     * Returns whether an animal wants to lie down, and does so as soon as it has stopped. No stroll
+     * and no hunt begins then: with one walk after the other it would never stop.
+     */
+    public static boolean isDue(Dinosaur dinosaur) {
         // Nobody lies down in deep water. A rest that the water reaches ends in SwimEffort.
         if (SwimEffort.swims(dinosaur)) {
             return false;

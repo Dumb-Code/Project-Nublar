@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:alineofthirtymemberssettles",
+  "function": "projectnublar:alineofthirtymemberssettles",
+  "max_ticks": 6000,
+  "structure": "projectnublar:herd_arena"
+}

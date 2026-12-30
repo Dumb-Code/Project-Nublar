@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "projectnublar:item/vehicle_wheel",
+    "layer1": "projectnublar:item/vehicle_wheel_dye_mask"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:away_credit",
+  "function": "projectnublar:anuntouchedloadsavesnocredit",
+  "max_ticks": 20,
+  "structure": "projectnublar:herd_arena"
+}

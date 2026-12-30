@@ -2,8 +2,8 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
 import java.util.Set;
 import net.dumbcode.projectnublar.api.dinosaur.PlantFood;
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.FoodWay;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -53,6 +53,7 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
         this.food = food;
         this.plant = plant;
         this.seeksNext = false;
+        this.setAim(Vec3.atCenterOf(plant), slack -> GrazeScan.reachTo(food, plant, slack));
         BrainUtil.setMemory(animal, MemoryModuleType.LOOK_TARGET, new BlockPosTracker(plant));
     }
 
@@ -81,28 +82,10 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
      * Returns whether the plant still stands: another animal can eat it first. One in a chunk that
      * is not loaded counts as gone. There must be a plant.
      */
-    boolean isPlantThere(E animal) {
+    @Override
+    boolean isFoodThere(E animal) {
         return animal.level().isLoaded(this.plant)
                 && animal.level().getBlockState(this.plant).is(this.food.blocks());
-    }
-
-    /** Returns whether the place of the plant is in eating reach. There must be a plant. */
-    boolean isInReach(E animal) {
-        return isInReach(animal, 0);
-    }
-
-    private boolean isInReach(E animal, double slack) {
-        return isNear(animal, this.plant, slack)
-                && GrazeScan.Band.of(this.food, animal.getY(), animal.getGrowthFraction())
-                        .holds(this.plant.getY())
-                && FoodWay.isFreeToBlock(animal, this.plant);
-    }
-
-    /** Whether the column of a plant is as near to the body as a feeder must be. */
-    private static boolean isNear(Dinosaur animal, BlockPos plant, double slack) {
-        double reach = EatFromMeatFeeder.reachBlocks(animal) + slack;
-        Vec3 column = new Vec3(plant.getX() + 0.5, animal.getY(), plant.getZ() + 0.5);
-        return animal.bodyBoxInWorld().distanceToSqr(column) <= reach * reach;
     }
 
     /** Forgets a plant that is gone, and one that the animal has moved away from. */
@@ -111,7 +94,7 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
         if (this.plant == null || animal.isInterrupted()) {
             return false;
         }
-        if (this.isFoodInReach(animal, 0)) {
+        if (this.canBegin(animal)) {
             return true;
         }
         this.forgetPlant(animal);
@@ -125,8 +108,8 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
 
     /** The look for the next plant does not end the meal. */
     @Override
-    boolean isFoodInReach(E animal, double slack) {
-        return this.seeksNext || this.isInReach(animal, slack) && this.isPlantThere(animal);
+    boolean canGoOn(E animal) {
+        return this.seeksNext || super.canGoOn(animal);
     }
 
     @Override
@@ -192,14 +175,16 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
                         reads,
                         GrazeScan.MOST_NEXT_READS,
                         place ->
-                                isNear(animal, place, 0)
+                                GrazeScan.isNear(animal, place, 0)
                                         && !animal.failedGoals().isFailedPlant(place, now));
         BlockPos next =
                 scan.nextTo(
                         state -> state.is(this.food.blocks()),
                         GrazeScan.Band.of(this.food, animal.getY(), animal.getGrowthFraction()),
                         this.plant,
-                        place -> FoodWay.isFreeToBlock(animal, place));
+                        place ->
+                                ActReach.isBeforeMouth(
+                                        animal, Vec3.atCenterOf(place), ActReach.HALF_ANGLE));
         if (next == null) {
             this.finish(now);
         } else {

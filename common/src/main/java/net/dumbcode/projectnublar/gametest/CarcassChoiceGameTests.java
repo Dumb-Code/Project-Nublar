@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
@@ -171,6 +172,7 @@ public final class CarcassChoiceGameTests {
         CarcassEntity first = carcassAt(helper, place);
         float full = first.pool();
         Dinosaur raptor = loadStarvingAndTired(helper);
+        WalkScenes.face(raptor, Direction.WEST.toYRot());
         helper.onEachTick(() -> {
             if (first.pool() == full) {
                 helper.assertFalse(raptor.isSitting(), "the raptor lies down beside the meat");
@@ -270,7 +272,7 @@ public final class CarcassChoiceGameTests {
                             () -> {
                                 fillBarrier(helper, barrier);
                                 carcass[0] = carcassAt(helper, EAST_OF_BARRIER);
-                                raptor[0] = spawnHungry(helper, WEST_OF_BARRIER);
+                                raptor[0] = spawnBeforeBarrier(helper);
                             })
                     .thenExecuteFor(
                             NO_BITE_TICKS,
@@ -281,7 +283,7 @@ public final class CarcassChoiceGameTests {
                     .thenExecute(() -> {
                         raptor[0].discard();
                         fillBarrier(helper, Blocks.AIR);
-                        spawnHungry(helper, WEST_OF_BARRIER);
+                        spawnBeforeBarrier(helper);
                     })
                     .thenWaitUntil(() ->
                             helper.assertTrue(
@@ -289,6 +291,26 @@ public final class CarcassChoiceGameTests {
                     .thenExecute(() -> CarcassGameTests.clear(helper));
         }
         sequence.thenSucceed();
+    }
+
+    /**
+     * The carcass is in reach but behind the raptor, which turns to it where it stands.
+     *
+     * <p>TODO(W17, second half): it comes in again then, and never turns where it stands.
+     */
+    public static void aCarcassBehindARaptorIsEatenAfterATurn(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        CarcassEntity carcass = carcassAt(helper, GrowthGameTests.MIDDLE.west(2));
+        Dinosaur raptor = spawnHungry(helper, GrowthGameTests.MIDDLE);
+        WalkScenes.face(raptor, Direction.EAST.toYRot());
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(carcass.pool() < FULL_POOL, "no bite"))
+                .thenExecute(() -> {
+                    Vec3 facing = Vec3.directionFromRotation(0, raptor.yBodyRot);
+                    helper.assertTrue(facing.x < 0, "it eats behind its back: " + facing);
+                    CarcassGameTests.clear(helper);
+                })
+                .thenSucceed();
     }
 
     /** The wall is 5 blocks long, and the raptor and the carcass are at its middle. */
@@ -386,6 +408,7 @@ public final class CarcassChoiceGameTests {
                 GrowthGameTests.MIDDLE.west(2),
                 DefaultBase.cleanGenome(raptor.getType()),
                 NOT_GROWN);
+        WalkScenes.face(raptor, Direction.EAST.toYRot());
         wakeHungry(raptor);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(carcass.pool() < FULL_POOL, "no bite"))
@@ -462,6 +485,13 @@ public final class CarcassChoiceGameTests {
         Dinosaur raptor =
                 GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), pos, NOT_GROWN);
         wakeHungry(raptor);
+        return raptor;
+    }
+
+    /** One that faces the barrier and what lies behind it. */
+    private static Dinosaur spawnBeforeBarrier(GameTestHelper helper) {
+        Dinosaur raptor = spawnHungry(helper, WEST_OF_BARRIER);
+        WalkScenes.face(raptor, Direction.EAST.toYRot());
         return raptor;
     }
 

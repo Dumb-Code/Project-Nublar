@@ -97,6 +97,24 @@ class CarSpaceTest {
         assertEquals(1.0, way.z, EXACT);
     }
 
+    /**
+     * The load is 2 long and stands in the rear half: its nose is 0.5 behind the place of the car.
+     * The first row of boxes that it covers reaches 0.125 behind that place.
+     */
+    @Test
+    void aLoadStopsAtABeamUnderWhichTheEmptyCarPasses() {
+        CarSpace.Outline small = CarSpace.Outline.of(2.0, 1.5, 1.0, ahead -> 1.0);
+        LashRule.Place place = new LashRule.Place(-1.5F, 0.0F, 2.0F, 0.0F);
+        ground();
+        space.addSolid(-5.0, 3.0, 1.0, 5.0, 3.4, 1.5);
+        drive(CAR, 0.0F, 0.0, 0.0, 2.0);
+        assertEquals(2.0, way.z, EXACT);
+        drive(CAR.withLoad(small, place, 3.5), 0.0F, 0.0, 0.0, 2.0);
+        assertEquals(1.125, way.z, EXACT);
+        drive(CAR.withLoad(small, place, 3.0), 0.0F, 0.0, 0.0, 2.0);
+        assertEquals(2.0, way.z, EXACT, "a load no higher than the beam");
+    }
+
     /** Walls stand on whole blocks: the seams between them are no edges. */
     @Test
     void aCarThatTouchesAWallSlidesAlongItsSeams() {

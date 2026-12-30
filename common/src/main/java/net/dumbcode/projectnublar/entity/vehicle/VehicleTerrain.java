@@ -17,14 +17,15 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Reads the ground under a vehicle: what it is made of, how it slopes, how far down it is and how
- * deep the water on it is. It reads loaded chunks only and changes nothing. Both sides use it, each
- * on its own thread.
+ * deep the water on it is. It reads loaded chunks only and changes nothing in the world. Both sides
+ * use it, each on its own thread.
  */
 public final class VehicleTerrain {
     /** In water deeper than this a vehicle is slower, in blocks. */
@@ -32,6 +33,16 @@ public final class VehicleTerrain {
 
     /** In water as deep as this a vehicle sinks and crawls, in blocks. */
     private static final double DEEP_WATER = 1.0;
+
+    /**
+     * In water as deep as this the engine stalls, in blocks above the vehicle's place. It lies
+     * between two blocks of water and three: two are 1.89 on a flat floor and 2.01 on mud, and
+     * three are 2.39 when the lowest one is in a slab.
+     */
+    public static final double STALL_WATER = 2.1;
+
+    /** The depth is measured up to so many blocks of water; deeper water changes nothing. */
+    private static final int MOST_WATER_BLOCKS = 4;
 
     /** A cover as thin as a carpet does not count: the ground is what lies under it, in blocks. */
     public static final double THIN_COVER = 0.125;
@@ -68,7 +79,9 @@ public final class VehicleTerrain {
         VehicleHandling.Surface surface = kind.on(table);
         double water = vehicle.getFluidHeight(FluidTags.WATER);
         double speed = surface.speed();
-        if (water >= DEEP_WATER) {
+        if (isStalled(vehicle)) {
+            speed = 0.0;
+        } else if (water >= DEEP_WATER) {
             speed = table.deepWaterSpeed() / handling.engine().topSpeed();
         } else if (water >= SHALLOW_WATER) {
             speed *= table.wadeSpeedShare();
@@ -79,6 +92,73 @@ public final class VehicleTerrain {
     /** Returns whether the water at a vehicle is so deep that it sinks slowly and crawls. */
     static boolean isInDeepWater(VehicleEntity vehicle) {
         return vehicle.getFluidHeight(FluidTags.WATER) >= DEEP_WATER;
+    }
+
+    /**
+     * Measures the water at a vehicle and keeps the depth until the next tick. In the tick in which
+     * the engine stalls the riders read why. Both sides call it once per tick of the vehicle,
+     * before it drives.
+     *
+     * @param vehicle the vehicle
+     */
+    static void tickWater(VehicleEntity vehicle) {
+        boolean wasStalled = isStalled(vehicle);
+        double water = vehicle.getFluidHeight(FluidTags.WATER);
+        vehicle.terrain.waterDepth = water < DEEP_WATER ? water : depthAtThePlace(vehicle);
+        if (!wasStalled && isStalled(vehicle)) {
+            VehicleRiders.engineStalled(vehicle);
+        }
+    }
+
+    /**
+     * Returns how high the water stands above the place of a vehicle, in blocks. Vanilla looks no
+     * higher than the box of the entity, and at the blocks beside it too.
+     */
+    private static double depthAtThePlace(VehicleEntity vehicle) {
+        double place = vehicle.getY();
+        int x = Mth.floor(vehicle.getX());
+        int z = Mth.floor(vehicle.getZ());
+        BlockGetter chunk = chunkAt(vehicle.level(), x, z);
+        if (chunk == null) {
+            return 0.0;
+        }
+
+        BlockPos.MutableBlockPos cell = vehicle.terrain.cell;
+        int lowest = Mth.floor(place + ROUNDING);
+        if (!chunk.getFluidState(cell.set(x, lowest, z)).is(FluidTags.WATER)) {
+            // Mud and a dry slab fill only a part of the cell in which the vehicle stands.
+            lowest++;
+        }
+        double surface = place;
+        for (int y = lowest; y < lowest + MOST_WATER_BLOCKS; y++) {
+            FluidState fluid = chunk.getFluidState(cell.set(x, y, z));
+            if (!fluid.is(FluidTags.WATER)) {
+                break;
+            }
+            surface = y + fluid.getOwnHeight();
+        }
+        return Math.max(0.0, surface - place);
+    }
+
+    /**
+     * Returns how high the water stood above the place of a vehicle in this tick, in blocks. It
+     * reads no block, so everybody may ask, also in each frame. Water deeper than {@link
+     * #STALL_WATER} can be deeper than this says.
+     *
+     * @param vehicle the vehicle
+     */
+    public static double waterDepth(VehicleEntity vehicle) {
+        return vehicle.terrain.waterDepth;
+    }
+
+    /**
+     * Returns whether deep water has stopped the engine of a vehicle, with a driver or with none.
+     * Only a cable moves it then. It runs again by itself in water less than three blocks deep.
+     *
+     * @param vehicle the vehicle
+     */
+    public static boolean isStalled(VehicleEntity vehicle) {
+        return waterDepth(vehicle) >= STALL_WATER;
     }
 
     /**
@@ -392,6 +472,9 @@ public final class VehicleTerrain {
 
         /** The kind of ground on which the rear point stood last. */
         private GroundKind lastKind = GroundKind.GRASS;
+
+        /** How high the water stood above the vehicle's place in this tick, in blocks. */
+        private double waterDepth;
 
         /**
          * Whether the mover or the guard has met a lily pad near the vehicle. {@link

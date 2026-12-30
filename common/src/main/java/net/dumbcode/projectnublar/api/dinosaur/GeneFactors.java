@@ -24,10 +24,13 @@ import net.dumbcode.projectnublar.registry.GeneInit;
  */
 public final class GeneFactors {
     /** Every factor 1: an animal before its first rebuild, and a genome with no gene value. */
-    public static final GeneFactors NEUTRAL = new GeneFactors(new Object2DoubleOpenHashMap<>());
+    public static final GeneFactors NEUTRAL = new GeneFactors(new Object2DoubleOpenHashMap<>(), 0);
 
     /** The size gene: its variation is the rolled size, not a stat factor. */
     private static final Genes.Gene SIZE = Objects.requireNonNull(Genes.byName("size"), "size");
+
+    /** The jump gene, whose percent is kept apart too ({@link #jumpPercent}). */
+    private static final Genes.Gene JUMP = Objects.requireNonNull(Genes.byName("jump"), "jump");
 
     /**
      * The smallest size factor: a quarter of the species' size. A legal donor mix can take the size
@@ -41,8 +44,10 @@ public final class GeneFactors {
     private static final double PERCENT = 100.0;
 
     private final Object2DoubleOpenHashMap<Genes.Gene> factors;
+    private final double jumpPercent;
 
-    private GeneFactors(Object2DoubleOpenHashMap<Genes.Gene> factors) {
+    private GeneFactors(Object2DoubleOpenHashMap<Genes.Gene> factors, double jumpPercent) {
+        this.jumpPercent = jumpPercent;
         this.factors = factors;
         this.factors.defaultReturnValue(NO_CHANGE);
     }
@@ -84,7 +89,7 @@ public final class GeneFactors {
                 factors.put(gene, gene.equals(SIZE) ? Math.max(MIN_SIZE_FACTOR, factor) : factor);
             }
         }
-        return new GeneFactors(factors);
+        return new GeneFactors(factors, values.percent(JUMP));
     }
 
     /** The rolled factor that a gene's percent is multiplied by. */
@@ -136,6 +141,17 @@ public final class GeneFactors {
      */
     public double factor(Genes.Gene gene) {
         return this.factors.getDouble(gene);
+    }
+
+    /**
+     * Returns the percent of the jump gene alone, without the variation that the hatch rolled for
+     * it. The jump height takes this number (D575): it says whether the gene is raised, and a roll
+     * raises no gene. A field read, so tick code may call it.
+     *
+     * @return the percent; 0 for no jump gene and for a species that gains no jump
+     */
+    public double jumpPercent() {
+        return this.jumpPercent;
     }
 
     @Override

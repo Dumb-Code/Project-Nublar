@@ -57,10 +57,11 @@ import org.lwjgl.glfw.GLFW;
  *   <li>{@code f115_build_jeep_ghost_seats}: seen from the left side and above, a Jeep with four
  *       solid wheels and no doors. The cushions and the backrests are see-through and orange.
  *   <li>{@code f115_build_jeep_no_doors}: the Jeep of 06, but both door openings are open: no door
- *       panel and no mirror on either side. The teal seats show through the left opening.
- *   <li>{@code f115_build_jeep_ghost_door}: seen from the left side, one see-through door with its
- *       mirror in the left opening, flush with the side of the body. The right side has no door and
- *       no see-through part.
+ *       panel on either side. Both mirrors stay, each with its arm on the body beside the
+ *       windscreen. The teal seats show through the left opening.
+ *   <li>{@code f115_build_jeep_ghost_door}: seen from the left side, one see-through door in the
+ *       left opening, flush with the side of the body. The mirrors are solid. The right side has no
+ *       door and no see-through part.
  *   <li>{@code f43_build_06_finished}: the finished Jeep with two doors and two mirrors, a grey
  *       roll bar in front, a brown hoop behind and teal seats. The two left wheels stand on the
  *       stone; the body hides the others.
@@ -119,6 +120,9 @@ import org.lwjgl.glfw.GLFW;
  *       under it: one even dark tone with a clear edge.
  * </ul>
  *
+ * <p>{@link VehicleDyeSheet} has the pictures of the dyes of the wheels, the soft top and the
+ * doors.
+ *
  * <p>The hook in the hand (F1.15 V8). The HUD is at GUI scale 2. The line stands in the middle, a
  * little under the crosshair, with a dark shadow, and nothing else is on the screen but the game's
  * own HUD.
@@ -149,17 +153,17 @@ import org.lwjgl.glfw.GLFW;
 public final class VehicleBuildClientGameTest implements FabricClientGameTest {
     private static final int FIELD_OF_VIEW = 50;
 
-    /** The dyes of the four zones: light blue 3, yellow 4, magenta 2, lime 5; each id + 1. */
+    /** The dyes of four zones: light blue 3, yellow 4, magenta 2, lime 5; each id + 1. */
     private static final int BODY_PAINT = 4;
 
-    private static final int STRIPES_PAINT = 5 << 5;
-    private static final int NUMBER_PAINT = 3 << 10;
-    private static final int SEATS_PAINT = 6 << 15;
+    private static final int STRIPES_PAINT = 5 * 17;
+    private static final int NUMBER_PAINT = 3 * 17 * 17;
+    private static final int SEATS_PAINT = 6 * 17 * 17 * 17;
 
     /** The camouflage of the truck in orange, 1, and its seats in red, 14; each id + 1. */
     private static final int TRUCK_PAINT = 2;
 
-    private static final int TRUCK_SEATS_PAINT = 15 << 15;
+    private static final int TRUCK_SEATS_PAINT = 15 * 17 * 17 * 17;
 
     /** The Jeep whose hook he carries; it looks to the east, away from the other vehicles. */
     private static final Vec3 HOOK_JEEP = new Vec3(24, VehicleScene.GROUND_Y, 40.5);
@@ -183,6 +187,7 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
 
             scene.part("the Jeep", () -> jeep(scene));
             scene.part("the truck", () -> truck(scene));
+            scene.part("the sheet of the dyes", () -> VehicleDyeSheet.take(scene));
             scene.part("the hook in the hand", () -> hookInTheHand(scene));
             scene.report();
         }
@@ -315,7 +320,7 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
                 jeep.drawn().corners("_dye_") == 0, "A Jeep with no dye draws a pass for a dye");
 
         jeep.dyeSide(Items.DYE.pick(DyeColor.LIGHT_BLUE));
-        jeep.checkPaint(BODY_PAINT, "after a dye on the rear mudguard");
+        jeep.checkPaint(BODY_PAINT, "after a dye on the side behind the rear wheel");
 
         scene.context.getInput().holdKey(options -> options.keyShift);
         try {
@@ -325,12 +330,12 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
             scene.context.getInput().releaseKey(options -> options.keyShift);
         }
         scene.context.waitTicks(3);
-        jeep.checkPaint(BODY_PAINT | STRIPES_PAINT, "after sneak and a dye");
+        jeep.checkPaint(BODY_PAINT + STRIPES_PAINT, "after sneak and a dye");
 
         // The middle of the 21 on the left side.
         VehicleSpec.Point number = new VehicleSpec.Point(0.7555, 1.05, 1.3325);
         jeep.click(new ItemStack(Items.DYE.pick(DyeColor.MAGENTA)), number, 3.4);
-        jeep.checkPaint(BODY_PAINT | STRIPES_PAINT | NUMBER_PAINT, "after a click aimed at the 21");
+        jeep.checkPaint(BODY_PAINT + STRIPES_PAINT + NUMBER_PAINT, "after a click aimed at the 21");
 
         // Over the door, at the backrest of the driver.
         jeep.click(
@@ -338,7 +343,7 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
                 new VehicleSpec.Point(-0.85, 0.92, 1.70),
                 2.6);
         jeep.checkPaint(
-                BODY_PAINT | STRIPES_PAINT | NUMBER_PAINT | SEATS_PAINT,
+                BODY_PAINT + STRIPES_PAINT + NUMBER_PAINT + SEATS_PAINT,
                 "after a click over the door at the seat");
         DrawnVehicle dyed = jeep.drawn();
         jeep.checkColour(dyed, "jeep_roll_bar_dye_body.png", 0xFF3AB3DA);
@@ -357,7 +362,7 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
 
         jeep.click(new ItemStack(Items.WET_SPONGE), number, 3.4);
         jeep.checkPaint(
-                BODY_PAINT | STRIPES_PAINT | SEATS_PAINT, "after a wet sponge on the number");
+                BODY_PAINT + STRIPES_PAINT + SEATS_PAINT, "after a wet sponge on the number");
         DrawnVehicle washed = jeep.drawn();
         scene.check(
                 washed.corners("_dye_number") == 0 && washed.corners("_dye_seats") > 0,
@@ -481,9 +486,10 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
     private static void dyeTruck(VehicleWorkshop truck) {
         VehicleScene scene = truck.scene;
         truck.checkPaint(0, "with no dye");
+        // Behind the door, which takes a colour of its own.
         truck.click(
                 new ItemStack(Items.DYE.pick(DyeColor.ORANGE)),
-                new VehicleSpec.Point(0.3, 1.6, 1.8),
+                new VehicleSpec.Point(-0.6, 1.6, 1.8),
                 3.8);
         truck.checkPaint(TRUCK_PAINT, "after a dye on the cab");
         truck.checkColour(truck.drawn(), "truck_fmtv_dye_body.png", 0xFFF9801D);
@@ -497,7 +503,7 @@ public final class VehicleBuildClientGameTest implements FabricClientGameTest {
         scene.context.waitTicks(3);
         scene.context.getInput().pressMouse(GLFW.GLFW_MOUSE_BUTTON_RIGHT);
         scene.input.sync();
-        truck.checkPaint(TRUCK_PAINT | TRUCK_SEATS_PAINT, "after a dye in the hand of the driver");
+        truck.checkPaint(TRUCK_PAINT + TRUCK_SEATS_PAINT, "after a dye in the hand of the driver");
         truck.checkColour(truck.drawn(), "truck_fmtv_dye_seats.png", 0xFFB02E26);
         truck.hold(ItemStack.EMPTY);
         scene.turnView(yaw + 75, 35);

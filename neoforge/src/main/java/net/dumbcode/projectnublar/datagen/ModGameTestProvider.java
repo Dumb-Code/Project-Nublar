@@ -16,6 +16,7 @@ import net.dumbcode.projectnublar.gametest.machine.CommonSwitchTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.NetworkLookupTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.ServerConfigTestEnvironment;
 import net.dumbcode.projectnublar.gametest.machine.TurboTestEnvironment;
+import net.dumbcode.projectnublar.gametest.power.AwayReplayTestEnvironment;
 import net.dumbcode.projectnublar.gametest.power.PowerTestInit;
 import net.dumbcode.projectnublar.gametest.vehicle.SlowVehiclesEnvironment;
 import net.dumbcode.projectnublar.gametest.vehicle.VehicleTestInit;
@@ -176,6 +177,47 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     withoutCopperLoss("anetworkwithanawaygeneratordoesnottrip"),
                     withoutCopperLoss("runningmachinesgettheirdrawbeforeanoutsidecable"),
                     withoutCopperLoss("thehoverloadlinefollowsthenetwork"));
+
+    /**
+     * The shared environment of the tests that move the clocks of a power line back: its world is
+     * old, and it has the replay budget of the tests.
+     */
+    private static final ResourceKey<TestEnvironmentDefinition<?>> AWAY_REPLAY =
+            environment("away_replay");
+
+    /** The shared environment of the tests of what comes in while a line waits. */
+    private static final ResourceKey<TestEnvironmentDefinition<?>> AWAY_CREDIT =
+            environment("away_credit");
+
+    /**
+     * The shared environment of the tests of two equal labs. They last half an hour of game time
+     * each, so they run side by side, and no other test waits for them.
+     */
+    private static final ResourceKey<TestEnvironmentDefinition<?>> AWAY_LAB =
+            environment("away_lab");
+
+    /** The time limit of a test of two equal labs: 42,000 ticks and what the chunks need. */
+    private static final int AWAY_LAB_TICKS = 44_000;
+
+    /**
+     * The environments of the tests of the time away ({@link AwayReplayTestEnvironment}). A test
+     * that sets the budget of a tick, or measures one, has one of its own; one that is in {@link
+     * #CONFIG_ENVIRONMENTS} or {@link #SERVER_CONFIG_ENVIRONMENTS} too also gets its config value.
+     */
+    private static final Set<ResourceKey<TestEnvironmentDefinition<?>>> AWAY_REPLAY_ENVIRONMENTS =
+            Set.of(AWAY_REPLAY,
+                    AWAY_CREDIT,
+                    AWAY_LAB,
+                    environment("asettlementtakesslices"),
+                    environment("twentylinestaketurns"),
+                    environment("alinethatcostsmorethanthebudgetstillsettles"),
+                    environment("achangedruntimekeepstheshareofthetimeaway"),
+                    environment("alineofthirtymemberssettles"),
+                    environment("aquiettickoftwentylinesmakesnothing"),
+                    environment("thecostofalabwithtwomembers"),
+                    environment("thecostofanincubatorwithnineeggs"),
+                    environment("thecostofalineofthirtymembers"),
+                    environment("thecostoftwentylinesatonce"));
 
     private static Map.Entry<ResourceKey<TestEnvironmentDefinition<?>>, CommonConfigTestEnvironment>
             withoutCopperLoss(String id) {
@@ -372,6 +414,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("astartedbitelandsonatargethalfablockbeyonditsreach"),
                     environment("astartedbitemissesatargettwoblocksbeyonditsreach"),
                     environment("abitestilltakestwentyticks"),
+                    environment("abiteatpreythatsteppedbehinditmisses"),
                     environment("ahunterjudgeseachscanonce"),
                     environment("avelociraptorkeepsatarget1blockinsideitsrangeanddropsit1blockoutside"),
                     environment("avelociraptordropsatargetthatdies"),
@@ -425,8 +468,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("ahungryanimalwithhalfitsstaminarestsonuntilitmayswim"),
                     environment("anadultvelociraptorreachesfoodonatwoblockledgewithnoramp"),
                     environment("anadultvelociraptorandanadultgallimimusjumpanoakfencetoreachfood"),
-                    environment("agallimimusbesideaoneblockmoundstaysinapoweredlowsecuritypaddockforsixthousandticks"),
-                    environment("agallimimusjumpsoutfromthemoundwiththepoweroff"),
+                    environment("agallimimusjumpsoutfromthemoundwiththepoweron"),
                     environment("onlevelgrounditmakesnojumpatalowsecurityfence"),
                     environment("atriceratopsleavingafeederinafourwidepenwalksoff"),
                     environment("withawallbehindititdoesnotback"),
@@ -441,6 +483,15 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("awadinganimaldrinkswhereitstands"),
                     environment("theclipstartsonastandingbody"),
                     environment("ananimalthatistakenawayfromitswaterdrinksnomore"),
+                    environment("behindawall"),
+                    environment("behindaclosedgate"),
+                    environment("throughanopengate"),
+                    environment("whattheheadtouchesisnotwalkedto"),
+                    environment("foodmovedawaybetweenthestartandthebitefeedsnobody"),
+                    environment("whatliesbehinditisreachedbyaturn"),
+                    environment("itliesdownonlyafteritstopped"),
+                    environment("astoppeddrinkpaysnothinginatickinwhichitcannotact"),
+                    environment("aplantbesideitiseatenafteraturn"),
                     environment("atiredthirstyswimmerdoesnotdrinkbeforeitisonitsfirstbank"),
                     environment("aloneanimalstandsbetweentwostrolls"),
                     environment("afeedermealtakesonepieceeachthreeseconds"),
@@ -594,6 +645,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      */
     private static final Map<ResourceKey<TestEnvironmentDefinition<?>>,
             ServerConfigTestEnvironment> SERVER_CONFIG_ENVIRONMENTS = Map.ofEntries(
+                    Map.entry(environment("achangedruntimekeepstheshareofthetimeaway"),
+                            new ServerConfigTestEnvironment(
+                                    "processor.base_run_time_ticks", "4800")),
                     Map.entry(environment("eachmachineendsaruninitstimedividedbythefactor"),
                             new ServerConfigTestEnvironment("machines.speed_factor", "0.5")),
                     Map.entry(environment("eachmachineusesthesameenergyperrun"),
@@ -1393,17 +1447,17 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("advancedgeneratorsecondclickswitchesitoff", 66),
             machineTest("advancedgeneratorignoresaclickintheoffstroke", 17),
             machineTest("advancedgeneratorsneakclickpumps", 5),
-            machineTest("advancedgeneratorkeepseachstateacrossareload", 67),
+            awayTest("advancedgeneratorkeepseachstateacrossareload", 67),
             machineTest("advancedgeneratorendsasavedstartatitsowntick", 65),
             machineTest("advancedgeneratorupdatetagservesafreshclient", 67),
             machineTest("advancedgeneratorsyncsastateedgeonceatthenexttick", 5),
             machineTest("advancedgeneratorrepairsfutureoffclocks", 18),
             machineTest("advancedgeneratorrepairsfuturestartingclocks", 66),
             machineTest("advancedgeneratormakes800fepertick", 13),
-            machineTest("advancedgeneratorburnsonecoalfor3200ticks", 6),
+            awayTest("advancedgeneratorburnsonecoalfor3200ticks", 6),
             machineTest("advancedgeneratorbufferstopsat80000", 5),
-            machineTest("advancedgeneratorburnsitsslotsinreadingorder", 6),
-            machineTest("advancedgeneratortimeawayburnsfuelandmakesnoenergy", 5),
+            awayTest("advancedgeneratorburnsitsslotsinreadingorder", 6),
+            awayTest("advancedgeneratortimeawayburnsfuelandmakesenergy", 5),
             machineTest("advancedgeneratoremptyslotleavesnofuelkey", 5),
             machineTest("advancedgeneratorruns80postsandridesat81", 5),
             machineTest("advancedgeneratorpays396feedsthentrips", 400),
@@ -1438,7 +1492,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("advancedgeneratorsharedconsumerstayspowered", 5),
             machineTest("advancedgeneratorrideendswithnotriponanopennetwork", 700),
             machineTest("advancedgeneratorridewaitsingridmemory", 700),
-            machineTest("advancedgeneratorquietmixedgridkeepsitspathsandsums", 700),
+            machineTest("advancedgeneratorquietmixedgridkeepsitspathsandsums", 1200),
             machineTest("advancedgeneratoropensitsownmenubesidethepump", 5),
             machineTest("advancedgeneratormenuhas26dataslotsonbothsides", 5),
             machineTest("advancedgeneratormenubuttonpumps", 65),
@@ -1525,15 +1579,14 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("atripholdsthebufferofanoffgenerator", 40),
             machineTest("thehoverstateofanoffgeneratorisoff", 20),
             machineTest("thefuellinecountsthelititemandtheslot", 140),
-            // Grid memory and the catch-up burn (F1.11 Task 7), registered by PowerTestInit.
+            // Grid memory and the fuel of a generator that is away (F1.11 Task 7), registered by PowerTestInit.
             configuredMachineTest(
-                    "memberskeeptheirpowerstatewhilethegeneratorchunkisunloaded", 1200),
-            machineTest("amachinestopsfivesecondsafteritsgeneratorchunkunloads", 1200),
+                    "memberskeeptheirpowerstatewhilethegeneratorchunkisunloaded", 1800),
             machineTest("anetworkwithnogeneratorandnoopenendgoesdark", 1200),
             machineTest("aloadedchunkjoinsitsnetworkinonebatch", 1200),
             machineTest("anoffgeneratorburnsnothingwhileitschunkisaway", 1200),
             configuredMachineTest("ageneratorwhosechunkdoesnottickcountsasaway", 1200),
-            machineTest("aswitchonorarestartburnsnofuelforthetimebefore", 140),
+            awayTest("aswitchonorarestartburnsnofuelforthetimebefore", 140),
             machineTest("aconsumerontwonetworksstayspoweredwhileeitherispowered", 80),
             // Fuel changes and the hover key (F1.11 Task 6, fix round 1), registered by
             // PowerTestInit.
@@ -1543,7 +1596,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("thehoverkeychangesonceasecondatmost", 80),
             machineTest("aconsumerleftonnonetworkgoesunpowered", 100),
             machineTest("afullpoweredconsumerfromasavedrainsagain", 60),
-            configuredMachineTest("anetworkwithanawaygeneratordoesnottrip", 1200),
+            configuredMachineTest("anetworkwithanawaygeneratordoesnottrip", 1800),
             // Generator screen (F1.11 Task 10), registered by PowerTestInit.
             machineTest("thegeneratortitleisitsblockname", 20),
             machineTest("thegeneratormenusyncsburnandenergy", 40),
@@ -2277,6 +2330,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("astarvingweakhuntersparesatrustedplayer", 600),
             ownGrowthTest("astarvingstronghuntertakesatrustedplayerintheopen", 200),
             ownGrowthTest("astarvinganimaldoesnotbreakafence", 1300),
+            growthTest("allneedsatzerogivenopaththroughafence", 200),
             ownGrowthTest("ahunterwithnowaytoitspreygivesuptensecondsafteritsfirstpath", 1100),
             ownGrowthTest("ahunterthatgetsawaytoitspreyintimehuntson", 1300),
             // Babies follow a parent (F2.1), registered by GameTestInit.
@@ -2310,6 +2364,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("astarvingtiredvelociraptoreatsfirstandliesdownafter", 700),
             ownGrowthTest("avelociraptoreatsnocarcassthroughawallorafence", 500),
             ownGrowthTest("avelociraptorwalksroundawalltoacarcass", 500),
+            ownGrowthTest("acarcassbehindaraptoriseatenafteraturn", 500),
             ownGrowthTest("fortyvelociraptorsdonotlookforacarcassinonetick", 100),
             ownGrowthTest("atiredhungryswimmergoestothebankbeforeacarcass", 800),
             ownGrowthTest("amealendswhenthediethasnomeatanymore", 250),
@@ -2480,6 +2535,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("astartedbitelandsonatargethalfablockbeyonditsreach", 200),
             ownGrowthTest("astartedbitemissesatargettwoblocksbeyonditsreach", 200),
             ownGrowthTest("abitestilltakestwentyticks", 200),
+            ownGrowthTest("abiteatpreythatsteppedbehinditmisses", 200),
             growthTest("ahunterasksforthefencelast", 20),
             ownGrowthTest("ahunterjudgeseachscanonce", 200),
             growthTest("apostbetweenhunterandpreyisseenateachdistance", 20),
@@ -2656,6 +2712,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             growthTest("agallimimusgetsontoashelfunderalowbridge", 900),
             ownGrowthTest("noswimmerleavesapenwithafencewithnopower", 700),
             ownGrowthTest("noswimmerleavesapenwithafencewithpower", 700),
+            growthTest("allneedsatzerogivenopaththroughafenceinwater", 200),
             ownGrowthTest("aswimmergoesthroughanopengateinafenceandnotthroughaclosedone", 900),
             ownGrowthTest("aswimmergoesthroughanopendoorinafenceandnotthroughaclosedone", 900),
             ownGrowthTest("noswimmerpassesalowsecurityfenceatthebank", 700),
@@ -2716,10 +2773,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("fouranimalsjumpatonenarrowplaceonunevenground", 900),
             growthTest("areversingvelociraptormakesnojumpuntilthereverseends", 500),
             ownGrowthTest("ajumpthatlandsinwaterendsitsoperationinthattick", 400),
-            ownGrowthTest("agallimimusbesideaoneblockmoundstaysinapoweredlowsecuritypaddockforsixthousandticks", 6200),
-            ownGrowthTest("agallimimusjumpsoutfromthemoundwiththepoweroff", 1800),
+            ownGrowthTest("agallimimusjumpsoutfromthemoundwiththepoweron", 1000),
             ownGrowthTest("onlevelgrounditmakesnojumpatalowsecurityfence", 1000),
-            ownGrowthTest("powerswitchedonbetweenplanningandlaunchstopsthelaunch", 500),
             ownGrowthTest("onehundredgallimimusplantheirjumpsoverroughground", 100),
             growthTest("avelociraptorthatstepsdowntoitstakeoffplacejumpsfromthere", 400),
             growthTest("ajumpendswhenthebodyispushedoffitsplan", 400),
@@ -2730,6 +2785,18 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             growthTest("avelociraptorjumpsontoawallandwalksalongittoitsgoal", 500),
             growthTest("ajumpendsinthetickinwhichthebodyrisesintowater", 200),
             growthTest("ajumpbesidewatergoeson", 200),
+            // The one jump rule with the jump gene (F2.2), registered by GameTestInit.
+            growthTest("acalmonejumpsafenceinitsrise", 2400),
+            growthTest("athreeblockfenceholdsit", 500),
+            growthTest("withtheplusthirtygeneitclearsthepoweredthreeblockfence", 500),
+            growthTest("therollofthehatchchangesnojump", 400),
+            growthTest("ayoungwiththegenejumpsitsshare", 1000),
+            growthTest("thehighestgenedoesnotcleareightblocks", 600),
+            growthTest("powerthatgoesonduringthewalkstopsajumpontothefence", 600),
+            growthTest("ablockedlandinggivesnojump", 300),
+            growthTest("alowroofgivesnojump", 300),
+            growthTest("hungerchangesnojumplimit", 40),
+            growthTest("thesearchthetakeoffandthestuckstepsagree", 900),
             // The swim sprint and the tired swimmer (F2.1), registered by GameTestInit.
             growthTest("ahuntingvelociraptorswimsatonepointfiveafterexactlysixticks", 400),
             growthTest("whenthehuntendsitisbackatonepointzerowithinfourticks", 200),
@@ -2786,6 +2853,17 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("awadinganimaldrinkswhereitstands", 2500),
             ownGrowthTest("theclipstartsonastandingbody", 2500),
             ownGrowthTest("ananimalthatistakenawayfromitswaterdrinksnomore", 2000),
+            // What an animal can do where it stands (F2.2 W17), registered by GameTestInit.
+            ownGrowthTest("behindawall", 200),
+            ownGrowthTest("behindaclosedgate", 200),
+            ownGrowthTest("throughanopengate", 600),
+            ownGrowthTest("whattheheadtouchesisnotwalkedto", 600),
+            ownGrowthTest("foodmovedawaybetweenthestartandthebitefeedsnobody", 300),
+            ownGrowthTest("whatliesbehinditisreachedbyaturn", 1500),
+            ownGrowthTest("itliesdownonlyafteritstopped", 600),
+            ownGrowthTest("astoppeddrinkpaysnothinginatickinwhichitcannotact", 2000),
+            ownGrowthTest("aplantbesideitiseatenafteraturn", 2000),
+            growthTest("themouthgoesoveraslabandtowaterunderalilypad", 20),
             ownGrowthTest("atiredthirstyswimmerdoesnotdrinkbeforeitisonitsfirstbank", 1500),
             ownGrowthTest("aloneanimalstandsbetweentwostrolls", 2600),
             ownGrowthTest("afeedermealtakesonepieceeachthreeseconds", 400),
@@ -3170,7 +3248,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("areplayedtripclearsetsthereplayedtime", 20),
             machineTest("ageneratorreplayissilent", 100),
             machineTest("areplayplaysnotripandnowarning", 20),
-            machineTest("areplaytellsthenetworkwhenthefuelends", 40),
+            awayTest("areplaytellsthenetworkwhenthefuelends", 40),
             machineTest("areplaygivesnothingtooutsidecables", 40),
             machineTest("passrestburnsfuelandmakesnoenergy", 20),
             machineTest("passrestofanoffgeneratorburnsnothing", 20),
@@ -3181,7 +3259,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("preparereplaywaitswhileacellisaway", 20),
             // The records and the verdicts of the power lines (F1.15), registered by PowerTestInit.
             machineTest("alinewithageneratorgetsarecord", 20),
-            machineTest("therecordkeepsamemberwhosechunkisnotloaded", 1200),
+            machineTest("therecordkeepsamemberwhosechunkisnotloaded", 2400),
             machineTest("amachineontwolinesgivesonerecordwithtwonetworks", 20),
             machineTest("themanagersavesitsrecords", 20),
             machineTest("anunfinishedgeneratorisinnorecord", 20),
@@ -3196,6 +3274,105 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             machineTest("ageneratorthatgetsitslastpartgivestheverdictdrop", 20),
             machineTest("anewblockatanoldmembersplaceowesnothing", 20),
             machineTest("thetickthatcomesisrightineverydimension", 1200),
+            machineTest("aloosecableintoanunloadedchunkstopsnorecord", 1200),
+            machineTest("anearendthatneverleftthememoryisonanetworkagain", 1200),
+            // The time away of the power lines (F1.15), registered by PowerTestInit.
+            awayTest("atripofthirtyminuteswithcoalfortwentygivestwentyminutesofwork", 1200),
+            awayTest("tenhoursatrestcostnomorethanthirtyminutes", 1200),
+            awayTest("thepowerbarsendfull", 1200),
+            awayTest("acreativegeneratorpaysforallofthetimeaway", 20),
+            machineTest("thetimeawayisoninafreshworld", 100),
+            awayTest("anidlemachinegetsnotimeinwhichitwasloaded", 20),
+            configuredMachineTest("asettlementtakesslices", 20),
+            awayTest("ahopperbetweentwoslicesmeetsarealmachine", 1200),
+            awayTest("anunloadbetweentwosliceschangesnothing", 1600),
+            awayTest("asavebetweentwosliceschangesnothing", 1200),
+            awayTest("abreakbetweentwoslicesdropseachitemonce", 1200),
+            configuredMachineTest("twentylinestaketurns", 20),
+            configuredMachineTest("alinethatcostsmorethanthebudgetstillsettles", 1200),
+            awayTest("aswitchoninthewaitburnsnothingforthepast", 1200),
+            awayTest("astartclickinthewaitburnsnothingforthepast", 100),
+            awayTest("reststopsbeforeageneratorcomesin", 1200),
+            awayTest("awaitinggeneratorgivesnothingtoacablethatpulls", 5000),
+            awayTest("therestcountswithitslastdraw", 20),
+            awayTest("thelastburningtickisnotrest", 20),
+            awayTest("theresttripsthelinewhileaway", 20),
+            awayTest("eachnetworkpaysitsownrememberedload", 20),
+            awayTest("amachinewaitswhileitsgeneratorchunkisunloaded", 1600),
+            awayTest("achunkthatstopsinsidetheticklosesnotick", 3000),
+            awayTest("theprocessorchunkloadsfiveminuteslater", 10000),
+            awayTest("thenearlabrunsonaftertwentyseconds", 2400),
+            awayTest("thefarmachinegetsnoworkforthetimethelineran", 2400),
+            awayTest("abehindgeneratorthatisloadedgivesnothing", 2400),
+            awayTest("thehalfwiththegeneratorrunson", 2400),
+            awayTest("thefuelofoneoftwogeneratorsendsandthelinetrips", 1200),
+            awayTest("asecondjobtripsthelinewhileaway", 1200),
+            awayTest("theadvancedgeneratorridesthentripswhileaway", 1200),
+            awayTest("anoffortrippedgeneratorburnsnothingforthetimeaway", 1200),
+            awayTest("amachineontwolinesticksonce", 1200),
+            awayTest("amachinemovedasanitemhasnoowedtime", 1200),
+            awayTest("amachineonanothermodscablepausesastoday", 20),
+            awayTest("eggsonalinewithnogeneratorneithergrownordie", 20),
+            awayTest("amachinefedfromoutsideonadarklinepausesastoday", 1200),
+            awayTest("amachinefedfromoutsidecomesbackwhenitslinelights", 20),
+            awayTest("eggswithpowerandnoplantmatterdieasinaloadedlab", 1200),
+            awayTest("frozentimeowesnothing", 1200),
+            awayTest("aclockinthefutureowesnothing", 1200),
+            awayTest("twoendentriesinonetickfeedonce", 20),
+            awayTest("asavereadintoaplacedgeneratorbringsnoclock", 20),
+            awayTest("alabinthenetherticksandsettles", 1600),
+            configuredMachineTest("achangedruntimekeepstheshareofthetimeaway", 20),
+            configuredMachineTest("alineofthirtymemberssettles", 6000),
+            configuredMachineTest("aquiettickoftwentylinesmakesnothing", 1200),
+            awayTest("amachinethatwasleftbehindwaitsforitsgenerator", 3000),
+            awayTest("eachhalfwithageneratorgetsitstimeaway", 4000),
+            awayTest("alabwithtwogeneratorssettleswholeoneachreturn", 4000),
+            awayTest("alabrunsonwhenamachineistakenoffitscable", 1200),
+            awayTest("alabthatwasleftbehindrunsonwithouttheother", 3000),
+            awayTest("alabthatwasleftbehindrunsonwhentheotheristorndown", 3000),
+            awayTest("amachinetakenoffitscabledoesnotwait", 1200),
+            awayTest("amachinethatanothercablefeedsdoesnotwait", 1200),
+            awayTest("alaboutsidetheworldborderwaits", 20),
+            creditTest("asecondrunstartsinsideareplay", 4000),
+            creditTest("sixtyonenewfossilsgetnoworkofthepast", 4000),
+            creditTest("ahopperthatfillsbeforethefirsttickgivesnocredit", 4000),
+            creditTest("ahopperthatfillsachunkthatstoppedtickinggivesnocredit", 4000),
+            creditTest("anoldclockthatisraisedkeepsthecredit", 4000),
+            creditTest("anewchipdoesnotspeedupthepast", 4000),
+            creditTest("newwatergetsnorunofthepast", 4000),
+            creditTest("emptiedoutputsgivenoroomforthepast", 4000),
+            creditTest("anoutputstackthatwastakenkeepsitsroomforthepast", 4000),
+            creditTest("whatwasinthemachinekeepsitscredit", 4000),
+            creditTest("asecondloadbeforethesettlementkeepsthecredit", 4000),
+            creditTest("ahopperbeforethefirstverdictandasavekeepthebaseline", 4000),
+            creditTest("anuntouchedloadsavesnocredit", 20),
+            creditTest("thecreditholdsoverslices", 4000),
+            creditTest("thesecondslicegivesnoworktowhatcameback", 4000),
+            creditTest("aslotchangeafterthecommitkeepstheliverun", 4000),
+            creditTest("thetestercommandgivesuptheowedtime", 4000),
+            creditTest("newcoalburnsnothingforthepast", 4000),
+            creditTest("nineneweggsgetnoincubationofthepast", 4000),
+            creditTest("aneweggkeepsitsmarkthroughanunload", 4000),
+            creditTest("aneweggkeepsitsmarkthroughasavebetweentwoslices", 4000),
+            creditTest("anewbulbdoesnotspeedupthepast", 4000),
+            creditTest("asynthesisthatstartsinthewaitgetsnoticksofthepast", 4000),
+            creditTest("anewsynthesiskeepsitsmarkthroughanunload", 4000),
+            creditTest("anewsynthesiskeepsitsmarkthroughasavebetweentwoslices", 4000),
+            creditTest("asequenceandasynthesiskeeptheirowncredit", 4000),
+            creditTest("aheldsequencestaysheldwhenitsoutputwasemptied", 4000),
+            creditTest("aswappeddrivehasnocredit", 4000),
+            creditTest("aprinterwhoseeggwastakenprintsnothingofthepast", 4000),
+            awayLabTest("alabthatwasawayendsasalabthatstayed"),
+            awayLabTest("withafulloutputthelabstopsasaloadedlab"),
+            awayLabTest("thegeneratorchunkloadsfiveminuteslater"),
+            awayLabTest("tentripsofthreeminutesequaloneofthirty"),
+            awayLabTest("asaveinthemiddlechangesnothing"),
+            awayLabTest("aneggwithnopowerforsixminutesisdead"),
+            awayLabTest("aneggwithnopowerforfourminuteslives"),
+            configuredMachineTest("thecostofalabwithtwomembers", 200),
+            configuredMachineTest("thecostofanincubatorwithnineeggs", 200),
+            configuredMachineTest("thecostofalineofthirtymembers", 200),
+            configuredMachineTest("thecostoftwentylinesatonce", 200),
             machineTest("ageneratorchecksonlythespaceofthenewpart", 20),
             machineTest("breakingageneratorsendsoneburstatthebrokencell", 20),
             // The test tools of F2.2 and the feeder scan, registered by GameTestInit.
@@ -3448,7 +3625,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("cutthewiresinfrontofaraptorthatwalksroundafenceanditcomesthroughwithinfortyticks", 300),
             ownGrowthTest("apostremovedinfrontofaraptorthatwalksroundafenceletsitthroughwithinfortyticks", 300),
             ownGrowthTest("wireblockstakenbyacommandbeforearaptorthatwalksroundafenceletitthroughwithinfortyticks", 300),
-            ownGrowthTest("withthepoweroffaraptoratalowfencewithatakeoffstepjumpsitwithinfortyticks", 500),
+            ownGrowthTest("withthepoweronaraptoratalowfencewithatakeoffstepjumpsitanddoesnotgoround", 500),
             ownGrowthTest("withthepoweroffanintactfencethatistoohighstaysclosedandtheraptorstays", 500),
             ownGrowthTest("apowerchangereportseachwireoftherun", 200),
             ownGrowthTest("apostthatrunsemptybetweenfedpostsreportsnothing", 200),
@@ -3959,8 +4136,6 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     WalkScenes.ARENA, 20),
             drivingTest("onMixedGroundTheRowUnderTheRearPointOfEachVehicleCounts",
                     WalkScenes.ARENA, 20),
-            drivingTest("inDeepWaterTheJeepSinksCrawlsAndReachesTheShoreOverAOneBlockBank",
-                    WalkScenes.FOREST, 800),
             drivingTest("aConnectedJeepAtSpeedBreaksNaturalLeavesAndVinesAndStopsAtTheLog",
                     WalkScenes.TRACK, 200),
             drivingTest("leavesCostAConnectedJeepSomeSpeed", WalkScenes.TRACK, 200),
@@ -4049,21 +4224,34 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             vehicleTest("twoPlainWheelsStillStack", 20),
             vehicleTest("aPaintedTruckKeepsItsColourOnTheChassis", 20),
             vehicleTest("aCustomNameStaysOnTheBodyItem", 20),
+            // The wheels, the soft top and the doors (F1.15 V17).
+            vehicleTest("everyZoneOfTheTableShowsTogetherAndSurvivesAReload", 20),
+            vehicleTest("aDyeOnATruckWheelColoursTheBody", 20),
+            vehicleTest("aWetSpongeOnAWheelClearsTheWheelsOnly", 20),
+            vehicleTest("aRedWheelTakenOffIsARedWheelItem", 20),
+            vehicleTest("aLaterWheelOrDoorTakesTheColourOfTheFirstOne", 20),
 
             // A dye click from outside (Task 22B).
             vehicleTest("aDyeAimedAtTheTwentyOneColoursOnlyTheNumber", 20),
             vehicleTest("aDyeAimedAtTheHoodNumberFromAboveColoursOnlyTheNumber", 20),
-            vehicleTest("aDyeOnTheDoorStillColoursTheBody", 20),
+            vehicleTest("aDyeOnTheDoorColoursTheDoors", 20),
             vehicleTest("aDyeOnTheRightSideNeverColoursTheNumberThroughTheCar", 20),
             vehicleTest("sneakAndADyeOnTheNumberStillColoursTheStripes", 20),
             vehicleTest("onAStepTheNumberIsFoundOnTheTiltedBody", 20),
             vehicleTest("aDyeAimedOverTheDoorAtABackrestColoursOnlyTheSeats", 20),
             vehicleTest("aDyeAtASoftTopJeepFromOutsideNeverColoursTheSeats", 20),
-            vehicleTest("aDyeOnATruckFromOutsideColoursItsCamouflageWhereverItIsAimed", 20),
+            vehicleTest("aDyeOnATruckColoursItsDoorsOrItsCamouflage", 20),
             vehicleTest("aWetSpongeAimedAtTheNumberClearsOnlyTheNumber", 20),
             vehicleTest("aClickBeforeTheTurnReachesTheServerColoursWhatIsClicked", 20),
             vehicleTest("aDyeOrASpongeAtTheTopOfABackrestIsForTheSeats", 20),
             vehicleTest("theTopOfABackrestIsNotReachedUnderTheSoftTopOrBehindABlock", 20),
+            // The stripes, the wheels, the soft top and the doors take a dye too (F1.15 V17).
+            vehicleTest("aDyeOnTheStripeColoursTheStripesWithNoSneak", 20),
+            vehicleTest("aDyeOnTheHoodOrTheTailColoursTheBody", 20),
+            vehicleTest("aDyeOnAWheelColoursTheWheels", 20),
+            vehicleTest("aDyeOnTheCanvasColoursTheSoftTop", 20),
+            vehicleTest("sneakIsStillTheStripes", 20),
+            vehicleTest("aDyeThroughTheOpeningOfADoorThatIsOffColoursTheSeats", 20),
 
             // The horn and the crashes (Task 12). A listener on foot stands on the server's player
             // list, so no other test runs beside them.
@@ -4148,6 +4336,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             vehicleTest("aCowThatSteppedOnInThisTickIsCarriedFromTheNext", 60),
             vehicleTest("aParkedTruckSearchesNothing", 200),
             vehicleTest("aWatcherGetsThePlaceOfACowOnTheDeckAndThatItHasLeftIt", 100),
+            slowDrivingTest("aSleepingGallimimusTurnsWithTheTruck", WalkScenes.TRACK, 100),
+            slowDrivingTest("aCowOverTwoTrucksGoesWithTheFirst", WalkScenes.TRACK, 100),
+            slowDrivingTest("aCowOnTheEdgeOfADockStaysThere", WalkScenes.TRACK, 100),
             vehicleTest("aCowThatIsLoadedBeforeItsTruckStaysOnTheDeck", 60),
             drivingTest("theTruckDoesNotRunOverTheCowThatItCarries", WalkScenes.TRACK, 100),
             // The lights (Task 14).
@@ -4292,7 +4483,89 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             drivingTest("aHookOnTheTopFaceOfTheBankBringsTheJeepOnToIt", WalkScenes.ARENA, 400),
             drivingTest("anHonestDriverInALiftOfFiveBlocksIsNeverSetBack",
                     WalkScenes.ARENA, 500),
-            drivingTest("aChangedClientThatRisesAboveItsHookIsSetBack", WalkScenes.ARENA, 300));
+            drivingTest("aChangedClientThatRisesAboveItsHookIsSetBack", WalkScenes.ARENA, 300),
+
+            // A hook on the ground of the bank (F1.15 V7b).
+            drivingTest("aHookOnTheGroundBringsAJeepOutOfAHoleFourDeep", WalkScenes.ARENA, 500),
+
+            // What a click for a hook does, and the end of the cable (F1.15 V7, V15).
+            vehicleTest("theLineUnderTheCrosshairSaysWhatTheClickDoes", 100),
+            vehicleTest("aClickForAHookPutsNoPartOn", 100),
+            drivingTest("aPushTakesNoJeepPastTheEndOfItsCable", WalkScenes.TRACK, 100),
+            drivingTest("theLiftGoesOnWhenADriverGetsInAndOut", WalkScenes.ARENA, 600),
+            drivingTest("theMotorStopsBeforeAHookOnABridge", WalkScenes.ARENA, 300),
+
+            // A Jeep drags another vehicle (F1.15 V9).
+            drivingTest("aJeepDragsAnEmptyTruckTwentyBlocks", WalkScenes.TRACK, 500),
+            drivingTest("aJeepDragsATruckWithItsDriverAndHeIsNeverSetBack",
+                    WalkScenes.TRACK, 500),
+            drivingTest("aDraggedJeepComesTailFirst", WalkScenes.TRACK, 500),
+            drivingTest("aTruckAgainstAWallHoldsTheJeepAtTheEndOfTheCable",
+                    WalkScenes.TRACK, 400),
+            drivingTest("theJeepIsSlowWhileTheCableIsTight", WalkScenes.TRACK, 400),
+            drivingTest("aSecondJeepCannotHookATowedTruck", WalkScenes.TRACK, 100),
+            drivingTest("twoJeepsCannotTowEachOther", WalkScenes.TRACK, 100),
+            drivingTest("takingTheHookOffClearsBothEnds", WalkScenes.TRACK, 100),
+            drivingTest("removingTheTruckBringsTheHookBack", WalkScenes.TRACK, 100),
+            drivingTest("aChangedClientInADraggedTruckThatDrivesAwayIsSetBack",
+                    WalkScenes.TRACK, 200),
+            drivingTest("aDraggedTruckComesOutOfAHoleThreeDeep", WalkScenes.TRACK, 800),
+            drivingTest("aTruckWithItsDriverIsDraggedOverADropOfThreeBlocksAndIsNeverSetBack",
+                    WalkScenes.FIELD, 500),
+            drivingTest("theSameDropAtTwiceTheTowSpeedIsSetBack", WalkScenes.FIELD, 500),
+
+            // Water two deep slows a vehicle, and water three deep stalls it (F1.15 V11).
+            drivingTest("inWaterTwoDeepTheJeepCrawlsAndDrivesOut", WalkScenes.FOREST, 800),
+            drivingTest("inWaterTwoDeepOverMudTheEngineRuns", WalkScenes.ARENA, 40),
+            drivingTest("inWaterThreeDeepTheJeepStalls", WalkScenes.FOREST, 300),
+            drivingTest("inWaterThreeDeepTheTruckStalls", WalkScenes.FOREST, 300),
+            drivingTest("inWaterSixDeepTheJeepStalls", WalkScenes.FOREST, 300),
+            drivingTest("inThreeBlocksOfWaterOverSlabsTheJeepStalls", WalkScenes.FOREST, 300),
+            drivingTest("aStalledJeepRollsOutAndStops", WalkScenes.FOREST, 300),
+            drivingTest("aFloodedParkedJeepStallsWhenItsDriverGivesGas", WalkScenes.FOREST, 200),
+            drivingTest("whenTheWaterGoesTheEngineRunsAgain", WalkScenes.FOREST, 200),
+            drivingTest("theHornWorksInAStall", WalkScenes.FOREST, 100),
+            drivingTest("atAShoreAJeepWithItsBoxHalfOverTheBankWadesAsToday",
+                    WalkScenes.ARENA, 40),
+            drivingTest("aJeepWithItsPlaceOverTheBankAndItsSideOverWaterThreeDeepIsNotStalled",
+                    WalkScenes.ARENA, 40),
+            drivingTest("aJeepWithItsPlaceOverWaterThreeDeepAndItsNoseOnTheBankIsStalled",
+                    WalkScenes.ARENA, 40),
+            drivingTest("theDepthIsReadOncePerTickHoweverOftenItIsAsked", WalkScenes.ARENA, 40),
+            drivingTest("aJeepOnItsWinchComesOutOfWaterFourDeep", WalkScenes.FOREST, 800),
+            drivingTest("aFastJeepAndADeepRiver", WalkScenes.FOREST, 300),
+            drivingTest("aStalledEmptyJeepIsNotPushedByAJeepOrABrachiosaurus",
+                    WalkScenes.TRACK, 400),
+            drivingTest("anEmptyJeepInWaterTwoDeepIsPushedAsBefore", WalkScenes.TRACK, 600),
+            drivingTest("aChangedClientThatDrivesInAStallIsSetBack", WalkScenes.TRACK, 200),
+            drivingTest("anHonestStalledCarOnACableIsNeverSetBack", WalkScenes.TRACK, 300),
+            drivingTest("aStalledJeepThatSlidesOffALedgeUnderWaterIsNeverSetBack",
+                    WalkScenes.FOREST, 400),
+            drivingTest("aDraggedTruckComesOutOfWaterThreeDeepWithAndWithoutItsDriver",
+                    WalkScenes.TRACK, 900),
+
+            // A Jeep that is fixed on the flatbed of the truck (F1.15 V21).
+            drivingTest("aJeepDrivesOnToTheDeckFromADockOneBlockHigh", WalkScenes.TRACK, 300),
+            drivingTest("aTruckThatIsSetTenBlocksOnAndTurnedHasItsJeepOnItsDeckInTheNextTick",
+                    WalkScenes.TRACK, 100),
+            drivingTest("aJeepWithItsHookOutIsNotLashedUntilTheHookIsBack",
+                    WalkScenes.TRACK, 200),
+            drivingTest("aTowedJeepIsNotLashed", WalkScenes.TRACK, 200),
+            drivingTest("aLashedJeepTakesNoHook", WalkScenes.TRACK, 100),
+            drivingTest("aLashedJeepsDriverIsNeverSetBack", WalkScenes.TRACK, 150),
+            drivingTest("gasInTheJeepFreesIt", WalkScenes.TRACK, 300),
+            drivingTest("aTruckThatIsBrokenSetsTheJeepDown", WalkScenes.TRACK, 120),
+            drivingTest("theDeckDoesNotComeOffUnderAJeep", WalkScenes.TRACK, 100),
+            drivingTest("aSaveAndALoadKeepTheLoadWhicheverOfTheTwoLoadsFirst",
+                    WalkScenes.TRACK, 450),
+            drivingTest("aParkedJeepRidesAlongThroughATurnAndABrake", WalkScenes.TRACK, 300),
+            drivingTest("itsDriverRidesAlongAndIsNeverSetBack", WalkScenes.TRACK, 300),
+            drivingTest("animalsOnTheDeckAndOnTheLashedJeepRideAlong", WalkScenes.TRACK, 200),
+            drivingTest("aLoadedTruckStopsAtAGateFourBlocksHighAndPassesOneOfFive",
+                    WalkScenes.TRACK, 400),
+            drivingTest("aLoadedTruckClimbsALedgeOfOneBlock", WalkScenes.TRACK, 300),
+            drivingTest("anHonestTruckDriverWithALoadIsNeverSetBack", WalkScenes.TRACK, 300),
+            drivingTest("aLoadedTruckThatIsSentThroughALowGateIsSetBack", WalkScenes.TRACK, 100));
 
     /** Every test of the mod. */
     private static final List<TestEntry> ALL_TESTS =
@@ -4389,7 +4662,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
 
     /**
      * Registers each mod environment the tests name as an empty {@code minecraft:all_of}, except
-     * the {@link #TURBO_ENVIRONMENTS}, which get the turbo environment
+     * the {@link #AWAY_REPLAY_ENVIRONMENTS}, which get the environment of the time away
+     * ({@code projectnublar:away_replay}), the {@link #TURBO_ENVIRONMENTS}, which get the turbo environment
      * ({@code projectnublar:machine_turbo}), the {@link #NETWORK_LOOKUP_ENVIRONMENTS}, which get
      * the network lookup environment ({@code projectnublar:machine_network_lookup}), the
      * {@link #CONFIG_ENVIRONMENTS}, which get their config environment
@@ -4422,6 +4696,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             return new TestEnvironmentDefinition.AllOf(
                     new ServerConfigTestEnvironment(PATH_BUDGET_KEY, "4"),
                     new ServerConfigTestEnvironment("water.bank_search_radius", "18"));
+        }
+        if (AWAY_REPLAY_ENVIRONMENTS.contains(key)) {
+            return awayReplayEnvironment(key);
         }
         if (TURBO_ENVIRONMENTS.contains(key)) {
             return new TurboTestEnvironment();
@@ -4469,6 +4746,19 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             return configSwitch;
         }
         return new TestEnvironmentDefinition.AllOf(List.of());
+    }
+
+    private static TestEnvironmentDefinition<?> awayReplayEnvironment(
+            ResourceKey<TestEnvironmentDefinition<?>> key) {
+        AwayReplayTestEnvironment away = new AwayReplayTestEnvironment();
+        CommonConfigTestEnvironment config = CONFIG_ENVIRONMENTS.get(key);
+        if (config != null) {
+            return new TestEnvironmentDefinition.AllOf(away, config);
+        }
+        ServerConfigTestEnvironment serverConfig = SERVER_CONFIG_ENVIRONMENTS.get(key);
+        return serverConfig == null
+                ? away
+                : new TestEnvironmentDefinition.AllOf(away, serverConfig);
     }
 
     /**
@@ -4546,6 +4836,21 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
     private static TestEntry machineTest(String id, int maxTicks) {
         return new TestEntry(id, WalkScenes.ARENA, maxTicks, GameTestEnvironments.DEFAULT_KEY,
                 true);
+    }
+
+    /** A required machine test in the shared environment {@link #AWAY_REPLAY}. */
+    private static TestEntry awayTest(String id, int maxTicks) {
+        return new TestEntry(id, WalkScenes.ARENA, maxTicks, AWAY_REPLAY, true);
+    }
+
+    /** A required machine test in the shared environment {@link #AWAY_CREDIT}. */
+    private static TestEntry creditTest(String id, int maxTicks) {
+        return new TestEntry(id, WalkScenes.ARENA, maxTicks, AWAY_CREDIT, true);
+    }
+
+    /** A required test of two equal labs in the shared environment {@link #AWAY_LAB}. */
+    private static TestEntry awayLabTest(String id) {
+        return new TestEntry(id, WalkScenes.ARENA, AWAY_LAB_TICKS, AWAY_LAB, true);
     }
 
     /** A required machine test with its own config batch named after the test. */

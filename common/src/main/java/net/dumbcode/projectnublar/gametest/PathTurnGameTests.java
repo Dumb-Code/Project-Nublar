@@ -100,7 +100,7 @@ public final class PathTurnGameTests {
         void start() {
             this.hunter = GrowthGameTests.spawn(this.helper, this.type, LandPathGameTests.START, 1);
             this.hunter.setPos(this.helper.absoluteVec(this.firstPlace));
-            this.hunter.setYRot((float) this.degrees - 90);
+            WalkScenes.face(this.hunter, (float) this.degrees - 90);
             this.hunter.setNoAi(false);
             DinoNeedsUtils.setCurrentStamina(
                     this.hunter, DinoNeedsUtils.getMaxStamina(this.hunter));

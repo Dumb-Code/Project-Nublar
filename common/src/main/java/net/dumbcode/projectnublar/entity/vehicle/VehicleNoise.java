@@ -182,7 +182,8 @@ public final class VehicleNoise {
     /**
      * Returns whether a block or another vehicle stands right ahead of a vehicle, so that it could
      * not go on. A ledge that it climbs is no such block, and an animal does not count. Another
-     * vehicle counts also a little farther ahead ({@link #stepsToVehicle}).
+     * vehicle counts also a little farther ahead ({@link #stepsToVehicle}), but not the one on its
+     * own deck.
      *
      * @param backward whether it has driven in reverse
      */
@@ -208,7 +209,7 @@ public final class VehicleNoise {
 
         AABB near = vehicle.getBoundingBox().inflate(FARTHEST_OTHER);
         for (VehicleEntity other : vehicle.level().getEntitiesOfClass(VehicleEntity.class, near)) {
-            if (other != vehicle) {
+            if (other != vehicle && VehicleLashing.carrier(other) != vehicle) {
                 space.clear();
                 around.addVehicle(other);
                 space.at(vehicle.getX(), y, vehicle.getZ());

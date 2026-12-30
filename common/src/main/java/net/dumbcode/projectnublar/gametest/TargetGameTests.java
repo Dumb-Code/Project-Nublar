@@ -672,6 +672,13 @@ public final class TargetGameTests {
                 .thenSucceed();
     }
 
+    /** The cow is as near as before, but behind the hunter, which turns to it too slowly. */
+    public static void aBiteAtPreyThatSteppedBehindItMisses(GameTestHelper helper) {
+        prepareMorning(helper);
+        Bite bite = new Bite(helper);
+        bite.untilItsDamage(bite::holdPreyBehind).thenExecute(bite::assertUnhurt).thenSucceed();
+    }
+
     public static void aBiteStillTakesTwentyTicks(GameTestHelper helper) {
         prepareMorning(helper);
         Bite bite = new Bite(helper);
@@ -688,6 +695,7 @@ public final class TargetGameTests {
         Bite(GameTestHelper helper) {
             this.helper = helper;
             this.hunter = spawnAwake(helper, EntityInit.VELOCIRAPTOR.get(), HUNTER_POS, 1);
+            WalkScenes.face(this.hunter, Direction.EAST.toYRot());
             this.prey = helper.spawnWithNoFreeWill(EntityTypes.COW, PREY_POS);
             this.prey.setNoAi(true);
             this.placePrey(STILL_BLOCKS);
@@ -726,6 +734,14 @@ public final class TargetGameTests {
         void holdPreyBeyondTheReach(double blocks) {
             double ownReach = 3 * this.hunter.bodyBox().width();
             this.placePrey(Math.sqrt(ownReach * ownReach + this.prey.getBbWidth()) + blocks);
+        }
+
+        /** In the reach of the bite, and away from the way that the body faces. */
+        void holdPreyBehind() {
+            Vec3 facing = Vec3.directionFromRotation(0, this.hunter.yBodyRot);
+            this.prey.setPos(this.hunter.position().subtract(facing.scale(STILL_BLOCKS)));
+            this.helper.assertTrue(
+                    this.hunter.isWithinBiteReach(this.prey, 0), "the cow is out of reach");
         }
 
         void assertUnhurt() {

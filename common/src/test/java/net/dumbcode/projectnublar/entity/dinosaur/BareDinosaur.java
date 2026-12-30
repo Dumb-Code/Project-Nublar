@@ -2,7 +2,9 @@ package net.dumbcode.projectnublar.entity.dinosaur;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import net.dumbcode.projectnublar.api.dinosaur.BodySpine;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.MoveOperation;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.DinoAnimator;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.OneShotAction;
 import net.dumbcode.projectnublar.entity.dinosaur.carnivore.TyrannosaurusRexEntity;
@@ -42,6 +44,15 @@ public final class BareDinosaur extends TyrannosaurusRexEntity {
     /** The level, or null. */
     public Level level;
 
+    /** The reaches of the body; null before a test sets them, because they come from a file. */
+    public BodySpine spine;
+
+    /** What has the body, such as a jump. */
+    public MoveOperation operation;
+
+    /** The growth fraction, 1 for an adult. */
+    public double growth;
+
     private BareDinosaur() {
         super(null, null);
     }
@@ -52,11 +63,14 @@ public final class BareDinosaur extends TyrannosaurusRexEntity {
         animal.model = Identifier.fromNamespaceAndPath("projectnublar", "tyrannosaurus_rex");
         animal.scale = 1;
         animal.genome = new DinoData();
+        animal.operation = MoveOperation.NONE;
+        animal.growth = 1;
         set(Dinosaur.class, animal, "drawnHandScale", 1.0F);
         set(Dinosaur.class, animal, "drawnReach", 1.0F);
         animal.useAnimator(new DinoAnimator(animal));
         set(Entity.class, animal, "entityData", animal.states());
         set(Entity.class, animal, "random", RandomSource.create(5));
+        set(Entity.class, animal, "dimensions", animal.correctedBaseBox());
         animal.setId(1);
         animal.standAt(0, 0, 0);
         return animal;
@@ -160,6 +174,27 @@ public final class BareDinosaur extends TyrannosaurusRexEntity {
     @Override
     public Level level() {
         return this.level;
+    }
+
+    @Override
+    public BodySpine bodySpine() {
+        return this.spine;
+    }
+
+    /** Each block is what it is in vanilla: the leaf rules come from a file. */
+    @Override
+    public BlockFilter blockFilter() {
+        return BlockFilter.VANILLA;
+    }
+
+    @Override
+    public MoveOperation moveOperation() {
+        return this.operation;
+    }
+
+    @Override
+    public double getGrowthFraction() {
+        return this.growth;
     }
 
     @Override

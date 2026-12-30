@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.entity.vehicle.rule.CoverRule;
 import net.dumbcode.projectnublar.entity.vehicle.rule.ExitSide;
 import net.dumbcode.projectnublar.entity.vehicle.rule.VehicleHandling;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -52,6 +53,8 @@ public final class VehicleRiders {
     private static final int DRIVER_SEAT = 0;
 
     private static final Identifier VIEW = Constants.modLoc("vehicle_view");
+
+    private static final String STALLED = "message.projectnublar.vehicle.stalled";
 
     private VehicleRiders() {
         throw new AssertionError("No instances");
@@ -439,6 +442,22 @@ public final class VehicleRiders {
         double aside = left - Math.clamp(left, -half, half);
         double up = player.getY() - vehicle.getY();
         return ahead * ahead + aside * aside + up * up <= SEAT_BLOCKS * SEAT_BLOCKS;
+    }
+
+    // ---- Deep water ----
+
+    /**
+     * Tells the riders that deep water has stopped the engine, and what gets the vehicle out. On
+     * the client it does nothing.
+     *
+     * @param vehicle the vehicle whose engine stalls in this tick
+     */
+    static void engineStalled(VehicleEntity vehicle) {
+        for (Entity rider : vehicle.getPassengers()) {
+            if (rider instanceof Player player) {
+                VehicleBuild.tell(player, Component.translatable(STALLED));
+            }
+        }
     }
 
     // ---- Harm ----

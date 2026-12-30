@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_astalledjeeprollsoutandstops",
+  "function": "projectnublar:vehicle_astalledjeeprollsoutandstops",
+  "max_ticks": 300,
+  "sky_access": true,
+  "structure": "projectnublar:herd_forest"
+}

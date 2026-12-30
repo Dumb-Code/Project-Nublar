@@ -504,9 +504,9 @@ public final class LandPathGameTests {
     }
 
     /**
-     * The walk to an item ends when the feet are two blocks from the item's block. The item lies at
-     * the far side of its block and straight ahead, so the feet stay more than 2.5 blocks away. The
-     * time limit is too short for a second chance: a stroll that ends nearer to the item.
+     * The item lies at the far side of its block and straight ahead. The walk must bring it into
+     * the reach of the animal. The time limit is too short for a second chance: a stroll that ends
+     * nearer to the item.
      */
     public static void aTriceratopsEatsAnItemAfterAStraightWalk(GameTestHelper helper) {
         setMorning(helper);

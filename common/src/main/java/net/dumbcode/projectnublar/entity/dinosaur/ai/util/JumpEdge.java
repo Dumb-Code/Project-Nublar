@@ -7,7 +7,6 @@ import java.util.List;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockReads;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyFit;
-import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
 import net.dumbcode.projectnublar.entity.dinosaur.JumpRules;
@@ -31,6 +30,9 @@ import org.jetbrains.annotations.Nullable;
  * the way of the body in each tick, and {@link #isWayFree} tests that way. The path search asks all
  * three, and the animal asks them again at the launch, from the place where it stands then.
  *
+ * <p>The power of a fence is no reason to stay in: a flight only may not come so near a live wire
+ * that it gets a shock, and none ends on a live part.
+ *
  * <p>A place here is a path node: the lowest corner of the block columns under the body. The class
  * reads blocks only, and it keeps nothing. A block that the body goes through ({@link
  * Jumper#filter}), such as leaves, is not there for a jump: it is no ledge, no ground and no wall.
@@ -41,17 +43,17 @@ import org.jetbrains.annotations.Nullable;
  * @param floor the height of its feet after the jump
  */
 record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
-    /** The highest rise that an animal jumps, in blocks (D754). A smaller animal jumps lower. */
-    static final double MAX_RISE = 2;
-
     /** How far the top of the arc is above the obstacle, in blocks. */
     private static final double ARC_CLEARANCE = 0.25;
 
     /** The body moves to the side while its feet are so far above the obstacle, in blocks. */
     private static final double SIDE_MOVE_CLEARANCE = 0.01;
 
-    /** No jump passes nearer than this to a fence with power. In blocks, to each side. */
-    private static final double POWER_MARGIN = 1;
+    /**
+     * A live wire shocks a body that is nearer to it than this, in blocks on every side: the number
+     * of the wire's own test ({@code BlockConnectableBase.entityInside}).
+     */
+    private static final double SHOCK_REACH = 0.1;
 
     /** The collision height of a vanilla fence, the highest shape of one block. */
     private static final double FENCE_HEIGHT = 1.5;
@@ -92,34 +94,30 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
      */
     record Jumper(float width, float height, double step, double riseLimit, BlockFilter filter) {
         /**
-         * Returns the body of an animal, or null for one that does not jump: one of a species that
-         * never does, one that rides, or one that is too small.
+         * Returns the body of an animal, or null for one that jumps no higher than it steps ({@link
+         * JumpRules#riseBlocks(Dinosaur)}).
          */
         static @Nullable Jumper of(Dinosaur animal) {
-            if (!JumpRules.canJump(animal)) {
-                return null;
-            }
             return of(
                     animal.getBbWidth(),
                     animal.getBbHeight(),
                     animal.maxUpStep(),
-                    BodyMass.sizeRatio(animal),
+                    JumpRules.riseBlocks(animal),
                     animal.blockFilter());
         }
 
-        /** Returns a body of a size, or null for one that jumps no higher than it steps. */
-        static @Nullable Jumper of(float width, float height, double step, double sizeRatio) {
-            return of(width, height, step, sizeRatio, BlockFilter.VANILLA);
-        }
-
         /**
-         * Returns a body of a size that goes through some blocks, or null for one that jumps no
-         * higher than it steps.
+         * Returns a body that goes through some blocks, or null for one that jumps no higher than
+         * it steps.
          */
         static @Nullable Jumper of(
-                float width, float height, double step, double sizeRatio, BlockFilter filter) {
-            double riseLimit = JumpEdge.riseLimit(sizeRatio);
+                float width, float height, double step, double riseLimit, BlockFilter filter) {
             return riseLimit > step ? new Jumper(width, height, step, riseLimit, filter) : null;
+        }
+
+        /** The same body with a lower limit of its rise. */
+        Jumper withRiseLimit(double limit) {
+            return new Jumper(this.width, this.height, this.step, limit, this.filter);
         }
 
         /** The block columns under the body on each axis, as the path search counts them. */
@@ -155,21 +153,15 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
         }
     }
 
-    /**
-     * Returns the highest rise that an animal of a size jumps, in blocks: 2 for an adult, never
-     * more, and less for a smaller one. NaN for an animal with no size yet.
-     *
-     * @param sizeRatio the size of the animal against an adult of its species
-     */
-    static double riseLimit(double sizeRatio) {
-        return Math.min(MAX_RISE, MAX_RISE * sizeRatio);
-    }
-
     // What the body can jump at.
 
     /**
      * Returns the jumps from a place to one side that the heights allow and that end on ground, or
      * on a fence, that holds the whole body. The way to it is not tested yet ({@link #isWayFree}).
+     *
+     * <p>The look goes down from the highest rise, and a roof there hides what is below it. So a
+     * body that jumps higher by its gene looks once more from the ordinary rise: a raised gene
+     * takes no jump away.
      *
      * @param level the blocks
      * @param fences the fences among them
@@ -185,18 +177,12 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
             BlockPos from,
             double feet,
             Direction side) {
-        Front front = new Front(level, fences, body, from, feet, side);
-        if (front.isClosedAbove()) {
-            return List.of();
+        List<JumpEdge> targets = new Front(level, fences, body, from, feet, side).findTargets();
+        if (targets.isEmpty() && body.riseLimit() > JumpRules.ORDINARY_RISE_BLOCKS) {
+            Jumper lower = body.withRiseLimit(JumpRules.ORDINARY_RISE_BLOCKS);
+            return new Front(level, fences, lower, from, feet, side).findTargets();
         }
-        double fenceTop = front.fenceTop();
-        if (!Double.isNaN(fenceTop)) {
-            return front.isInReach(fenceTop) && !front.isFencePowered()
-                    ? front.findFenceTargets(fenceTop)
-                    : List.of();
-        }
-        JumpEdge ledge = front.findLedge();
-        return ledge == null ? List.of() : List.of(ledge);
+        return targets;
     }
 
     /**
@@ -286,8 +272,21 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
             return step > 0 ? ahead : -1;
         }
 
+        /** The jumps that the heights allow and that end where the whole body stands. */
+        List<JumpEdge> findTargets() {
+            if (this.isClosedAbove()) {
+                return List.of();
+            }
+            double fenceTop = this.fenceTop();
+            if (!Double.isNaN(fenceTop)) {
+                return this.isInReach(fenceTop) ? this.findFenceTargets(fenceTop) : List.of();
+            }
+            JumpEdge ledge = this.findLedge();
+            return ledge == null ? List.of() : List.of(ledge);
+        }
+
         /** Whether a wall goes higher than the body jumps. It ends most looks after one block. */
-        boolean isClosedAbove() {
+        private boolean isClosedAbove() {
             for (int i = 0; i < this.columns; i++) {
                 this.moveTo(i, this.freeRow);
                 if (this.isFullBlock(this.level.getBlockState(this.cell))) {
@@ -302,12 +301,12 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
             return BlockReads.isFullBlock(this.level, this.cell, state, this.body.filter());
         }
 
-        boolean isInReach(double top) {
+        private boolean isInReach(double top) {
             return StepRule.allowed(top - this.feet, this.highest - this.feet);
         }
 
         /** The highest top of the fences in the line that are higher than the feet, or NaN. */
-        double fenceTop() {
+        private double fenceTop() {
             double top = Double.NaN;
             for (int i = 0; i < this.columns; i++) {
                 this.moveTo(i, this.freeRow);
@@ -342,24 +341,7 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
             return Double.NaN;
         }
 
-        /** Whether a block of the fences in the line has power, down to the lowest one. */
-        boolean isFencePowered() {
-            for (int i = 0; i < this.columns; i++) {
-                this.moveTo(i, this.freeRow);
-                if (Double.isNaN(this.fenceTopAtCell())) {
-                    continue;
-                }
-                while (this.fences.isFence(this.level, this.cell)) {
-                    if (this.fences.isPowered(this.level, this.cell)) {
-                        return true;
-                    }
-                    this.cell.move(Direction.DOWN);
-                }
-            }
-            return false;
-        }
-
-        List<JumpEdge> findFenceTargets(double fenceTop) {
+        private List<JumpEdge> findFenceTargets(double fenceTop) {
             List<JumpEdge> targets = new ArrayList<>(2);
             BlockPos behind = this.from.relative(this.side, this.columns + 1);
             int lowestRow = Mth.floor(this.feet - BodyFit.MAX_DROP - SAME_HEIGHT);
@@ -379,8 +361,7 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
         }
 
         /** The ledge that begins at the line, or null for none. */
-        @Nullable
-        JumpEdge findLedge() {
+        private @Nullable JumpEdge findLedge() {
             int lowestRow = Mth.floor(this.lowest);
             boolean hasRiser = false;
             for (int i = 0; i < this.columns && !hasRiser; i++) {
@@ -574,9 +555,10 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
 
     /**
      * Returns whether a body can fly a plan: no block is in its way or slows it, also not at the
-     * launch, and no fence with power is within {@value #POWER_MARGIN} block beside it. It tests
-     * all the space between two boxes, so also a thin block that lies between them. It does not
-     * look at entities.
+     * launch, and no wire gives it a shock. For blocks it tests all the space between two boxes, so
+     * also a thin block that lies between them. A live wire shocks a body that came into its block
+     * in a tick and is within {@value #SHOCK_REACH} blocks of it after that tick, so the plan is
+     * tested box by box. It does not look at entities.
      *
      * @param level the blocks, all in loaded chunks
      * @param fences the fences among them
@@ -600,7 +582,7 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
             ways.add(plan.get(tick - 1).minmax(plan.get(tick)).deflate(TOUCH));
             all = all.minmax(plan.get(tick));
         }
-        AABB near = all.inflate(POWER_MARGIN, 0, POWER_MARGIN);
+        AABB near = all.inflate(SHOCK_REACH);
         // From one row down: a fence there reaches half a block up.
         BlockPos first = BlockPos.containing(near.minX, near.minY - 1, near.minZ);
         BlockPos last = BlockPos.containing(near.maxX, near.maxY, near.maxZ);
@@ -608,7 +590,7 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
             BlockState state = level.getBlockState(pos);
             if (!state.isAir()
                     && (hits(level, pos, state, ways, filter)
-                            || isPowerNear(level, fences, pos, ways))) {
+                            || shocks(level, fences, pos, state, plan, ways, filter))) {
                 return false;
             }
         }
@@ -660,14 +642,38 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
         return false;
     }
 
-    private static boolean isPowerNear(
-            BlockGetter level, Fences fences, BlockPos pos, List<AABB> ways) {
-        if (!fences.isPowered(level, pos)) {
+    /**
+     * Whether a block has power and one of its wires reaches a box of a plan. The game asks a wire
+     * only about a body that comes into the block of the wire in that tick, so a wire that is near
+     * the body in the block beside it does nothing.
+     */
+    private static boolean shocks(
+            BlockGetter level,
+            Fences fences,
+            BlockPos pos,
+            BlockState state,
+            List<AABB> plan,
+            List<AABB> ways,
+            BlockFilter filter) {
+        if (!touches(pos, 1, ways) || !fences.isPowered(level, pos)) {
             return false;
         }
-        AABB near = new AABB(pos).inflate(POWER_MARGIN, 0, POWER_MARGIN);
-        for (AABB way : ways) {
-            if (way.intersects(near)) {
+        List<AABB> wires = BlockReads.shape(level, pos, state, filter).toAabbs();
+        AABB block = new AABB(pos);
+        for (int tick = 0; tick < plan.size(); tick++) {
+            // The first box has no way to it: the body stands there.
+            if (ways.get(Math.max(tick - 1, 0)).intersects(block)
+                    && isInReach(plan.get(tick), wires, pos)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isInReach(AABB body, List<AABB> wires, BlockPos pos) {
+        AABB reach = body.move(-pos.getX(), -pos.getY(), -pos.getZ()).inflate(SHOCK_REACH);
+        for (AABB wire : wires) {
+            if (wire.intersects(reach)) {
                 return true;
             }
         }

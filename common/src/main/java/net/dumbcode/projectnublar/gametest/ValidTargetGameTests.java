@@ -10,6 +10,7 @@ import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.server.level.ServerLevel;
@@ -352,7 +353,7 @@ public final class ValidTargetGameTests {
 
         void start(BlockPos pos) {
             this.hunter = GrowthGameTests.spawn(this.helper, EntityInit.VELOCIRAPTOR.get(), pos, 1);
-            this.hunter.setYRot(-90);
+            WalkScenes.face(this.hunter, Direction.EAST.toYRot());
             this.hunter.setNoAi(false);
             assertRange(this.helper, this.hunter);
             this.helper.assertTrue(

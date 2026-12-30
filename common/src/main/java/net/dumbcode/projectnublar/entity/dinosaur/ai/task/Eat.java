@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -23,10 +25,9 @@ public class Eat<E extends Dinosaur> extends RoundMeal<E> {
                     .hasMemory(MemoryModuleTypeInit.IS_HUNGRY.get());
 
     /**
-     * Eating reach: 3 blocks from the item to the side of the animal's body, so the width of the species
-     * does not count against it. The walk to an item ({@link SetWalkTargetToFoodItem}) ends when the feet are two
-     * blocks from the item's block, so up to 3 blocks from the item, for an animal of any size. The 2 blocks of a
-     * narrow body at a feeder ({@link EatFromMeatFeeder}) are too short for that.
+     * Eating reach: 3 blocks from the item to the side of the animal's body, so the width of the
+     * species does not count against it. An animal that can eat an item begins no walk to it
+     * ({@link SetWalkTargetToFoodItem}).
      */
     private static final double REACH_BLOCKS = 3.0D;
 
@@ -43,27 +44,49 @@ public class Eat<E extends Dinosaur> extends RoundMeal<E> {
 
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E dinosaur) {
-        this.foodItem = BrainUtil.getMemory(dinosaur, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM);
-        return !dinosaur.isInterrupted() && this.isFoodInReach(dinosaur, 0);
+        ItemEntity item =
+                BrainUtil.getMemory(dinosaur, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM);
+        if (item == this.foodItem) {
+            this.moveAim(item.position());
+        } else {
+            this.foodItem = item;
+            this.setAim(item.position(), slack -> animal -> isNear(animal, item, slack));
+        }
+        return !dinosaur.isInterrupted() && this.canBegin(dinosaur);
     }
 
-    /** Whether the animal's body is in eating reach of the item ({@link #REACH_BLOCKS}). */
+    /**
+     * Whether the animal can eat the item where it stands ({@link ActReach#canAct}). It makes a new
+     * aim on every call.
+     */
     public static boolean inReach(Dinosaur dinosaur, ItemEntity item) {
-        return inReach(dinosaur, item, 0);
+        return ActReach.canAct(dinosaur, aimOf(item));
     }
 
-    private static boolean inReach(Dinosaur dinosaur, ItemEntity item, double slack) {
+    /** Returns an item, which can move ({@link Aim#at}), as the aim of an animal that eats it. */
+    static Aim aimOf(ItemEntity item) {
+        return new Aim(item.position(), animal -> isNear(animal, item, 0), ActReach.HALF_ANGLE);
+    }
+
+    private static boolean isNear(Dinosaur dinosaur, ItemEntity item, double slack) {
         double reach = REACH_BLOCKS + slack;
         return dinosaur.bodyBoxInWorld().distanceToSqr(item.position()) <= reach * reach;
     }
 
     /** An item can burn, and a data pack reload can take the food out of the diet, or the whole diet away. */
     @Override
-    boolean isFoodInReach(E dinosaur, double slack) {
+    boolean isFoodThere(E dinosaur) {
         ItemStack stack = this.foodItem.getItem();
         return this.foodItem.isAlive() && !stack.isEmpty()
-                && DinoNeedsUtils.inDiet(dinosaur.getDinoDiet(), stack.getItem().getDescriptionId())
-                && inReach(dinosaur, this.foodItem, slack);
+                && DinoNeedsUtils.inDiet(
+                        dinosaur.getDinoDiet(), stack.getItem().getDescriptionId());
+    }
+
+    /** Water and other entities can move the item in the middle of a meal. */
+    @Override
+    boolean canGoOn(E dinosaur) {
+        this.moveAim(this.foodItem.position());
+        return super.canGoOn(dinosaur);
     }
 
     @Override

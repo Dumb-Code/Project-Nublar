@@ -49,8 +49,9 @@ final class BodyOperations {
      * @param operation the operation, not {@code NONE}
      * @param move the move that starts; not used when the same operation runs already
      * @return {@code true} if the operation runs now. {@code false} if another one runs, or if it
-     *     is not open to this animal: any operation for a passenger, the jump for a species that
-     *     does not jump two blocks, the climb-out for an animal that does not swim
+     *     is not open to this animal: any operation for a passenger, the jump for an animal that
+     *     does not jump ({@link JumpRules#riseBlocks(Dinosaur)}), the climb-out for one that does
+     *     not swim
      */
     boolean request(MoveOperation operation, BodyMove move) {
         if (!isOpen(operation)) {
@@ -70,7 +71,7 @@ final class BodyOperations {
         return switch (operation) {
             case NONE -> false;
             case CLIMB_OUT -> this.control.swims();
-            case JUMP -> this.dinosaur.getSpeciesData().movement().twoBlockJump();
+            case JUMP -> JumpRules.riseBlocks(this.dinosaur) > 0;
             case REVERSE -> true;
         };
     }

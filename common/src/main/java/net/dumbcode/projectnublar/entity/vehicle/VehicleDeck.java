@@ -136,7 +136,8 @@ public final class VehicleDeck {
             return false;
         }
         if (vehicle.level().isClientSide()) {
-            return heightBefore(entity, vehicle, STANDS_WITHIN_BLOCKS) <= STANDS_WITHIN_BLOCKS;
+            return VehicleClientHooks.isDrawnOn.test(entity, vehicle)
+                    || heightBefore(entity, vehicle, STANDS_WITHIN_BLOCKS) <= STANDS_WITHIN_BLOCKS;
         }
         return isUnder(entity, vehicle, STANDS_WITHIN_BLOCKS, STANDS_WITHIN_BLOCKS)
                 || ((entity.onGround() || ridesOnTop(vehicle, entity))
@@ -191,6 +192,19 @@ public final class VehicleDeck {
         }
         Guest guest = vehicle.deck.guest(entity.getId());
         return guest != null && guest.stoodLately(vehicle.level().getGameTime());
+    }
+
+    /**
+     * As {@link #ridesOnTop}, and also for somebody who rides on the other one of two vehicles that
+     * are fixed together ({@link VehicleLashing}): on the server both are ahead of him.
+     */
+    static boolean ridesOnTopOfEither(VehicleEntity vehicle, Entity entity) {
+        if (!(entity instanceof ServerPlayer)) {
+            return false;
+        }
+        VehicleEntity carrier = VehicleLashing.carrier(vehicle);
+        VehicleEntity other = carrier == null ? VehicleLashing.load(vehicle) : carrier;
+        return ridesOnTop(vehicle, entity) || (other != null && ridesOnTop(other, entity));
     }
 
     /** Keeps a vehicle from hitting somebody for a second: he gets out beside the rolling car. */
@@ -415,9 +429,16 @@ public final class VehicleDeck {
      * call. Server side, at the end of each tick of the vehicle: the moves of a driver's client
      * come between two ticks, and so they count too. A vehicle that did not move looks for nobody.
      *
+     * <p>A vehicle that is fixed on its deck has its way from it, so that one comes first, in the
+     * same tick. Whoever goes along with it does not go along with the deck below it too.
+     *
      * @param vehicle the vehicle
      */
     static void carryAnimals(VehicleEntity vehicle) {
+        VehicleEntity load = VehicleLashing.load(vehicle);
+        if (load != null) {
+            carryAnimals(load);
+        }
         Way way = vehicle.deck.wayOfThisTick(vehicle);
         if (!(vehicle.level() instanceof ServerLevel level)) {
             return;
@@ -429,7 +450,10 @@ public final class VehicleDeck {
             state.animalSearches++;
             level.getEntities(ANIMALS, overTheTops(vehicle, way), VehicleDeck::isCarried, near);
             for (int i = 0; i < near.size(); i++) {
-                carryAnimal(vehicle, near.get(i), way, now);
+                Animal animal = near.get(i);
+                if (load == null || !load.deck.hasCarried(animal, now)) {
+                    carryAnimal(vehicle, animal, way, now);
+                }
             }
             near.clear();
         }
@@ -449,7 +473,8 @@ public final class VehicleDeck {
             return;
         }
         boolean wasOn = guest != null && guest.stoodLately(now);
-        if (!carry(animal, vehicle, way, wasOn)) {
+        if ((!wasOn && isHeldElsewhere(vehicle, animal, way))
+                || !carry(animal, vehicle, way, wasOn)) {
             return;
         }
         Guest rider = state.guestFor(animal.getId());
@@ -463,6 +488,42 @@ public final class VehicleDeck {
             animal.setOnGround(false);
             animal.needsSync = true;
         }
+    }
+
+    /**
+     * Returns whether something else holds an animal that stands on a vehicle and does not ride
+     * along on it yet. A block does, such as the edge of a dock, when only the edge of the animal
+     * is over the vehicle. And of two vehicles under one animal the first one keeps it.
+     */
+    private static boolean isHeldElsewhere(VehicleEntity vehicle, Animal animal, Way way) {
+        if (heightBefore(animal, vehicle, way, STANDS_WITHIN_BLOCKS) > STANDS_WITHIN_BLOCKS) {
+            // It does not stand on this one either.
+            return false;
+        }
+        DeckCarry.Pose from = way.from();
+        double middle =
+                heightOverBody(
+                        vehicle,
+                        animal.getX() - from.x(),
+                        animal.getY() - way.fromY(),
+                        animal.getZ() - from.z(),
+                        0.0,
+                        (float) from.yawDegrees(),
+                        STANDS_WITHIN_BLOCKS);
+        AABB box = animal.getBoundingBox();
+        AABB feet = box.expandTowards(0.0, -STANDS_WITHIN_BLOCKS, 0.0).setMaxY(box.minY);
+        if (middle > STANDS_WITHIN_BLOCKS && !animal.level().noBlockCollision(animal, feet)) {
+            return true;
+        }
+        for (VehicleSectionEntity section :
+                animal.level().getEntitiesOfClass(VehicleSectionEntity.class, feet)) {
+            VehicleEntity other = section.parent();
+            Guest guest = other == null ? null : other.deck.guest(animal.getId());
+            if (other != vehicle && guest != null && guest.isTold) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -922,6 +983,12 @@ public final class VehicleDeck {
                 VehicleEntity vehicle, double x, double y, double z, float yaw) {
             double height = heightOverBody(vehicle, x, y, z, WORD_HALF_WIDTH, yaw, SUNK_BLOCKS);
             return height <= JUMP_BLOCKS;
+        }
+
+        /** Returns whether an animal has gone along with the vehicle in this tick. */
+        private boolean hasCarried(Animal animal, long now) {
+            Guest guest = guest(animal.getId());
+            return guest != null && guest.stoodAt == now;
         }
 
         private @Nullable Guest guest(int entityId) {

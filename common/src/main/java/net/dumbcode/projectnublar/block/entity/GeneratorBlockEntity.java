@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.block.entity;
 
 import com.mojang.serialization.DynamicOps;
+import it.unimi.dsi.fastutil.ints.IntList;
 import net.blay09.mods.balm.platform.energy.BalmEnergyStorageProvider;
 import net.blay09.mods.balm.platform.energy.DefaultEnergyStorage;
 import net.blay09.mods.balm.platform.energy.EnergyStorage;
@@ -8,6 +9,7 @@ import net.blay09.mods.balm.world.BalmContainerProvider;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.block.api.sync.SyncingContainerBlockEntity;
+import net.dumbcode.projectnublar.machine.AwayCredit;
 import net.dumbcode.projectnublar.machine.HoverInfoProvider;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.machine.rule.AddedSave;
@@ -40,6 +42,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -79,19 +82,17 @@ import java.util.function.Consumer;
  * block every {@value #SMOKE_INTERVAL_TICKS} ticks, the first at once. The Creative Generator fills
  * its buffer every tick while it is on, and never trips. Edges and loop: {@link GeneratorSounds}.
  *
- * <p>Each fuel-burning generator tracks the game time of its last tick
- * ({@code last_burn_game_time}). If it burned before its chunk stopped ticking, it uses up
- * the intervening fuel in slot order without making energy. The present tick burns and makes
- * energy as usual. A switched-off or tripped generator burns
- * nothing, and switching it on or starting it again ({@link #setSwitchedOn}, {@link #setTripped})
- * starts its burn clock at the present tick, so a save that is older than the switch burns no fuel
- * for the time the generator was off or tripped.
+ * <p>A switched-off or tripped generator burns nothing, and switching it on or starting it again
+ * ({@link #setSwitchedOn}, {@link #setTripped}) starts its clock at the present tick, so a save
+ * that is older than the switch burns no fuel for the time the generator was off or tripped.
  *
  * <p>Time away ({@link AwayMember}): a generator that waits for its line stands still and stays
  * lit. It burns nothing, its fuel time stands, and it gives nothing to outside blocks. A replayed
  * tick burns fuel and makes energy by the rules of a live tick, with no sound, no smoke and no
  * change of the block; {@link #endReplay} then sets the look of now. The clock of the generator is
- * {@code last_burn_game_time}. In this version only a GameTest makes a generator wait.
+ * {@code last_burn_game_time}. Fuel that comes in the wait burns nothing for the time before it
+ * came ({@link AwayCredit}). The generator does only the ticks that its line allows, and a save
+ * that is read in a level brings no time away.
  *
  * <p>Power network: a generator is a source of its power network ({@link PowerSource}). Each tick
  * the network offers what the buffer holds, at most the rated output (the config output for the
@@ -111,8 +112,9 @@ import java.util.function.Consumer;
  *
  * <p>Save: the fuel, the burn ticks left, the burn ticks of the lit item, the stored energy (cut
  * to the buffer size on load), the game time of the last tick, the tripped flag and the
- * switch ({@code switched_off}, default from the rules). Additional slots, the hull colour and
- * the burning flag for a generator without a lit property live inside {@code projectnublar}.
+ * switch ({@code switched_off}, default from the rules). Additional slots, the hull colour, the
+ * burning flag for a generator without a lit property and the credit of a wait live inside {@code
+ * projectnublar}.
  *
  * <p>Sync: the generator ticks on the server only. Its update tag holds the synced stored energy,
  * the synced burning flag (fuel burned at the last tick), the tripped flag, the switch, the
@@ -208,6 +210,9 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     /** The particles' speed: none; smoke rises on its own. */
     private static final double SMOKE_SPEED = 0.0;
 
+    /** A generator has no store that is no slot. */
+    private static final int[] NO_AMOUNTS = {};
+
     private final GeneratorRules rules;
     private final NonNullList<ItemStack> fuel;
     private final int[] fuelSlots;
@@ -226,7 +231,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private int litItemBurnTicks;
     /**
      * The game time of the generator's last tick, live or replayed, or of the switch-on or restart
-     * that started its burn clock again; the catch-up burn counts from it. 0 before the first of
+     * that started its clock again: the generator owes the ticks after it. 0 before the first of
      * them. Saved.
      */
     private long lastBurnGameTime;
@@ -237,6 +242,10 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     /** True from the first tick that the generator may not do to the next one that it does. */
     private boolean waiting;
     private boolean replaying;
+    /** The fuel that was there when the wait began; null for a generator that owes no time. */
+    private @Nullable AwayCredit credit;
+    /** The game time of the last tick that the line allowed; not saved. */
+    private long allowedTick = NO_CLOCK;
     private boolean heldForTests;
     /** True while an overload has tripped the generator: it lights no fuel. Saved and synced. */
     private boolean tripped;
@@ -508,13 +517,22 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
             added().putBoolean(BURNING_TAG, this.burning);
         }
         this.dye.save(added());
+        if (this.credit == null) {
+            added().remove(AwayCredit.SAVE_KEY);
+        } else {
+            this.credit.save(added(), stackOps(), this.fuel, NO_AMOUNTS, IntList.of());
+        }
         saveAdded(added());
         AddedSave.save(output, added());
     }
 
-    private void saveExtraFuel() {
-        DynamicOps<Tag> ops = this.level == null ? NbtOps.INSTANCE
+    private DynamicOps<Tag> stackOps() {
+        return this.level == null ? NbtOps.INSTANCE
                 : this.level.registryAccess().createSerializationContext(NbtOps.INSTANCE);
+    }
+
+    private void saveExtraFuel() {
+        DynamicOps<Tag> ops = stackOps();
         for (int slot = 1; slot < this.fuel.size(); slot++) {
             String key = FUEL_TAG + "_" + slot;
             ItemStack stack = this.fuel.get(slot);
@@ -553,7 +571,11 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         }
         this.burnTicksLeft = Math.max(0, input.getIntOr(BURN_TICKS_LEFT_TAG, 0));
         this.litItemBurnTicks = Math.max(0, input.getIntOr(LIT_ITEM_BURN_TICKS_TAG, 0));
-        this.lastBurnGameTime = input.getLongOr(LAST_BURN_GAME_TIME_TAG, 0L);
+        // Only a chunk load brings time that the generator owes: it reads the save with no level.
+        this.lastBurnGameTime = PowerHooks.awaitsVerdict(this.level)
+                ? this.level.getGameTime()
+                : input.getLongOr(LAST_BURN_GAME_TIME_TAG, 0L);
+        loadCredit(input);
         this.tripped = !isCreative() && input.getBooleanOr(TRIPPED_TAG, false);
         this.switchedOff = input.getBooleanOr(SWITCHED_OFF_TAG, this.rules.startsOff());
         BlockState state = getBlockState();
@@ -587,6 +609,19 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         readShown(input);
         this.syncsRead++;
         GeneratorSounds.afterRead(this);
+    }
+
+    /**
+     * Reads the credit of a generator that owes time, or keeps the fuel that it holds now: a hopper
+     * can put something in before the first tick.
+     */
+    private void loadCredit(ValueInput input) {
+        this.credit = null;
+        if (this.level == null && awayClock() != NO_CLOCK) {
+            this.credit = AwayCredit.load(added(),
+                    input.lookup().createSerializationContext(NbtOps.INSTANCE));
+            baseline();
+        }
     }
 
     /**
@@ -634,12 +669,11 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     }
 
     /**
-     * Runs one generator tick on the server: makes energy (the Basic Generator burns the game time
-     * since its last tick, see the class note), gives what the network left at its last feed to
-     * the neighbours that are on no power network ({@link #pushToOutside}), then sends the synced
-     * values when they changed ({@link #syncShownState}). The power network takes its share later
-     * in the level's tick. A generator that waits only sends changed values, with a fuel time that
-     * stands.
+     * Runs one generator tick on the server: burns fuel and makes energy, gives what the network
+     * left at its last feed to the neighbours that are on no power network ({@link
+     * #pushToOutside}), then sends the synced values when they changed ({@link #syncShownState}).
+     * The power network takes its share later in the level's tick. A generator that waits only
+     * sends changed values, with a fuel time that stands.
      *
      * @implSpec Enumerates outside positions on the first tick. Calls beforeBurn, soundPos on a
      * burning edge, and shownEnergyFe and energySyncDue for the display update. A generator that
@@ -661,15 +695,15 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     private void doTick(Level level, BlockPos pos, BlockState state) {
         long gameTime = level.getGameTime();
         beforeBurn(gameTime);
-        long elapsedTicks = gameTime - this.lastBurnGameTime;
         this.lastBurnGameTime = gameTime;
         if (isCreative()) {
             tickCreativeGenerator();
         } else {
-            tickFuelGenerator(level, pos, state, elapsedTicks);
+            tickFuelGenerator(level, pos, state);
         }
         pushToOutside(level);
         this.lastDoneTick = gameTime;
+        this.credit = null;
     }
 
     /**
@@ -686,7 +720,9 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
      * line, and outside blocks get nothing from it.
      */
     protected final boolean mayTick() {
-        return !this.heldForTests;
+        return !this.heldForTests
+                && (!PowerHooks.awaitsVerdict(this.level)
+                        || this.allowedTick == this.level.getGameTime());
     }
 
     /** Returns true while the generator waits, and so what it shows stands. */
@@ -728,6 +764,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     @Override
     public final void skipAway(long gameTime) {
         moveAwayClock(gameTime);
+        this.credit = null;
     }
 
     private void moveAwayClock(long gameTime) {
@@ -749,9 +786,9 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     protected void awayClockJumped(long ticks) {
     }
 
-    /** Does nothing: a generator may do each tick while no test holds it. */
     @Override
     public final void allowTick(long gameTime) {
+        this.allowedTick = gameTime;
     }
 
     @Override
@@ -759,9 +796,20 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         return this.lastDoneTick == gameTime;
     }
 
-    /** Does nothing: a generator keeps no credit. */
+    /** {@inheritDoc} A generator with no clock owes nothing and gets none. */
     @Override
     public final void keepBaseline() {
+        if (awayClock() != NO_CLOCK) {
+            baseline().keepInSaves();
+        }
+    }
+
+    /** Returns the baseline, made of the fuel that is here now when there is none. */
+    private AwayCredit baseline() {
+        if (this.credit == null) {
+            this.credit = AwayCredit.of(this.fuel, NO_AMOUNTS);
+        }
+        return this.credit;
     }
 
     @Override
@@ -784,6 +832,10 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     public final void beginReplay() {
         this.replaying = true;
         this.keptForNetworkFe = Integer.MAX_VALUE;
+        AwayCredit open = baseline();
+        open.keepInSaves();
+        // Tasks take from every slot, and none of them is a job itself.
+        open.park(this.fuel, slot -> false, slot -> false);
     }
 
     /**
@@ -798,7 +850,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         if (isCreative()) {
             tickCreativeGenerator();
         } else {
-            burnTick(this.level, ONE_TICK, this.burning);
+            burnTick(this.level, this.burning);
         }
         this.lastDoneTick = gameTime;
     }
@@ -825,7 +877,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     @Override
     public final void passRest(long ticks) {
         if (!burnsNothing()) {
-            burnWhileAway(this.level.fuelValues(), ticks);
+            burnAtRest(this.level.fuelValues(), ticks);
         }
         this.lastBurnGameTime += ticks;
     }
@@ -839,6 +891,7 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     public final void endReplay() {
         this.replaying = false;
         this.waiting = true;
+        baseline().restore(this.fuel, this::dropAtGenerator);
         BlockState state = getBlockState();
         if (state.hasProperty(GeneratorBlock.LIT)
                 && state.getValue(GeneratorBlock.LIT) != this.burning) {
@@ -849,12 +902,19 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         syncShownState(this.level, this.worldPosition);
     }
 
+    private void dropAtGenerator(ItemStack stack) {
+        BlockPos pos = this.worldPosition;
+        if (this.level != null) {
+            Containers.dropItemStack(this.level, pos.getX(), pos.getY(), pos.getZ(), stack);
+        }
+    }
+
     @Override
     public final boolean isHeldForTests() {
         return this.heldForTests;
     }
 
-    /** GameTest switch: a held generator waits, as for its line. */
+    @Override
     public final void setHeldForTests(boolean held) {
         this.heldForTests = held;
     }
@@ -952,8 +1012,8 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     /**
      * Switches the generator on or off; the block's sneak use calls it. An off generator lights no
      * fuel and keeps the burn time of its lit item; it still gives what its buffer holds. Switching
-     * it on starts its burn clock at the present tick, so no catch-up burn covers the time it was
-     * off. The switch is saved, and the next tick syncs it.
+     * it on starts its clock at the present tick, so no replay covers the time it was off. The
+     * switch is saved, and the next tick syncs it.
      *
      * @param switchedOn true to switch the generator on
      * @throws IllegalStateException on a client level: the server owns the switch
@@ -984,8 +1044,8 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
 
     /**
      * Trips the Basic Generator or starts it again (overload rule); the Creative Generator never
-     * trips. A start sets the burn clock to the present tick, so no catch-up burn covers the time
-     * it was tripped. The flag is saved, and the next tick syncs it.
+     * trips. A start sets the clock to the present tick, so no replay covers the time it was
+     * tripped. The flag is saved, and the next tick syncs it.
      */
     @Override
     public void setTripped(boolean tripped) {
@@ -1002,9 +1062,9 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     }
 
     /**
-     * Sets {@code last_burn_game_time} to the present game time: the next tick burns only itself.
-     * A save written while the generator was off or tripped holds an old time, and a load must not
-     * turn that time into a catch-up burn. In a replay the present is the replayed tick.
+     * Sets {@code last_burn_game_time} to the present game time: the generator owes no tick before
+     * it. A save written while the generator was off or tripped holds an old time, and a load must
+     * not turn that time into a replay. In a replay the present is the replayed tick.
      *
      * @implSpec Sets the clock only when the generator has a level.
      */
@@ -1203,8 +1263,10 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
         return isCreative() || this.syncedBurning;
     }
 
+    // Not through the block's supplier: each of its reads makes a set of all block names.
     private boolean isCreative() {
-        return getBlockState().getBlock() == BlockInit.CREATIVE_GENERATOR.get();
+        return getBlockState().getBlock() instanceof GeneratorBlock block
+                && block.kind() == GeneratorBlock.Kind.CREATIVE;
     }
 
     /**
@@ -1418,16 +1480,13 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     }
 
     /**
-     * Burns the elapsed fuel, mirrors an edge to the lit property when present, and makes the
+     * Burns the fuel of one tick, mirrors an edge to the lit property when present, and makes the
      * sound and the smoke.
-     *
-     * @param elapsedTicks the game time since the last tick; 1 in normal play
      */
-    private void tickFuelGenerator(Level level, BlockPos pos, BlockState state,
-            long elapsedTicks) {
+    private void tickFuelGenerator(Level level, BlockPos pos, BlockState state) {
         boolean hasLit = state.hasProperty(GeneratorBlock.LIT);
         boolean burnedBefore = hasLit ? state.getValue(GeneratorBlock.LIT) : this.burning;
-        if (burnTick(level, elapsedTicks, burnedBefore)) {
+        if (burnTick(level, burnedBefore)) {
             if (hasLit) {
                 showBurning(level, pos, state);
             } else {
@@ -1446,15 +1505,15 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     }
 
     /**
-     * Burns the elapsed fuel and tells the network when the supply changed: on a burning edge, and
-     * when the generator gets fuel or loses it ({@link #hasFuel()}). A tripped or switched-off
+     * Burns the fuel of one tick and tells the network when the supply changed: on a burning edge,
+     * and when the generator gets fuel or loses it ({@link #hasFuel()}). A tripped or switched-off
      * generator burns nothing, so fuel put in or taken out makes no burning edge, but it changes
      * the supply that the overload rule counts.
      *
      * @return true on a burning edge
      */
-    private boolean burnTick(Level level, long elapsedTicks, boolean burnedBefore) {
-        this.burning = burn(level.fuelValues(), elapsedTicks, burnedBefore);
+    private boolean burnTick(Level level, boolean burnedBefore) {
+        this.burning = burn(level.fuelValues());
         boolean edge = burnedBefore != this.burning;
         boolean fuelled = hasFuel();
         if (edge || fuelled != this.fuelledAtLastTick) {
@@ -1483,19 +1542,13 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     }
 
     /**
-     * Burns the ticks spent away without energy, then the present tick with energy. The saved
-     * edge covers the gap between two fuel items when the first one's counter just reached zero.
+     * Burns one tick of fuel and makes its energy.
      *
-     * @param elapsedTicks the game time since the last tick
-     * @param lit whether fuel burned at the last tick, including a saved last-item edge
-     * @return true when fuel burned at the present tick
+     * @return true when fuel burned
      */
-    private boolean burn(FuelValues fuelValues, long elapsedTicks, boolean lit) {
+    private boolean burn(FuelValues fuelValues) {
         if (this.switchedOff || this.tripped) {
             return false;
-        }
-        if (lit || this.burnTicksLeft > 0) {
-            burnWhileAway(fuelValues, elapsedTicks - ONE_TICK);
         }
         if (this.burnTicksLeft == 0 && !lightNextItem(fuelValues)) {
             return false;
@@ -1509,17 +1562,13 @@ public class GeneratorBlockEntity extends SyncingContainerBlockEntity
     }
 
     /**
-     * Burns {@code awayTicks} of burn time with no energy: the lit item first, then each next fuel
-     * item of the slot, until the time is used or the fuel ends. It does nothing for 0 ticks or
-     * fewer, so a normal tick costs one comparison.
+     * Burns the fuel of a rest, in which the buffer is full, so it makes no energy: the lit item
+     * first, then each next fuel item of the slot, until the time is used or the fuel ends.
      *
-     * @param awayTicks the ticks the generator was away, before the present tick
+     * @param ticks the ticks of the rest, at least 0
      */
-    private void burnWhileAway(FuelValues fuelValues, long awayTicks) {
-        if (awayTicks <= 0L) {
-            return;
-        }
-        long left = awayTicks;
+    private void burnAtRest(FuelValues fuelValues, long ticks) {
+        long left = ticks;
         while (left > 0L && (this.burnTicksLeft > 0 || lightNextItem(fuelValues))) {
             int after = FuelBurn.burnTicksLeftAfter(this.burnTicksLeft, left);
             left -= this.burnTicksLeft - after;

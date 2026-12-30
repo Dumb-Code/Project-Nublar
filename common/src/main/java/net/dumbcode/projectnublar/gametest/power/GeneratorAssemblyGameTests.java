@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorCells;
 import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorPartBlockEntity;
+import net.dumbcode.projectnublar.gametest.machine.AllowedTick;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.RecordingPacketListener;
 import net.dumbcode.projectnublar.gametest.machine.SequencerGameTests;
 import net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.SplitRun;
@@ -21,6 +22,7 @@ import net.dumbcode.projectnublar.item.AdvancedGeneratorItem;
 import net.dumbcode.projectnublar.machine.HoverInfoProvider;
 import net.dumbcode.projectnublar.menutypes.AdvancedGeneratorMenu;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
+import net.dumbcode.projectnublar.power.rule.LineWait.Verdict;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
@@ -459,6 +461,7 @@ public final class GeneratorAssemblyGameTests {
 
     private static void tick(AdvancedGeneratorFixtures placed) {
         var core = placed.core();
+        AllowedTick.allow(core, placed.helper().getLevel());
         core.tick(placed.helper().getLevel(), core.getBlockPos(), core.getBlockState(), core);
     }
 
@@ -557,7 +560,10 @@ public final class GeneratorAssemblyGameTests {
                             "no live line to the Sequencer");
                     lit.run();
                 })
-                .thenExecute(() -> helper.getLevel().removeBlock(generator.getBlockPos(), false))
+                .thenExecute(() -> {
+                    helper.getLevel().removeBlock(generator.getBlockPos(), false);
+                    AwayLineFixtures.assertVerdict(helper, machine.getBlockPos(), Verdict.DROP);
+                })
                 .thenExecuteAfter(
                         1,
                         () -> {

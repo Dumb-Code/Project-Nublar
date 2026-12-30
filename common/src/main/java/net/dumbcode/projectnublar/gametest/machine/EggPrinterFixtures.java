@@ -199,6 +199,7 @@ public final class EggPrinterFixtures {
 
     // For work and output checks only. Tests of elapsed time wait for actual world ticks.
     static void tick(GameTestHelper helper, EggPrinterBlockEntity printer) {
+        AllowedTick.allow(printer, helper.getLevel());
         MachineBlockEntity.serverTick(
                 helper.getLevel(), printer.getBlockPos(), printer.getBlockState(), printer);
     }

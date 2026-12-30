@@ -225,10 +225,6 @@ public class DinoNeedsUtils {
 
     public static boolean isSociallyLow(Dinosaur dinosaur){return dinosaur.needs().getSocial() == 0.0F;}
 
-    public static boolean allNeedsAtZero(Dinosaur dinosaur){
-        return dinosaur.needs().getThirst() == 0.0 && dinosaur.needs().getHunger() == 0.0F
-                && dinosaur.needs().getSocial() == 0.0 && dinosaur.needs().getStamina() == 0.0F;
-    }
     public static boolean isDehydratedOrStarving(Dinosaur dinosaur){return dinosaur.needs().getThirst() == 0.0F || dinosaur.needs().getHunger() == 0.0F;}
     public static boolean starving(Dinosaur dinosaur){return dinosaur.needs().getHunger() == 0.0F;}
     public static boolean dehyrdrated(Dinosaur dinosaur){return dinosaur.needs().getThirst() == 0.0F;}
@@ -357,8 +353,8 @@ public class DinoNeedsUtils {
      * {@code carried_over} value divided by the tamability factor, never below a quarter of it
      * ({@code GenomeEffects.trustThreshold}). Vanilla's {@code OXYGEN_BONUS} comes from the
      * underwater capacity gene ({@code GenomeEffects.oxygenBonus}), {@code JUMP_STRENGTH} from the
-     * jump gene ({@code GenomeEffects.jumpStrengthOf}; the factor is 1 for a species in
-     * {@code projectnublar:no_donor_jump}, D575), and {@code SAFE_FALL_DISTANCE} rises by the
+     * jump gene without its rolled factor ({@code GenomeEffects.jumpStrengthOf}; no change for a
+     * species in {@code projectnublar:no_donor_jump}, D575), and {@code SAFE_FALL_DISTANCE} rises by the
      * height that the jump gains, as vanilla's Jump Boost raises it
      * ({@code GenomeEffects.safeFallDistanceOf}). The social need and vision come from the record
      * as before, and so do the hunger and thirst maxima ({@link #applyNeedMaxima}). The follow
@@ -401,7 +397,8 @@ public class DinoNeedsUtils {
                 carriedOver.immunity() * genes.factor(GeneInit.IMMUNITY.get()));
         setBaseValue(dino, Attributes.OXYGEN_BONUS,
                 GenomeEffects.oxygenBonus(genes.factor(GeneInit.UNDERWATER_CAPACITY.get())));
-        double jumpFactor = genes.factor(GeneInit.JUMP.get());
+        // The height of a jump takes no rolled factor, as in JumpRules.
+        double jumpFactor = GeneFactors.factorOf(genes.jumpPercent(), 1);
         setBaseValue(dino, Attributes.JUMP_STRENGTH, GenomeEffects.jumpStrengthOf(jumpFactor));
         setBaseValue(dino, Attributes.SAFE_FALL_DISTANCE,
                 GenomeEffects.safeFallDistanceOf(jumpFactor));

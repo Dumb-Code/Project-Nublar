@@ -63,6 +63,12 @@ public final class VehicleBuildGameTests {
     /** Beside each vehicle of these tests, clear of its body. */
     static final Vec3 BESIDE = new Vec3(18.5, 1.0, 12.5);
 
+    /**
+     * How far ahead a player at {@link #BESIDE} clicks on a Jeep in the {@link #MIDDLE} to meet its
+     * body paint: his look goes to the side of the hood. In the middle of the Jeep it meets a door.
+     */
+    static final double BODY_PAINT = 2.4;
+
     private static final String PART_FIRST = "message.projectnublar.vehicle.part_first";
     static final String NO_ROOM = "message.projectnublar.vehicle.no_room";
     private static final String NO_PLACE = "message.projectnublar.vehicle.no_place";
@@ -718,7 +724,7 @@ public final class VehicleBuildGameTests {
         VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
         Player player = player(helper, BESIDE);
         hold(player, Items.DYE.pick(DyeColor.RED), 3);
-        click(player, jeep, 0.0, 0.0);
+        click(player, jeep, BODY_PAINT, 0.0);
         helper.assertValueEqual(jeep.dye(), new MachineDye(DyeColor.RED, null), "dye");
         assertHeld(helper, player, Items.DYE.pick(DyeColor.RED), 2);
         helper.assertValueEqual(jeep.seatOf(player), -1, "seat");
@@ -731,7 +737,7 @@ public final class VehicleBuildGameTests {
         Player player = player(helper, BESIDE);
         hold(player, Items.DYE.pick(DyeColor.RED), 3);
         helper.assertTrue(
-                click(player, jeep, 0.0, 0.0).consumesAction(),
+                click(player, jeep, BODY_PAINT, 0.0).consumesAction(),
                 "the click goes on to the other hand, which gets in");
         helper.assertValueEqual(jeep.dye(), new MachineDye(DyeColor.RED, null), "dye");
         assertHeld(helper, player, Items.DYE.pick(DyeColor.RED), 3);
@@ -742,7 +748,7 @@ public final class VehicleBuildGameTests {
         VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, MIDDLE, 0.0F);
         Player player = player(helper, BESIDE);
         hold(player, Items.DYE.pick(DyeColor.RED), 1);
-        click(player, jeep, 0.0, 0.0);
+        click(player, jeep, BODY_PAINT, 0.0);
         hold(player, Items.DYE.pick(DyeColor.WHITE), 1);
         sneakClick(player, jeep);
         MachineDye both = new MachineDye(DyeColor.RED, DyeColor.WHITE);
@@ -769,7 +775,7 @@ public final class VehicleBuildGameTests {
         jeep.setDye(new MachineDye(DyeColor.RED, DyeColor.WHITE));
         Player player = player(helper, BESIDE);
         hold(player, Items.WET_SPONGE, 1);
-        click(player, jeep, 0.0, 0.0);
+        click(player, jeep, BODY_PAINT, 0.0);
         helper.assertValueEqual(jeep.dye(), new MachineDye(null, DyeColor.WHITE), "dye");
         sneakClick(player, jeep);
         helper.assertTrue(jeep.dye().isNone(), "the stripes are still " + jeep.dye());
@@ -782,7 +788,7 @@ public final class VehicleBuildGameTests {
         Player player = player(helper, BESIDE);
         GameType.ADVENTURE.updatePlayerAbilities(player.getAbilities());
         hold(player, Items.DYE.pick(DyeColor.RED), 1);
-        click(player, jeep, 0.0, 0.0);
+        click(player, jeep, BODY_PAINT, 0.0);
         helper.assertTrue(jeep.dye().isNone(), "the Jeep has a colour");
         assertHeld(helper, player, Items.DYE.pick(DyeColor.RED), 1);
         helper.succeed();

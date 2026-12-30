@@ -787,19 +787,6 @@ public final class BodyFit {
     }
 
     /**
-     * Returns whether a box is free for a body that opens some blocks: {@link
-     * BlockReads#isFree(CollisionGetter, Entity, AABB, Predicate, Predicate)}.
-     */
-    public static boolean isFree(
-            CollisionGetter level,
-            @Nullable Entity walker,
-            AABB box,
-            Predicate<BlockState> readAsAir,
-            Predicate<BlockState> opened) {
-        return BlockReads.isFree(level, walker, box, readAsAir, opened);
-    }
-
-    /**
      * Returns whether a block lies on water and counts as air there: {@link
      * BlockReads#isBrokenCover}.
      */

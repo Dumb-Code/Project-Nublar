@@ -20,6 +20,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -35,7 +36,8 @@ import net.minecraft.world.phys.Vec3;
  * <p><b>Time limits</b> (the {@code max_ticks} in {@code ModGameTestProvider}): 100 for {@code
  * farpoststayspoweredwhenthebottomrowiscut} (20 + 40 ticks), 20 for {@code
  * onlythepoweredtopofapostgiveslight}, 60 for {@code apoweredpostlightstheairbesideitstop}, 1,300
- * for {@code astarvinganimaldoesnotbreakafence} (2 + 1,200 ticks).
+ * for {@code astarvinganimaldoesnotbreakafence} (2 + 1,200 ticks), 200 for {@code
+ * allneedsatzerogivenopaththroughafence} (5 + 130 ticks).
  */
 public final class FenceGameTests {
     /** The arena floor is template y=0; blocks stand at y=1. */
@@ -143,6 +145,36 @@ public final class FenceGameTests {
                         helper.assertTrue(
                                 TargetGameTests.saveWire(helper).equals(whole),
                                 "the fence is broken"))
+                .thenSucceed();
+    }
+
+    /**
+     * The fence is 2.77 blocks high, more than a Velociraptor jumps, and it has no power. With
+     * nothing left in each need bar the animal still plans no way through it.
+     */
+    public static void allNeedsAtZeroGiveNoPathThroughAFence(GameTestHelper helper) {
+        JumpRuleGameTests.placeLowFence(helper);
+        int fenceX = LandPathGameTests.BANK_X;
+        BlockPos goal = new BlockPos(fenceX + 6, FLOOR_Y, LandPathGameTests.MIDDLE_ROW);
+        Dinosaur animal =
+                LandPathGameTests.walker(
+                        helper, EntityInit.VELOCIRAPTOR.get(), LandPathGameTests.START, 1);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            JumpRuleGameTests.emptyNeeds(animal);
+                            Path path = LandPathGameTests.findPath(helper, animal, goal);
+                            helper.assertFalse(path.canReach(), "there is a way to " + goal);
+                            BlockPos end = helper.relativePos(path.getEndNode().asBlockPos());
+                            helper.assertTrue(end.getX() < fenceX, "the path ends at " + end);
+                        })
+                .thenExecuteFor(
+                        LandPathGameTests.NO_WAY_TICKS,
+                        () -> {
+                            double x = LandPathGameTests.relative(helper, animal).x;
+                            helper.assertTrue(x < fenceX + 0.5, "the animal is at x " + x);
+                        })
                 .thenSucceed();
     }
 

@@ -18,6 +18,7 @@ import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.RuleReloads;
+import net.dumbcode.projectnublar.gametest.machine.AllowedTick;
 import net.dumbcode.projectnublar.gametest.machine.EggPrinterFixtures;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
@@ -29,6 +30,7 @@ import net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.SplitRun;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.power.PowerNetworkManager;
+import net.dumbcode.projectnublar.power.rule.LineWait.Verdict;
 import net.dumbcode.projectnublar.printer.rule.EggShow;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -297,6 +299,7 @@ public final class BlackoutGameTests {
 
     private static void checkOnce(GameTestHelper helper, MachineBlockEntity machine, int checks) {
         for (int i = 0; i < 3; i++) {
+            AllowedTick.allow(machine, helper.getLevel());
             MachineBlockEntity.serverTick(
                     helper.getLevel(), machine.getBlockPos(), machine.getBlockState(), machine);
         }
@@ -569,6 +572,7 @@ public final class BlackoutGameTests {
                 .thenExecute(() -> {
                     run.assertAwayNotLoaded();
                     var after = loadedMachine(helper, before[0]);
+                    AwayLineFixtures.assertVerdict(helper, after.getBlockPos(), Verdict.WAIT);
                     assertLine(helper, after, "lit");
                     assertLit(helper, after);
                     assertFull(helper, after);
@@ -692,6 +696,8 @@ public final class BlackoutGameTests {
                         125,
                         () -> {
                             helper.assertTrue(run.assertNetwork().holdsGridMemory(), "memory lost");
+                            AwayLineFixtures.assertVerdict(
+                                    helper, machine[0].getBlockPos(), Verdict.WAIT);
                             assertLine(helper, machine[0], "dark");
                             assertDark(helper, machine[0]);
                             assertRoomForOneFe(helper, machine[0]);

@@ -4,7 +4,6 @@ import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.FLOOR
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.NOT_TICKING_CHUNKS_APART;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.UNLOADED_CHUNKS_APART;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunkWait;
-import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.energySum;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.fillBuffer;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.isLoaded;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.load;
@@ -12,12 +11,9 @@ import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.regio
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.networkAt;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeConsumer;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeGenerator;
-import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.work;
 
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
-import net.dumbcode.projectnublar.gametest.machine.TestMachine;
-import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.HeldState;
 import net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.SplitRun;
 import net.dumbcode.projectnublar.power.PowerNetwork;
@@ -34,24 +30,24 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * GameTests of grid memory and the catch-up burn (F1.11 Task 7). While a generator's chunk is away
- * (not loaded, or loaded but ticking no block), its network keeps its last {@code powered} flag and
- * moves nothing, so the consumers on the loaded side keep their state and their energy, and a
- * machine runs at most 5 s on its own charge. When the chunk comes back, the generator burns the
- * fuel of the time that passed and makes energy only for the present tick. A network whose
- * generator was broken, not away, goes dark. {@link PowerTestInit} registers the bodies, and {@code
- * ModGameTestProvider} writes their test instances.
+ * GameTests of grid memory and of the time away of a line that has consumers and no machine (F1.11
+ * Task 7, F1.15). While a generator's chunk is away (not loaded, or loaded but ticking no block),
+ * its network keeps its last {@code powered} flag and moves nothing, so the consumers on the loaded
+ * side keep their state and their energy. When the chunk comes back, the line replays the time that
+ * passed: the generator burns its fuel, makes its energy and pays the draw of the consumers. A
+ * network whose generator was broken, not away, goes dark. {@link PowerTestInit} registers the
+ * bodies, and {@code ModGameTestProvider} writes their test instances.
  *
  * <p>The chunk tests force-load chunks far west of the test ({@link GridMemoryFixtures}) and let
  * them go, each test in a region of its own. They read an away chunk only through {@code
  * getChunkNow} and the block entity objects they kept, so no read loads it again.
  *
- * <p>The members, machine, control, batch-join, off-generator and non-ticking tests allow 1200
- * ticks overall. Chunks load and unload in real time, not in ticks, so every wait for them is a
- * {@link GridMemoryFixtures#chunkWait}. Each test starts its gameplay checks when the relevant
- * transition occurs. The limit is 140 for {@code aswitchonorarestartburnsnofuelforthetimebefore} (3
- * + 1 + 100 + 2 ticks); 80 for {@code aconsumerontwonetworksstayspoweredwhileeitherispowered} (3 +
- * 40 + 2 ticks).
+ * <p>The control, batch-join, off-generator and non-ticking tests allow 1200 ticks overall, and the
+ * members test 1800, in which the generator's buffer runs empty. Chunks load and unload in real
+ * time, not in ticks, so every wait for them is a {@link GridMemoryFixtures#chunkWait}. Each test
+ * starts its gameplay checks when the relevant transition occurs. The limit is 140 for {@code
+ * aswitchonorarestartburnsnofuelforthetimebefore} (3 + 1 + 100 + 2 ticks); 80 for {@code
+ * aconsumerontwonetworksstayspoweredwhileeitherispowered} (3 + 40 + 2 ticks).
  */
 public final class GridMemoryGameTests {
     /** Ticks after a change by which the manager has handled it. */
@@ -72,7 +68,7 @@ public final class GridMemoryGameTests {
     /** How long the two-network test watches its consumer. */
     private static final int SHORT_WATCH_TICKS = 40;
 
-    /** How old the save is that the stale-save test loads. */
+    /** How old the save is that the stale-save test loads, and how long its line was away. */
     private static final int STALE_TICKS = 100;
 
     /** The consumers on the loaded side of a run (plan, Task 7). */
@@ -83,16 +79,9 @@ public final class GridMemoryGameTests {
             TestConsumerBlockEntity.CAPACITY_FE / TestConsumerBlockEntity.DRAW_FE_PER_TICK
                     + JOIN_TICKS;
 
-    /** How far a machine's run on its own charge may lie from the five seconds. */
-    private static final int FIVE_SECONDS_TOLERANCE_TICKS = 2;
-
-    /** Cobblestone in the machine: two runs, more than the test lasts. */
-    private static final int MACHINE_COBBLESTONE = 2;
-
     /** The regions of the chunk tests, one each ({@link GridMemoryFixtures#regionChunk}). */
     private static final int MEMBERS_REGION = 0;
 
-    private static final int MACHINE_REGION = 1;
     private static final int CONTROL_REGION = 2;
     private static final int JOIN_REGION = 3;
     private static final int OFF_REGION = 4;
@@ -117,10 +106,10 @@ public final class GridMemoryGameTests {
      * Grid memory: a generator with a burning stick (100 burn ticks) in a chunk that the test then
      * lets go, and a conduit run to 3 powered consumers in a chunk that stays loaded. While the
      * generator's chunk is not loaded (200 ticks), the network holds its last state, and the
-     * consumers stay powered and keep their energy. When the chunk loads again, the stick has
-     * burned out, the generator made no energy for the time away (the energy sum is the same), and
-     * the consumers go unpowered once the generator's buffer is empty, then use up their own 350
-     * FE.
+     * consumers stay powered and keep their energy. When the chunk loads again, the line replays
+     * the time away: the stick has burned out, and the generator has its energy less what the
+     * consumers draw. They go unpowered once the generator's buffer is empty, then use up their own
+     * 350 FE.
      */
     public static void membersKeepTheirPowerStateWhileTheGeneratorChunkIsUnloaded(
             GameTestHelper helper) {
@@ -168,70 +157,8 @@ public final class GridMemoryGameTests {
                         OWN_CHARGE_TICKS,
                         () -> {
                             assertOwnChargeUsed(helper, consumers[0]);
-                            helper.assertValueEqual(
-                                    energySum(run.generator(), consumers[0]),
-                                    held[0].energySum,
-                                    "the energy sum at the end");
                             run.clear(CONSUMERS, null);
                         })
-                .thenSucceed();
-    }
-
-    /**
-     * A working Test Machine with a full buffer on the run of a generator whose chunk the test lets
-     * go works for {@code power.unpowered_run_ticks} (100) more ticks, within 2, after the
-     * generator stops ticking; then it shows "No power" and still holds charge.
-     */
-    public static void aMachineStopsFiveSecondsAfterItsGeneratorChunkUnloads(
-            GameTestHelper helper) {
-        SplitRun run = SplitRun.forceLoad(helper, MACHINE_REGION, UNLOADED_CHUNKS_APART);
-        GeneratorBlockEntity[] generator = new GeneratorBlockEntity[1];
-        TestMachineBlockEntity[] machine = new TestMachineBlockEntity[1];
-        long[] workAtLastGeneratorTick = new long[1];
-        int limit = NublarConfig.unpoweredRunTicks();
-        helper.onEachTick(() -> {
-            // The generator can stop ticking before getChunkNow reports an unloaded chunk.
-            if (machine[0] != null && generator[0].lastTickGameTime() == run.level.getGameTime()) {
-                workAtLastGeneratorTick[0] = work(machine[0]);
-            }
-        });
-
-        helper.startSequence()
-                .thenWaitUntil(chunkWait(helper, run::assertReadyForPlacement))
-                .thenExecute(() -> {
-                    run.placeRun();
-                    generator[0] = run.placeGenerator();
-                    fillBuffer(generator[0]);
-                    machine[0] = run.placeMachine();
-                    machine[0].setItem(
-                            TestMachine.SLOT_INPUT,
-                            new ItemStack(Items.COBBLESTONE, MACHINE_COBBLESTONE));
-                })
-                .thenWaitUntil(() ->
-                        helper.assertTrue(
-                                workAtLastGeneratorTick[0] > 0 && machine[0].isPowered(),
-                                "the machine on the run does not work yet"))
-                .thenExecute(() -> run.setAwayForced(false))
-                .thenWaitUntil(chunkWait(helper, run::assertAwayNotLoaded))
-                .thenExecuteAfter(
-                        limit + 2 * FIVE_SECONDS_TOLERANCE_TICKS,
-                        () -> {
-                            helper.assertValueInBetween(
-                                    (long) limit - FIVE_SECONDS_TOLERANCE_TICKS,
-                                    work(machine[0]) - workAtLastGeneratorTick[0],
-                                    (long) limit + FIVE_SECONDS_TOLERANCE_TICKS,
-                                    "ticks that the machine worked after its generator's chunk"
-                                            + " went away");
-                            helper.assertTrue(
-                                    machine[0].isDark() && !machine[0].isActive(),
-                                    "the machine has not stopped with \"No power\"");
-                            helper.assertTrue(
-                                    machine[0].getEnergyStorage().getEnergy() > 0,
-                                    "the machine holds no charge");
-                            run.setAwayForced(true);
-                        })
-                .thenWaitUntil(chunkWait(helper, run::assertAllLoaded))
-                .thenExecute(() -> run.clear(0, machine[0]))
                 .thenSucceed();
     }
 
@@ -278,9 +205,10 @@ public final class GridMemoryGameTests {
      * generator's chunk the test lets go. Then a fourth consumer is placed on the loaded side, so
      * the network is built again: it is open, has no generator, holds its last state and is still
      * powered; the old consumers stay powered, and the new one is not told. When the generator's
-     * chunk loads again, the run's open end finds it within one heartbeat of its first tick, and in
-     * the tick the generator joins, every conduit of its chunk is on the run's network too; no
-     * later pass changes it, and all four consumers are powered.
+     * chunk loads again, the run's open end finds it within one heartbeat of the first tick of that
+     * chunk (the generator itself waits for its line), and in the tick the generator joins, every
+     * conduit of its chunk is on the run's network too; no later pass changes it, and all four
+     * consumers are powered.
      */
     public static void aLoadedChunkJoinsItsNetworkInOneBatch(GameTestHelper helper) {
         SplitRun run = SplitRun.forceLoad(helper, JOIN_REGION, UNLOADED_CHUNKS_APART);
@@ -316,9 +244,9 @@ public final class GridMemoryGameTests {
                         chunkWait(
                                 helper,
                                 () -> {
-                                    // A chunk can join before its generator starts ticking again.
+                                    // The chunk can join before it ticks blocks.
                                     if (manager.networkOf(run.generatorPos) == null) {
-                                        assertTickedNow(helper, run);
+                                        run.assertReadyForPlacement();
                                         helper.runAfterDelay(
                                                 PowerNetworkManager.HEARTBEAT_TICKS,
                                                 () ->
@@ -326,7 +254,7 @@ public final class GridMemoryGameTests {
                                                                 manager.networkOf(run.generatorPos)
                                                                         != null,
                                                                 "the generator did not join within one heartbeat"
-                                                                        + " of its first tick after reload"));
+                                                                        + " of the first tick of its chunk"));
                                     }
                                 }))
                 .thenWaitUntil(() -> {
@@ -358,7 +286,7 @@ public final class GridMemoryGameTests {
      * burn. Then it lets the chunk unload (their block entities are removed and saved), waits 200
      * ticks and loads it again. At the burning generator's first tick, the off one has the same
      * burn ticks left and is still off; the burning one has burned the game time since its last
-     * tick before the unload, and holds the energy of one more tick only.
+     * tick before the unload, and holds the energy of all of it.
      */
     public static void anOffGeneratorBurnsNothingWhileItsChunkIsAway(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -432,8 +360,9 @@ public final class GridMemoryGameTests {
      * consumers to a burning generator 2 chunks from the loaded side. When the test lets its chunk
      * go, the chunk stays loaded but its blocks do not tick: for 100 ticks the network holds its
      * last state and moves nothing, the consumers stay powered and keep their energy, and the
-     * generator keeps its energy and its burn time. When the chunk ticks again, the generator burns
-     * the game time since its last tick and makes the energy of the present tick only.
+     * generator keeps its energy and its burn time. When the chunk ticks again, the line replays
+     * the time since the generator's last tick, with its fuel, its energy and the draw of the
+     * consumers.
      */
     public static void aGeneratorWhoseChunkDoesNotTickCountsAsAway(GameTestHelper helper) {
         SplitRun run = SplitRun.forceLoad(helper, NOT_TICKING_REGION, NOT_TICKING_CHUNKS_APART);
@@ -482,8 +411,8 @@ public final class GridMemoryGameTests {
      * A switch-on or a restart burns no fuel for the time before: a save of a switched-off
      * generator with a lit coal, 100 ticks old, loaded into the generator, which is then switched
      * on, burns one tick at the next tick; the same save marked tripped, loaded and started again,
-     * burns one tick too. The save's last burn time is 100 ticks old, as a save written while the
-     * generator was off or tripped can be when its chunk loads.
+     * burns one tick too. Both times the line owes 100 ticks, as after a trip with the generator
+     * off or tripped.
      */
     public static void aSwitchOnOrARestartBurnsNoFuelForTheTimeBefore(GameTestHelper helper) {
         GeneratorBlockEntity generator = placeGenerator(helper, new BlockPos(3, FLOOR_Y, 3));
@@ -506,6 +435,7 @@ public final class GridMemoryGameTests {
                         STALE_TICKS,
                         () -> {
                             load(helper, generator, saved[0]);
+                            setBack(helper, generator);
                             generator.setSwitchedOn(true);
                         })
                 .thenExecuteAfter(
@@ -519,6 +449,7 @@ public final class GridMemoryGameTests {
                             tripped.putBoolean(SWITCHED_OFF_KEY, false);
                             tripped.putBoolean(TRIPPED_KEY, true);
                             load(helper, generator, tripped);
+                            setBack(helper, generator);
                             generator.setTripped(false);
                         })
                 .thenExecuteAfter(
@@ -530,6 +461,11 @@ public final class GridMemoryGameTests {
                                         "burn ticks left one tick after a restart from an old"
                                                 + " tripped save"))
                 .thenSucceed();
+    }
+
+    private static void setBack(GameTestHelper helper, GeneratorBlockEntity generator) {
+        PowerNetworkManager.get(helper.getLevel())
+                .setBackForTests(generator.getBlockPos(), STALE_TICKS);
     }
 
     /**
@@ -653,7 +589,7 @@ public final class GridMemoryGameTests {
      * Fails unless the two generators of the off test loaded from the saved chunk: the off one
      * ({@code before[0]}, at {@code positions[0]}) has {@code offBurnTicks} burn ticks left and is
      * still off; the burning one ({@code before[1]}) burned the game time since its last tick and
-     * holds the energy of one more tick only.
+     * holds the energy of that time, up to a full buffer.
      */
     private static void assertLoadedFromSave(
             GameTestHelper helper,
@@ -676,9 +612,11 @@ public final class GridMemoryGameTests {
                 before[1].burnTicksLeft() - elapsed,
                 "burn ticks left of the burning generator " + elapsed + " ticks later");
         helper.assertValueEqual(
-                on.getEnergyStorage().getEnergy(),
-                before[1].getEnergyStorage().getEnergy() + NublarConfig.basicOutputFePerTick(),
-                "the burning generator's FE: one more tick's energy, none for the time away");
+                (long) on.storedFe(),
+                Math.min(
+                        on.getEnergyStorage().getCapacity(),
+                        before[1].storedFe() + elapsed * NublarConfig.basicOutputFePerTick()),
+                "the burning generator's FE " + elapsed + " ticks after its last tick");
     }
 
     /** Fails unless the stick has burn time left, less than the time its chunk stays away. */

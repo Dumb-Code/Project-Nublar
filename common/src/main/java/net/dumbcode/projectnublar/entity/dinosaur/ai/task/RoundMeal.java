@@ -1,5 +1,9 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
+import java.util.function.DoubleFunction;
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Reach;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Linger;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
@@ -10,15 +14,17 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
 import net.tslat.smartbrainlib.util.BrainUtil;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A meal of whole rounds of the eat clip, with one piece of food each 3 seconds ({@link
  * MealRounds}): the animal comes to a stand at its food, and then it eats until it is full or the
  * food is gone. The round of the last piece plays to its end.
  *
- * <p>The meal ends at once when somebody takes the food away, when the animal gets out of reach,
- * and when a hit or a startle takes the place of its clip. What it ate counts. An animal that had
- * enough, or ate all, stays there for a while ({@link Linger}).
+ * <p>The meal ends at once when somebody takes the food away, when the animal cannot eat it any
+ * more from where it stands ({@link ActReach#canAct}), and when a hit or a startle takes the place
+ * of its clip. What it ate counts. An animal that had enough, or ate all, stays there for a while
+ * ({@link Linger}).
  *
  * <p>The memory {@code IS_EATING} holds from the start of the behaviour, the eat pose only while
  * the clip plays.
@@ -28,6 +34,13 @@ import net.tslat.smartbrainlib.util.BrainUtil;
 abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
     /** Both lengths of a round for a model with no eat clip: one bite. */
     private static final int TICKS_WITHOUT_CLIP = MealRounds.BITE_TICKS;
+
+    /**
+     * What the reach of a running meal is longer than at its start, in blocks. Others that hold an
+     * animal back at the edge of its reach push it to and fro a little, and that does not end its
+     * meal.
+     */
+    private static final double SLACK_BLOCKS = WalkToNearestFeeder.STILL_BLOCKS;
 
     private final MealRounds rounds = new MealRounds();
 
@@ -42,29 +55,56 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
     /** The animal is full or ate the last piece: only the round that runs is left. */
     private boolean hasHadEnough;
 
+    /** The food for an animal that begins to eat; null before the first food. */
+    private @Nullable Aim firstAim;
+
+    /** The food for an animal that eats: its reach is {@link #SLACK_BLOCKS} longer. */
+    private @Nullable Aim mealAim;
+
     RoundMeal() {
         this.noTimeout();
     }
 
-    /**
-     * Returns whether the food is still there, in the diet of the animal and in its reach.
-     *
-     * @param slack what the reach is longer than at the start of a meal, in blocks
-     */
-    abstract boolean isFoodInReach(E animal, double slack);
+    /** Returns whether the food is still there and in the diet of the animal. */
+    abstract boolean isFoodThere(E animal);
 
     /**
-     * Others that hold an animal back at the edge of its reach push it to and fro a little. That
-     * does not end its meal.
+     * Sets the food of the meal. Call it once for each food.
+     *
+     * @param place where the food is
+     * @param reach gives the reach to it; it takes the blocks by which the reach is longer than at
+     *     the start of a meal
      */
-    private boolean keepsFoodInReach(E animal) {
-        return this.isFoodInReach(animal, WalkToNearestFeeder.STILL_BLOCKS);
+    final void setAim(Vec3 place, DoubleFunction<Reach> reach) {
+        this.firstAim = new Aim(place, reach.apply(0), ActReach.HALF_ANGLE);
+        this.mealAim = new Aim(place, reach.apply(SLACK_BLOCKS), ActReach.HALF_ANGLE);
+    }
+
+    /** Follows a food that can move. */
+    final void moveAim(Vec3 place) {
+        this.firstAim = this.firstAim.at(place);
+        this.mealAim = this.mealAim.at(place);
+    }
+
+    /** Returns the food for an animal that begins to eat. There must be a food. */
+    final Aim firstAim() {
+        return this.firstAim;
+    }
+
+    /** Returns whether the animal can begin to eat where it stands. There must be a food. */
+    final boolean canBegin(E animal) {
+        return this.isFoodThere(animal) && ActReach.canAct(animal, this.firstAim);
+    }
+
+    /** Returns whether an animal that eats can take its next bite where it stands now. */
+    boolean canGoOn(E animal) {
+        return this.isFoodThere(animal) && ActReach.canAct(animal, this.mealAim);
     }
 
     /** Returns the block of the food. */
     abstract BlockPos foodPos();
 
-    /** Feeds the animal one piece of the food, which is in its reach. */
+    /** Feeds the animal one piece of the food, which it can eat where it stands. */
     abstract void eatPiece(E animal);
 
     /** Ends the walk to the food and the look at it, after a meal that the clip had begun. */
@@ -80,10 +120,10 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
         NeedLook.endOther(animal, this.foodPos());
     }
 
-    /** This runs before each tick, the one of a bite included, so only food in reach feeds. */
+    /** This runs before each tick, the one of a bite included, so no bite feeds from elsewhere. */
     @Override
     protected boolean shouldKeepRunning(E animal) {
-        if (animal.isInterrupted() || (!this.hasHadEnough && !this.keepsFoodInReach(animal))) {
+        if (animal.isInterrupted() || (!this.hasHadEnough && !this.canGoOn(animal))) {
             return false;
         }
         return !animal.isEating() || !this.rounds.isOver(animal.level().getGameTime());
@@ -121,7 +161,7 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     private void bite(E animal, long now) {
         this.eatPiece(animal);
-        if (!DinoNeedsUtils.isHungry(animal) || !this.keepsFoodInReach(animal)) {
+        if (!DinoNeedsUtils.isHungry(animal) || !this.canGoOn(animal)) {
             this.finish(now);
         }
     }

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:away_credit",
+  "function": "projectnublar:anewbulbdoesnotspeedupthepast",
+  "max_ticks": 4000,
+  "structure": "projectnublar:herd_arena"
+}

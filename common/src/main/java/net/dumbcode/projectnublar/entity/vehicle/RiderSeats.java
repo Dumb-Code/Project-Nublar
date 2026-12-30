@@ -189,14 +189,14 @@ public final class RiderSeats {
 
     /**
      * Returns how far the middle of the body is above the place of a vehicle that its winch lifts
-     * over a bank, in blocks. The place goes up with the front wheels, and the rear ones stay on
-     * the old ground, so it is below 0.
+     * over a bank, in blocks. The place goes up with the wheels at the raised end, and the others
+     * stay on the old ground, so it is below 0.
      *
      * @param spec the vehicle
-     * @param pitchDegrees the pitch of the body; above 0 the nose is up
+     * @param pitchDegrees the pitch of the body; above 0 the nose is up, below 0 the tail
      */
     public static double heightOnTheCable(VehicleSpec spec, double pitchDegrees) {
-        return -WinchRule.middleBelowFront(Math.max(0.0, pitchDegrees), spec.baseline());
+        return -WinchRule.middleBelowFront(Math.abs(pitchDegrees), spec.baseline());
     }
 
     /** Turns a point in the frame of a vehicle into one along the axes of the world. */
@@ -225,6 +225,10 @@ public final class RiderSeats {
 
         @Override
         public Vec3 point(VehicleEntity vehicle, double forward, double left, double up) {
+            VehicleEntity carrier = VehicleLashing.carrier(vehicle);
+            if (carrier != null) {
+                return VehicleLashing.bodyPoint(vehicle, carrier, forward, left, up);
+            }
             double[] forwards = vehicle.spec().wheelForward();
             double pivot = (forwards[0] + forwards[forwards.length - 1]) / 2.0;
             boolean hangs = VehicleDrive.isOnItsCable(vehicle);

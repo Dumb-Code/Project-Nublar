@@ -1585,9 +1585,19 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return (float) Math.min(super.maxUpStep(), limit);
     }
 
+    /** Returns what owns the body of this animal now, such as a jump. The server's only. */
+    public MoveOperation moveOperation() {
+        return this.ownMoveControl().moveOperation();
+    }
+
+    /** Returns whether a jump, a climb out of the water or a walk backward has the body now. */
+    public boolean isInMoveOperation() {
+        return this.moveOperation() != MoveOperation.NONE;
+    }
+
     /** Whether the climb out of the water moves this animal now. It still swims until it is out. */
     public boolean isClimbingOut() {
-        return this.ownMoveControl().moveOperation() == MoveOperation.CLIMB_OUT;
+        return this.moveOperation() == MoveOperation.CLIMB_OUT;
     }
 
     /** A wading animal walks on the ground under the water, as on land. */
@@ -1604,8 +1614,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     /** Whether a move operation or the swim step sets the height of the body, and not a jump. */
     private boolean isHeightTaken() {
-        return this.waterMode() == WaterMotion.Mode.SWIM
-                || this.ownMoveControl().moveOperation() != MoveOperation.NONE;
+        return this.waterMode() == WaterMotion.Mode.SWIM || this.isInMoveOperation();
     }
 
     @Override
@@ -2816,14 +2825,27 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     //BRAIN
 
     /**
-     * The 1.20.1 melee reach, which the start of a bite ({@link BiteAttack}) and the walk to the attack target check:
-     * {@link #isWithinBiteReach} with nothing added. 26.2 vanilla measures reach from the hitbox instead and has no
-     * range method to override, so the 1.20.1 test is kept here. The 1.20.1 rider-shielding offset (a rider on a
-     * camel) is gone, as in vanilla 26.2.
+     * What the start of a bite ({@link BiteAttack}) and the walk to the attack target check: {@link
+     * #canBite} with nothing added to the reach. 26.2 vanilla measures reach from the hitbox
+     * instead and has no range method to override, so the 1.20.1 distance is kept here. The 1.20.1
+     * rider-shielding offset (a rider on a camel) is gone, as in vanilla 26.2.
      */
     @Override
     public boolean isWithinMeleeAttackRange(LivingEntity target) {
-        return this.isWithinBiteReach(target, 0);
+        return this.canBite(target, 0);
+    }
+
+    /**
+     * Returns whether a bite of this animal gets to a target now: the target is in reach ({@link
+     * #isWithinBiteReach}) and before its mouth. That is {@link ActReach#canAct} with no aim to
+     * make, because a hunt asks this in each tick.
+     *
+     * @param target the target of the bite
+     * @param extraBlocks how far beyond the reach the target may be, in blocks, 0 or more
+     */
+    public boolean canBite(LivingEntity target, double extraBlocks) {
+        return this.isWithinBiteReach(target, extraBlocks)
+                && ActReach.isBeforeMouth(this, target.position(), ActReach.HALF_ANGLE);
     }
 
     /** A mob without a reach of its own, such as a zombie or a wolf, bites the body box and not only the legs. */
@@ -2833,7 +2855,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Returns whether a bite of this animal reaches a target: the distance to the target's position is at most the
+     * Returns whether a target is near enough for a bite of this animal, in whatever direction it
+     * is ({@link #canBite} asks for that too): the distance to the target's position is at most the
      * square root of (3 x this width)^2 + the target's width, and the blocks added to it. The width of a dinosaur is
      * that of its body box.
      *
@@ -3003,16 +3026,19 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                                 .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"getup",true))
                                 .whenStopping(dinosaur ->DinoAnimationUtils.setAnimationState(dinosaur,"getup",false)),
                        new SoloHuntingBehaviour<>(this::isHuntTarget)
-                                .startCondition(dinosaur -> dinosaur instanceof CarnivoreDinosaur && !dinosaur.isInterrupted()),
+                                .startCondition(dinosaur -> dinosaur instanceof CarnivoreDinosaur
+                                        && !dinosaur.isInterrupted() && !Rest.isDue(dinosaur)),
                         new SoloHuntRoamBehaviour<Dinosaur>()
                                 .dontAvoidWater()
                                 .setRadius(PREY_WALK_BLOCKS, PREY_WALK_BLOCKS_UP)
+                                .startCondition(dinosaur -> !Rest.isDue(dinosaur))
                                 .stopIf(dino -> BrainUtil.hasMemory(dino, MemoryModuleType.ATTACK_TARGET)),
                 new SetRandomWalkTarget<Dinosaur>().dontAvoidWater().setRadius(10, 4)
                         // Last, because it sets the limits of the stroll: no jump that a young of this animal cannot make (D1094).
                         .isValidPositionIf((dinosaur, pos) -> !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.BRAIN_OVERRIDE.get())
                                 && YoungGuard.mayStrollTo(dinosaur, pos))
-                        .startCondition(dinosaur -> dinosaur.isIdle() && dinosaur.youngGuard().mayStroll()
+                        .startCondition(dinosaur -> dinosaur.isIdle() && !Rest.isDue(dinosaur)
+                                && dinosaur.youngGuard().mayStroll()
                                 // Last: the pause between two strolls counts from the first tick in which all else allows one.
                                 && dinosaur.linger().mayStroll(dinosaur.level().getGameTime(), dinosaur.getRandom()))
                 ));
@@ -3397,7 +3423,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      */
     public boolean isStandingOnPurpose() {
         return this.isEating() || this.isDrinking() || this.isAttacking()
-                || this.ownMoveControl().moveOperation() != MoveOperation.NONE
+                || this.isInMoveOperation()
                 || Rest.isDown(this);
     }
 

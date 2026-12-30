@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:aquiettickoftwentylinesmakesnothing",
+  "function": "projectnublar:aquiettickoftwentylinesmakesnothing",
+  "max_ticks": 1200,
+  "structure": "projectnublar:herd_arena"
+}

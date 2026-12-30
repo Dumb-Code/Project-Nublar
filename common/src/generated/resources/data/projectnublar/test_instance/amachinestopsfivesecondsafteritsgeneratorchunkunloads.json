@@ -1,7 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "minecraft:default",
-  "function": "projectnublar:amachinestopsfivesecondsafteritsgeneratorchunkunloads",
-  "max_ticks": 1200,
-  "structure": "projectnublar:herd_arena"
-}

@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.client.vehicle;
 
+import java.util.Arrays;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.config.VehicleConfig;
 import net.dumbcode.projectnublar.entity.vehicle.GroundKind;
@@ -7,6 +8,8 @@ import net.dumbcode.projectnublar.entity.vehicle.RiderSeats;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleDrive;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleLashing;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleTerrain;
 import net.dumbcode.projectnublar.entity.vehicle.WheelStance;
 import net.dumbcode.projectnublar.entity.vehicle.rule.BodySprings;
@@ -14,6 +17,7 @@ import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarState;
 import net.dumbcode.projectnublar.entity.vehicle.rule.EdgeSlide;
 import net.dumbcode.projectnublar.entity.vehicle.rule.GroundPose;
+import net.dumbcode.projectnublar.entity.vehicle.rule.LashRule;
 import net.minecraft.SharedConstants;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
@@ -35,6 +39,9 @@ import org.joml.Vector3f;
  *
  * <p>A car that goes over the side of a ramp never stops on its way down. The corner that touches
  * the ground first stays there while the rest comes down.
+ *
+ * <p>A vehicle that is fixed on the deck of another one ({@link VehicleLashing}) stands level on
+ * that deck, and the whole of it is drawn with the tilt and the springs of the other one.
  *
  * <p>Client thread only.
  */
@@ -155,10 +162,31 @@ public final class BodyMotion {
 
     private static final double SECONDS_PER_TICK = 1.0 / SharedConstants.TICKS_PER_SECOND;
 
+    /** The deck of another vehicle takes this one over by this share per tick, and lets it go. */
+    private static final double HOLD_STEP = 0.1;
+
+    private static final GroundPose.Heights FLAT_DECK = (forward, left) -> 0.0;
+
     private final BodySprings.State springs = new BodySprings.State();
     private final Tick now = new Tick();
     private final Pose drawn = new Pose();
     private final Pose asked = new Pose();
+
+    /** The pose that the vehicle on the deck of this one asks for; null before it asks. */
+    private @Nullable Pose forLoad;
+
+    /** On whose deck this vehicle stands or has just stood, and where; null = on none. */
+    private @Nullable BodyMotion carrier;
+
+    private LashRule.Place place = LashRule.Place.NONE;
+
+    /** How far the deck has taken this vehicle over, 0 to 1, now and one tick ago. */
+    private double hold;
+
+    private double oldHold;
+
+    /** Kept here, so that a tick makes no new one. */
+    private final Consumer<GroundPose> deck = this::standLevel;
 
     /** The ground under this vehicle; null before the first tick. It keeps its last tilt. */
     private @Nullable GroundPose ground;
@@ -355,8 +383,83 @@ public final class BodyMotion {
                         stance.readTops(vehicle);
                     };
         }
-        read(vehicle);
-        step(vehicle.kind(), now, probe);
+        VehicleEntity below = VehicleLashing.carrier(vehicle);
+        standOn(
+                below == null ? null : VehicleClientState.of(below).body,
+                VehicleLashing.placeOf(vehicle));
+        if (VehicleLashing.isLashed(vehicle)) {
+            readOnTheDeck(vehicle);
+            step(vehicle.kind(), now, deck);
+        } else {
+            read(vehicle);
+            step(vehicle.kind(), now, probe);
+        }
+    }
+
+    /**
+     * Says on whose deck this vehicle is fixed. Called in each tick, before {@link #step}. A
+     * vehicle comes into the tilt of the deck and out of it in half a second; one that has just
+     * come into view has it at once.
+     *
+     * @param below the body of the vehicle below, or null when it is fixed on none
+     * @param where its place on that one
+     */
+    void standOn(@Nullable BodyMotion below, LashRule.Place where) {
+        boolean first = ground == null;
+        oldHold = hold;
+        if (below != null) {
+            carrier = below;
+            place = where;
+            hold = first ? 1.0 : Math.min(1.0, hold + HOLD_STEP);
+            oldHold = first ? 1.0 : oldHold;
+        } else if (hold > 0.0) {
+            hold = Math.max(0.0, hold - HOLD_STEP);
+        } else {
+            carrier = null;
+        }
+    }
+
+    /** The deck is flat, and all wheels are on it. */
+    private void standLevel(GroundPose pose) {
+        VehicleSpec spec = kind.spec();
+        GroundPose.solve(
+                pose,
+                FLAT_DECK,
+                spec.wheelForward(),
+                spec.wheelLeft(),
+                spec.baseline(),
+                spec.track(),
+                BodySprings.Setting.STRONG.travel(heavy()));
+        Arrays.fill(stance.tops(), 0.0);
+    }
+
+    /** A vehicle on a deck is at rest: the way that it goes is that of the other one. */
+    private void readOnTheDeck(VehicleEntity vehicle) {
+        now.count = vehicle.tickCount + vehicle.getId();
+        now.y = vehicle.getY();
+        now.oldY = now.y;
+        now.way = 0.0;
+        // So the flat deck counts from the first tick on.
+        now.turned = true;
+        now.air = false;
+        now.hangs = false;
+        now.pitchComesLate = false;
+        now.stands = true;
+        now.slidesOff = false;
+        now.leansOver = false;
+        now.landing = -1.0;
+        now.speed = 0.0;
+        now.heading = -Math.toRadians(vehicle.getYRot());
+        now.drifting = false;
+        now.braking = false;
+        now.burnout = false;
+        now.handedOver = true;
+        now.engineOn = vehicle.isEngineOn();
+        now.topSpeed = vehicle.topSpeedBlocksPerSecond();
+        now.setting = VehicleConfig.looks().bodyMovement();
+        drove = false;
+        landingEvent = false;
+        seenFall = 0.0;
     }
 
     /**
@@ -676,7 +779,9 @@ public final class BodyMotion {
     private double nextHeight(Tick tick, double drawnY) {
         double way = tick.y - tick.oldY;
         if (cameFromCable) {
-            double onCable = RiderSeats.heightOnTheCable(kind.spec(), pitch);
+            // Only a vehicle that still hangs can have its tail up.
+            double raised = tick.hangs ? pitch : Math.max(0.0, pitch);
+            double onCable = RiderSeats.heightOnTheCable(kind.spec(), raised);
             double next = drawnY + way + Math.clamp(onCable - height, -CABLE_STEP, CABLE_STEP);
             return tick.hangs ? next : Math.max(next, highestGroundBelow(tick.y));
         }
@@ -890,18 +995,16 @@ public final class BodyMotion {
      * riders themselves sit in it. The object is reused, as that of {@link #pose(float)}.
      */
     Pose seatPose() {
-        return pose(asked, 1.0F, 0.0, 0.0);
+        return pose(asked, 1.0F, false);
     }
 
     private Pose pose(Pose out, float partialTick) {
-        return pose(
-                out,
-                partialTick,
-                Mth.lerp(partialTick, oldRevs, revs),
-                Mth.lerp(partialTick, oldRumble, rumble));
+        return pose(out, partialTick, true);
     }
 
-    private Pose pose(Pose out, float partialTick, double engine, double road) {
+    private Pose pose(Pose out, float partialTick, boolean shakes) {
+        double engine = shakes ? Mth.lerp(partialTick, oldRevs, revs) : 0.0;
+        double road = shakes ? Mth.lerp(partialTick, oldRumble, rumble) : 0.0;
         double seconds = (ticks + partialTick) * SECONDS_PER_TICK;
         double shakeLean = Math.toRadians(shakeDegrees(engine, road, seconds, heavy()));
         double hop = hop(engine, road, seconds, heavy());
@@ -927,7 +1030,18 @@ public final class BodyMotion {
             out.wheels[wheel] = Mth.lerp(partialTick, oldWheelOffset[wheel], wheelOffset[wheel]);
         }
         out.update();
+        double held = Mth.lerp(partialTick, oldHold, hold);
+        if (carrier != null && held > 0.0) {
+            out.goWith(carrier.poseForLoad(partialTick, shakes), place, held);
+        }
         return out;
+    }
+
+    private Pose poseForLoad(float partialTick, boolean shakes) {
+        if (forLoad == null) {
+            forLoad = new Pose();
+        }
+        return pose(forLoad, partialTick, shakes);
     }
 
     /** Returns the roll of the engine shake and of the road at a moment, in degrees. */
@@ -955,7 +1069,7 @@ public final class BodyMotion {
      *
      * <p>The whole model turns about the point between its first and last axle at the height of the
      * ground, first by the roll and then by the pitch. The body turns on its springs in the same
-     * order, about a point inside it.
+     * order, about a point inside it. After that the deck of another vehicle can move all of it.
      */
     static final class Pose {
         private VehicleKind kind = VehicleKind.JEEP;
@@ -977,6 +1091,12 @@ public final class BodyMotion {
         private final Vector3f springWay = new Vector3f();
         private final Vector3f worldUp = new Vector3f(0.0F, 1.0F, 0.0F);
 
+        // For a vehicle on the deck of another one.
+        private final Matrix4f onDeck = new Matrix4f();
+        private final Matrix4f moveOfDeck = new Matrix4f();
+        private final Quaternionf part = new Quaternionf();
+        private final Vector3f way = new Vector3f();
+
         private void update() {
             float pivot = (float) pivotForward;
             ground.translation(0.0F, (float) height, -pivot)
@@ -992,6 +1112,36 @@ public final class BodyMotion {
             ground.mul(spring, body);
             spring.getUnnormalizedRotation(turn).getEulerAnglesZYX(springAngles);
             ground.getUnnormalizedRotation(turn).transformInverse(worldUp.set(0.0F, 1.0F, 0.0F));
+        }
+
+        /**
+         * Moves this vehicle as the drawn body of another one moves its deck. The numbers for the
+         * camera and the lamps become those of the vehicle as it is drawn then.
+         *
+         * @param below the pose of the other vehicle
+         * @param at where this one stands on it
+         * @param share the part of that move, 0 to 1
+         */
+        private void goWith(Pose below, LashRule.Place at, double share) {
+            // From this vehicle into the frame of the other one, where its body moves, and back.
+            onDeck.translation(-at.left(), at.up(), -at.forward())
+                    .rotateY((float) -Math.toRadians(at.yaw()));
+            onDeck.invert(moveOfDeck).mul(below.body).mul(onDeck);
+            if (share < 1.0) {
+                moveOfDeck.getTranslation(way).mul((float) share);
+                moveOfDeck.getUnnormalizedRotation(turn);
+                moveOfDeck.translationRotate(way, part.identity().slerp(turn, (float) share));
+            }
+            moveOfDeck.mul(ground, ground);
+            ground.mul(spring, body);
+            ground.getUnnormalizedRotation(turn).transformInverse(worldUp.set(0.0F, 1.0F, 0.0F));
+
+            double ownPitch = pitch;
+            pitch = Math.asin(Math.clamp(-ground.m21(), -1.0F, 1.0F));
+            roll = Math.atan2(ground.m01(), ground.m11());
+            double calmer = (below.viewPitch - below.pitch) * Math.cos(Math.toRadians(at.yaw()));
+            viewPitch += pitch - ownPitch + share * calmer;
+            height = ground.transformPosition(0.0F, 0.0F, (float) -pivotForward, way).y;
         }
 
         /** Returns the tilt of the whole model along its length in radians; above 0 = nose up. */

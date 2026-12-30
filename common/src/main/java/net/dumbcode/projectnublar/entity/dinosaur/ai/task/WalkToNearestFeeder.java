@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
@@ -16,6 +18,7 @@ import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
 import net.tslat.smartbrainlib.util.BrainUtil;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Set;
 import java.util.function.BiFunction;
@@ -26,8 +29,8 @@ import java.util.function.BiPredicate;
  * The walk target is set once per walk, to the block beside the feeder on the animal's side (a path to the feeder block
  * itself ends on its top), and the walk ends beside the feeder ({@link EatFromMeatFeeder#isBeside}) or, for a body that
  * comes no nearer, at the end of its path. It also ends in eating reach when another animal holds the body back
- * ({@link #isHeldInReach}). The animal then eats when it is in eating reach
- * ({@link EatFromMeatFeeder#inReach}).
+ * ({@link #isHeldInReach}). The animal then eats when it can do so from where it stands ({@link
+ * ActReach#canAct}).
  * Before Task 41 every animal that had seen any feeder walked to it, the walk target was set again every tick, and the
  * walk ended 3 blocks out, where eating failed, so animals stood at the feeder and held their herd there.
  */
@@ -51,6 +54,13 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
     protected BlockPos target = null;
     /** The block this walk heads for, beside {@link #target}. */
     protected BlockPos spot = null;
+    /** The feeder that it walked to last. */
+    private @Nullable Aim aim;
+    /**
+     * TODO(W17, second half): remove. The walk is over where the animal stands: it only turns to
+     * the feeder.
+     */
+    private boolean turnsOnly;
     /** Where the animal was when it last left a spot, and how many ticks ago that was. */
     private Vec3 lastPlace = Vec3.ZERO;
     private int stillTicks;
@@ -85,10 +95,19 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E entity) {
         this.target = BrainUtil.getMemory(entity, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
-        // No walk to a feeder without food this animal eats, and none when it is in reach already (it eats).
+        // No walk to a feeder without food this animal eats, and none when it can eat there
+        // already.
         return this.target != null && level.getBlockEntity(this.target) instanceof DinosaurFeederBlockEntity feeder
-                && feeder.holdsFoodFor(entity) && !EatFromMeatFeeder.inReach(entity, this.target)
+                && feeder.holdsFoodFor(entity) && !ActReach.canAct(entity, this.aimOfTarget())
                 && this.walkTry.mayWalk(entity);
+    }
+
+    /** The aim of {@link #target}, made once for each feeder. */
+    private Aim aimOfTarget() {
+        if (this.aim == null || !BlockPos.containing(this.aim.place()).equals(this.target)) {
+            this.aim = EatFromMeatFeeder.aimOf(this.target);
+        }
+        return this.aim;
     }
 
     @Override
@@ -96,7 +115,12 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
         this.spot = standingSpot(this.target, entity);
         this.lastPlace = entity.position();
         this.stillTicks = 0;
-        this.walkTry.walk(entity, this.target, new WalkTarget(this.spot, this.speedMod.apply(entity, this.target), this.closeEnoughDist.apply(entity, this.target)));
+        this.turnsOnly = ActReach.needsTurnOnly(entity, this.aim);
+        int closeEnough = this.turnsOnly
+                ? this.spot.distManhattan(entity.blockPosition())
+                : this.closeEnoughDist.apply(entity, this.target);
+        this.walkTry.walk(entity, this.target,
+                new WalkTarget(this.spot, this.speedMod.apply(entity, this.target), closeEnough));
         NeedWalkNavigation.name(entity, this.spot);
         BrainUtil.setMemory(entity, MemoryModuleType.LOOK_TARGET, new BlockPosTracker(this.target));
     }
@@ -111,9 +135,9 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
         }
     }
 
-    /** Whether the animal no longer gets nearer, with the feeder in eating reach. */
+    /** Whether the animal no longer gets nearer, and it can eat from the feeder where it is. */
     private boolean isHeldInReach(E entity) {
-        return this.stillTicks >= STILL_TICKS && EatFromMeatFeeder.inReach(entity, this.target);
+        return this.stillTicks >= STILL_TICKS && ActReach.canAct(entity, this.aim);
     }
 
     /**
@@ -125,15 +149,18 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
     protected boolean shouldKeepRunning(E entity) {
         WalkTarget walkTarget = BrainUtil.getMemory(entity, MemoryModuleType.WALK_TARGET);
         return walkTarget != null && walkTarget.getTarget().currentBlockPosition().equals(this.spot)
-                && DinoNeedsUtils.isHungry(entity) && !EatFromMeatFeeder.isBeside(entity, this.target)
-                && !this.isHeldInReach(entity);
+                && DinoNeedsUtils.isHungry(entity) && !EatFromMeatFeeder.isBeside(entity, this.aim)
+                && !this.isHeldInReach(entity)
+                // Something pushed it out of reach before it faced the feeder.
+                && (!this.turnsOnly || ActReach.needsTurnOnly(entity, this.aim));
     }
 
     /**
      * In reach, the walk target goes, so the animal stops beside the feeder and eats. A walk cut short (another walk
      * took over, the path ended away from the feeder, or the animal is no longer hungry) forgets the feeder too, so a
      * new walk waits for the sensor's next scan instead of starting again on the next tick. A feeder to which there is
-     * no way is no goal for a while ({@link WalkTry}).
+     * no way is no goal for a while ({@link WalkTry}). One that the animal has beside it stays: it
+     * turns there first.
      */
     @Override
     protected void stop(E entity) {
@@ -142,7 +169,7 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
         if (walkTarget != null && walkTarget.getTarget().currentBlockPosition().equals(this.spot)) {
             BrainUtil.clearMemory(entity, MemoryModuleType.WALK_TARGET);
         }
-        if (!EatFromMeatFeeder.inReach(entity, this.target)) {
+        if (!ActReach.canAct(entity, this.aim) && !ActReach.needsTurnOnly(entity, this.aim)) {
             if (this.walkTry.hasFailed(entity, this.target)) {
                 entity.failedGoals().addFeeder(this.target, entity.level().getGameTime());
             }

@@ -80,7 +80,7 @@ public final class IncubatorFixtures {
     public static final int MID_PY = 60;
 
     /** A pane x whose egg stands clear of the one in the middle, 18.59 px in the model. */
-    static final int RIGHT_PX = 100;
+    public static final int RIGHT_PX = 100;
 
     /** The run times of the base lamp and of the hot bulb, in ticks. */
     static final int BASE_RUN = 36_000;
@@ -230,7 +230,7 @@ public final class IncubatorFixtures {
     }
 
     /** Returns a Tyrannosaurus egg that has a share of its incubation behind it. */
-    static ItemStack rexEgg(GameTestHelper helper, double share) {
+    public static ItemStack rexEgg(GameTestHelper helper, double share) {
         ItemStack egg = rexEgg();
         CompoundTag genome = genome(helper, egg);
         genome.putDouble(SHARE, share);
@@ -275,7 +275,7 @@ public final class IncubatorFixtures {
     }
 
     /** Returns the share of its incubation that the egg item holds, from 0 to 1. */
-    static double share(GameTestHelper helper, ItemStack egg) {
+    public static double share(GameTestHelper helper, ItemStack egg) {
         return genome(helper, egg).getDoubleOr(SHARE, -1);
     }
 
@@ -325,7 +325,7 @@ public final class IncubatorFixtures {
     }
 
     /** Puts one Tyrannosaurus egg in the middle of the bed. */
-    static void putEgg(GameTestHelper helper, IncubatorBlockEntity incubator) {
+    public static void putEgg(GameTestHelper helper, IncubatorBlockEntity incubator) {
         putEgg(helper, incubator, rexEgg(), MID_PX, MID_PY);
     }
 
@@ -341,7 +341,7 @@ public final class IncubatorFixtures {
     }
 
     /** Fills the bed with the nine eggs of five models that the fit rule was measured with. */
-    static void fillBed(GameTestHelper helper, IncubatorBlockEntity incubator) {
+    public static void fillBed(GameTestHelper helper, IncubatorBlockEntity incubator) {
         fillBed(helper, incubator, EGG_PLACES);
     }
 
@@ -393,7 +393,7 @@ public final class IncubatorFixtures {
     }
 
     /** Puts leaves in the slot and runs the ticks in which all that fit go into the gauge. */
-    static void takeIn(GameTestHelper helper, IncubatorBlockEntity incubator, int count) {
+    public static void takeIn(GameTestHelper helper, IncubatorBlockEntity incubator, int count) {
         plantMatter(incubator, count);
         for (int i = 0; i < count; i++) {
             tick(helper, incubator);
@@ -438,13 +438,13 @@ public final class IncubatorFixtures {
     }
 
     /** Gives a placed Incubator one egg, 64 plant matter and a full buffer. */
-    static void prepare(GameTestHelper helper, IncubatorBlockEntity incubator) {
+    public static void prepare(GameTestHelper helper, IncubatorBlockEntity incubator) {
         fillBuffer(incubator);
         takeIn(helper, incubator, 64);
         putEgg(helper, incubator);
     }
 
-    static void fillBuffer(IncubatorBlockEntity incubator) {
+    public static void fillBuffer(IncubatorBlockEntity incubator) {
         incubator.getEnergyStorage().setEnergy(FULL_BUFFER);
     }
 
@@ -459,6 +459,7 @@ public final class IncubatorFixtures {
      * game tick, so a test of more than one of them waits for the world's own ticks.
      */
     static void tick(GameTestHelper helper, IncubatorBlockEntity incubator) {
+        AllowedTick.allow(incubator, helper.getLevel());
         MachineBlockEntity.serverTick(
                 helper.getLevel(), incubator.getBlockPos(), incubator.getBlockState(), incubator);
     }
@@ -511,7 +512,7 @@ public final class IncubatorFixtures {
     // The save.
 
     /** Loads the Incubator's save into it again after a change. */
-    static void editSave(
+    public static void editSave(
             GameTestHelper helper, IncubatorBlockEntity incubator, Consumer<CompoundTag> change) {
         var registries = helper.getLevel().registryAccess();
         CompoundTag save = incubator.saveWithFullMetadata(registries);
@@ -547,12 +548,13 @@ public final class IncubatorFixtures {
     }
 
     /** Returns a count of one egg: {@code stall} or {@code turn_wait}. */
-    static int count(GameTestHelper helper, IncubatorBlockEntity incubator, int place, String key) {
+    public static int count(
+            GameTestHelper helper, IncubatorBlockEntity incubator, int place, String key) {
         return egg(helper, save(helper, incubator), place).getIntOr(key, -1);
     }
 
     /** Sets the wait for a turn of the eggs in the places 0, 1 and so on, in ticks. */
-    static void setTurnWaits(
+    public static void setTurnWaits(
             GameTestHelper helper, IncubatorBlockEntity incubator, int... waitTicks) {
         editSave(
                 helper,

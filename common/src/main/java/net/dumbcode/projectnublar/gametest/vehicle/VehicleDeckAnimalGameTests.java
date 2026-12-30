@@ -99,9 +99,19 @@ public final class VehicleDeckAnimalGameTests {
 
     /** Its yaw goes with the truck at once, faster than its own legs turn it. */
     public static void aGallimimusOnTheDeckRidesAlong(GameTestHelper helper) {
+        aGallimimusTurnsWithTheTruck(helper, false);
+    }
+
+    /** It never turns its body by itself. A client works that turn out from the truck. */
+    public static void aSleepingGallimimusTurnsWithTheTruck(GameTestHelper helper) {
+        aGallimimusTurnsWithTheTruck(helper, true);
+    }
+
+    private static void aGallimimusTurnsWithTheTruck(GameTestHelper helper, boolean sleeps) {
         VehicleEntity truck = driven(helper, VehicleKind.TRUCK, 14.5, 19.5);
         Vec3 place = new Vec3(-5.0, DECK, 0.0);
         Dinosaur animal = dinosaurOnTop(helper, EntityInit.GALLIMIMUS.get(), truck, place);
+        animal.getEntityData().set(Dinosaur.IS_RESTING_STATE, sleeps);
         helper.startSequence()
                 .thenExecuteFor(20, () -> assertRides(helper, truck, animal, place))
                 .thenExecute(() -> VehicleTestRig.hold(truck, CarInput.GAS | CarInput.LEFT))
@@ -109,9 +119,11 @@ public final class VehicleDeckAnimalGameTests {
                 .thenExecute(() -> {
                     float turned = Mth.wrapDegrees(truck.getYRot() - EAST);
                     helper.assertTrue(turned < -20.0F, "the truck turned by only " + turned);
-                    float off = Mth.wrapDegrees(animal.getYRot() - truck.getYRot());
+                    float yaw = sleeps ? animal.yBodyRot : animal.getYRot();
+                    float off = Mth.wrapDegrees(yaw - truck.getYRot());
                     helper.assertTrue(
                             Math.abs(off) < 2.0F, "it looks " + off + " degrees off its way");
+                    helper.assertValueEqual(animal.isResting(), sleeps, "whether it sleeps");
                 })
                 .thenSucceed();
     }
@@ -218,7 +230,49 @@ public final class VehicleDeckAnimalGameTests {
                 .thenSucceed();
     }
 
+    /** Two trucks side by side at the same speed. With both ways it would go twice as fast. */
+    public static void aCowOverTwoTrucksGoesWithTheFirst(GameTestHelper helper) {
+        VehicleEntity first = driven(helper, VehicleKind.TRUCK, 14.5, 8.0);
+        VehicleEntity second = driven(helper, VehicleKind.TRUCK, 14.5, 12.0);
+        // To the right of the first one, over the gap between the two.
+        Vec3 place = new Vec3(-5.0, DECK, -2.0);
+        Mob cow = onTop(helper, EntityTypes.COW, first, place);
+        double start = first.getX();
+        helper.startSequence()
+                .thenExecuteFor(30, () -> assertRides(helper, first, cow, place))
+                .thenExecute(() -> {
+                    assertWent(helper, first, start, 10.0);
+                    assertWent(helper, second, start, 10.0);
+                })
+                .thenSucceed();
+    }
+
     // ---- Who stays behind ----
+
+    /** The dock is as high as the deck. Only the edge of the cow is over the truck. */
+    public static void aCowOnTheEdgeOfADockStaysThere(GameTestHelper helper) {
+        VehicleEntity truck = driven(helper, VehicleKind.TRUCK, 14.5, 12.9);
+        for (BlockPos pos :
+                BlockPos.betweenClosed(new BlockPos(2, 1, 15), new BlockPos(16, 2, 17))) {
+            helper.setBlock(pos, Blocks.STONE);
+        }
+        Mob cow = helper.spawnWithNoFreeWill(EntityTypes.COW, BESIDE);
+        Vec3 onTheDock = helper.absoluteVec(new Vec3(9.5, 3.0, 15.1));
+        cow.setPos(onTheDock);
+        cow.setOnGround(true);
+        double overTheTruck = truck.getZ() + 1.82 - cow.getBoundingBox().minZ;
+        helper.assertTrue(overTheTruck > 0.0, "the cow is not over the truck");
+        double start = truck.getX();
+        helper.startSequence()
+                .thenExecuteFor(
+                        30,
+                        () ->
+                                helper.assertTrue(
+                                        cow.position().closerThan(onTheDock, NEAR),
+                                        "it went to " + helper.relativeVec(cow.position())))
+                .thenExecute(() -> assertWent(helper, truck, start, 10.0))
+                .thenSucceed();
+    }
 
     public static void aDroppedItemStaysBehind(GameTestHelper helper) {
         VehicleEntity truck = driven(helper, VehicleKind.TRUCK, 14.5, LANE);
@@ -332,8 +386,7 @@ public final class VehicleDeckAnimalGameTests {
                 .thenExecuteAfter(
                         5,
                         () -> {
-                            List<DeckRiderPayload> heard =
-                                    watcher.sentPayloads(DeckRiderPayload.class);
+                            List<DeckRiderPayload> heard = watcher.wordsAbout(truck, cow);
                             helper.assertTrue(heard.isEmpty(), "a parked truck tells " + heard);
                             truck.jolt(back);
                         })
@@ -381,7 +434,7 @@ public final class VehicleDeckAnimalGameTests {
             Entity cow,
             boolean rides,
             double forward) {
-        List<DeckRiderPayload> heard = watcher.sentPayloads(DeckRiderPayload.class);
+        List<DeckRiderPayload> heard = watcher.wordsAbout(truck, cow);
         helper.assertValueEqual(heard.size(), 1, "words for the watcher");
         DeckRiderPayload word = heard.getFirst();
         helper.assertValueEqual(word.riderId(), cow.getId(), "the cow");
@@ -405,7 +458,7 @@ public final class VehicleDeckAnimalGameTests {
     }
 
     /** Puts an animal that does nothing by itself on top of a vehicle. */
-    private static <T extends Mob> T onTop(
+    static <T extends Mob> T onTop(
             GameTestHelper helper, EntityType<T> type, VehicleEntity vehicle, Vec3 point) {
         T animal = helper.spawnWithNoFreeWill(type, BESIDE);
         stand(animal, vehicle, point);
@@ -437,7 +490,7 @@ public final class VehicleDeckAnimalGameTests {
         entity.setOnGround(true);
     }
 
-    private static void assertRides(
+    static void assertRides(
             GameTestHelper helper, VehicleEntity vehicle, Entity animal, Vec3 point) {
         Vec3 off = animal.position().subtract(VehicleDeckGameTests.on(vehicle, point));
         helper.assertTrue(

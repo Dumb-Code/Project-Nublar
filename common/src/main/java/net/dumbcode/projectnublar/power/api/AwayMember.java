@@ -50,7 +50,10 @@ public interface AwayMember {
      */
     void skipAway(long gameTime);
 
-    /** Allows the block's own tick of {@code gameTime}. */
+    /**
+     * Allows the block's own tick of {@code gameTime}. While {@link PowerHooks#awaitsVerdict}, a
+     * block does no other tick.
+     */
     void allowTick(long gameTime);
 
     /**
@@ -70,6 +73,9 @@ public interface AwayMember {
 
     /** Returns true while a GameTest holds the block: the manager gives it no verdict. */
     boolean isHeldForTests();
+
+    /** GameTest switch: a held block waits, as for its line. */
+    void setHeldForTests(boolean held);
 
     /**
      * Takes an open hand-over, then does the part cell check with no hatch news and drops lost

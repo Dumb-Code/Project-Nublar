@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "environment": "minecraft:default",
+  "environment": "projectnublar:away_replay",
   "function": "projectnublar:areplaytellsthenetworkwhenthefuelends",
   "max_ticks": 40,
   "structure": "projectnublar:herd_arena"

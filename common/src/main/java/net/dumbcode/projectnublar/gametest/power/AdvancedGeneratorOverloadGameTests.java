@@ -10,6 +10,7 @@ import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunk
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.networkAt;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeConsumer;
 import static net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.placeGenerator;
+import static net.dumbcode.projectnublar.power.rule.LineWait.SETTLE_WAIT_TICKS;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +24,7 @@ import net.dumbcode.projectnublar.menutypes.GeneratorMenu;
 import net.dumbcode.projectnublar.power.PowerNetwork;
 import net.dumbcode.projectnublar.power.rule.AdvancedGeneratorDisplay.Reading;
 import net.dumbcode.projectnublar.power.rule.BreakerRule.State;
+import net.dumbcode.projectnublar.power.rule.LineWait.Verdict;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -746,7 +748,7 @@ public final class AdvancedGeneratorOverloadGameTests {
         var consumers = load(machine, 100);
         helper.startSequence()
                 .thenExecuteAfter(1, () -> assertRunning(machine, true))
-                .thenExecute(() -> machine.ageBurnClock(3198))
+                .thenExecute(() -> machine.burnTicksLeft(1))
                 .thenExecuteAfter(1, () -> assertRunning(machine, false))
                 .thenExecute(() -> helper.assertFalse(machine.core().hasFuel(), "coal left"))
                 .thenExecute(() -> assertPaid(helper, consumers, 180))
@@ -1209,7 +1211,7 @@ public final class AdvancedGeneratorOverloadGameTests {
                 .thenSucceed();
     }
 
-    /** With no ticking source the grid moves nothing, then recomputes on return. */
+    /** With no ticking source the line waits and the grid moves nothing, then it goes on. */
     public static void advancedGeneratorRideWaitsInGridMemory(GameTestHelper helper) {
         var grid = new Grid(helper, 11, GridMemoryFixtures.NOT_TICKING_CHUNKS_APART);
         var run = grid.run;
@@ -1227,7 +1229,10 @@ public final class AdvancedGeneratorOverloadGameTests {
                 .thenSucceed();
     }
 
-    /** An empty, fuelled but unticked source cannot restart the line search every feed. */
+    /**
+     * The line waits 400 ticks for a source that does not tick, then runs without it: that source
+     * keeps its energy and its fuel, and cannot restart the line search every feed.
+     */
     public static void advancedGeneratorQuietMixedGridKeepsItsPathsAndSums(GameTestHelper helper) {
         var grid = new Grid(helper, 12, GridMemoryFixtures.NOT_TICKING_CHUNKS_APART);
         var run = grid.run;
@@ -1236,7 +1241,9 @@ public final class AdvancedGeneratorOverloadGameTests {
                 .thenExecute(grid::mixed)
                 .thenExecuteAfter(2, grid::checkMixed)
                 .thenExecute(() -> run.setAwayForced(false))
-                .thenWaitUntil(chunkWait(helper, grid::assertAwayEmpty))
+                .thenWaitUntil(chunkWait(helper, grid::recordAway))
+                .thenWaitUntil(grid::assertFedAgain)
+                .thenExecute(grid::assertWaited)
                 .thenExecuteAfter(2, grid::recordPasses)
                 .thenIdle(1)
                 .thenExecuteFor(20, grid::assertQuiet)
@@ -1255,6 +1262,8 @@ public final class AdvancedGeneratorOverloadGameTests {
         private AdvancedGeneratorFixtures tripped;
         private GeneratorBlockEntity away;
         private int stored;
+        private int burnTicks;
+        private long stoppedAt;
         private long paid;
         private long paths;
         private long sums;
@@ -1303,6 +1312,7 @@ public final class AdvancedGeneratorOverloadGameTests {
         }
 
         private void recordPause() {
+            AwayLineFixtures.assertVerdict(helper, machine.core().getBlockPos(), Verdict.WAIT);
             stored = machine.stored();
             paid = received(consumers);
             sums = run.assertNetwork().sumsComputed();
@@ -1341,10 +1351,31 @@ public final class AdvancedGeneratorOverloadGameTests {
             helper.assertTrue(away.hasFuel(), "away source lost fuel");
         }
 
-        private void assertAwayEmpty() {
+        /** Reads the far source in the first tick that it does not do. */
+        private void recordAway() {
             run.assertAllLoaded();
-            helper.assertTrue(away.lastTickGameTime() < run.level.getGameTime(), "away ticked");
-            helper.assertValueEqual(away.buffer().getEnergy(), 0, "away buffer");
+            stoppedAt = away.lastTickGameTime();
+            helper.assertTrue(stoppedAt < run.level.getGameTime(), "away ticks");
+            stored = away.storedFe();
+            burnTicks = away.burnTicksLeft();
+            paid = received(consumers);
+            helper.assertTrue(stored > 0 && burnTicks > 0, "away has nothing to keep");
+        }
+
+        private void assertFedAgain() {
+            helper.assertTrue(received(consumers) > paid, "the near consumers wait");
+        }
+
+        private void assertWaited() {
+            long waited = run.level.getGameTime() - stoppedAt;
+            helper.assertTrue(waited > SETTLE_WAIT_TICKS, "the line waited " + waited + " ticks");
+        }
+
+        private void assertAwayKept() {
+            run.assertAllLoaded();
+            helper.assertValueEqual(away.lastTickGameTime(), stoppedAt, "away clock");
+            helper.assertValueEqual(away.storedFe(), stored, "away buffer");
+            helper.assertValueEqual(away.burnTicksLeft(), burnTicks, "away fuel");
         }
 
         private void recordPasses() {
@@ -1354,7 +1385,7 @@ public final class AdvancedGeneratorOverloadGameTests {
 
         private void assertQuiet() {
             checkMixed();
-            assertAwayEmpty();
+            assertAwayKept();
             helper.assertValueEqual(run.assertNetwork().pathsComputed(), paths, "new paths");
             helper.assertValueEqual(run.assertNetwork().sumsComputed(), sums, "new sums");
         }

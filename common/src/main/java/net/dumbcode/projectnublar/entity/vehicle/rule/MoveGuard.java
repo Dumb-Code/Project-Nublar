@@ -15,6 +15,9 @@ public final class MoveGuard {
     /** What the server allows above the most that the car model can do. */
     private static final double SLACK = 1.1;
 
+    /** What the server allows above the speed of a cable to a vehicle that hangs on it. */
+    private static final double CABLE_SLACK = 1.5;
+
     /** A full slide comes or goes in no fewer ticks than this. */
     private static final double FASTEST_SLIDE_TICKS = 6.0;
 
@@ -70,14 +73,60 @@ public final class MoveGuard {
     }
 
     /**
-     * Returns the highest speed that the server takes from a car that its winch cable pulls. The
-     * cable needs no engine, so it can be faster than that.
+     * Returns the highest speed that the server takes from a car that another vehicle can drag. It
+     * comes from that one: a truck has no cable of its own.
      *
-     * @param handling the handling values of the vehicle
+     * @param puller the handling values of the vehicle that drags
      * @return the speed of the rear point, in blocks per second
      */
-    public static double guardSpeedOnTheCable(VehicleHandling handling) {
-        return SLACK * handling.extras().winchSpeed();
+    public static double guardSpeedOnTheTow(VehicleHandling puller) {
+        return SLACK * WinchRule.towSpeed(puller);
+    }
+
+    /**
+     * Returns the highest speed that the server takes from a car that a cable pulls. The cable
+     * needs no engine, so it can be faster than that.
+     *
+     * @param cableSpeed the speed of the cable in blocks per second: that of its own winch, or the
+     *     tow speed of the vehicle that drags it
+     * @return the speed of the rear point, in blocks per second
+     */
+    public static double guardSpeedOfACable(double cableSpeed) {
+        return SLACK * cableSpeed;
+    }
+
+    /**
+     * Returns the way over the ground that the server takes for one tick from a car that hangs or
+     * falls on a cable.
+     *
+     * @param cableSpeed the speed of the cable in blocks per second: that of its own winch, or the
+     *     tow speed of the vehicle that drags it; 0 = no cable
+     * @return the way in blocks
+     */
+    public static double cableWayPerTick(double cableSpeed) {
+        return CABLE_SLACK * cableSpeed / TICKS_PER_SECOND;
+    }
+
+    /**
+     * Returns the highest speed that the server takes from a car that slides off an edge. It needs
+     * no engine for that ({@link EdgeSlide}).
+     *
+     * @return the speed of the rear point, in blocks per second
+     */
+    public static double guardSpeedOffAnEdge() {
+        return SLACK * EdgeSlide.FASTEST * TICKS_PER_SECOND;
+    }
+
+    /**
+     * Returns the highest speed that the server takes one tick later from a car whose engine deep
+     * water has stopped. The water takes its speed, on the ground and above it, so the limit comes
+     * down as fast. It goes up at once.
+     *
+     * @param before the highest speed now, in blocks per second
+     * @param limit the highest speed at which something else than the engine moves the car
+     */
+    public static double nextGuardSpeedInAStall(double before, double limit) {
+        return Math.max(limit, before - CarModel.WATER_DRAG / TICKS_PER_SECOND);
     }
 
     /**

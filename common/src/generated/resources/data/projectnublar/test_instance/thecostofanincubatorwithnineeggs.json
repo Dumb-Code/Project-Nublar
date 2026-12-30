@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:thecostofanincubatorwithnineeggs",
+  "function": "projectnublar:thecostofanincubatorwithnineeggs",
+  "max_ticks": 200,
+  "structure": "projectnublar:herd_arena"
+}

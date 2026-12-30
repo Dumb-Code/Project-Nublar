@@ -8,8 +8,11 @@ import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleMoveCheck;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleTerrain;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleWinch;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
+import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
 import net.dumbcode.projectnublar.network.c2s.VehicleStatePayload;
 import net.dumbcode.projectnublar.network.s2c.VehicleCorrectionPayload;
 import net.minecraft.core.BlockPos;
@@ -48,6 +51,9 @@ public final class VehicleGuardGameTests {
 
     /** After so many quiet ticks a driver has all of his allowance again. */
     private static final int QUIET_TICKS = 11;
+
+    /** The guard speed of a Jeep, 38.5, is gone after 39 ticks in a stall. */
+    private static final int STALLED_TICKS = 45;
 
     /** How high {@link Drive#flyUp} goes, in blocks. */
     private static final double FLOWN_UP = 2.9;
@@ -229,15 +235,15 @@ public final class VehicleGuardGameTests {
     }
 
     /**
-     * On a server where the road allows 5 blocks per second and the bottom of deep water 20, the
-     * guard takes a move of 8 blocks in the water, and sets the same one back on the road. All of
-     * it happens in one tick, so no other test sees the changed config. The guard's own ticks run
-     * here one after another, because its limit comes down slowly.
+     * On a server where the road allows 5 blocks per second and water two blocks deep 20, the guard
+     * takes a move of 8 blocks in the water, and sets the same one back on the road. All of it
+     * happens in one tick, so no other test sees the changed config. The guard's own ticks run here
+     * one after another, because its limit comes down slowly.
      */
     public static void onTheBottomOfFastDeepWaterTheGuardTakesMoreWayThanOnTheRoad(
             GameTestHelper helper) {
-        fill(helper, new BlockPos(1, 1, 14), new BlockPos(40, 4, 22), Blocks.STONE);
-        fill(helper, new BlockPos(2, 1, 15), new BlockPos(39, 4, 21), Blocks.WATER);
+        fill(helper, new BlockPos(1, 1, 14), new BlockPos(40, 2, 22), Blocks.STONE);
+        fill(helper, new BlockPos(2, 1, 15), new BlockPos(39, 2, 21), Blocks.WATER);
         Drive dry = new Drive(helper, VehicleKind.JEEP, new BlockPos(6, 1, 6), EAST);
         Drive wet = new Drive(helper, VehicleKind.JEEP, new BlockPos(6, 1, 18), EAST);
         helper.startSequence()
@@ -307,6 +313,93 @@ public final class VehicleGuardGameTests {
                     helper.assertTrue(drive.vehicle.onGround(), "it does not stand on the bottom");
                 })
                 .thenSucceed();
+    }
+
+    // ---- In a stall ----
+
+    /**
+     * 0.2 block in a tick are 4 blocks per second: the pace at which a Jeep crawls through 2 deep.
+     */
+    public static void aChangedClientThatDrivesInAStallIsSetBack(GameTestHelper helper) {
+        threeDeep(helper);
+        Drive drive = new Drive(helper, VehicleKind.JEEP, new BlockPos(20, 1, 18), EAST);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        STALLED_TICKS,
+                        () -> {
+                            helper.assertTrue(
+                                    VehicleTerrain.isStalled(drive.vehicle), "it does not stall");
+                            drive.sendWay(0.2, 0.0, 0.0);
+                            drive.assertSetBackTimes(1);
+                        })
+                .thenExecuteFor(20, () -> drive.sendWay(0.2, 0.0, 0.0))
+                .thenExecute(() -> drive.assertWent(0.0, 0.0, 0.0, EXACT))
+                .thenSucceed();
+    }
+
+    /**
+     * The Jeep has stood in its stall for so long that the guard has nothing left for it. Then its
+     * cable pulls it over the bottom. When the hook comes off, his game hears of it eight ticks
+     * later.
+     */
+    public static void anHonestStalledCarOnACableIsNeverSetBack(GameTestHelper helper) {
+        threeDeep(helper);
+        BlockPos stone = new BlockPos(40, 1, 18);
+        helper.setBlock(stone, Blocks.STONE);
+        Drive drive = new Drive(helper, VehicleKind.JEEP, new BlockPos(20, 1, 18), EAST);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        STALLED_TICKS,
+                        () -> VehicleHookGameTests.putOn(helper, drive.vehicle, stone))
+                .thenExecuteAfter(START_TICKS, () -> drive.driver.honestTicks(CarInput.GAS, 1))
+                .thenExecuteFor(60, () -> drive.driver.honestTicks(CarInput.GAS, 1))
+                .thenExecute(() -> {
+                    helper.assertTrue(VehicleTerrain.isStalled(drive.vehicle), "it does not stall");
+                    helper.assertTrue(drive.way().x > 7.0, "the cable moved it by " + drive.way());
+                    VehicleWinchGameTests.press(drive.vehicle, VehicleActionPayload.WINCH);
+                    helper.assertFalse(VehicleWinch.isHooked(drive.vehicle), "the hook is on");
+                })
+                .thenExecuteFor(8, () -> drive.sendWay(0.15, 0.0, 0.0))
+                .thenExecute(drive::assertNeverSetBack)
+                .thenSucceed();
+    }
+
+    /**
+     * The ground goes from under a stalled Jeep, but for a ledge under its tail. It sinks onto that
+     * ledge and slides off it with no engine.
+     */
+    public static void aStalledJeepThatSlidesOffALedgeUnderWaterIsNeverSetBack(
+            GameTestHelper helper) {
+        fill(helper, new BlockPos(12, 1, 7), new BlockPos(45, 8, 18), Blocks.STONE);
+        fill(helper, new BlockPos(14, 6, 9), new BlockPos(43, 8, 16), Blocks.WATER);
+        Drive drive = new Drive(helper, VehicleKind.JEEP, new BlockPos(24, 6, 12), EAST);
+        helper.startSequence()
+                .thenIdle(START_TICKS)
+                .thenExecuteFor(STALLED_TICKS, () -> drive.driver.honestTicks(0, 1))
+                .thenExecute(() -> {
+                    helper.assertTrue(VehicleTerrain.isStalled(drive.vehicle), "it does not stall");
+                    drive.assertWent(0.0, 0.0, 0.0, EXACT);
+                    // The tail is at x 21.4 and the rear wheels end at 22.3.
+                    fill(helper, new BlockPos(22, 1, 9), new BlockPos(43, 5, 16), Blocks.WATER);
+                    fill(helper, new BlockPos(14, 4, 9), new BlockPos(21, 5, 16), Blocks.WATER);
+                })
+                .thenWaitUntil(() -> {
+                    drive.driver.honestTicks(0, 1);
+                    helper.assertTrue(
+                            drive.vehicle.onGround() && drive.way().y < -4.9,
+                            "it is not on the bottom: " + drive.way());
+                })
+                .thenExecute(() -> {
+                    drive.assertNeverSetBack();
+                    helper.assertTrue(drive.way().x > 0.5, "it slid only by " + drive.way());
+                })
+                .thenSucceed();
+    }
+
+    /** Fills a basin on the south half of the track with water three blocks deep. */
+    private static void threeDeep(GameTestHelper helper) {
+        fill(helper, new BlockPos(14, 1, 13), new BlockPos(46, 3, 22), Blocks.STONE);
+        fill(helper, new BlockPos(15, 1, 14), new BlockPos(45, 3, 21), Blocks.WATER);
     }
 
     // ---- Too fast ----

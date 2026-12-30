@@ -11,7 +11,9 @@
  * <p>Networks that share a lab machine are one line. The manager keeps and saves a {@link
  * net.dumbcode.projectnublar.power.LineRecord} for each line with a generator, so that the line
  * still knows its generators, its lab machines and what its other users drew while a part of it is
- * not loaded. Nothing else of a network is saved.
+ * not loaded. Nothing else of a network is saved. Before each tick of the level the manager gives
+ * the line its verdict, and a generator or a lab machine does only a tick that its line allowed
+ * ({@code AwayMember.allowTick}). A line that was away replays the ticks that it owes.
  *
  * <p>This package may use other common mod packages. Blocks, block entities and machines use only
  * the leaf contracts in {@code power.api}: {@code PowerHooks} for membership and draw or supply
@@ -21,7 +23,8 @@
  *
  * <p>The Fabric and NeoForge entry points install the hook handler with {@code
  * PowerNetworkManager.installHooks()}. They set the linked-machine lookup with {@code
- * MachineNetworks.setLookup}. The loaders connect the manager to the end of each server level tick.
- * The entry points also register the power GameTests through {@code PowerTestInit}.
+ * MachineNetworks.setLookup}. The loaders connect the manager to the start and the end of each
+ * server level tick. The entry points also register the power GameTests through {@code
+ * PowerTestInit}.
  */
 package net.dumbcode.projectnublar.power;

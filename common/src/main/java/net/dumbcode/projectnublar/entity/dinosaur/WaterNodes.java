@@ -108,7 +108,6 @@ public final class WaterNodes {
      */
     private CollisionContext shapes = CollisionContext.empty();
 
-    private boolean opensFences;
     private boolean isSwimWaterClosed;
     private boolean hasWater;
 
@@ -208,7 +207,6 @@ public final class WaterNodes {
      * @param level the blocks of the search
      * @param animal the animal
      * @param readAsAir the blocks that count as air when they lie on water
-     * @param opensFences whether an electric fence counts as air
      * @param mayNotSwim whether the way leads through no water in which the animal swims. One that
      *     swims already still finds its way out
      */
@@ -216,7 +214,6 @@ public final class WaterNodes {
             CollisionGetter level,
             Dinosaur animal,
             Predicate<BlockState> readAsAir,
-            boolean opensFences,
             boolean mayNotSwim) {
         this.begin(
                 level,
@@ -224,8 +221,7 @@ public final class WaterNodes {
                 Body.of(animal),
                 readAsAir,
                 animal.blockFilter(),
-                PathCosts.closesSwimWater(mayNotSwim || animal.isWaterTired(), animal.waterMode()),
-                opensFences);
+                PathCosts.closesSwimWater(mayNotSwim || animal.isWaterTired(), animal.waterMode()));
     }
 
     void begin(
@@ -233,16 +229,8 @@ public final class WaterNodes {
             @Nullable Entity swimmer,
             Body body,
             Predicate<BlockState> readAsAir,
-            boolean isSwimWaterClosed,
-            boolean opensFences) {
-        this.begin(
-                level,
-                swimmer,
-                body,
-                readAsAir,
-                BlockFilter.VANILLA,
-                isSwimWaterClosed,
-                opensFences);
+            boolean isSwimWaterClosed) {
+        this.begin(level, swimmer, body, readAsAir, BlockFilter.VANILLA, isSwimWaterClosed);
     }
 
     void begin(
@@ -251,8 +239,7 @@ public final class WaterNodes {
             Body body,
             Predicate<BlockState> readAsAir,
             BlockFilter filter,
-            boolean isSwimWaterClosed,
-            boolean opensFences) {
+            boolean isSwimWaterClosed) {
         this.clear();
         this.level = level;
         this.swimmer = swimmer;
@@ -260,7 +247,6 @@ public final class WaterNodes {
         this.readAsAir = readAsAir;
         this.filter = filter;
         this.isSwimWaterClosed = isSwimWaterClosed;
-        this.opensFences = opensFences;
         this.shapes = swimmer == null ? CollisionContext.empty() : CollisionContext.of(swimmer);
     }
 
@@ -515,8 +501,8 @@ public final class WaterNodes {
     }
 
     /**
-     * Returns whether an electric fence that the animal does not open lies between the middle of
-     * its body and the middle of a node, from its feet up to the first row over the water.
+     * Returns whether an electric fence lies between the middle of the body and the middle of a
+     * node, from its feet up to the first row over the water.
      *
      * @param y the row of the water in which it swims
      */
@@ -531,7 +517,7 @@ public final class WaterNodes {
                         line,
                         false,
                         (pos, shape) -> this.isFence.test(this.level.getBlockState(pos)));
-        while (!this.opensFences && fences.hasNext()) {
+        while (fences.hasNext()) {
             if (fences.next()) {
                 return true;
             }
@@ -589,7 +575,7 @@ public final class WaterNodes {
                     if (by > y && !state.getFluidState().isEmpty()) {
                         return NO_ROOM;
                     }
-                    if (by >= feetRow && !this.opensFences && this.isFence.test(state)) {
+                    if (by >= feetRow && this.isFence.test(state)) {
                         return NO_ROOM;
                     }
                     isEmpty &= this.shapeAtCell(state).isEmpty();
@@ -724,8 +710,6 @@ public final class WaterNodes {
     }
 
     private boolean isFree(AABB box) {
-        Predicate<BlockState> opened = this.opensFences ? this.isFence : NEVER;
-        return BlockReads.isFreeFor(
-                this.level, this.swimmer, box, this.readAsAir, opened, this.filter);
+        return BlockReads.isFreeFor(this.level, this.swimmer, box, this.readAsAir, this.filter);
     }
 }

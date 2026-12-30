@@ -5,7 +5,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
-import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl;
@@ -62,8 +61,8 @@ public final class JumpGameTests {
 
     private static final BlockPos ON_LEDGE = BEHIND.above(2);
 
-    /** The growth of a Gallimimus of 0.7 of its adult size. */
-    private static final double SEVEN_TENTHS = 0.6691;
+    /** The growth of an animal of 0.7 of its adult size. */
+    static final double SEVEN_TENTHS = 0.6691;
 
     private static final double TOLERANCE = 0.01;
 
@@ -85,7 +84,6 @@ public final class JumpGameTests {
     private static final BlockPos FIRST_POST = new BlockPos(PEN_FIRST, FLOOR_Y, PEN_FIRST);
     private static final BlockPos IN_PEN = new BlockPos(11, FLOOR_Y, 11);
     private static final BlockPos OUTSIDE = new BlockPos(20, FLOOR_Y, 11);
-    private static final int PEN_TICKS = 6_000;
     private static final int LEVEL_PEN_TICKS = 800;
 
     /** The top of a Low Security fence above the ground, in blocks. */
@@ -660,48 +658,27 @@ public final class JumpGameTests {
 
     // The paddock.
 
-    public static void
-            aGallimimusBesideAOneBlockMoundStaysInAPoweredLowSecurityPaddockForSixThousandTicks(
-                    GameTestHelper helper) {
-        Paddock paddock = new Paddock(helper, true);
-        paddock.setMound();
-        paddock.power();
-        helper.startSequence()
-                .thenWaitUntil(() -> paddock.assertPower(true))
-                .thenExecuteFor(PEN_TICKS, paddock::tickInside)
-                .thenExecute(() -> {
-                    paddock.assertPower(true);
-                    paddock.jumps.assertCount(0);
-                    helper.assertTrue(paddock.wasOnMound, "it was never on the mound");
-                    paddock.end();
-                })
-                .thenSucceed();
-    }
-
     /**
-     * Its brain walks to the goal of the test and out of the paddock, with one jump over the fence.
-     * When the power goes off it takes no more random walks. One of those can go to a place behind
-     * the other side of the paddock: then the animal jumps onto the fence and walks along its top,
-     * and it can fall back into the paddock at a corner of the fence.
+     * Its brain walks to the goal of the test and out of the paddock, with one jump over the fence
+     * and with no shock. It takes no random walks, because one of those can lead over the fence in
+     * another place.
      */
-    public static void aGallimimusJumpsOutFromTheMoundWithThePowerOff(GameTestHelper helper) {
-        Paddock paddock = new Paddock(helper, true);
+    public static void aGallimimusJumpsOutFromTheMoundWithThePowerOn(GameTestHelper helper) {
+        Paddock paddock = new Paddock(helper);
         paddock.setMound();
         paddock.power();
+        BabyGameTests.stopStrolls(paddock.animal);
+        failWhenHurt(helper, paddock.animal);
         helper.startSequence()
                 .thenWaitUntil(() -> paddock.assertPower(true))
-                .thenExecuteFor(LEVEL_PEN_TICKS, paddock::tickInside)
-                .thenExecute(() -> {
-                    paddock.jumps.assertCount(0);
-                    BabyGameTests.stopStrolls(paddock.animal);
-                    helper.setBlock(FIRST_POST.west(), Blocks.AIR);
-                })
+                .thenExecute(paddock::assertInside)
                 .thenWaitUntil(() -> {
                     paddock.wantOut();
                     helper.assertTrue(
                             place(helper, paddock.animal).x > PEN_LAST + 1, "it is still inside");
                 })
                 .thenExecute(() -> {
+                    paddock.assertPower(true);
                     paddock.jumps.assertCount(1);
                     double z = paddock.jumps.flight().getFirst().z;
                     helper.assertTrue(z > IN_PEN.getZ() - 1 && z < IN_PEN.getZ() + 3, "z " + z);
@@ -716,57 +693,13 @@ public final class JumpGameTests {
 
     /** The fence has no power, but its top is 2.77 blocks above the ground. */
     public static void onLevelGroundItMakesNoJumpAtALowSecurityFence(GameTestHelper helper) {
-        Paddock paddock = new Paddock(helper, true);
+        Paddock paddock = new Paddock(helper);
         helper.startSequence()
                 .thenExecuteAfter(LandPathGameTests.STAND_TICKS, () -> paddock.assertPower(false))
                 .thenExecuteFor(LEVEL_PEN_TICKS, paddock::tickInside)
                 .thenExecute(() -> {
                     paddock.jumps.assertCount(0);
                     helper.assertTrue(paddock.wasAtFence, "it was never at the fence");
-                    paddock.end();
-                })
-                .thenSucceed();
-    }
-
-    /** The power comes on when the animal is on the mound, one step before the jump. */
-    public static void powerSwitchedOnBetweenPlanningAndLaunchStopsTheLaunch(
-            GameTestHelper helper) {
-        Paddock paddock = new Paddock(helper, false);
-        paddock.setMound();
-        Dinosaur animal = paddock.animal;
-        helper.startSequence()
-                .thenExecuteAfter(
-                        LandPathGameTests.STAND_TICKS,
-                        () -> {
-                            paddock.assertPower(false);
-                            assertWay(helper, animal, OUTSIDE);
-                        })
-                .thenWaitUntil(() ->
-                        helper.assertTrue(
-                                animal.getY() > helper.absolutePos(IN_PEN).getY() + 0.5,
-                                "it is not on the mound"))
-                .thenExecute(() -> {
-                    paddock.jumps.assertCount(0);
-                    helper.assertTrue(animal.getNavigation().isInProgress(), "it has no path");
-                    paddock.power();
-                    helper.getBlockEntity(FIRST_POST, BlockEntityElectricFencePole.class)
-                            .getEnergyStorage()
-                            .setEnergy(350);
-                    for (BlockPos post : Paddock.POSTS) {
-                        helper.getBlockEntity(post, BlockEntityElectricFencePole.class)
-                                .getEnergyStorage()
-                                .setEnergy(350);
-                    }
-                })
-                .thenExecuteFor(
-                        200,
-                        () -> {
-                            paddock.jumps.assertCount(0);
-                            paddock.assertInside();
-                        })
-                .thenExecute(() -> {
-                    paddock.assertPower(true);
-                    assertNoWay(helper, animal, OUTSIDE);
                     paddock.end();
                 })
                 .thenSucceed();
@@ -785,46 +718,17 @@ public final class JumpGameTests {
         private final Dinosaur animal;
         private final Jumps jumps;
         private int ticks;
-        private boolean wasOnMound;
         private boolean wasAtFence;
 
-        Paddock(GameTestHelper helper, boolean hasBrain) {
+        Paddock(GameTestHelper helper) {
             this.helper = helper;
-            if (hasBrain) {
-                LandPathGameTests.setMorning(helper);
-            }
-            this.placeFence();
-            EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
-            if (hasBrain) {
-                this.animal = GrowthGameTests.spawn(helper, type, IN_PEN, 1);
-                this.animal.setNoAi(false);
-            } else {
-                this.animal = LandPathGameTests.walker(helper, type, IN_PEN, 1);
-            }
+            LandPathGameTests.setMorning(helper);
+            List<BlockPos> closed = new ArrayList<>(POSTS);
+            closed.add(FIRST_POST);
+            placeFence(helper, BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get(), closed);
+            this.animal = GrowthGameTests.spawn(helper, EntityInit.GALLIMIMUS.get(), IN_PEN, 1);
+            this.animal.setNoAi(false);
             this.jumps = new Jumps(helper, this.animal);
-        }
-
-        /** Sets the posts and strings the wires from each to the next, as a player does. */
-        private void placeFence() {
-            Player player = this.helper.makeMockPlayer(GameType.CREATIVE);
-            ItemStack spool = new ItemStack(ItemInit.WIRE_SPOOL.get(), 64);
-            player.setItemInHand(InteractionHand.MAIN_HAND, spool);
-            POSTS.forEach(post ->
-                    this.helper.setBlock(post, BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get()));
-            for (int i = 0; i <= POSTS.size(); i++) {
-                BlockPos place = this.helper.absolutePos(POSTS.get(i % POSTS.size()));
-                BlockHitResult hit =
-                        new BlockHitResult(Vec3.atCenterOf(place), Direction.NORTH, place, false);
-                this.helper
-                        .getLevel()
-                        .getBlockState(place)
-                        .useItemOn(
-                                player.getMainHandItem(),
-                                this.helper.getLevel(),
-                                player,
-                                InteractionHand.MAIN_HAND,
-                                hit);
-            }
         }
 
         /** Two by two blocks beside the fence on the side of the goal, one block high. */
@@ -874,7 +778,6 @@ public final class JumpGameTests {
             this.wantOut();
             this.assertInside();
             Vec3 place = place(this.helper, this.animal);
-            this.wasOnMound |= place.y > FLOOR_Y + 0.9;
             this.wasAtFence |= place.x > PEN_LAST - 1.5;
         }
 
@@ -947,7 +850,7 @@ public final class JumpGameTests {
     // Animals.
 
     /** Counts the jumps of an animal and notes where it is in the last one. */
-    private static final class Jumps {
+    static final class Jumps {
         private final GameTestHelper helper;
         private final Dinosaur animal;
         private final List<Long> starts = new ArrayList<>();
@@ -1007,6 +910,11 @@ public final class JumpGameTests {
         }
     }
 
+    /** Fails in the tick in which something hurts the animal, such as a wire with power. */
+    static void failWhenHurt(GameTestHelper helper, Dinosaur animal) {
+        helper.onEachTick(() -> helper.assertTrue(animal.hurtTime == 0, animal + " takes a shock"));
+    }
+
     private static Dinosaur walker(
             GameTestHelper helper, EntityType<? extends Dinosaur> type, double fraction) {
         return LandPathGameTests.walker(helper, type, START, fraction);
@@ -1054,18 +962,18 @@ public final class JumpGameTests {
                 .thenSucceed();
     }
 
-    private static Path assertWay(GameTestHelper helper, Dinosaur animal, BlockPos goal) {
+    static Path assertWay(GameTestHelper helper, Dinosaur animal, BlockPos goal) {
         Path path = LandPathGameTests.findPath(helper, animal, goal);
         helper.assertTrue(path.canReach(), animal + " has no way to " + goal);
         return path;
     }
 
-    private static void assertNoWay(GameTestHelper helper, Dinosaur animal, BlockPos goal) {
+    static void assertNoWay(GameTestHelper helper, Dinosaur animal, BlockPos goal) {
         Path path = LandPathGameTests.findPath(helper, animal, goal);
         helper.assertFalse(path.canReach(), animal + " has a way to " + goal);
     }
 
-    private static void assertAt(GameTestHelper helper, Dinosaur animal, BlockPos goal) {
+    static void assertAt(GameTestHelper helper, Dinosaur animal, BlockPos goal) {
         Vec3 place = place(helper, animal);
         helper.assertTrue(
                 Math.abs(place.x - goal.getX() - 0.5) < 1.5
@@ -1075,7 +983,7 @@ public final class JumpGameTests {
                 animal + " is at " + place);
     }
 
-    private static Vec3 place(GameTestHelper helper, Dinosaur animal) {
+    static Vec3 place(GameTestHelper helper, Dinosaur animal) {
         return LandPathGameTests.relative(helper, animal);
     }
 
@@ -1096,9 +1004,32 @@ public final class JumpGameTests {
         }
     }
 
+    /**
+     * Sets a post at each place and strings the wires from each to the next, as a player does. A
+     * place that comes again closes a pen.
+     */
+    static void placeFence(GameTestHelper helper, Block postBlock, List<BlockPos> posts) {
+        Player player = helper.makeMockPlayer(GameType.CREATIVE);
+        player.setItemInHand(
+                InteractionHand.MAIN_HAND, new ItemStack(ItemInit.WIRE_SPOOL.get(), 64));
+        posts.stream().distinct().forEach(post -> helper.setBlock(post, postBlock));
+        for (BlockPos post : posts) {
+            BlockPos place = helper.absolutePos(post);
+            BlockHitResult hit =
+                    new BlockHitResult(Vec3.atCenterOf(place), Direction.NORTH, place, false);
+            helper.getLevel()
+                    .getBlockState(place)
+                    .useItemOn(
+                            player.getMainHandItem(),
+                            helper.getLevel(),
+                            player,
+                            InteractionHand.MAIN_HAND,
+                            hit);
+        }
+    }
+
     /** Sets one layer from one side wall of the arena to the other. */
-    private static void fill(
-            GameTestHelper helper, int firstX, int lastX, int y, BlockState state) {
+    static void fill(GameTestHelper helper, int firstX, int lastX, int y, BlockState state) {
         for (int x = firstX; x <= lastX; x++) {
             LandPathGameTests.fillLine(helper, x, y, state);
         }

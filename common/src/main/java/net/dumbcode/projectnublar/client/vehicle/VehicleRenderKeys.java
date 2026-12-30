@@ -1,7 +1,6 @@
 package net.dumbcode.projectnublar.client.vehicle;
 
 import com.geckolib.constant.dataticket.DataTicket;
-import net.dumbcode.projectnublar.machine.rule.MachineDye;
 import org.joml.Vector2fc;
 
 /**
@@ -16,10 +15,7 @@ final class VehicleRenderKeys {
     /** The variation, from 1. */
     static final DataTicket<Integer> VARIATION = ticket("variation", Integer.class);
 
-    /** The dyes of the body and the stripes. The entity keeps the object, so a frame makes none. */
-    static final DataTicket<MachineDye> DYE = ticket("dye", MachineDye.class);
-
-    /** The colours of all four zones in one number, as {@code VehiclePaint} packs them. */
+    /** The colours of all zones in one number, as {@code VehiclePaint} packs them. */
     static final DataTicket<Integer> PAINT = ticket("paint", Integer.class);
 
     /** The bit of the part that shows see-through, or {@link GhostPart#NONE}. */

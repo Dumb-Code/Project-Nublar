@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.gametest.machine.AllowedTick;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.power.PowerFlowFixtures.Lab;
@@ -151,6 +152,7 @@ public final class PowerInteropGameTests {
         var helper = placed.helper();
         var core = placed.core();
         placeCable(helper, pos).receiveOnly();
+        AllowedTick.allow(core, helper.getLevel());
         core.buffer().setEnergy(400);
         core.leaveForOutside(400);
         core.tick(helper.getLevel(), core.getBlockPos(), core.getBlockState(), core);
@@ -201,6 +203,7 @@ public final class PowerInteropGameTests {
         for (Direction side : Direction.values()) {
             BlockPos pos = GENERATOR.relative(side);
             placeCable(helper, pos).receiveOnly();
+            AllowedTick.allow(basic, level);
             basic.buffer().setEnergy(200);
             basic.leaveForOutside(200);
             int drawn =

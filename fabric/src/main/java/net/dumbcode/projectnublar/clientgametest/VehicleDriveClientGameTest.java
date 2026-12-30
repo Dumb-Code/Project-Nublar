@@ -17,10 +17,13 @@ import java.util.function.Consumer;
 import net.dumbcode.projectnublar.client.vehicle.VehicleClientState;
 import net.dumbcode.projectnublar.client.vehicle.VehicleKeys;
 import net.dumbcode.projectnublar.client.vehicle.WheelSpin;
+import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.VehicleRun.View;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleLights;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleTerrain;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -31,6 +34,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -47,8 +51,9 @@ import org.lwjgl.glfw.GLFW;
  * the whole vehicle, and stop at a wall; the look back stands behind the tail; the body dips in a
  * brake; a passenger who takes the wheel at 17 blocks per second feels no jump; a car that is
  * teleported stays where it was put and drives on; after a drift that ends at a wall the driver's
- * view turns by at most 8 degrees in a tick; nothing moves in a pause; the pitch of the view goes
- * smoothly between two ticks; a pause and a hitch of a second do not set the driver back.
+ * view turns by at most 8 degrees in a tick; water three blocks deep stops the engine, and the gas
+ * does nothing in it; nothing moves in a pause; the pitch of the view goes smoothly between two
+ * ticks; a pause and a hitch of a second do not set the driver back.
  *
  * <p>Each file is a sheet of cells with a white gap between them. Where the camera stands beside
  * the vehicle the driver's seat is empty, because the game never draws the tested player in a view
@@ -88,6 +93,13 @@ import org.lwjgl.glfw.GLFW;
  *       close ahead, and the Jeep stands or rolls out, because Space is still held: the last two
  *       cells can be almost the same. The hood stays in the same part of all four, and the view
  *       does not swing away from the nose of the Jeep.
+ *   <li>{@code f115_drive_stall}: three cells of a Jeep in a basin of glass that is three blocks
+ *       deep, with the gas held in the last two. First, from its side: the basin is dry, and the
+ *       engine runs. Second, from the same place, after 30 ticks in the water: the Jeep stands on
+ *       the bottom at the same place as before, the water reaches over its roof, both headlights
+ *       are on, and no smoke or bubble comes from the left end of its tail. Third, what its driver
+ *       sees then: water around him, and above the hotbar the line "Engine stalled: too deep. Use
+ *       the winch."
  * </ul>
  */
 public final class VehicleDriveClientGameTest implements FabricClientGameTest {
@@ -156,6 +168,8 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
                         List.of("jeep_even", "truck_even", "jeep_dip", "truck_dip"));
         private final JudgeSheet driftStop =
                 JudgeSheet.whole("f43_drive_drift_stop", 2, List.of("0", "1", "2", "3"));
+        private final JudgeSheet stall =
+                JudgeSheet.whole("f115_drive_stall", 2, List.of("dry", "stalled", "driver"));
 
         void save(VehicleScene scene) {
             for (JudgeSheet sheet :
@@ -165,7 +179,8 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
                             this.wall,
                             this.lookBack,
                             this.dip,
-                            this.driftStop)) {
+                            this.driftStop,
+                            this.stall)) {
                 sheet.save(scene);
             }
         }
@@ -209,6 +224,7 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
             part(scene, "a pause", () -> nothingMovesInAPause(scene));
             part(scene, "the pitch of the view", () -> thePitchOfTheViewIsSmooth(scene));
             part(scene, "a hitch", () -> aHitchOfASecondDoesNotSetTheDriverBack(scene));
+            part(scene, "a stall", () -> waterThreeDeepStallsTheEngine(scene, sheets));
             for (VehicleKind kind : VehicleKind.values()) {
                 part(
                         scene,
@@ -217,6 +233,56 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
             }
             scene.part("the sheets", () -> sheets.save(scene));
             scene.report();
+        }
+    }
+
+    // ---- Deep water ----
+
+    /** The client finds the stall itself: it drives, and the server tells it nothing. */
+    private static void waterThreeDeepStallsTheEngine(VehicleScene scene, Sheets sheets) {
+        int top = GROUND + 2;
+        BlockState air = Blocks.AIR.defaultBlockState();
+        BlockState water = Blocks.WATER.defaultBlockState();
+        scene.box(Blocks.GLASS.defaultBlockState(), -6, GROUND, -5, 8, top, 5);
+        scene.box(air, -5, GROUND, -4, 7, top, 4);
+        Vec3 side = onField(1, 14).add(0, 4, 0);
+        Vec3 middle = onField(0, 0).add(0, 1.5, 0);
+        try (Restore _ = scene.withHud()) {
+            UUID jeep = parked(scene, VehicleKind.JEEP, 0, 0);
+            scene.change(level -> VehicleLights.toggle(VehicleScene.vehicle(level, jeep)));
+            Vec3 start = scene.onClient(jeep, VehicleEntity::position);
+            try (VehicleRun run = new VehicleRun(scene, jeep, "jeep in water three deep")) {
+                run.ticks(20, now -> {});
+                scene.context.runOnClient(
+                        client -> run.pictureFrom(client, sheets.stall.cell("dry"), side, middle));
+                scene.box(water, -5, GROUND, -4, 7, top, 4);
+                run.until("it stalls", 20, now -> VehicleTerrain.isStalled(now.car()));
+                // The last smoke of the running engine must not stay for the picture.
+                scene.context.runOnClient(client -> client.particleEngine.clearParticles());
+                scene.hold(VehicleKeys.GAS);
+                // The line of the stall begins to fade after 40 ticks.
+                run.ticks(
+                        30,
+                        now -> {
+                            VehicleEntity car = now.car();
+                            run.check(!car.isEngineOn(), now.tick(), "the engine runs");
+                            run.check(
+                                    car.position().closerThan(start, 0.01),
+                                    now.tick(),
+                                    "the gas moved it to " + car.position());
+                        });
+                scene.context.runOnClient(client -> {
+                    run.pictureFrom(client, sheets.stall.cell("stalled"), side, middle);
+                    run.picture(client, sheets.stall.cell("driver"), VehicleRun.END_OF_TICK);
+                    boolean says =
+                            VehicleRun.hudText(client).stream()
+                                    .anyMatch(text -> text.value().startsWith("Engine stalled:"));
+                    run.check(says, "no text says that the engine has stalled");
+                });
+            }
+            leave(scene, jeep);
+        } finally {
+            scene.box(air, -6, GROUND, -5, 8, top, 5);
         }
     }
 
@@ -237,8 +303,8 @@ public final class VehicleDriveClientGameTest implements FabricClientGameTest {
             double byW = wayOfCar(scene, jeep, GLFW.GLFW_KEY_W);
             scene.check(byW < 0.01, "W still drives the Jeep: it went " + byW);
             double byGas = wayOfCar(scene, jeep, GLFW.GLFW_KEY_UP);
-            // From rest 12.1 blocks per second after 20 ticks.
-            scene.check(byGas > 4, "The new gas key moved the Jeep by only " + byGas);
+            // The Jeep pulls away in 8 seconds: about 3.4 blocks in the first 20 ticks.
+            scene.check(byGas > 2.5, "The new gas key moved the Jeep by only " + byGas);
             stop(scene, jeep, "the Jeep with another gas key");
         } finally {
             bind(scene, VehicleKeys.GAS, InputConstants.KEY_W);

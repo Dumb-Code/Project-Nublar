@@ -1,7 +1,6 @@
 package net.dumbcode.projectnublar.client.vehicle;
 
 import net.minecraft.util.Mth;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3d;
@@ -85,8 +84,8 @@ final class DeckPlace {
 
     private @Nullable Vec3 oldDrawn;
 
-    /** What an animal fills on its way through the last tick; null for a player. */
-    private @Nullable AABB viewBox;
+    /** The yaw of the vehicle at the end of the last tick on it, in degrees. */
+    private float vehicleYaw;
 
     /** Whether the last tick had him on the vehicle, and how long he has been off it. */
     private boolean onBoard;
@@ -132,6 +131,19 @@ final class DeckPlace {
     /** Whether he is on that vehicle, by a word that is not too old. */
     boolean rides() {
         return told && silentTicks < WORD_LASTS_TICKS;
+    }
+
+    /**
+     * Takes the yaw of the vehicle in this tick. Call it before {@link #ride}.
+     *
+     * @param yaw the yaw of the vehicle, in degrees
+     * @return how far the vehicle has turned him since the last tick, in degrees; 0 in the first
+     *     tick on it
+     */
+    float turnWith(float yaw) {
+        float turned = onBoard ? Mth.wrapDegrees(yaw - vehicleYaw) : 0.0F;
+        vehicleYaw = yaw;
+        return turned;
     }
 
     /**
@@ -220,17 +232,6 @@ final class DeckPlace {
     @Nullable
     Vec3 drawn() {
         return drawn;
-    }
-
-    /** Returns the space in which the picture of an animal is; null for a player. */
-    @Nullable
-    AABB viewBox() {
-        return viewBox;
-    }
-
-    /** Notes the space in which the picture of an animal is until the next tick. */
-    void setViewBox(AABB box) {
-        viewBox = box;
     }
 
     /** Returns where his place on the vehicle is in the world. */

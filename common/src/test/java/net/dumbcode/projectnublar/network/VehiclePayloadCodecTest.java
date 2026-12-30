@@ -35,7 +35,7 @@ class VehiclePayloadCodecTest {
 
     @Test
     void anActionRoundTrips() {
-        for (byte action = 0; action <= 5; action++) {
+        for (byte action = 0; action <= 6; action++) {
             VehicleActionPayload press = new VehicleActionPayload(12, action);
             assertEquals(press, roundTrip(VehicleActionPayload.STREAM_CODEC, press));
         }
@@ -46,8 +46,11 @@ class VehiclePayloadCodecTest {
                         VehicleActionPayload.ROOF,
                         VehicleActionPayload.WINCH,
                         VehicleActionPayload.HORN,
-                        VehicleActionPayload.HORN_OFF);
-        assertEquals(List.of((byte) 0, (byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5), actions);
+                        VehicleActionPayload.HORN_OFF,
+                        VehicleActionPayload.UNLASH);
+        assertEquals(
+                List.of((byte) 0, (byte) 1, (byte) 2, (byte) 3, (byte) 4, (byte) 5, (byte) 6),
+                actions);
     }
 
     @Test

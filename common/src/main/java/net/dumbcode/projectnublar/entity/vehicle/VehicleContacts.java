@@ -111,7 +111,8 @@ public final class VehicleContacts {
     /**
      * Returns whether an entity stops a driven vehicle as a wall does: the body of another vehicle,
      * and a living animal that is too heavy to be pushed. The riders never stop their own vehicle,
-     * and neither does an animal on its deck: the truck could not climb with it.
+     * and neither does an animal on its deck: the truck could not climb with it. Nor does a vehicle
+     * that is fixed on its deck ({@link VehicleLashing}), with whoever is in it and on it.
      *
      * @param vehicle the vehicle that moves
      * @param other the entity in its way
@@ -119,13 +120,23 @@ public final class VehicleContacts {
     public static boolean stopsAt(VehicleEntity vehicle, Entity other) {
         if (other instanceof VehicleSectionEntity section) {
             VehicleEntity parent = section.parent();
-            return parent != null && parent != vehicle;
+            return parent != null && parent != vehicle && VehicleLashing.carrier(parent) != vehicle;
         }
         return other instanceof LivingEntity creature
                 && creature.isAlive()
-                && !vehicle.isPassengerOfSameVehicle(creature)
                 && isWall(creature)
-                && !VehicleDeck.standsOn(creature, vehicle);
+                && !goesAlong(vehicle, creature);
+    }
+
+    /** Whether a creature is in or on a vehicle, or in or on the one that is fixed on its deck. */
+    private static boolean goesAlong(VehicleEntity vehicle, LivingEntity creature) {
+        if (vehicle.isPassengerOfSameVehicle(creature) || VehicleDeck.standsOn(creature, vehicle)) {
+            return true;
+        }
+        VehicleEntity load = VehicleLashing.load(vehicle);
+        return load != null
+                && (load.isPassengerOfSameVehicle(creature)
+                        || VehicleDeck.standsOn(creature, load));
     }
 
     /**
@@ -217,13 +228,14 @@ public final class VehicleContacts {
 
     /**
      * Lets animals and driven vehicles push a parked one, and ends the contacts that are over.
-     * Server side, once per tick.
+     * Nobody pushes one that deep water has stalled or that is fixed on another vehicle. Server
+     * side, once per tick.
      *
      * @param vehicle the vehicle
      */
     public static void tick(VehicleEntity vehicle) {
         endContacts(vehicle);
-        if (vehicle.isVehicle()) {
+        if (vehicle.isVehicle() || isHeld(vehicle)) {
             vehicle.contacts.pusher = NOBODY;
             return;
         }
@@ -235,18 +247,27 @@ public final class VehicleContacts {
         }
     }
 
+    private static boolean isHeld(VehicleEntity vehicle) {
+        return VehicleTerrain.isStalled(vehicle) || VehicleLashing.isLashed(vehicle);
+    }
+
     /**
-     * Shoves a vehicle that has no driver, as far as a wall lets it. A driven one does not move.
+     * Shoves a vehicle that has no driver, as far as a wall lets it. A driven one does not move,
+     * and one that deep water has stalled or that is fixed on another vehicle does not either.
      *
      * @param vehicle the vehicle, on the server
      * @param push the way of the shove, in blocks
      */
     public static void jolt(VehicleEntity vehicle, Vec3 push) {
-        if (vehicle.level().isClientSide() || vehicle.driver() != null) {
+        if (vehicle.level().isClientSide() || vehicle.driver() != null || isHeld(vehicle)) {
             return;
         }
         VehicleMover.Result result = vehicle.contacts.pushed;
-        VehicleMover.move(vehicle, push, vehicle.getYRot(), result);
+        float yaw = vehicle.getYRot();
+        Vec3 to = vehicle.position().add(push);
+        // Its cable holds it against a push too.
+        Vec3 back = VehicleWinch.wayBack(vehicle, to.x, to.y, to.z, yaw);
+        VehicleMover.move(vehicle, back == null ? push : push.add(back), yaw, result);
         vehicle.car().standing = result.stands;
     }
 
@@ -480,7 +501,8 @@ public final class VehicleContacts {
      *
      * <p>A slow vehicle takes a creature along and moves it out of the lane, with no damage. From
      * {@code hurt_speed} on it hurts once per contact and shoves once; then the vehicle passes over
-     * the creature, which can walk out of the body at any time ({@link #solidFor}).
+     * the creature, which can walk out of the body at any time ({@link #solidFor}). Whoever stood
+     * on top and drops down when it drives away from under him is not hit.
      *
      * @param vehicle the vehicle at its new place
      * @param from the place before the move
@@ -524,12 +546,16 @@ public final class VehicleContacts {
         List<LivingEntity> near = state.creatures;
         AABB area = state.startWay(vehicle, from, fromYaw, hurts);
         level.getEntities(CREATURES, area, VehicleContacts::canBeMet, near);
+        VehicleEntity load = VehicleLashing.load(vehicle);
         for (int i = 0; i < near.size(); i++) {
             LivingEntity target = near.get(i);
             int section = state.firstSectionThatMeets(vehicle, target.getBoundingBox());
-            if (section >= 0 && VehicleDeck.immune(vehicle, target)) {
+            // The cab of a truck is a little higher than the hood of the Jeep behind it.
+            if (isSafeOn(vehicle, target, section)
+                    || (load != null && isSafeOn(load, target, section))) {
                 // This contact has begun without a hit. So the tail of a truck does not hit who
-                // has got out beside it either, when that time is over.
+                // has got out beside it either, when that time is over. Nor does it hit who stood
+                // on top and drops down behind it when it drives away from under him.
                 state.touchedAt.put(target.getId(), level.getGameTime());
             } else if (section >= 0) {
                 Vec3 step = new Vec3(-state.backX[section], 0.0, -state.backZ[section]);
@@ -537,6 +563,18 @@ public final class VehicleContacts {
             }
         }
         near.clear();
+    }
+
+    /**
+     * Whether a move spares somebody, because he is or was on top of a vehicle: of the one that
+     * moves, or of the one that is fixed on its deck.
+     *
+     * @param section the section that met him, or -1
+     */
+    private static boolean isSafeOn(VehicleEntity vehicle, LivingEntity target, int section) {
+        return section < 0
+                ? VehicleDeck.standsOn(target, vehicle)
+                : VehicleDeck.immune(vehicle, target);
     }
 
     /** Riders are safe from their own vehicle and from the bump of another one. */
@@ -692,7 +730,10 @@ public final class VehicleContacts {
 
     /** What this class keeps for one vehicle, in the field {@code contacts} of the vehicle. */
     static final class State {
-        /** Whom the vehicle has hit in a contact that goes on, and when it last touched him. */
+        /**
+         * Whom the vehicle touches in a contact that goes on, and when it last did. It has hit him
+         * already, or it does not hit him in this contact.
+         */
         private final Int2LongOpenHashMap touchedAt = new Int2LongOpenHashMap();
 
         // Reused in each tick, and empty between two uses.
@@ -713,7 +754,7 @@ public final class VehicleContacts {
         private double lastSpeed;
         private long lastMove;
 
-        /** Returns whether the vehicle has hit somebody already in a contact that goes on. */
+        /** Returns whether a contact with somebody goes on, so that no hit comes any more. */
         private boolean isHit(LivingEntity target) {
             return touchedAt.containsKey(target.getId());
         }
@@ -773,7 +814,14 @@ public final class VehicleContacts {
                     hurts ? MEETS_WITHIN : -INSIDE_FROM,
                     hurts ? 0.0 : MEETS_WITHIN);
             AABB body = bodyOf(vehicle, CORNERS_OUT + MEETS_WITHIN + most);
-            return backY < 0.0 ? body.expandTowards(0.0, backY, 0.0) : body;
+            // Up to the feet of whoever stands on the highest top, too.
+            return new AABB(
+                    body.minX,
+                    body.minY + Math.min(backY, 0.0),
+                    body.minZ,
+                    body.maxX,
+                    body.maxY + TOUCHES_WITHIN,
+                    body.maxZ);
         }
 
         /**

@@ -157,6 +157,7 @@
             "net.dumbcode.projectnublar.clientgametest.VehicleEdgeTruckClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.VehicleRidersClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.VehicleDeckClientGameTest",
+            "net.dumbcode.projectnublar.clientgametest.VehicleLashClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.VehicleRainClientGameTest",
             "net.dumbcode.projectnublar.clientgametest.EggPrinterFaultsAndCostClientGameTest"
         ]

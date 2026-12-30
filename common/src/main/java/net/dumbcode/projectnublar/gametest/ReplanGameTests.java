@@ -462,35 +462,24 @@ public final class ReplanGameTests {
                 .thenSucceed();
     }
 
-    /** The mound of stone beside the fence is the step from which the animal can jump over it. */
-    public static void withThePowerOffARaptorAtALowFenceWithATakeOffStepJumpsItWithinFortyTicks(
+    /**
+     * The mound of stone beside the fence is the step from which the animal can jump over it. The
+     * power is no reason to go round.
+     */
+    public static void withThePowerOnARaptorAtALowFenceWithATakeOffStepJumpsItAndDoesNotGoRound(
             GameTestHelper helper) {
         placeFence(helper, FIRST_POST, LAST_POST);
         fill(helper, FENCE_X - 2, FENCE_X - 1, 1, 7, 8, Blocks.STONE);
         Walker walker = beforeTheFence(helper);
         Power power = new Power(helper, FIRST_POST, LAST_POST);
-        long[] off = new long[1];
+        helper.onEachTick(() -> power.set(300));
+        JumpGameTests.failWhenHurt(helper, walker.animal);
         begin(helper);
         helper.startSequence()
-                .thenExecuteAfter(STAND_TICKS, () -> power.set(300))
-                .thenExecuteAfter(1, () -> walksRound(helper, walker))
-                .thenWaitUntil(() -> {
-                    power.set(300);
-                    assertPast(helper, walker, 5.3);
-                })
-                .thenExecute(() -> {
-                    power.assertIs(true);
-                    helper.assertFalse(isJumping(walker.animal), "it jumps with the power on");
-                    power.set(0);
-                    power.assertIs(false);
-                    off[0] = helper.getTick();
-                })
+                .thenExecuteAfter(STAND_TICKS, () -> walker.walkTo(BEHIND_FENCE))
                 .thenWaitUntil(
                         () -> helper.assertTrue(isJumping(walker.animal), "it does not jump"))
-                .thenExecute(() -> {
-                    long ticks = helper.getTick() - off[0];
-                    helper.assertTrue(ticks <= GAP_TICKS, "it jumped after " + ticks);
-                })
+                .thenExecute(() -> power.assertIs(true))
                 .thenWaitUntil(() -> {
                     Vec3 place = LandPathGameTests.relative(helper, walker.animal);
                     helper.assertTrue(place.x > FENCE_X + 1, "it is only at " + place);

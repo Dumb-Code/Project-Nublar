@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:alinethatcostsmorethanthebudgetstillsettles",
+  "function": "projectnublar:alinethatcostsmorethanthebudgetstillsettles",
+  "max_ticks": 1200,
+  "structure": "projectnublar:herd_arena"
+}

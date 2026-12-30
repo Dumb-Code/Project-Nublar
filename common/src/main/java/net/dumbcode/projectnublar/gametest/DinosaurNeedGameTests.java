@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.registry.TagInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
@@ -728,6 +729,7 @@ public final class DinosaurNeedGameTests {
                 .water(BESIDE_IT.getX(), BESIDE_IT.getZ());
         Dinosaur animal = DrinkGameTests.load(helper, EntityInit.BRACHIOSAURUS.get(), 0F,
                 AT_ITS_NEEDS_POS);
+        WalkScenes.face(animal, Direction.EAST.toYRot());
         Vec3 place = animal.position();
         // The starts of the drink clip and of the eat clip.
         int[] starts = new int[2];
@@ -1000,7 +1002,8 @@ public final class DinosaurNeedGameTests {
             Dinosaur animal = helper.spawn(type, HealingGameTests.SPECIES_POS);
             animal.setStartingNeeds(HUNGRY_SHARE * DinoNeedsUtils.getMaxHunger(animal),
                     DinoNeedsUtils.getMaxThirst(animal), DinoNeedsUtils.getMaxStamina(animal));
-            ItemEntity food = helper.spawnItem(Items.WHEAT, HealingGameTests.SPECIES_POS);
+            ItemEntity food = helper.spawnItem(
+                    Items.WHEAT, Vec3.atBottomCenterOf(HealingGameTests.SPECIES_POS));
             boolean[] holdFood = {false};
             // The food-item sensor drops the memory for an animal with no diet; hold it each tick.
             helper.onEachTick(() -> {
@@ -1068,7 +1071,8 @@ public final class DinosaurNeedGameTests {
      */
     public static void eatLeavesFoodOutsideItsDiet(GameTestHelper helper) {
         Dinosaur animal = helper.spawn(EntityInit.GALLIMIMUS.get(), HealingGameTests.SPECIES_POS);
-        ItemEntity food = helper.spawnItem(Items.WHEAT, HealingGameTests.SPECIES_POS);
+        ItemEntity food = helper.spawnItem(
+                    Items.WHEAT, Vec3.atBottomCenterOf(HealingGameTests.SPECIES_POS));
         Eat<Dinosaur> eat = new Eat<>();
         ServerLevel level = helper.getLevel();
         helper.onEachTick(() -> {

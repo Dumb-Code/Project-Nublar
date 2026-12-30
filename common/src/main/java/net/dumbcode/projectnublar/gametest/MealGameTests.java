@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
@@ -502,6 +503,7 @@ public final class MealGameTests {
 
         void standsAtTheFeeder(float hungerShare) {
             this.appears(ON_ITS_WAY, hungerShare);
+            WalkScenes.face(this.animal, Direction.EAST.toYRot());
             this.standsBeside(FEEDER, SIDE_BLOCKS);
             this.showFeeder();
         }
@@ -514,6 +516,7 @@ public final class MealGameTests {
         /** Returns the food, which stays where it is. */
         ItemEntity standsAtFoodOnTheGround(Item item, int count) {
             this.appears(ON_ITS_WAY, VERY_HUNGRY_SHARE);
+            WalkScenes.face(this.animal, Direction.EAST.toYRot());
             this.standsBeside(FEEDER, SIDE_BLOCKS);
             Vec3 place = Vec3.atBottomCenterOf(FEEDER);
             ItemEntity food = this.helper.spawnItem(item, place);

@@ -7,6 +7,7 @@ import com.geckolib.renderer.base.RenderPassInfo;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleLashing;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
@@ -16,6 +17,7 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -81,7 +83,6 @@ public final class VehicleRenderer extends GeoEntityRenderer<VehicleEntity, Enti
             float partialTick) {
         state.addGeckolibData(VehicleRenderKeys.PARTS, vehicle.parts());
         state.addGeckolibData(VehicleRenderKeys.VARIATION, vehicle.variation());
-        state.addGeckolibData(VehicleRenderKeys.DYE, vehicle.dye());
         state.addGeckolibData(VehicleRenderKeys.PAINT, vehicle.paint());
         state.addGeckolibData(VehicleRenderKeys.FLAGS, vehicle.flags());
         state.addGeckolibData(VehicleRenderKeys.GHOST_PART, GhostPart.shownOn(vehicle));
@@ -164,13 +165,19 @@ public final class VehicleRenderer extends GeoEntityRenderer<VehicleEntity, Enti
      */
     @Override
     protected AABB getBoundingBoxForCulling(VehicleEntity vehicle) {
+        BodyMotion.Pose pose = VehicleClientState.of(vehicle).body.pose(1.0F);
+        Vec3 place = vehicle.position();
+        if (VehicleLashing.isLashed(vehicle)) {
+            // The deck of a truck on a slope is drawn beside its solid one.
+            place = place.add(RiderPose.seatShift(pose, 0.0, 0.0, 0.0, vehicle.getYRot()));
+        }
         AABB box =
                 VehicleBones.cullingBox(
                         vehicle.spec(),
                         vehicle.variation(),
-                        vehicle.position(),
+                        place,
                         vehicle.getYRot(),
-                        VehicleClientState.of(vehicle).body.pose(1.0F).groundPitch(),
+                        pose.groundPitch(),
                         LampLayer.lampsOf(vehicle));
         return WinchRopeLayer.cover(vehicle, box);
     }

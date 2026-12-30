@@ -218,13 +218,13 @@ public final class AdvancedGeneratorBreakerGameTests {
 
     private static void checkTripReload(AdvancedGeneratorFixtures running) {
         var helper = running.helper();
-        helper.assertValueEqual(running.core().burnTicksLeft(), 3189, "next item catch-up");
-        running.assertStored(2400);
+        helper.assertValueEqual(running.core().burnTicksLeft(), 3189, "next item after a replay");
+        running.assertStored(80_000);
         running.core().setTripped(true);
         var trip = running.reload();
         trip.core().setTripped(false);
         trip.assertState(State.TRIPPED);
-        trip.assertStored(2400);
+        trip.assertStored(80_000);
         helper.assertValueEqual(trip.core().burnTicksLeft(), 3189, "held item");
         helper.assertValueEqual(
                 added(trip).getLongOr("state_game_time", -1),
@@ -433,7 +433,7 @@ public final class AdvancedGeneratorBreakerGameTests {
                         1, () -> helper.assertValueEqual(core.burnTicksLeft(), 1, "penultimate"))
                 .thenExecuteAfter(1, () -> helper.assertTrue(core.isSyncedBurning(), "last burn"))
                 .thenExecuteAfter(1, () -> helper.assertFalse(core.isSyncedBurning(), "extra burn"))
-                .thenExecute(() -> machine.assertStored(2400))
+                .thenExecute(() -> machine.assertStored(80_000))
                 .thenSucceed();
     }
 
@@ -476,13 +476,13 @@ public final class AdvancedGeneratorBreakerGameTests {
         machine.ageBurnClock(3199);
     }
 
-    /** Only the present tick produces FE after a hundred missed ticks. */
-    public static void advancedGeneratorTimeAwayBurnsFuelAndMakesNoEnergy(GameTestHelper helper) {
+    /** A hundred missed ticks burn their fuel and make their energy, up to a full buffer. */
+    public static void advancedGeneratorTimeAwayBurnsFuelAndMakesEnergy(GameTestHelper helper) {
         var machine = place(helper);
         machine.running(0);
         helper.startSequence()
                 .thenExecuteAfter(1, () -> machine.ageBurnClock(100))
-                .thenExecuteAfter(1, () -> machine.assertStored(1600))
+                .thenExecuteAfter(1, () -> machine.assertStored(80_000))
                 .thenExecute(
                         () -> helper.assertValueEqual(machine.core().burnTicksLeft(), 3098, "coal"))
                 .thenSucceed();

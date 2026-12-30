@@ -149,8 +149,6 @@ class WaterNodesTest {
         assertFalse(underWire(SURFACE + 2).canSwimAt(0, SURFACE, 0));
         assertTrue(search(wire(SURFACE + 2), low, NEVER).canSwimAt(1, SURFACE, 1));
         assertTrue(underWire(SURFACE + 3).canSwimAt(0, SURFACE, 0));
-        // A desperate animal goes at the fence.
-        assertTrue(search(wire(SURFACE + 1), THREE_HIGH, NEVER, true).canSwimAt(0, SURFACE, 0));
     }
 
     private static WaterNodes underWire(int y) {
@@ -441,7 +439,7 @@ class WaterNodesTest {
         assertEquals(9 * 15, pond.reads);
 
         nodes.clear();
-        nodes.begin(pond, null, body(3, 2.37, 12.43), NEVER, false, false);
+        nodes.begin(pond, null, body(3, 2.37, 12.43), NEVER, false);
         askForTheBody(nodes);
         assertEquals(2 * 9 * 15, pond.reads);
     }
@@ -474,13 +472,8 @@ class WaterNodesTest {
     }
 
     private static WaterNodes search(Pond pond, Body body, Predicate<BlockState> readAsAir) {
-        return search(pond, body, readAsAir, false);
-    }
-
-    private static WaterNodes search(
-            Pond pond, Body body, Predicate<BlockState> readAsAir, boolean opensFences) {
         WaterNodes nodes = new WaterNodes(WIRES);
-        nodes.begin(pond, null, body, readAsAir, false, opensFences);
+        nodes.begin(pond, null, body, readAsAir, false);
         return nodes;
     }
 

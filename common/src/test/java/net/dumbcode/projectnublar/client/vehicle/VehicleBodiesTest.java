@@ -16,17 +16,24 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
+import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.client.machine.MachineDyeTint;
 import net.dumbcode.projectnublar.client.renderer.CubeMeshes;
 import net.dumbcode.projectnublar.client.renderer.mask.Occupancy;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.entity.vehicle.VehiclePaint;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleSpec;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.DyeColor;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -52,6 +59,10 @@ class VehicleBodiesTest {
         "jeep_roll_bar,_dye_number,3",
         "jeep_open,_lamps_head,3",
         "jeep_soft_top,_dye_seats,35",
+        "jeep_roll_bar,_dye_wheels,216",
+        "jeep_soft_top,_dye_soft_top,10",
+        "jeep_open,_dye_doors,30",
+        "truck_fmtv,_dye_doors,92",
         "truck_fmtv,_lamps_head,5",
         "truck_fmtv,_lamps_tail,1",
         "truck_fmtv,_dye_body,476"
@@ -70,6 +81,82 @@ class VehicleBodiesTest {
         for (List<Corner> face : whole) {
             assertTrue(drawn.contains(face) || !isPainted(face, mask), "a painted face is missing");
         }
+    }
+
+    /** The table of the places that take a dye. What a model does not have is never drawn. */
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "JEEP | 1 | jeep_roll_bar | BODY STRIPES NUMBER SEATS WHEELS DOORS",
+                "JEEP | 2 | jeep_soft_top | BODY STRIPES NUMBER SEATS WHEELS SOFT_TOP DOORS",
+                "JEEP | 3 | jeep_open | BODY STRIPES NUMBER SEATS WHEELS DOORS",
+                "TRUCK | 1 | truck_fmtv | BODY SEATS DOORS"
+            })
+    void eachColouredZoneOfTheTableIsOnePassAndAZoneWithNoColourIsNone(
+            VehicleKind kind, int variation, String file, String table) throws IOException {
+        var drawing = new VehicleBonesTest.Drawing(kind, file);
+        var layer = new VehicleDyeLayer(drawing.renderer, kind);
+        EntityRenderState frame = VehicleBonesTest.frame(kind.spec().allParts());
+        frame.addGeckolibData(VehicleRenderKeys.VARIATION, variation);
+        assertEquals(List.of(), drawing.passes(layer, frame));
+
+        List<String> zones = List.of(table.split(" "));
+        int all = 0;
+        Set<VehicleBonesTest.Pass> expected = new HashSet<>();
+        for (VehiclePaint.Zone zone : VehiclePaint.Zone.values()) {
+            DyeColor dye = DyeColor.byId(zone.ordinal() + 1);
+            all = VehiclePaint.with(all, zone, dye);
+            var pass =
+                    new VehicleBonesTest.Pass(
+                            RenderTypes.entityCutout(
+                                    Constants.modLoc(
+                                            "textures/entity/vehicle/"
+                                                    + file
+                                                    + "_dye_"
+                                                    + zone.name().toLowerCase(Locale.ROOT)
+                                                    + ".png")),
+                            MachineDyeTint.bodyTint(dye, false, 1.0F));
+            boolean hasZone = zones.contains(zone.name());
+            frame.addGeckolibData(VehicleRenderKeys.PAINT, VehiclePaint.with(0, zone, dye));
+            assertEquals(
+                    hasZone ? List.of(pass) : List.of(), drawing.passes(layer, frame), zone.name());
+            if (hasZone) {
+                expected.add(pass);
+            }
+        }
+
+        frame.addGeckolibData(VehicleRenderKeys.PAINT, all);
+        List<VehicleBonesTest.Pass> passes = drawing.passes(layer, frame);
+        assertEquals(zones.size(), passes.size());
+        assertEquals(expected, Set.copyOf(passes));
+        // The mask of the doors lies on that of the body.
+        assertTrue(passes.getFirst().type().toString().contains("_dye_body"), passes::toString);
+    }
+
+    /** The colour of the wheels or the doors shows while one of them is on. */
+    @Test
+    void aZoneWithNoPartOnHasNoPass() throws IOException {
+        var jeep = new VehicleBonesTest.Drawing(VehicleKind.JEEP, "jeep_roll_bar");
+        var layer = new VehicleDyeLayer(jeep.renderer, VehicleKind.JEEP);
+        VehicleSpec spec = VehicleSpec.JEEP;
+        int doors = 1 << spec.doorBit(true) | 1 << spec.doorBit(false);
+        EntityRenderState frame = VehicleBonesTest.frame(spec.allParts() & ~doors);
+        frame.addGeckolibData(
+                VehicleRenderKeys.PAINT,
+                VehiclePaint.with(0, VehiclePaint.Zone.DOORS, DyeColor.RED));
+        assertEquals(List.of(), jeep.passes(layer, frame));
+
+        int leftDoor = 1 << spec.doorBit(true);
+        frame.addGeckolibData(VehicleRenderKeys.PARTS, VehicleBonesTest.BODY | leftDoor);
+        assertEquals(1, jeep.passes(layer, frame).size());
+        assertEquals(Set.of("door_left"), doorsOf(jeep.drawLayer(layer, frame)));
+    }
+
+    private static Set<String> doorsOf(Set<String> bones) {
+        return bones.stream()
+                .filter(bone -> bone.startsWith("door_"))
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     @Test

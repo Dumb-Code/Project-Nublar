@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_atruckagainstawallholdsthejeepattheendofthecable",
+  "function": "projectnublar:vehicle_atruckagainstawallholdsthejeepattheendofthecable",
+  "max_ticks": 400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * The GameTests of a winch that reels its Jeep in (F1.15 V7): with the gas in the seat, and with
@@ -171,22 +172,110 @@ public final class VehicleReelGameTests {
                 .thenSucceed();
     }
 
+    /** It drives on, and the other Jeep comes after it. */
     public static void aHookOnAVehicleDoesNotHoldTheJeepAt24Blocks(GameTestHelper helper) {
         VehicleEntity jeep =
                 VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(34, 1, 12), EAST);
         VehicleEntity other =
                 VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(43, 1, 12), EAST);
         VehicleHookGameTests.putOnVehicle(helper, jeep, other, other.spec().tail());
+        double hook = VehicleWinch.hook(jeep).x;
         VehicleTestRig.mockDriver(helper, jeep);
         VehicleTestRig.hold(jeep, CarInput.BRAKE);
         double range = VehicleKind.JEEP.handling().extras().winchRange();
         helper.startSequence()
-                .thenWaitUntil(() ->
-                        helper.assertTrue(
-                                VehicleWinch.cableLength(jeep) > range + 1.0,
-                                "the cable is " + VehicleWinch.cableLength(jeep) + " long"))
+                .thenWaitUntil(() -> {
+                    double way = hook - VehicleWinch.outlet(jeep).x;
+                    helper.assertTrue(way > range + 5.0, "it is " + way + " from the first place");
+                })
                 .thenExecute(
                         () -> helper.assertTrue(VehicleWinch.isHooked(jeep), "the hook came off"))
+                .thenSucceed();
+    }
+
+    /** Pushes of a quarter of a block, as from an animal, away from the hook. */
+    public static void aPushTakesNoJeepPastTheEndOfItsCable(GameTestHelper helper) {
+        VehicleEntity jeep =
+                VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(34, 1, 12), EAST);
+        BlockPos stone = new BlockPos(42, 1, 12);
+        helper.setBlock(stone, Blocks.STONE);
+        VehicleHookGameTests.putOn(helper, jeep, stone);
+        for (int push = 0; push < 100; push++) {
+            jeep.jolt(new Vec3(-0.25, 0.0, 0.0));
+        }
+        double length = VehicleWinch.cableLength(jeep);
+        double range = VehicleKind.JEEP.handling().extras().winchRange();
+        helper.assertTrue(
+                length > range - 0.3 && length <= range + 1.0E-3,
+                "the cable is " + length + " long");
+        helper.succeed();
+    }
+
+    // ---- The lift with nobody in it ----
+
+    /** The motor lifts it out of a hole 7 deep, and for a while a player sits at the wheel. */
+    public static void theLiftGoesOnWhenADriverGetsInAndOut(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(8, 1, 12), new BlockPos(16, 7, 22))
+                .forEach(pos -> helper.setBlock(pos, Blocks.STONE));
+        VehicleEntity jeep =
+                VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(12, 1, 3), 0.0F);
+        BlockPos top = new BlockPos(12, 7, 15);
+        Vec3 point = Vec3.atBottomCenterOf(helper.absolutePos(top)).add(0.0, 1.0, 0.5);
+        VehicleHookGameTests.putOn(helper, jeep, top, point);
+        clickBumper(helper, jeep);
+        double floor = jeep.getY();
+        VehicleTestRig.Connected[] driver = new VehicleTestRig.Connected[1];
+        double[] highest = {floor};
+        Runnable neverFalls =
+                () -> {
+                    highest[0] = Math.max(highest[0], jeep.getY());
+                    double fall = highest[0] - jeep.getY();
+                    helper.assertTrue(fall < 1.0, "it fell by " + fall);
+                };
+        helper.startSequence()
+                .thenWaitUntil(
+                        () -> helper.assertTrue(jeep.getY() - floor > 2.0, "it does not hang yet"))
+                .thenExecute(() -> driver[0] = VehicleTestRig.connectedDriver(helper, jeep))
+                .thenExecuteAfter(2, neverFalls)
+                .thenExecuteFor(
+                        40,
+                        () -> {
+                            driver[0].honestTicks(0, 1);
+                            neverFalls.run();
+                        })
+                .thenExecute(() -> {
+                    double up = jeep.getY() - floor;
+                    helper.assertTrue(up > 3.0 && up < 6.5, "with its driver it is at " + up);
+                    driver[0].player().stopRiding();
+                    helper.assertTrue(jeep.driver() == null, "he is still at the wheel");
+                })
+                .thenExecuteFor(240, neverFalls)
+                .thenExecute(() -> {
+                    helper.assertTrue(jeep.onGround(), "it hangs in the air");
+                    helper.assertTrue(
+                            Math.abs(jeep.getY() - floor - 7.0) < 1.0E-4,
+                            "it is " + (jeep.getY() - floor) + " above the floor of the hole");
+                })
+                .thenSucceed();
+    }
+
+    /** The deck is wide enough for a Jeep, but nothing is under it, so it is no bank. */
+    public static void theMotorStopsBeforeAHookOnABridge(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(8, 5, 14), new BlockPos(16, 5, 22))
+                .forEach(pos -> helper.setBlock(pos, Blocks.STONE));
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, PLACE, 0.0F);
+        VehicleHookGameTests.putOn(helper, jeep, new BlockPos(12, 5, 17));
+        clickBumper(helper, jeep);
+        double floor = jeep.getY();
+        helper.startSequence()
+                .thenExecuteAfter(
+                        TO_THE_HOOK,
+                        () -> {
+                            assertStandsAtItsHook(helper, jeep);
+                            helper.assertFalse(
+                                    jeep.flag(VehicleEntity.WINCH_MOTOR), "the motor runs on");
+                            helper.assertValueEqual(jeep.getY(), floor, "its height");
+                        })
                 .thenSucceed();
     }
 

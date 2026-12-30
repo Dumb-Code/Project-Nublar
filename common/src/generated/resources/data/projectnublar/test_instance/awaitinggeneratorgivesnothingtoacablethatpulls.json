@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:away_replay",
+  "function": "projectnublar:awaitinggeneratorgivesnothingtoacablethatpulls",
+  "max_ticks": 5000,
+  "structure": "projectnublar:herd_arena"
+}

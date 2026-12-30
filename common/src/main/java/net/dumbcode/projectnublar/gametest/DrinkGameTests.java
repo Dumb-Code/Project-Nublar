@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
@@ -290,7 +291,10 @@ public final class DrinkGameTests {
                                 .thenExecuteFor(2 * SCAN_TICKS, drinker::assertKeepsHalfASip));
     }
 
-    /** Something takes the animal away when half of the clip has played. The water stays. */
+    /**
+     * Something takes the animal away when half of the clip has played. The water stays, but the
+     * animal is not at it any more in the tick in which it would get its sip.
+     */
     public static void anAnimalThatIsTakenAwayFromItsWaterDrinksNoMore(GameTestHelper helper) {
         eachSpecies(
                 helper,
@@ -298,8 +302,24 @@ public final class DrinkGameTests {
                         steps.thenExecute(() -> drinker.standsAtThePool(VERY_THIRSTY_PERCENT))
                                 .thenWaitUntil(drinker::assertIsInMidRound)
                                 .thenExecute(() -> drinker.isTakenTo(TAKEN_AWAY))
-                                .thenExecuteAfter(1, drinker::assertKeepsHalfASip)
-                                .thenExecuteFor(2 * SCAN_TICKS, drinker::assertKeepsHalfASip));
+                                .thenExecuteAfter(1, drinker::assertDrankNothing)
+                                .thenExecuteFor(2 * SCAN_TICKS, drinker::assertDrankNothing));
+    }
+
+    /**
+     * When half of the clip has played, something turns the animal round. It stands at its water,
+     * with its back to it, and gets nothing for the half round. The look back takes longer than the
+     * test watches it.
+     */
+    public static void aStoppedDrinkPaysNothingInATickInWhichItCannotAct(GameTestHelper helper) {
+        eachSpecies(
+                helper,
+                (steps, drinker) ->
+                        steps.thenExecute(() -> drinker.standsAtThePool(VERY_THIRSTY_PERCENT))
+                                .thenWaitUntil(drinker::assertIsInMidRound)
+                                .thenExecute(drinker::turnsAway)
+                                .thenExecuteAfter(1, drinker::assertDrankNothing)
+                                .thenExecuteFor(2 * SCAN_TICKS, drinker::assertDrankNothing));
     }
 
     /** It walks to the pool, drinks, stands there for a while and strolls again. */
@@ -543,6 +563,7 @@ public final class DrinkGameTests {
         helper.setBlock(POOL, fluid);
 
         Dinosaur animal = load(helper, type, thirstPercent, BESIDE_POOL);
+        WalkScenes.face(animal, Direction.EAST.toYRot());
         animal.addEffect(
                 new MobEffectInstance(
                         MobEffects.FIRE_RESISTANCE, MobEffectInstance.INFINITE_DURATION));
@@ -675,6 +696,7 @@ public final class DrinkGameTests {
         /** It cannot walk, so only the clock of its drink counts. */
         void standsAtThePool(float thirstPercent) {
             appears(thirstPercent, BESIDE_POOL);
+            WalkScenes.face(this.animal, Direction.EAST.toYRot());
             this.held = this.animal.position();
         }
 
@@ -786,9 +808,23 @@ public final class DrinkGameTests {
         }
 
         void assertKeepsHalfASip() {
-            float sip = DinoNeedsUtils.getCurrentThirst(this.animal) - this.firstBar;
             // One tick more or less.
-            assertNear(sip, pointsOf(this.clipTicks / 2), 1.5 * pointsOf(1), "half a sip");
+            assertStoppedWith(pointsOf(this.clipTicks / 2), 1.5 * pointsOf(1), "half a sip");
+        }
+
+        /** Its body and its head: a body alone would follow the head back to the water at once. */
+        void turnsAway() {
+            this.animal.setYBodyRot(Direction.WEST.toYRot());
+            this.animal.setYHeadRot(Direction.WEST.toYRot());
+        }
+
+        void assertDrankNothing() {
+            assertStoppedWith(0, 0.01, "the sip of an animal that is not at its water");
+        }
+
+        private void assertStoppedWith(double points, double tolerance, String what) {
+            float sip = DinoNeedsUtils.getCurrentThirst(this.animal) - this.firstBar;
+            assertNear(sip, points, tolerance, what);
             this.helper.assertFalse(this.animal.isDrinking(), name() + " still drinks");
             this.helper.assertTrue(isThirsty(), name() + " is not thirsty any more");
         }

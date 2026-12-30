@@ -308,6 +308,15 @@ public final class VehicleWinchGameTests {
         comesOut(helper, jeep, DEEP, () -> putOn(helper, jeep, trunkAtTheDeepHole(helper)));
     }
 
+    /** The usual case of a deep hole: the hook lies on the ground of the bank. */
+    public static void aHookOnTheGroundBringsAJeepOutOfAHoleFourDeep(GameTestHelper helper) {
+        bank(helper, 4);
+        VehicleEntity jeep = jeepWithDriver(helper, new BlockPos(12, 1, 3));
+        BlockPos top = new BlockPos(12, 4, 15);
+        Vec3 point = Vec3.atBottomCenterOf(helper.absolutePos(top)).add(0.0, 1.0, 0.5);
+        comesOut(helper, jeep, 4, () -> VehicleHookGameTests.putOn(helper, jeep, top, point));
+    }
+
     /** The hook is less than 2 blocks behind the edge: near enough for the end of the pull. */
     public static void aHookOnTheTopFaceOfTheBankBringsTheJeepOnToIt(GameTestHelper helper) {
         bank(helper, 2);
@@ -495,11 +504,13 @@ public final class VehicleWinchGameTests {
                 .thenSucceed();
     }
 
-    /** His hook is 5.5 blocks above the floor, and the winch 0.8 above the Jeep's own place. */
+    /**
+     * His hook is 4.5 blocks above the floor. He rises on the spot, so his tail must be clear of
+     * the barriers around the arena.
+     */
     public static void aChangedClientThatRisesAboveItsHookIsSetBack(GameTestHelper helper) {
-        VehicleEntity jeep =
-                VehicleTestRig.built(helper, VehicleKind.JEEP, new BlockPos(12, 1, 3), SOUTH);
-        BlockPos high = new BlockPos(12, 6, 17);
+        VehicleEntity jeep = VehicleTestRig.built(helper, VehicleKind.JEEP, NORTH_SIDE, SOUTH);
+        BlockPos high = new BlockPos(12, 5, 17);
         fill(helper, new BlockPos(12, 1, 17), high, Blocks.OAK_LOG);
         VehicleTestRig.Connected driver = VehicleTestRig.connectedDriver(helper, jeep);
         double floor = jeep.getY();
@@ -513,17 +524,17 @@ public final class VehicleWinchGameTests {
                             tellGas(driver, jeep, true);
                         })
                 .thenIdle(3)
-                .thenExecuteFor(90, () -> rise(driver, jeep))
+                .thenExecuteFor(88, () -> rise(driver, jeep))
                 .thenExecute(() -> {
                     double up = jeep.getY() - floor;
-                    helper.assertTrue(up > 4.4, "the server holds it at " + up);
+                    helper.assertTrue(up > 4.3, "the server holds it at " + up);
                     backs[0] = setBacks(driver);
                     helper.assertValueEqual(backs[0], 0, "set back below its hook");
                 })
                 .thenExecuteFor(40, () -> rise(driver, jeep))
                 .thenExecute(() -> {
                     double up = jeep.getY() - floor;
-                    helper.assertTrue(up < 5.05, "it got " + up + " up");
+                    helper.assertTrue(up < 4.85, "it got " + up + " up");
                     helper.assertTrue(setBacks(driver) > backs[0], "it was never set back");
                 })
                 .thenSucceed();

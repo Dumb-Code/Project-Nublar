@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -172,6 +173,18 @@ public final class WalkScenes {
                 DinoNeedsUtils.getMaxThirst(dinosaur),
                 energy);
         return dinosaur;
+    }
+
+    /**
+     * Turns the whole of an animal, because it eats, drinks and bites only what its body faces.
+     * Before its first tick only: after it a dinosaur eases each turn.
+     *
+     * @param yaw the way that it faces, such as that of {@link Direction#toYRot}
+     */
+    static void face(Dinosaur animal, float yaw) {
+        animal.snapTo(animal.position(), yaw, 0F);
+        animal.setYBodyRot(yaw);
+        animal.setYHeadRot(yaw);
     }
 
     /** Loads a dinosaur from saved data as vanilla loads one, at a place of the test. */

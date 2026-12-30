@@ -5,6 +5,8 @@ import java.util.function.IntBinaryOperator;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.api.dinosaur.PlantFood;
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Reach;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ColumnPos;
@@ -12,6 +14,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -19,7 +22,7 @@ import org.jetbrains.annotations.Nullable;
  * #inColumn}), or right beside a plant that it ate ({@link #nextTo}). It reads only blocks at the
  * heights that the animal reaches ({@link Band}), and no more than its limit in all.
  */
-final class GrazeScan {
+public final class GrazeScan {
     /** The columns of one look round the animal. */
     static final int COLUMNS = 16;
 
@@ -60,6 +63,28 @@ final class GrazeScan {
     static List<PlantFood> foodsOf(Dinosaur animal) {
         DinoDietData diet = animal.getDinoDiet();
         return diet == null ? List.of() : diet.foodBlocks();
+    }
+
+    /**
+     * Returns the reach of a meal to a plant: its column is as near to the body as a feeder must
+     * be, and its block is at a height at which the animal eats this kind of plant.
+     *
+     * @param food the kind of plant
+     * @param plant the place of the plant, which does not change after the call
+     * @param slack what the reach to the column is longer than at the start of a meal, in blocks
+     */
+    public static Reach reachTo(PlantFood food, BlockPos plant, double slack) {
+        return animal ->
+                isNear(animal, plant, slack)
+                        && Band.of(food, animal.getY(), animal.getGrowthFraction())
+                                .holds(plant.getY());
+    }
+
+    /** Returns whether the column of a plant is as near to the body as a feeder must be. */
+    static boolean isNear(Dinosaur animal, BlockPos plant, double slack) {
+        double reach = ActReach.foodBlocks(animal) + slack;
+        Vec3 column = new Vec3(plant.getX() + 0.5, animal.getY(), plant.getZ() + 0.5);
+        return animal.bodyBoxInWorld().distanceToSqr(column) <= reach * reach;
     }
 
     /**

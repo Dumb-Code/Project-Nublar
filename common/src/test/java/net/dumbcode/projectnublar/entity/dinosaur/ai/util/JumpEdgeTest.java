@@ -8,8 +8,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData.Movement;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData.MovementOptions;
+import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
+import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects.JumpRule;
+import net.dumbcode.projectnublar.entity.dinosaur.JumpRules;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.JumpEdge.Jumper;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.JumpEdge.Kind;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.StepRuleTest.BlockMap;
@@ -18,7 +25,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChainBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.IronBarsBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.SlabType;
@@ -28,9 +37,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The jumps of a body at given blocks: what it can jump at, the way of the body and its test. The
- * body stands at the node {@link #FROM} and jumps toward higher x. {@link #FRONT} is the first
- * column in front of it; a wider body has it one column farther on.
+ * How high an animal jumps ({@link JumpRules}), and its jumps at given blocks: what it can jump at,
+ * the way of the body and its test. The body stands at the node {@link #FROM} and jumps toward
+ * higher x. {@link #FRONT} is the first column in front of it; a wider body has it one column
+ * farther on.
  *
  * <p>The game's own blocks do not exist in a unit test. Iron bars are the wire of an electric fence
  * here, 1 block high in each row, and {@link TestFences} knows which ones have power.
@@ -49,9 +59,32 @@ class JumpEdgeTest {
     private static final double TOLERANCE = 1.0E-6;
 
     /** The most block reads for the jumps of one place, on average and for any place. */
-    private static final int AVERAGE_READS = 92;
+    private static final int AVERAGE_READS = 77;
 
-    private static final int MOST_READS = 306;
+    private static final int MOST_READS = 176;
+
+    /** The jump numbers of D575, the defaults of {@code editing.jump}. */
+    private static final JumpRule JUMP_RULE = new JumpRule(1.25, 5, 4);
+
+    /** The percent of the jump gene of an unedited animal, a +30 % one and the highest one. */
+    private static final double PLAIN = 0;
+
+    private static final double PLUS_THIRTY = 30;
+    private static final double HIGHEST = 51.5;
+
+    /** A Velociraptor or a Gallimimus, a Dilophosaurus, and a species that never jumps. */
+    private static final Movement TWO_BLOCK_JUMPER = movement(true, true);
+
+    private static final Movement GENE_JUMPER = movement(false, true);
+    private static final Movement NO_JUMPER = movement(false, false);
+
+    /** Just more and just less than the 0.1 blocks at which a live wire shocks. */
+    private static final double CLEAR = 0.101;
+
+    private static final double TOO_NEAR = 0.099;
+
+    /** Half the thickness of the one wire ({@link #setOneLiveWire}), 3/16 of a block. */
+    private static final double HALF_WIRE = 1.5 / 16;
 
     private BlockMap blocks;
     private TestFences fences;
@@ -68,15 +101,88 @@ class JumpEdgeTest {
         this.fill(-FLOOR_BLOCKS, 0, FLOOR_BLOCKS, 0, Blocks.STONE);
     }
 
-    // The size.
+    // How high it jumps.
 
     @Test
-    void theRiseLimitFollowsTheSize() {
-        assertEquals(2, JumpEdge.riseLimit(1.2), TOLERANCE);
-        assertEquals(2, JumpEdge.riseLimit(1.0), TOLERANCE);
-        assertEquals(1.5, JumpEdge.riseLimit(0.75), TOLERANCE);
-        assertEquals(1.0, JumpEdge.riseLimit(0.5), TOLERANCE);
-        assertEquals(0.16, JumpEdge.riseLimit(0.08), TOLERANCE);
+    void anAdultJumpsTwoBlocks() {
+        assertEquals(2, rise(TWO_BLOCK_JUMPER, 1, PLAIN), TOLERANCE);
+        assertEquals(2, rise(TWO_BLOCK_JUMPER, 1.2, PLAIN), TOLERANCE);
+        this.setElectricFence(FRONT, 2);
+        assertTrue(this.kinds(velociraptor(1)).contains(Kind.OVER));
+        this.setElectricFence(FRONT, 3);
+        assertEquals(List.of(), this.kinds(velociraptor(1)));
+    }
+
+    @Test
+    void aHalfGrownOneJumpsOne() {
+        assertEquals(1.0, rise(TWO_BLOCK_JUMPER, 0.5, PLAIN), TOLERANCE);
+        assertEquals(1.5, rise(TWO_BLOCK_JUMPER, 0.75, PLAIN), TOLERANCE);
+        assertEquals(0.16, rise(TWO_BLOCK_JUMPER, 0.08, PLAIN), TOLERANCE);
+    }
+
+    @Test
+    void aGeneOfPlusThirtyPercentClearsThree() {
+        assertEquals(3.125, rise(TWO_BLOCK_JUMPER, 1, PLUS_THIRTY), TOLERANCE);
+        this.setElectricFence(FRONT + 1, 3);
+        assertEquals(List.of(), this.kinds(gallimimus(1)));
+        assertEquals(List.of(Kind.OVER), this.kinds(gallimimus(1, PLUS_THIRTY)));
+        this.setElectricFence(FRONT + 1, 4);
+        assertEquals(List.of(), this.kinds(gallimimus(1, PLUS_THIRTY)));
+    }
+
+    @Test
+    void theGeneShrinksWithAYoungAnimal() {
+        assertEquals(2.5, rise(TWO_BLOCK_JUMPER, 0.8, PLUS_THIRTY), TOLERANCE);
+        assertEquals(1.5625, rise(GENE_JUMPER, 0.5, PLUS_THIRTY), TOLERANCE);
+        this.setElectricFence(FRONT, 2);
+        assertEquals(List.of(), this.kinds(velociraptor(0.8)));
+        assertTrue(this.kinds(velociraptor(0.8, PLUS_THIRTY)).contains(Kind.OVER));
+        this.setElectricFence(FRONT, 3);
+        assertEquals(List.of(), this.kinds(velociraptor(0.8, PLUS_THIRTY)));
+    }
+
+    /** A gene that is raised a little gives less than the 2 blocks that the species has. */
+    @Test
+    void anUnraisedGeneChangesNothing() {
+        for (double percent : new double[] {-30, -5, PLAIN}) {
+            assertEquals(2, rise(TWO_BLOCK_JUMPER, 1, percent), TOLERANCE, percent + " %");
+            assertEquals(1, rise(TWO_BLOCK_JUMPER, 0.5, percent), TOLERANCE, percent + " %");
+            assertEquals(0, rise(GENE_JUMPER, 1, percent), TOLERANCE, percent + " %");
+        }
+        assertEquals(2, rise(TWO_BLOCK_JUMPER, 1, 5), TOLERANCE, "raised by 5 %");
+    }
+
+    @Test
+    void aDilophosaurusJumpsOnlyWithARaisedGene() {
+        assertEquals(0, rise(GENE_JUMPER, 1, PLAIN), TOLERANCE);
+        assertEquals(3.125, rise(GENE_JUMPER, 1, PLUS_THIRTY), TOLERANCE);
+        assertEquals(0, rise(NO_JUMPER, 1, HIGHEST), TOLERANCE, "a species that never jumps");
+        assertNull(dilophosaurus(PLAIN));
+        this.setElectricFence(FRONT, 3);
+        assertTrue(this.kinds(dilophosaurus(PLUS_THIRTY)).contains(Kind.OVER));
+    }
+
+    /** An animal that is larger than an adult of its species jumps no higher than 4 either. */
+    @Test
+    void theHighestGeneGivesFour() {
+        assertEquals(4, rise(TWO_BLOCK_JUMPER, 1, HIGHEST), TOLERANCE);
+        assertEquals(4, rise(GENE_JUMPER, 1.2, HIGHEST), TOLERANCE);
+        for (int rows = 4; rows <= 8; rows++) {
+            this.setElectricFence(FRONT, rows);
+            assertEquals(
+                    rows == 4,
+                    this.kinds(velociraptor(1, HIGHEST)).contains(Kind.OVER),
+                    "over " + rows + " blocks");
+        }
+    }
+
+    /** The roof is in the highest row that the gene reaches, and an ordinary jump fits under it. */
+    @Test
+    void aRaisedGeneTakesNoJumpAwayUnderARoof() {
+        this.setFence(FRONT, FEET, Blocks.OAK_FENCE);
+        this.fill(FRONT, FEET + 4, FRONT, FEET + 4, Blocks.STONE);
+        assertTrue(this.kinds(velociraptor(1)).contains(Kind.OVER));
+        assertTrue(this.kinds(velociraptor(1, HIGHEST)).contains(Kind.OVER));
     }
 
     @Test
@@ -118,7 +224,7 @@ class JumpEdgeTest {
 
     @Test
     void aBodyOfExactlyTwoBlocksJumpsWithTwoColumns() {
-        Jumper two = Jumper.of(2, 2.6F, STEP, 1);
+        Jumper two = Jumper.of(2, 2.6F, STEP, 2, BlockFilter.VANILLA);
         assertEquals(2, two.columns());
         assertEquals(new AABB(3, 5, 4, 5, 7.6F, 6), two.boxAt(new BlockPos(3, 0, 4), 5));
     }
@@ -223,7 +329,7 @@ class JumpEdgeTest {
 
     @Test
     void aLowSecurityFenceGivesNoEdgeFromLevelGroundAndOneFromAOneBlockMound() {
-        this.setElectricFence(FRONT + 1);
+        this.setElectricFence(FRONT + 1, 3);
         assertEquals(List.of(), this.kinds(gallimimus(1)));
         this.setMound();
         assertEquals(List.of(Kind.OVER), this.kinds(gallimimus(1), FEET + 1));
@@ -231,35 +337,136 @@ class JumpEdgeTest {
         assertEquals(List.of(), this.kinds(gallimimus(0.9), FEET + 1));
     }
 
+    // Power.
+
+    /** A whole jump over a fence with power in each block, then flights near one wire. */
     @Test
-    void aPoweredPostOrWireGivesNone() {
-        this.setElectricFence(FRONT + 1);
+    void aFlightOverALiveWireATenthOfABlockClearIsFree() {
+        this.setElectricFence(FRONT + 1, 3);
         this.setMound();
-        // Power in the lowest row of the fence only, one row under the feet.
-        this.fences.powered.add(new BlockPos(FRONT + 1, FEET, 0));
-        assertEquals(List.of(), this.kinds(gallimimus(1), FEET + 1));
-        this.fences.powered.clear();
-        this.fences.powered.add(new BlockPos(FRONT + 1, FEET + 2, 1));
-        assertEquals(List.of(), this.kinds(gallimimus(1), FEET + 1));
-        this.fences.powered.clear();
+        this.powerEachWire();
         assertEquals(List.of(Kind.OVER), this.kinds(gallimimus(1), FEET + 1));
+
+        BlockPos wire = this.setOneLiveWire();
+        List<AABB> tooLow = over(wire, TOO_NEAR);
+        assertTrue(this.isWayFree(over(wire, CLEAR)));
+        // The wire looks at the body after each tick, and the body is past it then.
+        assertTrue(this.isWayFree(List.of(tooLow.getFirst(), tooLow.getLast())));
+        assertTrue(this.isWayFree(beside(wire, CLEAR)));
     }
 
-    /** The jump goes over an oak fence, and a wire of another fence is beside its way. */
+    /**
+     * The fence goes from corner to corner of the blocks, and a wire comes to 0.03 blocks from the
+     * body before the jump and after it. That wire is in the block beside the body, and the game
+     * does not ask it about the body.
+     */
     @Test
-    void aPlanWhoseMarginHoldsAPoweredWireFails() {
-        this.setFence(FRONT, FEET, Blocks.OAK_FENCE);
-        Jumper body = velociraptor(1);
-        BlockPos wire = new BlockPos(FRONT + 1, FEET + 1, 1);
-        this.blocks.set(wire, Blocks.IRON_BARS);
-        assertTrue(this.kinds(body).contains(Kind.OVER));
-        this.fences.powered.add(wire);
-        assertFalse(this.kinds(body).contains(Kind.OVER));
-        // The box of the body ends 0.165 blocks inside its column, so this wire is 1.165 away.
+    void aSlantedLiveFenceIsClearedPastItsWiresInTheBlocksBeside() {
+        BlockState wire =
+                Blocks.IRON_BARS
+                        .defaultBlockState()
+                        .setValue(IronBarsBlock.NORTH, true)
+                        .setValue(IronBarsBlock.SOUTH, true);
+        for (int along = -3; along <= 3; along++) {
+            for (int row = 0; row < 3; row++) {
+                this.blocks.set(new BlockPos(FRONT + along, FEET + row, along), wire);
+            }
+        }
+        this.powerEachWire();
+        assertTrue(this.kinds(dilophosaurus(PLUS_THIRTY)).contains(Kind.OVER));
+    }
+
+    /**
+     * The body stands 0.03 blocks from the end of the wire, and comes into the block of the wire
+     * only when it is 0.2 blocks above it.
+     */
+    @Test
+    void aWireThatIsNearBeforeTheBodyComesIntoItsBlockGivesNoShock() {
+        BlockPos wire = this.setOneLiveWire();
+        double above = wire.getY() + 0.5 + HALF_WIRE + 0.2;
+        Jumper body = dilophosaurus(PLUS_THIRTY);
+        List<AABB> plan =
+                List.of(
+                        body.boxAt(FROM, wire.getY()),
+                        body.boxAt(FROM, above),
+                        body.boxAt(FROM.east(), above),
+                        body.boxAt(FROM.east(2), above));
+        assertTrue(this.isWayFree(plan));
+    }
+
+    /** Without power nothing but the wire itself is in the way. */
+    @Test
+    void oneThatMeetsItIsNot() {
+        BlockPos wire = this.setOneLiveWire();
+        List<AABB> above = over(wire, TOO_NEAR);
+        List<AABB> beside = beside(wire, TOO_NEAR);
+        assertFalse(this.isWayFree(above), "from above");
+        assertFalse(this.isWayFree(beside), "from the side");
         this.fences.powered.clear();
-        this.fences.powered.add(wire.south());
-        this.blocks.set(wire.south(), Blocks.IRON_BARS);
-        assertTrue(this.kinds(body).contains(Kind.OVER));
+        assertTrue(this.isWayFree(above), "from above, with no power");
+        assertTrue(this.isWayFree(beside), "from the side, with no power");
+    }
+
+    /** The animal looks again at the launch, so power that goes on later counts too. */
+    @Test
+    void aLiveLandingIsNot() {
+        this.setElectricFence(FRONT, 1);
+        assertEquals(List.of(Kind.OVER, Kind.ONTO), this.kinds(velociraptor(1)));
+        this.powerEachWire();
+        List<JumpEdge> live =
+                JumpEdge.findTargets(
+                        this.blocks, this.fences, velociraptor(1), FROM, FEET, Direction.EAST);
+        assertEquals(List.of(Kind.OVER), live.stream().map(JumpEdge::kind).toList());
+
+        List<AABB> onto = over(this.setOneLiveWire(), 0).subList(0, 2);
+        assertFalse(this.isWayFree(onto), "it ends on the wire");
+    }
+
+    /**
+     * One piece of wire with power, in the first column in front of the body: a chain that lies in
+     * the middle of its block and goes to the east.
+     */
+    private BlockPos setOneLiveWire() {
+        this.setElectricFence(FRONT, 3);
+        this.setElectricFence(FRONT + 1, 3);
+        this.fill(FRONT, FEET, FRONT + 1, FEET + 2, Blocks.AIR);
+        this.fences.powered.clear();
+        BlockPos wire = new BlockPos(FRONT, FEET + 2, 0);
+        this.blocks.set(
+                wire,
+                Blocks.IRON_CHAIN.defaultBlockState().setValue(ChainBlock.AXIS, Direction.Axis.X));
+        this.fences.powered.add(wire);
+        return wire;
+    }
+
+    private void powerEachWire() {
+        for (BlockPos pos :
+                BlockPos.betweenClosed(
+                        -FLOOR_BLOCKS, FEET, -FLOOR_BLOCKS, FLOOR_BLOCKS, FEET + 2, FLOOR_BLOCKS)) {
+            if (this.fences.isFence(this.blocks, pos)) {
+                this.fences.powered.add(pos.immutable());
+            }
+        }
+    }
+
+    /** A level flight so far over the wire; the second box is right over it. */
+    private static List<AABB> over(BlockPos wire, double blocks) {
+        double feet = wire.getY() + 0.5 + HALF_WIRE + blocks;
+        Jumper body = velociraptor(1);
+        return List.of(
+                body.boxAt(FROM, feet),
+                body.boxAt(FROM.east(), feet),
+                body.boxAt(FROM.east(2), feet));
+    }
+
+    /** The same so far beside the wire, at its height. */
+    private static List<AABB> beside(BlockPos wire, double blocks) {
+        double side = wire.getZ() + 0.5 + HALF_WIRE + blocks;
+        return over(wire, -0.5).stream().map(box -> box.move(0, 0, side - box.minZ)).toList();
+    }
+
+    private boolean isWayFree(List<AABB> plan) {
+        return JumpEdge.isWayFree(this.blocks, this.fences, plan);
     }
 
     @Test
@@ -398,11 +605,59 @@ class JumpEdgeTest {
     // Bodies: an adult Velociraptor stands on one column, an adult Gallimimus on two.
 
     private static Jumper velociraptor(double sizeRatio) {
-        return Jumper.of((float) (0.67 * sizeRatio), (float) (2.1 * sizeRatio), STEP, sizeRatio);
+        return velociraptor(sizeRatio, PLAIN);
+    }
+
+    private static Jumper velociraptor(double sizeRatio, double jumpPercent) {
+        return jumper(TWO_BLOCK_JUMPER, 0.67, 2.1, sizeRatio, jumpPercent);
     }
 
     private static Jumper gallimimus(double sizeRatio) {
-        return Jumper.of((float) (1.2 * sizeRatio), (float) (2.6 * sizeRatio), STEP, sizeRatio);
+        return gallimimus(sizeRatio, PLAIN);
+    }
+
+    private static Jumper gallimimus(double sizeRatio, double jumpPercent) {
+        return jumper(TWO_BLOCK_JUMPER, 1.2, 2.6, sizeRatio, jumpPercent);
+    }
+
+    /** An adult Dilophosaurus. */
+    private static Jumper dilophosaurus(double jumpPercent) {
+        return jumper(GENE_JUMPER, 0.94, 2.43, 1, jumpPercent);
+    }
+
+    private static Jumper jumper(
+            Movement movement, double width, double height, double sizeRatio, double jumpPercent) {
+        return Jumper.of(
+                (float) (width * sizeRatio),
+                (float) (height * sizeRatio),
+                STEP,
+                rise(movement, sizeRatio, jumpPercent),
+                BlockFilter.VANILLA);
+    }
+
+    private static double rise(Movement movement, double sizeRatio, double jumpPercent) {
+        return JumpRules.riseBlocks(movement, sizeRatio, jumpPercent, JUMP_RULE);
+    }
+
+    private static Movement movement(boolean jumpsTwoBlocks, boolean jumpsWithGene) {
+        Movement none = Movement.NONE;
+        return new Movement(
+                none.walkSpeed(),
+                none.runSpeed(),
+                none.walkToRunSwitchSpeed(),
+                none.turnRateDegPerTick(),
+                none.hatchlingTurnRateDegPerTick(),
+                jumpsTwoBlocks,
+                none.turnRadiusBlocks(),
+                none.walkTurnRadiusBlocks(),
+                none.adultStepHeightBlocks(),
+                none.pathNodeCap(),
+                none.leaves(),
+                none.breaksLogsOnCharge(),
+                none.pace(),
+                none.heights(),
+                none.gait(),
+                new MovementOptions(Map.of(), Optional.of(jumpsWithGene)));
     }
 
     // Jumps.
@@ -442,8 +697,9 @@ class JumpEdgeTest {
         this.fill(x, y, x, y, block);
     }
 
-    private void setElectricFence(int x) {
-        this.fill(x, FEET, x, FEET + 2, Blocks.IRON_BARS);
+    /** Sets the wires of an electric fence in the rows from the floor up. */
+    private void setElectricFence(int x, int rows) {
+        this.fill(x, FEET, x, FEET + rows - 1, Blocks.IRON_BARS);
     }
 
     /** One block of ground under the body, up to the fence. */

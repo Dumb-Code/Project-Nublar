@@ -1023,6 +1023,7 @@ public final class BodyRuleGameTests {
         Villager target = helper.spawnWithNoFreeWill(EntityTypes.VILLAGER, MIDDLE);
         GrowthGameTests.assertNear(
                 helper, target.getBbWidth(), 0.6, FLOAT_ROUNDING, "the width of the target");
+        raptor.setYBodyRot(EAST_YAW);
         raptor.setPos(target.position().subtract(2.15, 0, 0));
         helper.assertTrue(raptor.isWithinMeleeAttackRange(target), "2.15 blocks are too far");
         helper.assertTrue(raptor.isWithinBiteReach(target, 0), "2.15 blocks are too far to bite");

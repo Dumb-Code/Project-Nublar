@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_astalledjeepthatslidesoffaledgeunderwaterisneversetback",
+  "function": "projectnublar:vehicle_astalledjeepthatslidesoffaledgeunderwaterisneversetback",
+  "max_ticks": 400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_forest"
+}

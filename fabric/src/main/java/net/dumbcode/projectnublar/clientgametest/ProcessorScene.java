@@ -20,6 +20,7 @@ import net.dumbcode.projectnublar.clientgametest.GeneratorLookClientGameTest.Sce
 import net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.Fixture;
 import net.dumbcode.projectnublar.clientgametest.ScreenTemplate.ScreenPart;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.gametest.machine.AllowedTick;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.item.FossilItem;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
@@ -218,6 +219,7 @@ final class ProcessorScene {
                                 machine.saveWithFullMetadata(registries)));
             }
             charge(machine);
+            AllowedTick.allow(machine, level);
             MachineBlockEntity.serverTick(
                     level, machine.getBlockPos(), machine.getBlockState(), machine);
         }

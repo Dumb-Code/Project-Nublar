@@ -1,9 +1,9 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.FoodWay;
-import net.dumbcode.projectnublar.entity.dinosaur.BodyFit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
@@ -29,18 +29,9 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends RoundMeal<E> {
                     .hasMemory(MemoryModuleTypeInit.IS_HUNGRY.get());
 
     /**
-     * Eating reach of a body that covers one block column: 2 blocks from the feeder block's centre to the side of the
-     * animal's body, so the width of the species does not count against it.
+     * An animal this near is beside the feeder, and its walk there ends: 1.41 blocks, squared, from
+     * the side of the body to the middle of the feeder block.
      */
-    private static final double REACH_BLOCKS = 2.0D;
-    /**
-     * What each further block column of the body adds to the reach, in blocks: the walk of a wide body ends farther
-     * away. The path search calls the spot beside the feeder reached half the columns of the body before it
-     * ({@code FenceAwareNavigation.reachRange}), and a path ends up to half a block before its last place. So the side
-     * of a body two columns wide can stay 2.5 blocks from the feeder's centre.
-     */
-    private static final double REACH_PER_COLUMN = 0.5D;
-    /** An animal this near is beside the feeder, and its walk there ends: 1.41 blocks, squared, from the same point. */
     private static final double BESIDE_SQR = 2.0D;
 
     private DinosaurFeederBlockEntity feeder;
@@ -51,32 +42,36 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends RoundMeal<E> {
     }
 
     /**
-     * Whether the animal's body is in eating reach of the feeder at {@code feeder}: 2 blocks for a body one block
-     * column wide, 2.5 for two columns, 3 for three, with nothing between them that holds the food back
-     * ({@link FoodWay}).
+     * Whether the animal can eat from the feeder at {@code feeder} where it stands ({@link
+     * ActReach#canAct}): 2 blocks for a body one block column wide, 2.5 for two columns, 3 for
+     * three. It makes a new aim on every call.
      */
     public static boolean inReach(Dinosaur dinosaur, BlockPos feeder) {
-        return inReach(dinosaur, feeder, 0);
+        return ActReach.canAct(dinosaur, aimOf(feeder));
     }
 
-    private static boolean inReach(Dinosaur dinosaur, BlockPos feeder, double slack) {
-        double reach = reachBlocks(dinosaur) + slack;
-        return reaches(dinosaur, feeder, reach * reach);
+    /** Returns the feeder as the aim of an animal that begins to eat there. */
+    static Aim aimOf(BlockPos feeder) {
+        return new Aim(
+                Vec3.atCenterOf(feeder),
+                animal -> isNear(animal, feeder, 0),
+                ActReach.HALF_ANGLE);
     }
 
-    /** The eating reach of an animal, from the side of its body to the centre of the block that it eats from. */
-    static double reachBlocks(Dinosaur dinosaur) {
-        return REACH_BLOCKS + REACH_PER_COLUMN * (BodyFit.cells(dinosaur.bodyBox().width()) - 1);
+    private static boolean isNear(Dinosaur dinosaur, BlockPos feeder, double slack) {
+        double reach = ActReach.foodBlocks(dinosaur) + slack;
+        return dinosaur.bodyBoxInWorld().distanceToSqr(Vec3.atCenterOf(feeder)) <= reach * reach;
     }
 
-    /** Whether the animal stands beside the feeder, so that a walk to it has nothing left to do. */
-    static boolean isBeside(Dinosaur dinosaur, BlockPos feeder) {
-        return reaches(dinosaur, feeder, BESIDE_SQR);
-    }
-
-    private static boolean reaches(Dinosaur dinosaur, BlockPos feeder, double reachSqr) {
-        return dinosaur.bodyBoxInWorld().distanceToSqr(Vec3.atCenterOf(feeder)) <= reachSqr
-                && FoodWay.isFreeToBlock(dinosaur, feeder);
+    /**
+     * Whether the animal stands beside the feeder and can eat, so that a walk to it has nothing
+     * left to do.
+     *
+     * @param feeder the feeder ({@link #aimOf})
+     */
+    static boolean isBeside(Dinosaur dinosaur, Aim feeder) {
+        return dinosaur.bodyBoxInWorld().distanceToSqr(feeder.place()) <= BESIDE_SQR
+                && ActReach.canAct(dinosaur, feeder);
     }
 
     @Override
@@ -85,8 +80,12 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends RoundMeal<E> {
         if (dinosaur.isInterrupted() || !(level.getBlockEntity(pos) instanceof DinosaurFeederBlockEntity found)) {
             return false;
         }
-        this.feeder = found;
-        return this.isFoodInReach(dinosaur, 0) && (isBeside(dinosaur, pos) || !isOnWalkTo(dinosaur, pos));
+        if (this.feeder != found) {
+            this.feeder = found;
+            this.setAim(Vec3.atCenterOf(pos), slack -> animal -> isNear(animal, pos, slack));
+        }
+        return this.canBegin(dinosaur)
+                && (isBeside(dinosaur, this.firstAim()) || !isOnWalkTo(dinosaur, pos));
     }
 
     /** Whether the animal is on its walk to this feeder, which goes to a block beside it. */
@@ -101,10 +100,9 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends RoundMeal<E> {
     }
 
     @Override
-    boolean isFoodInReach(E dinosaur, double slack) {
-        BlockPos pos = this.feeder.getBlockPos();
-        return dinosaur.level().getBlockEntity(pos) == this.feeder && this.feeder.holdsFoodFor(dinosaur)
-                && inReach(dinosaur, pos, slack);
+    boolean isFoodThere(E dinosaur) {
+        return dinosaur.level().getBlockEntity(this.feeder.getBlockPos()) == this.feeder
+                && this.feeder.holdsFoodFor(dinosaur);
     }
 
     /**

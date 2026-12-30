@@ -137,8 +137,8 @@ import org.lwjgl.glfw.GLFW;
  *       light on the road is that of the two headlights only.
  *   <li>{@code f115_jeep_door_open}: three cells from ahead of the Jeep: with roll bars, with the
  *       soft top, open. In each cell the right door, at the left of the picture, stands open and
- *       points outward, with its mirror on it; the left door is shut. The guest sits on the right
- *       seat. The driver is the player who looks, so the game does not draw him.
+ *       points outward, and its mirror stays on the body; the left door is shut. The guest sits on
+ *       the right seat. The driver is the player who looks, so the game does not draw him.
  *   <li>{@code f115_jeep_door_inside}: the same three Jeeps in the same tick, from the right and
  *       behind. Behind the open door are the floor, the sill, the seat and the guest, with no hole
  *       in the body. The red rear end of the sill stays on the body. Under the soft top the canvas

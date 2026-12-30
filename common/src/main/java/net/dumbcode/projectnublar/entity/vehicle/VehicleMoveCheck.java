@@ -53,12 +53,6 @@ public final class VehicleMoveCheck {
     static final float MAX_PITCH = (float) -CarModel.LOWEST_PITCH;
 
     /**
-     * What the server allows a car that hangs on its winch above the way that the cable pulls it. A
-     * car with no room to turn also goes to the side a little.
-     */
-    private static final double CABLE_SLACK = 1.5;
-
-    /**
      * For so many ticks a client can go on with a cable that has let go. The news needs up to 250
      * ms, the car falls for up to 12 ticks, the game can stand still for a second just then, and
      * the next move needs 250 ms back.
@@ -98,7 +92,10 @@ public final class VehicleMoveCheck {
 
         Vec3 place = packet.position();
         float yaw = Mth.wrapDegrees(packet.yRot());
-        if (!isFinite(place) || !state.pay(vehicle, place, yaw) || !isSane(vehicle, place)) {
+        if (!isFinite(place)
+                || !state.pay(vehicle, place, yaw)
+                || !isSane(vehicle, place)
+                || VehicleWinch.tearsTheCable(vehicle, place, yaw)) {
             return refuse(vehicle, driver);
         }
 
@@ -416,7 +413,7 @@ public final class VehicleMoveCheck {
             state.countTick(isInWater(vehicle));
         }
         if (state.silentTicks > NublarConfig.vehicles().serverCheckBudgetTicks()
-                && !state.canHang(vehicle.getY(), State.winchSpeed(vehicle))) {
+                && !state.canHang(vehicle.getY())) {
             letFall(vehicle, state);
         }
     }
@@ -539,8 +536,11 @@ public final class VehicleMoveCheck {
          */
         private int cableTicks;
 
-        /** The height of the vehicle at which its winch was as high as its hook. */
-        private double cableTop;
+        /** The height of the hook toward which the cable has pulled last. */
+        private double hookY;
+
+        /** The speed of that cable in blocks per second, or of the vehicle's own winch. */
+        private double cableSpeed;
 
         /**
          * The way in blocks that the vehicle may still make in the air on its cable. Below 0 it was
@@ -741,17 +741,48 @@ public final class VehicleMoveCheck {
                 highest = Math.max(highest, MoveGuard.guardSpeedInDeepWater(handling));
             }
             if (vehicle.flag(VehicleEntity.WINCH_PULL)) {
-                highest = Math.max(highest, MoveGuard.guardSpeedOnTheCable(handling));
+                highest = Math.max(highest, MoveGuard.guardSpeedOfACable(winchSpeed(vehicle)));
+            }
+            VehicleEntity puller = VehicleWinch.puller(vehicle);
+            if (puller != null) {
+                highest = Math.max(highest, MoveGuard.guardSpeedOnTheTow(puller.kind().handling()));
             }
             return highest;
+        }
+
+        /**
+         * Returns the highest speed that the guard takes from a vehicle whose engine has stalled:
+         * that of its own cable, of the one that drags it or of a slide off an edge, and else none.
+         * A hook alone is enough for a cable, because the first move of a pull or of a drag can
+         * come before the server has seen the cable tight. A client can also go on for a while with
+         * a cable that has let go.
+         */
+        private double guardSpeedInAStall(VehicleEntity vehicle) {
+            double highest = slideMoves > 0 ? MoveGuard.guardSpeedOffAnEdge() : 0.0;
+            if (cableTicks > 0) {
+                highest = Math.max(highest, MoveGuard.guardSpeedOfACable(cableSpeed));
+            }
+            if (vehicle.winchBlock() != null) {
+                highest = Math.max(highest, MoveGuard.guardSpeedOfACable(winchSpeed(vehicle)));
+            }
+            VehicleEntity puller = VehicleWinch.puller(vehicle);
+            return puller == null
+                    ? highest
+                    : Math.max(highest, MoveGuard.guardSpeedOnTheTow(puller.kind().handling()));
         }
 
         /** Adds what one server tick gives, up to the most that the server saves up. */
         private void fill(VehicleEntity vehicle) {
             readHandling(vehicle);
             guardSpeed =
-                    MoveGuard.nextGuardSpeed(
-                            guardSpeed, guardSpeedHere(vehicle), handling, vehicle.onGround());
+                    VehicleTerrain.isStalled(vehicle)
+                            ? MoveGuard.nextGuardSpeedInAStall(
+                                    guardSpeed, guardSpeedInAStall(vehicle))
+                            : MoveGuard.nextGuardSpeed(
+                                    guardSpeed,
+                                    guardSpeedHere(vehicle),
+                                    handling,
+                                    vehicle.onGround());
             MinecraftServer server = vehicle.level().getServer();
             double ticks =
                     server == null
@@ -760,7 +791,7 @@ public final class VehicleMoveCheck {
                                     server.getCurrentSmoothedTickTime(),
                                     server.tickRateManager().millisecondsPerTick());
             int saved = NublarConfig.vehicles().serverCheckBudgetTicks();
-            double way = setBackInTheAir ? wayFromRest : wayPerTick();
+            double way = setBackInTheAir ? Math.min(wayFromRest, wayPerTick()) : wayPerTick();
             wayLeft = Math.min(wayLeft + ticks * way, saved * way);
             turnLeft = Math.min(turnLeft + ticks * turnPerTick, saved * turnPerTick);
         }
@@ -777,7 +808,8 @@ public final class VehicleMoveCheck {
             double wayZ = rearWayZ(vehicle, to, yaw);
             double way = Math.sqrt(wayX * wayX + wayZ * wayZ);
             if (ownsTheWorld) {
-                return way <= NublarConfig.vehicles().serverCheckBudgetTicks() * wayPerTick();
+                int budget = NublarConfig.vehicles().serverCheckBudgetTicks();
+                return way <= budget * wayPerTick() + ROUNDING;
             }
             double turn = Math.abs(Mth.wrapDegrees(yaw - vehicle.getYRot()));
             boolean enough = way <= wayLeft + ROUNDING && turn <= turnLeft + ROUNDING;
@@ -803,61 +835,64 @@ public final class VehicleMoveCheck {
         }
 
         /**
-         * Each move in the air is paid from the way of the slow cable, also one that only falls.
+         * Each move in the air is paid from the way of the slow cable, also one that only falls. A
+         * dragged vehicle has the cable of the one that drags it.
          */
         private boolean isHeldByCable(VehicleEntity vehicle, Vec3 to, float yaw) {
             if (cableTicks == 0 || (vehicle.onGround() && to.y <= stoodAt)) {
                 return false;
             }
             double way = Math.hypot(rearWayX(vehicle, to, yaw), rearWayZ(vehicle, to, yaw));
-            cableWay = Math.max(-savedCableWay(vehicle), cableWay - way);
-            return canHang(to.y, winchSpeed(vehicle)) && (ownsTheWorld || cableWay >= -ROUNDING);
+            cableWay = Math.max(-savedCableWay(), cableWay - way);
+            return canHang(to.y) && (ownsTheWorld || cableWay >= -ROUNDING);
         }
 
         /**
          * Returns whether the cable can hold the vehicle up at a height: as high as the car model
          * lifts it ({@link WinchRule#highest}). A cable with no speed holds nothing.
          */
-        boolean canHang(double height, double winchSpeed) {
-            double highest = WinchRule.highest(stoodAt, cableTop) + CarSpace.EDGE_FALL;
-            return cableTicks > 0 && winchSpeed > 0.0 && height <= highest + ROUNDING;
+        boolean canHang(double height) {
+            double highest = WinchRule.highest(stoodAt, hookY) + CarSpace.EDGE_FALL;
+            return cableTicks > 0 && cableSpeed > 0.0 && height <= highest + ROUNDING;
         }
 
         private static double winchSpeed(VehicleEntity vehicle) {
             return vehicle.kind().handling().extras().winchSpeed();
         }
 
-        private static double cableWayPerTick(VehicleEntity vehicle) {
-            return CABLE_SLACK * winchSpeed(vehicle) / TICKS_PER_SECOND;
-        }
-
-        private static double savedCableWay(VehicleEntity vehicle) {
-            return NublarConfig.vehicles().serverCheckBudgetTicks() * cableWayPerTick(vehicle);
+        private double savedCableWay() {
+            return NublarConfig.vehicles().serverCheckBudgetTicks()
+                    * MoveGuard.cableWayPerTick(cableSpeed);
         }
 
         /**
          * Notes that the cable pulls. The height stays for as long as the news of the end of the
          * pull can be on its way.
          *
-         * @param top the height of the vehicle at which its winch is as high as its hook
+         * @param height the height of the hook, in the coordinates of the world
+         * @param speed the speed of the cable, in blocks per second
          */
-        void pullsUpTo(double top) {
+        void pullsUpTo(double height, double speed) {
             cableTicks = CABLE_NEWS_TICKS;
-            cableTop = top;
+            hookY = height;
+            cableSpeed = speed;
         }
 
         /** Counts one tick of the server for the cable. */
         private void watchTheCable(VehicleEntity vehicle) {
-            Vec3 way =
-                    vehicle.flag(VehicleEntity.WINCH_PULL)
-                            ? VehicleWinch.wayToBlock(vehicle)
-                            : null;
-            if (way == null) {
-                cableTicks = Math.max(0, cableTicks - 1);
+            if (VehicleWinch.isDragged(vehicle)) {
+                VehicleEntity puller = VehicleWinch.puller(vehicle);
+                pullsUpTo(
+                        VehicleWinch.heightAtTheOutlet(puller),
+                        WinchRule.towSpeed(puller.kind().handling()));
+            } else if (vehicle.flag(VehicleEntity.WINCH_PULL) && vehicle.winchBlock() != null) {
+                pullsUpTo(VehicleWinch.hookHeight(vehicle), winchSpeed(vehicle));
+            } else if (cableTicks > 0) {
+                cableTicks--;
             } else {
-                pullsUpTo(vehicle.getY() + way.y);
+                cableSpeed = winchSpeed(vehicle);
             }
-            cableWay = Math.min(cableWay + cableWayPerTick(vehicle), savedCableWay(vehicle));
+            cableWay = Math.min(cableWay + MoveGuard.cableWayPerTick(cableSpeed), savedCableWay());
         }
 
         /**

@@ -125,10 +125,11 @@ final class GridMemoryFixtures {
     }
 
     /**
-     * Returns the energy of a generator and of each consumer, buffered or drained: the sum that no
-     * catch-up burn may raise.
+     * Returns the energy of a generator and of each consumer, buffered or drained: the sum that
+     * stands while the generator is away.
      */
-    static long energySum(GeneratorBlockEntity generator, TestConsumerBlockEntity[] consumers) {
+    private static long energySum(
+            GeneratorBlockEntity generator, TestConsumerBlockEntity[] consumers) {
         long sum = generator.getEnergyStorage().getEnergy();
         for (TestConsumerBlockEntity consumer : consumers) {
             sum += consumer.energyFe() + consumer.drainedFe();
@@ -410,7 +411,7 @@ final class GridMemoryFixtures {
         final int burnTicksLeft;
         private final int generatorFe;
         private final long lastTickGameTime;
-        final long energySum;
+        private final long energySum;
 
         private HeldState(GeneratorBlockEntity generator, TestConsumerBlockEntity[] consumers) {
             this.consumers = consumers;
@@ -456,25 +457,40 @@ final class GridMemoryFixtures {
         }
 
         /**
-         * Fails unless the generator that came back, at its first tick at {@code gameTime}, burned
-         * the game time since its last tick before it went away, and made energy for the present
-         * tick only: the energy of one tick when fuel was left for it, else none. Its slot held no
-         * more fuel.
+         * Fails unless the generator that came back did all the ticks after its last one, the tick
+         * of {@code gameTime} live and the others in a replay: each burned what was lit, made its
+         * energy, and paid the draw of each consumer. A replayed tick pays the draw in full, and
+         * the live one only for the room of the consumer. Its slot held no more fuel, and the
+         * conduits must lose nothing.
          */
         void assertCaughtUp(GameTestHelper helper, GeneratorBlockEntity generator, long gameTime) {
             long elapsed = gameTime - this.lastTickGameTime;
-            boolean presentTickBurned = this.burnTicksLeft >= elapsed;
             helper.assertValueEqual(
                     (long) generator.burnTicksLeft(),
                     Math.max(0L, this.burnTicksLeft - elapsed),
                     "burn ticks left " + elapsed + " ticks after the generator's last tick");
             helper.assertTrue(
                     generator.getItem(0).isEmpty(),
-                    "fuel in the slot after the catch-up burn: " + generator.getItem(0));
+                    "fuel in the slot after the replay: " + generator.getItem(0));
+
+            int draw = TestConsumerBlockEntity.DRAW_FE_PER_TICK;
+            int liveDraw = 0;
+            for (int fe : this.consumerFe) {
+                liveDraw += Math.min(draw, TestConsumerBlockEntity.CAPACITY_FE - fe);
+            }
+            int capacity = generator.getEnergyStorage().getCapacity();
+            int energy = this.generatorFe;
+            for (long tick = 1; tick <= elapsed; tick++) {
+                if (tick <= this.burnTicksLeft) {
+                    energy = Math.min(capacity, energy + NublarConfig.basicOutputFePerTick());
+                }
+                int paid = tick < elapsed ? draw * this.consumers.length : liveDraw;
+                energy -= Math.min(energy, paid);
+            }
             helper.assertValueEqual(
-                    energySum(generator, this.consumers),
-                    this.energySum + (presentTickBurned ? NublarConfig.basicOutputFePerTick() : 0),
-                    "the energy sum after the catch-up burn: one tick's energy at most");
+                    generator.storedFe(),
+                    energy,
+                    "FE in the generator " + elapsed + " ticks after its last tick");
         }
     }
 }

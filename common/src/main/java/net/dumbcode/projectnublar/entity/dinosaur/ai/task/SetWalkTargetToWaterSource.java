@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
@@ -13,6 +15,7 @@ import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
 import net.tslat.smartbrainlib.util.BrainUtil;
+import org.jetbrains.annotations.Nullable;
 
 
 import java.util.Set;
@@ -37,6 +40,8 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
     private static final int NO_WAY_COOLDOWN_TICKS = 40;
 
     protected BlockPos target = null;
+    /** The water that it walked to last. */
+    private @Nullable Aim aim;
     private final WalkTry walkTry = new WalkTry();
 
     /**
@@ -78,7 +83,15 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
         if (this.target == null) {
             return false;
         }
-        if (this.walkTry.hasFailed(entity, this.target) && !Drink.inReach(entity, this.target)) {
+        if (this.aim == null || !BlockPos.containing(this.aim.place()).equals(this.target)) {
+            this.aim = Drink.aimOf(this.target);
+        }
+        if (ActReach.canAct(entity, this.aim)) {
+            // In reach is not walked to: it drinks.
+            return false;
+        }
+        if (this.walkTry.hasFailed(entity, this.target)
+                && !ActReach.needsTurnOnly(entity, this.aim)) {
             entity.failedGoals().addWater(level, this.target, level.getGameTime());
             NeedLook.end(entity, this.target);
             // The sensor's next scan finds another water.
@@ -102,20 +115,14 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
     }
 
     /**
-     * The distance at which the walk ends, in steps along the axes. An animal that cannot drink
-     * where it stands ({@link Drink#inReach}) goes one step nearer than wanted: 2 steps to the side
-     * and 1 down are 2.5 blocks, too far for a drink, and an animal that stopped there stood beside
-     * its water until it died of thirst. Not for water {@value #DEEP_BLOCKS} or more blocks below
-     * its feet: one step nearer would be a jump into deep water.
+     * The distance at which the walk ends, in steps along the axes ({@link WalkTry#closeEnough}).
+     * An animal goes no step nearer to water {@value #DEEP_BLOCKS} or more blocks below its feet:
+     * that would be a jump into deep water.
      */
     private int closeEnough(E entity) {
         int wanted = this.closeEnoughDist.apply(entity, this.target);
         boolean isDeep = entity.blockPosition().getY() - this.target.getY() >= DEEP_BLOCKS;
-        if (isDeep || Drink.inReach(entity, this.target)) {
-            return wanted;
-        }
-        int steps = this.target.distManhattan(entity.blockPosition());
-        return Math.max(0, Math.min(wanted, steps) - 1);
+        return isDeep ? wanted : WalkTry.closeEnough(entity, this.aim, wanted);
     }
 
     @Override

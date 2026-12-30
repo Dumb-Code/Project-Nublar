@@ -695,7 +695,7 @@ public final class LeafGameTests {
         BlockPos feeder = new BlockPos(LINE_X + 1, FLOOR_Y, MIDDLE);
         Meal.placeFeeder(helper, feeder, Items.WHEAT);
         fillLeaves(helper, LINE_X, LINE_X, FLOOR_Y, TOP_Y);
-        Meal meal = new Meal(helper, EntityInit.GALLIMIMUS.get(), feeder.west(2));
+        Meal meal = new Meal(helper, EntityInit.GALLIMIMUS.get(), feeder.west(2), Direction.EAST);
         // The movement box ends where the leaf begins.
         Vec3 place = Vec3.atBottomCenterOf(feeder.west(2)).add(0.1, 0, 0);
         meal.start();

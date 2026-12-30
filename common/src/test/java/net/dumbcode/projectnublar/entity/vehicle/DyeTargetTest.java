@@ -8,9 +8,12 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import net.dumbcode.projectnublar.entity.vehicle.rule.DyeAim;
 import net.minecraft.core.Direction;
@@ -25,16 +28,18 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * The areas that a click with a dye looks for, against the model files of the Jeep. After a new
- * export of a model a test here fails when the areas of {@link DyeTarget} need a new measure.
+ * The areas that a click with a dye looks for, against the model files and the masks. After a new
+ * export of a model a test here fails when the areas of {@link DyeAreas} need a new measure.
  *
- * <p>A {@link Vec3} of this test is a place in the frame of the Jeep: forward, left and up.
+ * <p>A {@link Vec3} of this test is a place in the frame of the vehicle: forward, left and up.
  */
 class DyeTargetTest {
     private static final double MARGIN = 0.15;
 
-    /** The textures of the Jeep are this many pixels wide and high. */
+    /** The textures of both vehicles are this many pixels wide and high. */
     private static final int TEXTURE_SIZE = 512;
+
+    private static final int SOFT_TOP = 2;
 
     // ---- The areas ----
 
@@ -46,7 +51,7 @@ class DyeTargetTest {
         assertFalse(lettering.isEmpty());
 
         int found = 0;
-        for (DyeAim.Plate plate : DyeTarget.jeep(variation).numbers()) {
+        for (DyeAim.Plate plate : numbers(DyeAreas.jeep(variation, true, true))) {
             Vec3 length = way(plate.halfLength());
             Vec3 width = way(plate.halfWidth());
             Vec3 out = length.cross(width).normalize();
@@ -81,7 +86,7 @@ class DyeTargetTest {
                         .filter(DyeTargetTest::isOfASeat)
                         .collect(Collectors.groupingBy(face -> face.bone() + face.cube()))
                         .values();
-        List<DyeAim.Box> seats = DyeTarget.jeep(variation).seats();
+        List<DyeAim.Box> seats = seats(variation);
         assertEquals(6, seats.size());
 
         for (DyeAim.Box seat : seats) {
@@ -101,7 +106,7 @@ class DyeTargetTest {
                         .map(DyeTargetTest::way)
                         .toList();
         List<Vec3> areas =
-                DyeTarget.jeep(variation).seats().stream()
+                seats(variation).stream()
                         .flatMap(seat -> Stream.of(way(seat.low()), way(seat.high())))
                         .toList();
 
@@ -159,7 +164,7 @@ class DyeTargetTest {
     @CsvSource({"1, jeep_roll_bar", "2, jeep_soft_top", "3, jeep_open"})
     void everyPixelOfTheLetteringIsFoundFromOneToThreeBlocksAway(int variation, String name)
             throws IOException {
-        DyeAim.Shape jeep = DyeTarget.jeep(variation);
+        DyeAim.Shape jeep = DyeAreas.jeep(variation, true, true);
         for (Vec3 pixel : lettering(name, List.of(new Vec2(0.5F, 0.5F)))) {
             boolean onTheHood = Math.abs(pixel.y) < 1.0;
             double[] heights = onTheHood ? new double[] {2.46, 2.62} : new double[] {1.27, 1.62};
@@ -180,88 +185,252 @@ class DyeTargetTest {
     @ParameterizedTest
     @ValueSource(ints = {1, 3})
     void withAnOpenRoofASeatIsReachedOverTheDoorAndNotThroughIt(int variation) {
-        DyeAim.Shape jeep = DyeTarget.jeep(variation);
+        DyeAim.Shape jeep = DyeAreas.jeep(variation, true, true);
         Vec3 eye = new Vec3(-0.85, 3.0, 1.62);
 
         assertEquals(DyeAim.Target.SEATS, aim(jeep, eye, new Vec3(-0.85, 0.92, 1.75)));
-        assertEquals(DyeAim.Target.NONE, aim(jeep, eye, new Vec3(-0.85, 0.57, 1.05)));
+        assertEquals(DyeAim.Target.DOORS, aim(jeep, eye, new Vec3(-0.85, 0.57, 1.05)));
     }
 
-    @ParameterizedTest
-    @ValueSource(ints = 2)
-    void underTheSoftTopNoSeatIsReached(int variation) {
-        DyeAim.Shape jeep = DyeTarget.jeep(variation);
+    @Test
+    void underTheSoftTopNoSeatIsReached() {
+        DyeAim.Shape jeep = DyeAreas.jeep(SOFT_TOP, true, true);
         Vec3 eye = new Vec3(-0.85, 3.0, 1.62);
 
-        assertEquals(DyeAim.Target.NONE, aim(jeep, eye, new Vec3(-0.85, 0.92, 1.75)));
+        assertEquals(DyeAim.Target.SOFT_TOP, aim(jeep, eye, new Vec3(-0.85, 0.92, 1.75)));
         assertEquals(DyeAim.Target.NUMBER, aim(jeep, eye, new Vec3(0.76, 1.05, 1.33)));
+        // The windscreen has no colour of its own.
+        Vec3 onABlock = new Vec3(2.9, 0.3, 2.62);
+        assertEquals(DyeAim.Target.NONE, aim(jeep, onABlock, new Vec3(-0.65, 0.3, 2.0)));
     }
 
-    /** The ray goes over the solid boxes of the open Jeep, which end at 1.75. */
+    /** Also under the soft top: the canvas ends over the opening. */
     @ParameterizedTest
-    @CsvSource({"1, 1.0", "2, Infinity", "3, 1.0"})
+    @ValueSource(ints = {1, SOFT_TOP, 3})
+    void aFrontSeatIsReachedThroughTheOpeningOfADoorThatIsOff(int variation) {
+        Vec3 leftEye = new Vec3(-0.4, 3.0, 1.62);
+        Vec3 leftSeat = new Vec3(-0.5, 0.57, 1.05);
+        Vec3 rightEye = new Vec3(-0.6, -3.0, 1.62);
+        Vec3 rightSeat = new Vec3(-0.85, -0.6, 1.3);
+
+        DyeAim.Shape noLeftDoor = DyeAreas.jeep(variation, false, true);
+        assertEquals(DyeAim.Target.SEATS, aim(noLeftDoor, leftEye, leftSeat));
+        assertEquals(DyeAim.Target.DOORS, aim(noLeftDoor, rightEye, rightSeat));
+        DyeAim.Shape noRightDoor = DyeAreas.jeep(variation, true, false);
+        assertEquals(DyeAim.Target.DOORS, aim(noRightDoor, leftEye, leftSeat));
+        assertEquals(DyeAim.Target.SEATS, aim(noRightDoor, rightEye, rightSeat));
+    }
+
+    @Test
+    void aSeatOfTheTruckIsReachedThroughTheOpeningOfADoorThatIsOff() {
+        Vec3 eye = new Vec3(1.0, 2.6, 1.62);
+        Vec3 seat = new Vec3(-0.4, 0.7, 2.7);
+
+        assertEquals(DyeAim.Target.DOORS, aim(DyeAreas.truck(true, true), eye, seat));
+        assertEquals(DyeAim.Target.SEATS, aim(DyeAreas.truck(false, true), eye, seat));
+    }
+
+    /** From the left, from the right, and from above over the hood. */
+    @ParameterizedTest
+    @ValueSource(ints = {1, SOFT_TOP, 3})
+    void aClickOnTheStripeIsTheStripes(int variation) {
+        DyeAim.Shape jeep = DyeAreas.jeep(variation, true, true);
+        Vec3 left = new Vec3(0.76, 3.05, 1.62);
+        Vec3 right = new Vec3(0.76, -3.05, 1.62);
+        Vec3 above = new Vec3(0.7, 2.6, 2.62);
+
+        assertEquals(DyeAim.Target.STRIPES, aim(jeep, left, new Vec3(0.76, 1.045, 0.9)));
+        assertEquals(DyeAim.Target.STRIPES, aim(jeep, right, new Vec3(0.76, -1.045, 0.9)));
+        assertEquals(DyeAim.Target.STRIPES, aim(jeep, above, new Vec3(0.7, 0.6, 1.786)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, SOFT_TOP, 3})
+    void theNumberInsideTheStripeIsStillTheNumber(int variation) {
+        DyeAim.Shape jeep = DyeAreas.jeep(variation, true, true);
+        for (double side : new double[] {1.0, -1.0}) {
+            Vec3 eye = new Vec3(0.76, 3.05 * side, 1.62);
+            Vec3 number = new Vec3(0.76, 1.05 * side, 1.33);
+            Vec3 stripe = new Vec3(0.76, 1.045 * side, 0.9);
+            assertEquals(DyeAim.Target.NUMBER, aim(jeep, eye, number));
+            assertEquals(DyeAim.Target.STRIPES, aim(jeep, eye, stripe));
+        }
+    }
+
+    /** Beside each wheel of the Jeep. Those of the truck have no coloured part. */
+    @Test
+    void aClickOnAWheelIsTheWheels() {
+        assertEquals(4, clicksOnWheels(VehicleKind.JEEP, DyeAim.Target.WHEELS));
+        assertEquals(6, clicksOnWheels(VehicleKind.TRUCK, DyeAim.Target.NONE));
+    }
+
+    /** Returns at how many wheels a player who looks at the hub from beside it finds a target. */
+    private static long clicksOnWheels(VehicleKind kind, DyeAim.Target expected) {
+        VehicleSpec spec = kind.spec();
+        DyeAim.Shape shape =
+                kind == VehicleKind.JEEP
+                        ? DyeAreas.jeep(1, true, true)
+                        : DyeAreas.truck(true, true);
+        return IntStream.range(0, spec.wheelCount())
+                .filter(wheel -> {
+                    double side = Math.signum(spec.wheelLeft()[wheel]);
+                    double outside = spec.wheelLeft()[wheel] + side * spec.tyreWidth() / 2.0;
+                    double forward = spec.wheelForward()[wheel];
+                    Vec3 eye = new Vec3(forward, outside + 2.0 * side, 1.62);
+                    Vec3 hub = new Vec3(forward, outside, spec.wheelRadius());
+                    return aim(shape, eye, hub) == expected;
+                })
+                .count();
+    }
+
+    /** On a side, on the roof and on the rear; the other Jeeps have no canvas. */
+    @Test
+    void aClickOnTheCanvasIsTheSoftTop() {
+        DyeAim.Shape jeep = DyeAreas.jeep(SOFT_TOP, true, true);
+        Vec3 beside = new Vec3(-1.8, 2.6, 1.62);
+        Vec3 over = new Vec3(-1.1, 2.6, 3.62);
+        Vec3 behind = new Vec3(-5.2, 0.5, 1.62);
+
+        assertEquals(DyeAim.Target.SOFT_TOP, aim(jeep, beside, new Vec3(-1.8, 1.05, 2.0)));
+        assertEquals(DyeAim.Target.SOFT_TOP, aim(jeep, over, new Vec3(-1.1, 0.5, 2.65)));
+        assertEquals(DyeAim.Target.SOFT_TOP, aim(jeep, behind, new Vec3(-2.5, 0.5, 2.1)));
+        DyeAim.Shape rollBar = DyeAreas.jeep(1, true, true);
+        assertEquals(DyeAim.Target.NONE, aim(rollBar, over, new Vec3(-1.1, 0.5, 2.65)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {1.0, -1.0})
+    void aClickOnADoorIsTheDoors(double side) {
+        Vec3 besideJeep = new Vec3(-0.85, 3.05 * side, 1.62);
+        Vec3 jeepDoor = new Vec3(-0.5, 1.05 * side, 1.2);
+        for (int variation = 1; variation <= 3; variation++) {
+            DyeAim.Shape jeep = DyeAreas.jeep(variation, true, true);
+            assertEquals(DyeAim.Target.DOORS, aim(jeep, besideJeep, jeepDoor));
+        }
+        Vec3 besideTruck = new Vec3(0.3, 3.9 * side, 1.62);
+        Vec3 truckDoor = new Vec3(0.4, 1.6 * side, 2.4);
+        assertEquals(DyeAim.Target.DOORS, aim(DyeAreas.truck(true, true), besideTruck, truckDoor));
+    }
+
+    /**
+     * The ray goes over the solid boxes of the open Jeep, which end at 1.75. The canvas of the soft
+     * top stands before the backrest.
+     */
+    @ParameterizedTest
+    @CsvSource({"1, 1.0", "2, 0.9394", "3, 1.0"})
     void theTopOfABackrestIsAsFarAwayAsItIsAimed(int variation, double expected) {
         double[] eye = {-0.95, 3.05, 1.62};
         double[] look = {0.0, -2.13, 0.36};
 
-        double distance = DyeAim.distanceToSeat(DyeTarget.jeep(variation), eye, look);
-        assertEquals(expected, distance, 1.0E-9);
+        double distance = DyeAim.distance(DyeAreas.jeep(variation, true, true), eye, look);
+        assertEquals(expected, distance, 1.0E-4);
     }
 
-    /** Each ray goes on to a seat or, past the mirror, to the lettering on the hood. */
+    /**
+     * Each ray goes on to a seat or, past the mirror, to the lettering on the hood. The mirrors are
+     * on the body, so they are there with and without the doors.
+     */
     @Test
     void theSpareWheelARollAndAMirrorHideWhatIsBehindThem() {
-        DyeAim.Shape jeep = DyeTarget.jeep(3);
+        DyeAim.Shape jeep = DyeAreas.jeep(3, true, true);
 
         Vec3 behind = new Vec3(-5.0, 0.0, 1.62);
         assertEquals(DyeAim.Target.NONE, aim(jeep, behind, new Vec3(-2.0, 0.0, 1.70)));
         Vec3 beside = new Vec3(-1.7, 3.0, 1.62);
         assertEquals(DyeAim.Target.NONE, aim(jeep, beside, new Vec3(-2.0, 0.45, 1.70)));
         Vec3 onAHorse = new Vec3(-1.2, 2.6, 2.46);
-        assertEquals(DyeAim.Target.NONE, aim(jeep, onAHorse, new Vec3(1.45, 0.3, 1.71)));
+        Vec3 lettering = new Vec3(1.45, 0.3, 1.71);
+        Vec3 besideTheArm = new Vec3(0.27, 3.0, 1.81);
+        Vec3 arm = new Vec3(0.27, 1.2, 1.81);
+        for (boolean hasDoors : new boolean[] {true, false}) {
+            DyeAim.Shape open = DyeAreas.jeep(3, hasDoors, hasDoors);
+            for (double side : new double[] {1.0, -1.0}) {
+                Vec3 to = new Vec3(1.0, side, 1.0);
+                assertEquals(
+                        DyeAim.Target.STRIPES,
+                        aim(open, onAHorse.multiply(to), lettering.multiply(to)));
+                assertEquals(
+                        DyeAim.Target.NONE, aim(open, besideTheArm.multiply(to), arm.multiply(to)));
+            }
+        }
     }
 
     /**
-     * Looks from many places round the Jeep at many places on it. Where the player sees body paint
-     * the body takes the dye, and where he sees a seat the seats do. A few rays may miss: the areas
-     * are boxes, and the parts of the model are not.
+     * Looks from many places round the Jeep at many places on it. Each place that the player sees
+     * takes the dye itself. A few rays may miss: the areas are boxes and fields, and the parts of
+     * the model are not. Of the canvas he sees some from inside, through the windscreen.
      */
     @ParameterizedTest
     @CsvSource({"1, jeep_roll_bar", "2, jeep_soft_top", "3, jeep_open"})
     void aDyeColoursWhatThePlayerSees(int variation, String name) throws IOException {
-        ModelFaces model = ModelFaces.of(name);
-        List<Quad> quads = model.faces().stream().map(Quad::of).toList();
-        BufferedImage body = ModelFaces.image(name + "_dye_body");
-        BufferedImage stripes = ModelFaces.image(name + "_dye_stripes");
-        DyeAim.Shape jeep = DyeTarget.jeep(variation);
+        DyeAim.Shape jeep = DyeAreas.jeep(variation, true, true);
+        Tally tally = tally(name, jeep, List.of(), eyes(), aimedPlaces());
 
-        int paint = 0;
-        int paintMissed = 0;
-        int seats = 0;
-        int seatsFound = 0;
-        for (Vec3 eye : eyes()) {
-            for (Vec3 aimed : aimedPlaces()) {
-                Seen seen = firstSeen(model, quads, eye, aimed);
-                if (seen == null) {
-                    continue;
-                }
-                DyeAim.Target target = aim(jeep, eye, aimed);
-                boolean painted =
-                        isDrawn(body, seen.u(), seen.v()) || isDrawn(stripes, seen.u(), seen.v());
-                if (painted && !isNearANumber(jeep, seen.place())) {
-                    paint++;
-                    paintMissed += target == DyeAim.Target.NONE ? 0 : 1;
-                } else if (isOfASeat(seen.face())) {
-                    seats++;
-                    seatsFound += target == DyeAim.Target.SEATS ? 1 : 0;
+        tally.assertFound(DyeAim.Target.NONE, 2500, 0.98);
+        tally.assertFound(DyeAim.Target.STRIPES, 900, 0.90);
+        tally.assertFound(DyeAim.Target.DOORS, 1500, 0.90);
+        tally.assertFound(DyeAim.Target.WHEELS, 300, 0.90);
+        if (variation == SOFT_TOP) {
+            tally.assertFound(DyeAim.Target.SOFT_TOP, 2000, 0.90);
+            assertEquals(0, tally.found(DyeAim.Target.SEATS), tally::toString);
+        } else {
+            tally.assertFound(DyeAim.Target.SEATS, 1000, 0.95);
+        }
+    }
+
+    /**
+     * The same for the cab of the truck, with both doors on and with both off. The player also sees
+     * a little of the ceiling through the windows.
+     */
+    @Test
+    void aDyeOnTheCabOfTheTruckColoursWhatThePlayerSees() throws IOException {
+        List<Vec3> eyes = eyesBesideTheCab();
+        List<Vec3> places = placesOfTheCab();
+        Tally closed = tally("truck_fmtv", DyeAreas.truck(true, true), List.of(), eyes, places);
+        closed.assertFound(DyeAim.Target.NONE, 4000, 0.92);
+        closed.assertFound(DyeAim.Target.DOORS, 3000, 0.95);
+        assertEquals(0, closed.found(DyeAim.Target.SEATS), closed::toString);
+
+        List<String> doors = List.of("door_left", "door_right");
+        Tally open = tally("truck_fmtv", DyeAreas.truck(false, false), doors, eyes, places);
+        open.assertFound(DyeAim.Target.NONE, 4000, 0.98);
+        open.assertFound(DyeAim.Target.SEATS, 600, 0.90);
+        assertEquals(0, open.seen(DyeAim.Target.DOORS), open::toString);
+    }
+
+    /**
+     * Compares what a player sees with what his dye colours.
+     *
+     * @param name the name of the model
+     * @param shape its areas
+     * @param off the bones of the parts that are off
+     * @param eyes the places of his eye
+     * @param aimed the places that he looks at from each of them
+     */
+    private static Tally tally(
+            String name, DyeAim.Shape shape, List<String> off, List<Vec3> eyes, List<Vec3> aimed)
+            throws IOException {
+        ModelFaces model = ModelFaces.of(name);
+        List<Quad> quads =
+                model.faces().stream()
+                        .filter(face -> !off.contains(face.bone()))
+                        .map(Quad::of)
+                        .toList();
+        Masks masks = Masks.of(name);
+        Tally tally =
+                new Tally(new EnumMap<>(DyeAim.Target.class), new EnumMap<>(DyeAim.Target.class));
+        for (Vec3 eye : eyes) {
+            for (Vec3 place : aimed) {
+                Seen seen = firstSeen(model, quads, eye, place);
+                DyeAim.Target drawn = seen == null ? null : masks.at(seen);
+                boolean isPaint = drawn == DyeAim.Target.NONE || drawn == DyeAim.Target.STRIPES;
+                // A click beside the lettering counts for the number.
+                if (drawn != null && !(isPaint && isNearANumber(shape, seen.place()))) {
+                    tally.add(drawn, aim(shape, eye, place));
                 }
             }
         }
-
-        String counts = paintMissed + " of " + paint + ", " + seatsFound + " of " + seats;
-        assertTrue(paint > 4000 && seats > 500, counts);
-        assertTrue(paintMissed <= 0.015 * paint, counts);
-        assertTrue(variation == 2 ? seatsFound == 0 : seatsFound >= 0.95 * seats, counts);
+        return tally;
     }
 
     /** Twelve places round the Jeep, two blocks from its body, for three heights of the eye. */
@@ -274,6 +443,32 @@ class DyeTargetTest {
             }
         }
         return eyes;
+    }
+
+    /**
+     * Four places on each side of the cab, near and far, for a player on the ground and on a block.
+     */
+    private static List<Vec3> eyesBesideTheCab() {
+        List<Vec3> eyes = new ArrayList<>();
+        for (double forward = -1.0; forward <= 2.0; forward += 1.0) {
+            for (double left : new double[] {-4.5, -3.0, 3.0, 4.5}) {
+                eyes.add(new Vec3(forward, left, 1.62));
+                eyes.add(new Vec3(forward, left, 2.62));
+            }
+        }
+        return eyes;
+    }
+
+    private static List<Vec3> placesOfTheCab() {
+        List<Vec3> places = new ArrayList<>();
+        for (double forward = -0.9; forward < 1.7; forward += 0.25) {
+            for (double left : new double[] {-1.5, -0.6, 0.6, 1.5}) {
+                for (double up = 1.5; up < 3.7; up += 0.3) {
+                    places.add(new Vec3(forward, left, up));
+                }
+            }
+        }
+        return places;
     }
 
     private static List<Vec3> aimedPlaces() {
@@ -290,7 +485,7 @@ class DyeTargetTest {
 
     /** Whether a place is a quarter of a block or less from the lettering, or only just more. */
     private static boolean isNearANumber(DyeAim.Shape jeep, Vec3 place) {
-        return jeep.numbers().stream()
+        return numbers(jeep).stream()
                 .anyMatch(plate -> {
                     Vec3 way = place.subtract(way(plate.middle()));
                     Vec3 length = way(plate.halfLength());
@@ -303,12 +498,22 @@ class DyeTargetTest {
                 });
     }
 
+    private static List<DyeAim.Plate> numbers(DyeAim.Shape jeep) {
+        return jeep.of(DyeAim.Target.NUMBER).stream().map(DyeAim.Plate.class::cast).toList();
+    }
+
+    private static List<DyeAim.Box> seats(int variation) {
+        return DyeAreas.jeep(variation, true, true).of(DyeAim.Target.SEATS).stream()
+                .map(DyeAim.Box.class::cast)
+                .toList();
+    }
+
     // ---- The model ----
 
-    private static DyeAim.Target aim(DyeAim.Shape jeep, Vec3 eye, Vec3 aimed) {
+    private static DyeAim.Target aim(DyeAim.Shape shape, Vec3 eye, Vec3 aimed) {
         Vec3 look = aimed.subtract(eye);
         return DyeAim.first(
-                jeep, new double[] {eye.x, eye.y, eye.z}, new double[] {look.x, look.y, look.z});
+                shape, new double[] {eye.x, eye.y, eye.z}, new double[] {look.x, look.y, look.z});
     }
 
     private static boolean isOfASeat(ModelFaces.Face face) {
@@ -383,6 +588,83 @@ class DyeTargetTest {
 
     private static Vec3 way(VehicleSpec.Point point) {
         return new Vec3(point.forward(), point.left(), point.up());
+    }
+
+    /**
+     * How often a player saw each place, and how often his dye went to it.
+     *
+     * @param seen by what he saw
+     * @param found of these, by what he saw, the rays that found the same
+     */
+    private record Tally(Map<DyeAim.Target, Integer> seen, Map<DyeAim.Target, Integer> found) {
+        void add(DyeAim.Target drawn, DyeAim.Target aimed) {
+            seen.merge(drawn, 1, Integer::sum);
+            found.merge(drawn, drawn == aimed ? 1 : 0, Integer::sum);
+        }
+
+        int seen(DyeAim.Target target) {
+            return seen.getOrDefault(target, 0);
+        }
+
+        int found(DyeAim.Target target) {
+            return found.getOrDefault(target, 0);
+        }
+
+        void assertFound(DyeAim.Target target, int least, double share) {
+            assertTrue(seen(target) >= least, () -> "too few rays at " + target + ": " + this);
+            assertTrue(found(target) >= share * seen(target), () -> target + " missed: " + this);
+        }
+    }
+
+    /**
+     * What a pixel of a model takes a dye for.
+     *
+     * @param body the camouflage or the body paint
+     * @param stripes the stripes, or null
+     * @param number the lettering, or null
+     * @param softTop the canvas, or null
+     */
+    private record Masks(
+            BufferedImage body,
+            @Nullable BufferedImage stripes,
+            @Nullable BufferedImage number,
+            @Nullable BufferedImage softTop) {
+        static Masks of(String name) throws IOException {
+            boolean jeep = name.startsWith("jeep");
+            return new Masks(
+                    ModelFaces.image(name + "_dye_body"),
+                    jeep ? ModelFaces.image(name + "_dye_stripes") : null,
+                    jeep ? ModelFaces.image(name + "_dye_number") : null,
+                    name.equals("jeep_soft_top") ? ModelFaces.image(name + "_dye_soft_top") : null);
+        }
+
+        /** Returns the place that a pixel belongs to, or null for one that takes no dye. */
+        DyeAim.@Nullable Target at(Seen seen) {
+            String bone = seen.face().bone();
+            if (isDrawn(number, seen)) {
+                return DyeAim.Target.NUMBER;
+            }
+            if (isDrawn(stripes, seen)) {
+                return DyeAim.Target.STRIPES;
+            }
+            if (isOfASeat(seen.face())) {
+                return DyeAim.Target.SEATS;
+            }
+            if (bone.startsWith("door_")) {
+                return DyeAim.Target.DOORS;
+            }
+            if (stripes != null && bone.startsWith("wheel_")) {
+                return DyeAim.Target.WHEELS;
+            }
+            if (isDrawn(softTop, seen)) {
+                return DyeAim.Target.SOFT_TOP;
+            }
+            return isDrawn(body, seen) ? DyeAim.Target.NONE : null;
+        }
+
+        private static boolean isDrawn(@Nullable BufferedImage mask, Seen seen) {
+            return mask != null && DyeTargetTest.isDrawn(mask, seen.u(), seen.v());
+        }
     }
 
     /** A pixel of the model that a player sees. */

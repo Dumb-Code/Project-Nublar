@@ -215,8 +215,8 @@ final class VehicleBones {
 
     /**
      * Shows the parts that are on and hides the others, each with all that hangs on it: the cab
-     * goes with its wipers and steering, and a door with its mirror. What belongs to no part always
-     * shows, as the body and the spare wheel.
+     * goes with its wipers and steering, and a door of the truck with its mirrors. What belongs to
+     * no part always shows, as the body with the mirrors of a Jeep, and the spare wheel.
      *
      * @param bones the bones of this frame
      * @param parts the parts that are on, one bit per part

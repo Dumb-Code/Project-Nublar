@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -220,6 +221,7 @@ public final class LivingSwimmerGameTests {
         LandPathGameTests.setMorning(helper);
         SwimLake lake = SwimLake.pit(helper, 9, POND_LAST, 1, 22, DEEP);
         Dinosaur swimmer = lake.dinosaur(EntityInit.GALLIMIMUS.get(), 1, MIDDLE, MIDDLE);
+        WalkScenes.face(swimmer, Direction.EAST.toYRot());
         lake.removeOtherFood(swimmer);
         double[] before = new double[1];
         Runnable assertKeepsIt =

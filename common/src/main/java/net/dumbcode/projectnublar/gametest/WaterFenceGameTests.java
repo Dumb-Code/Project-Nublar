@@ -10,7 +10,6 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
-import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -78,7 +77,6 @@ public final class WaterFenceGameTests {
 
     // The pen in the water.
 
-    /** At the end each need of the adult is at zero, and then it goes at the fence as on land. */
     public static void noSwimmerLeavesAPenWithAFenceWithNoPower(GameTestHelper helper) {
         staysInThePen(helper, false);
     }
@@ -88,16 +86,7 @@ public final class WaterFenceGameTests {
     }
 
     private static void staysInThePen(GameTestHelper helper, boolean isPowered) {
-        fillArena(helper);
-        BlockPos firstPost = new BlockPos(PEN_FIRST, FLOOR_Y, PEN_FIRST);
-        placeFence(
-                helper,
-                BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get(),
-                firstPost,
-                new BlockPos(PEN_LAST, FLOOR_Y, PEN_FIRST),
-                new BlockPos(PEN_LAST, FLOOR_Y, PEN_LAST),
-                new BlockPos(PEN_FIRST, FLOOR_Y, PEN_LAST),
-                firstPost);
+        BlockPos firstPost = placePen(helper);
         if (isPowered) {
             helper.setBlock(firstPost.west(), BlockInit.CREATIVE_GENERATOR.get());
         }
@@ -109,13 +98,7 @@ public final class WaterFenceGameTests {
                         new BlockPos(PEN_FIRST + 2, WATER_Y, PEN_FIRST + 2),
                         new BlockPos(3, WATER_Y, middle),
                         new BlockPos(middle, WATER_Y, 3));
-        Prisoner adult =
-                new Prisoner(
-                        helper,
-                        1,
-                        new BlockPos(PEN_LAST - 2, WATER_Y, PEN_LAST - 2),
-                        new BlockPos(20, WATER_Y, middle),
-                        new BlockPos(middle, WATER_Y, 20));
+        Prisoner adult = adultPrisoner(helper);
         int[] ticks = new int[1];
         helper.startSequence()
                 .thenExecuteAfter(
@@ -136,10 +119,51 @@ public final class WaterFenceGameTests {
                     assertPen(helper, firstPost, isPowered);
                     hatchling.assertWasAtTheFence();
                     adult.assertWasAtTheFence();
-                    adult.assertDesperateItGoesThrough();
                     WaterPathGameTests.end(helper, hatchling.animal, adult.animal);
                 })
                 .thenSucceed();
+    }
+
+    /** An adult with nothing left in each need bar finds no way out and stays inside. */
+    public static void allNeedsAtZeroGiveNoPathThroughAFenceInWater(GameTestHelper helper) {
+        BlockPos firstPost = placePen(helper);
+        Prisoner adult = adultPrisoner(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        2 * LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            assertPen(helper, firstPost, false);
+                            JumpRuleGameTests.emptyNeeds(adult.animal);
+                            adult.goTo(0);
+                        })
+                .thenExecuteFor(GOAL_TICKS, adult::assertInThePen)
+                .thenExecute(() -> WaterPathGameTests.end(helper, adult.animal))
+                .thenSucceed();
+    }
+
+    /** Fills the arena with water and closes a square of fence in it. Returns its first post. */
+    private static BlockPos placePen(GameTestHelper helper) {
+        fillArena(helper);
+        BlockPos firstPost = new BlockPos(PEN_FIRST, FLOOR_Y, PEN_FIRST);
+        placeFence(
+                helper,
+                BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get(),
+                firstPost,
+                new BlockPos(PEN_LAST, FLOOR_Y, PEN_FIRST),
+                new BlockPos(PEN_LAST, FLOOR_Y, PEN_LAST),
+                new BlockPos(PEN_FIRST, FLOOR_Y, PEN_LAST),
+                firstPost);
+        return firstPost;
+    }
+
+    private static Prisoner adultPrisoner(GameTestHelper helper) {
+        int middle = LandPathGameTests.MIDDLE_ROW;
+        return new Prisoner(
+                helper,
+                1,
+                new BlockPos(PEN_LAST - 2, WATER_Y, PEN_LAST - 2),
+                new BlockPos(20, WATER_Y, middle),
+                new BlockPos(middle, WATER_Y, 20));
     }
 
     /** Wires close each side in the first row over the water, and the power is as asked. */
@@ -211,14 +235,6 @@ public final class WaterFenceGameTests {
         /** In the row of water beside the wires, so only the fence stopped it. */
         void assertWasAtTheFence() {
             this.helper.assertTrue(this.nearest < 1.5, this.name + " came only to " + this.nearest);
-        }
-
-        void assertDesperateItGoesThrough() {
-            DinoNeedsUtils.setCurrentHunger(this.animal, 0);
-            DinoNeedsUtils.setCurrentThirst(this.animal, 0);
-            DinoNeedsUtils.setCurrentSocial(this.animal, 0);
-            DinoNeedsUtils.setCurrentStamina(this.animal, 0);
-            WaterPathGameTests.assertReaches(this.helper, this.animal, this.goals[0]);
         }
     }
 

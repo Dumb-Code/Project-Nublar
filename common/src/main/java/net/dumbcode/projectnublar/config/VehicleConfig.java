@@ -589,8 +589,8 @@ public final class VehicleConfig {
                             .defineInRange("wade_speed_share", start.wadeSpeedShare(), 0.0, 1.0);
             deepWaterSpeed =
                     builder.comment(
-                                    "The top speed on the bottom of deeper water, in blocks per",
-                                    "second.",
+                                    "The top speed on the bottom of water 2 blocks deep, in blocks",
+                                    "per second. In water of 3 blocks the engine stalls.",
                                     TUNED)
                             .defineInRange("deep_water_speed", start.deepWaterSpeed(), 0.0, 20.0);
         }

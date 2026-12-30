@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:away_replay",
+  "function": "projectnublar:asavereadintoaplacedgeneratorbringsnoclock",
+  "max_ticks": 20,
+  "structure": "projectnublar:herd_arena"
+}

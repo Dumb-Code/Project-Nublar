@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl.StuckRung;
 import net.dumbcode.projectnublar.entity.dinosaur.StuckDetector.Doing;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchResult;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.FenceAwareNodeEvaluator;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -459,14 +460,17 @@ final class StuckLadder {
     /**
      * Whether a path would take the animal through an electric fence. The search refuses each place
      * at a wire but the one where the animal stands. So it lets a small animal that stands beside a
-     * wire go out under it. A path of an animal that breaks out for hunger counts too: the ladder
-     * starts no such walk.
+     * wire go out under it. A jump is no such way: the search tested its flight, and the animal
+     * tests it again at the launch. After a jump the animal stands beside no wire any more.
      */
     private boolean leadsThroughFence(ServerLevel level, Path path) {
         SnapRung.Body body = SnapRung.Body.of(level, this.dinosaur);
         Vec3 from = this.dinosaur.position();
         // The first place is where the animal stands.
         for (int i = 1; i < path.getNodeCount(); i++) {
+            if (FenceAwareNodeEvaluator.isJumpLanding(path.getNode(i))) {
+                return false;
+            }
             Vec3 to = ProbeGrid.placeOnPath(path, i, this.dinosaur);
             if (SnapRung.crossesFence(level, body, from, to, StuckLadder::isElectricFence)) {
                 return true;

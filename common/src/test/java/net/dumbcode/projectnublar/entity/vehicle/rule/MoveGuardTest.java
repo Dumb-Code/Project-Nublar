@@ -36,15 +36,40 @@ class MoveGuardTest {
     void deepWaterAndTheCableHaveAGuardSpeedOfTheirOwn() {
         VehicleHandling jeep = VehicleHandling.JEEP_START;
         assertEquals(5.9125, MoveGuard.guardSpeedInDeepWater(jeep), TOLERANCE);
-        assertEquals(3.3, MoveGuard.guardSpeedOnTheCable(jeep), TOLERANCE);
+        assertEquals(3.3, MoveGuard.guardSpeedOfACable(jeep.extras().winchSpeed()), TOLERANCE);
 
         VehicleHandling slowOnTheRoad = jeep(5.0, 1.0, 20.0, 10.0);
         assertEquals(6.875, MoveGuard.guardSpeed(slowOnTheRoad), TOLERANCE);
         assertEquals(27.5, MoveGuard.guardSpeedInDeepWater(slowOnTheRoad), TOLERANCE);
-        assertEquals(11.0, MoveGuard.guardSpeedOnTheCable(slowOnTheRoad), TOLERANCE);
+        assertEquals(
+                11.0, MoveGuard.guardSpeedOfACable(slowOnTheRoad.extras().winchSpeed()), TOLERANCE);
     }
 
     /** The server's own car goes on with the speed that it had in the water or on the cable. */
+    /** The limit comes from the Jeep that drags, not from the truck, which has no winch. */
+    @Test
+    void aDraggedTruckMayBeAsFastAsTheTowSpeedOfItsJeep() {
+        assertEquals(1.1 * 8.4, MoveGuard.guardSpeedOnTheTow(VehicleHandling.JEEP_START), 1.0E-9);
+        assertEquals(
+                0.0,
+                MoveGuard.guardSpeedOfACable(VehicleHandling.TRUCK_START.extras().winchSpeed()));
+    }
+
+    @Test
+    void aTruckWithNoPullerHasNoCableAllowance() {
+        double own = VehicleHandling.TRUCK_START.extras().winchSpeed();
+        assertEquals(0.0, MoveGuard.cableWayPerTick(own));
+    }
+
+    /** 12.6 blocks per second. That of the winch, 4.5, would set an honest drag at 8.4 back. */
+    @Test
+    void theTowAllowanceIsOneAndAHalfTimesTheTowSpeedAndNotTheWinchSpeed() {
+        double tow = WinchRule.towSpeed(VehicleHandling.JEEP_START);
+        assertEquals(12.6 / 20.0, MoveGuard.cableWayPerTick(tow), 1.0E-9);
+        double winch = VehicleHandling.JEEP_START.extras().winchSpeed();
+        assertEquals(4.5 / 20.0, MoveGuard.cableWayPerTick(winch), 1.0E-9);
+    }
+
     @Test
     void aTakenOverCarKeepsTheSpeedOfFastWaterAndOfAFastCable() {
         VehicleHandling inWater = jeep(5.0, 1.0, 20.0, 2.0);
@@ -99,6 +124,54 @@ class MoveGuardTest {
         assertEquals(38.35, MoveGuard.nextGuardSpeed(38.5, 6.0, jeep, true), TOLERANCE);
         assertEquals(38.5, MoveGuard.nextGuardSpeed(38.5, 6.0, jeep, false), 0.0);
         assertEquals(6.0, MoveGuard.nextGuardSpeed(6.1, 6.0, jeep, true), 0.0);
+    }
+
+    /**
+     * A boosted Jeep comes into water that stalls it. It rolls out for 35 ticks, on the bottom or
+     * above it, and the guard is above it in each of them and is at 0 soon after.
+     */
+    @Test
+    void theGuardSpeedOfAStalledCarFallsByTheWaterDrag() {
+        VehicleHandling jeep = VehicleHandling.JEEP_START;
+        for (boolean stands : new boolean[] {true, false}) {
+            CarState car = new CarState();
+            car.standing = stands;
+            car.deepWater = true;
+            car.speed = 35.0;
+            double guard = MoveGuard.guardSpeed(jeep);
+            for (int tick = 0; tick < 39; tick++) {
+                guard = MoveGuard.nextGuardSpeedInAStall(guard, 0.0);
+                CarModel.step(car, CarInput.ofBits(0), jeep, JEEP_WHEELBASE, 0.0, 1.0, false);
+                double speed = CarModel.wantedForward(car) * 20.0;
+                assertTrue(
+                        speed < guard || speed == 0.0,
+                        speed + " in tick " + tick + ", allowed " + guard);
+            }
+            assertEquals(0.0, car.speed, 0.0, "it stands");
+            assertEquals(0.0, guard, 0.0, "nothing is left for a changed client");
+        }
+    }
+
+    /** The news of the cable is there before the first pull, so the limit waits for nothing. */
+    @Test
+    void theGuardSpeedOfAStalledCarRisesAtOnceToThatOfItsCable() {
+        double cable =
+                MoveGuard.guardSpeedOfACable(VehicleHandling.JEEP_START.extras().winchSpeed());
+        assertEquals(cable, MoveGuard.nextGuardSpeedInAStall(0.0, cable), 0.0);
+        assertEquals(37.5, MoveGuard.nextGuardSpeedInAStall(38.5, cable), TOLERANCE);
+    }
+
+    /** The slide of 12 ticks over the longest way to a free side. */
+    @Test
+    void theLongestSlideOffAnEdgeStaysBelowItsGuardSpeed() {
+        double speed = 0.05;
+        double way = speed;
+        while (way < EdgeSlide.MOST_WAY - 0.02) {
+            speed += 0.04;
+            way += speed;
+        }
+        assertTrue(20.0 * speed < MoveGuard.guardSpeedOffAnEdge(), "it slides at " + speed);
+        assertTrue(20.0 * speed > MoveGuard.guardSpeedOffAnEdge() / 1.2, "the limit is too high");
     }
 
     /** The brake only takes speed away, so a weak one makes no car faster than its guard. */

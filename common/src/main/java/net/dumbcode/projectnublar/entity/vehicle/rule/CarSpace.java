@@ -107,6 +107,40 @@ public final class CarSpace {
             return new Outline(length, width, nose, Arrays.stream(forward).map(topAt).toArray());
         }
 
+        /**
+         * Returns the outline of this car with another one on its deck. Each box that is under the
+         * load, also with a part only, reaches up to the top of the load. So whatever the load
+         * would meet stops this car.
+         *
+         * @param load the outline of the car on top
+         * @param place where that one stands on this car
+         * @param top its top, in blocks above the place of this car
+         */
+        public Outline withLoad(Outline load, LashRule.Place place, double top) {
+            double[] left = new double[tops.length];
+            double[] forward = new double[tops.length];
+            Footprint.boxes(length, width, nose, 0.0, left, forward);
+            double[] raised = tops.clone();
+            for (int box = 0; box < raised.length; box++) {
+                double ahead = forward[box] - place.forward();
+                if (load.covers(ahead, left[box] - place.left(), place.yaw())) {
+                    raised[box] = Math.max(raised[box], top);
+                }
+            }
+            return new Outline(length, width, nose, raised);
+        }
+
+        /** Whether this car, turned to a yaw, is over a box; its middle is given from its place. */
+        private boolean covers(double forward, double left, double yawDegrees) {
+            double sin = Math.sin(Math.toRadians(yawDegrees));
+            double cos = Math.cos(Math.toRadians(yawDegrees));
+            double ahead = forward * cos - left * sin;
+            double aside = left * cos + forward * sin;
+            double reach = HALF * (Math.abs(sin) + Math.abs(cos)) - TOUCH;
+            return Math.abs(ahead - nose + length / 2.0) < length / 2.0 + reach
+                    && Math.abs(aside) < width / 2.0 + reach;
+        }
+
         /** Returns the height of the highest box, in blocks. */
         public double highest() {
             return highest;

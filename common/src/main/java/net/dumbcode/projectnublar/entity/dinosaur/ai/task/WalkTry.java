@@ -1,9 +1,12 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.FailedGoals;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.tslat.smartbrainlib.util.BrainUtil;
@@ -43,6 +46,25 @@ final class WalkTry {
             return false;
         }
         return this.isOnItsWay(animal) || !NeedWalkNavigation.isOnNeedWalk(animal);
+    }
+
+    /**
+     * Returns the distance at which the walk of an animal that cannot act where it stands ends, in
+     * steps along the axes: one step nearer than wanted. 2 steps to the side and 1 down are 2.5
+     * blocks, too far for a drink, and an animal that stopped there stood beside its water until it
+     * died of thirst.
+     *
+     * @param animal the animal
+     * @param aim its food or water
+     * @param wanted how near the walk goes to a goal of its kind, in steps
+     */
+    static int closeEnough(Dinosaur animal, Aim aim, int wanted) {
+        int steps = BlockPos.containing(aim.place()).distManhattan(animal.blockPosition());
+        // TODO(W17, second half): remove. The walk is over where it stands, and its look turns it.
+        if (ActReach.needsTurnOnly(animal, aim)) {
+            return steps;
+        }
+        return Math.max(0, Math.min(wanted, steps) - 1);
     }
 
     /** Whether an animal eats or drinks where it is, from the moment at which it stops for that. */

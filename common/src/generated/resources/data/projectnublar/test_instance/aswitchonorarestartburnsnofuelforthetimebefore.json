@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "environment": "minecraft:default",
+  "environment": "projectnublar:away_replay",
   "function": "projectnublar:aswitchonorarestartburnsnofuelforthetimebefore",
   "max_ticks": 140,
   "structure": "projectnublar:herd_arena"

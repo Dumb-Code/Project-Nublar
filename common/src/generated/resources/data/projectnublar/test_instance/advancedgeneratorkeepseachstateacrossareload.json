@@ -1,6 +1,6 @@
 {
   "type": "minecraft:function",
-  "environment": "minecraft:default",
+  "environment": "projectnublar:away_replay",
   "function": "projectnublar:advancedgeneratorkeepseachstateacrossareload",
   "max_ticks": 67,
   "structure": "projectnublar:herd_arena"

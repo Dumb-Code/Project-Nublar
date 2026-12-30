@@ -8,7 +8,6 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.phys.AABB;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -57,14 +56,5 @@ abstract class LivingEntityRendererMixin {
         if (entity instanceof Animal) {
             CarriedAnimals.draw(entity, state, partialTicks);
         }
-    }
-
-    @ModifyReturnValue(
-            method =
-                    "getBoundingBoxForCulling(Lnet/minecraft/world/entity/LivingEntity;)"
-                            + "Lnet/minecraft/world/phys/AABB;",
-            at = @At("RETURN"))
-    private AABB projectnublar$seeOnVehicle(AABB box, LivingEntity entity) {
-        return entity instanceof Animal ? CarriedAnimals.viewBox(entity, box) : box;
     }
 }

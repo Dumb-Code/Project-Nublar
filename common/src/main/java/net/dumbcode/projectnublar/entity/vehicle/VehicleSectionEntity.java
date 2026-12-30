@@ -220,7 +220,7 @@ public class VehicleSectionEntity extends Entity {
         return parent != null
                 && (other == null
                         || (VehicleContacts.solidFor(this, other)
-                                && !VehicleDeck.ridesOnTop(parent, other)));
+                                && !VehicleDeck.ridesOnTopOfEither(parent, other)));
     }
 
     /** Nothing pushes a section: not a crowd, not an explosion. */

@@ -84,11 +84,11 @@ import org.lwjgl.glfw.GLFW;
  *       outside view of the driver, below for somebody beside the road. In each one his feet are on
  *       the deck, and he is at the same place on it: not behind the truck, in the cab or in the
  *       air.
- *   <li>{@code f115_deck_animals}: four cells with a cow behind the cab of a truck and a Gallimimus
- *       at the tail of its deck. On the left at 20 blocks per second, on the right in a turn; above
- *       in the outside view of the driver, below for somebody beside the road. In each one both
- *       stand on the deck with still legs, at the same places on it, and their shadows are under
- *       them.
+ *   <li>{@code f115_deck_animals}: four cells with a cow behind the cab of a truck, a Gallimimus in
+ *       the middle of its deck and a sleeping one at the tail. On the left at 20 blocks per second,
+ *       on the right in a turn; above in the outside view of the driver, below for somebody beside
+ *       the road. In each one the first two stand on the deck with still legs, the third lies along
+ *       the truck, all are at the same places on it, and their shadows are under them.
  * </ul>
  */
 public final class VehicleDeckClientGameTest implements FabricClientGameTest {
@@ -132,10 +132,13 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
     /** A player's client sees the truck this many ticks late, and so are his moves. */
     private static final int LATE_TICKS = 4;
 
-    private static final VehicleSpec.Point COW_PLACE =
-            new VehicleSpec.Point(GUEST_FORWARD, GUEST_LEFT, DECK);
+    private static final VehicleSpec.Point COW_PLACE = new VehicleSpec.Point(-3.4, 0.6, DECK);
 
-    private static final VehicleSpec.Point DINOSAUR_PLACE = new VehicleSpec.Point(-8, 0, DECK);
+    private static final VehicleSpec.Point DINOSAUR_PLACE = new VehicleSpec.Point(-5.8, 0, DECK);
+    private static final VehicleSpec.Point SLEEPER_PLACE = new VehicleSpec.Point(-8.6, 0, DECK);
+
+    /** The body of a sleeping dinosaur is drawn along the truck within this, in degrees. */
+    private static final double ALONG_THE_TRUCK = 5;
 
     /** An animal on the deck is drawn at most this far off its place, in blocks. */
     private static final double NEAR_ITS_PLACE = 0.25;
@@ -681,8 +684,9 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
         UUID id = truckOf(scene, driver);
         List<DeckAnimal> animals =
                 List.of(
-                        onTheDeck(scene, id, EntityTypes.COW, COW_PLACE),
-                        onTheDeck(scene, id, EntityInit.GALLIMIMUS.get(), DINOSAUR_PLACE));
+                        onTheDeck(scene, id, EntityTypes.COW, COW_PLACE, false),
+                        onTheDeck(scene, id, EntityInit.GALLIMIMUS.get(), DINOSAUR_PLACE, false),
+                        onTheDeck(scene, id, EntityInit.GALLIMIMUS.get(), SLEEPER_PLACE, true));
         String view = isDriver ? "driver_" : "beside_";
         double top = VehicleRun.topSpeed(VehicleKind.TRUCK);
         try (VehicleRun run =
@@ -702,7 +706,7 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
             run.ticks(1, now -> photograph(run, now, sheet.cell(view + "fast")));
             checkOnTheServer(run, animals);
             keys(scene, id, isDriver, CarInput.GAS | CarInput.LEFT);
-            run.ticks(19, now -> {});
+            run.ticks(19, now -> lookAtTheSleeper(run, now, animals.getLast()));
             run.ticks(1, now -> photograph(run, now, sheet.cell(view + "turn")));
             checkOnTheServer(run, animals);
             Constants.LOG.info(
@@ -724,14 +728,18 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
             VehicleScene scene,
             UUID truck,
             EntityType<? extends Animal> type,
-            VehicleSpec.Point point) {
+            VehicleSpec.Point point,
+            boolean sleeps) {
         Vec3 place = scene.point(truck, point.forward(), point.left(), point.up());
         UUID[] id = new UUID[1];
         scene.change(level -> {
             Animal animal = type.create(level, EntitySpawnReason.COMMAND);
             animal.snapTo(place.x, place.y, place.z, EAST, 0);
+            animal.setYBodyRot(EAST);
+            animal.setYHeadRot(EAST);
             if (animal instanceof Dinosaur dinosaur) {
                 dinosaur.prepareSpawn(DefaultBase.cleanGenome(dinosaur.getType()), 1);
+                dinosaur.getEntityData().set(Dinosaur.IS_RESTING_STATE, sleeps);
             }
             animal.removeFreeWill();
             level.addFreshEntity(animal);
@@ -777,6 +785,17 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
                     animal + " plays " + clips);
         }
         return most;
+    }
+
+    /** The truck turns under it, and the client turns no sleeping animal by itself. */
+    private static void lookAtTheSleeper(
+            VehicleRun run, VehicleRun.Moment now, DeckAnimal sleeper) {
+        if (now.client().level.getEntity(sleeper.id) instanceof Dinosaur animal) {
+            double off = Mth.degreesDifferenceAbs(animal.yBodyRot, now.car().getYRot());
+            run.check(animal.isResting(), now.tick(), "it does not sleep");
+            run.check(
+                    off < ALONG_THE_TRUCK, now.tick(), "it lies " + off + " degrees off the truck");
+        }
     }
 
     /** What the client draws says something only while the real animals are at their places. */

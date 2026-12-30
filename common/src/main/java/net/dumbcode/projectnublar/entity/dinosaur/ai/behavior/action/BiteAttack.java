@@ -6,9 +6,10 @@ import net.tslat.smartbrainlib.api.core.behaviour.custom.attack.AnimatableMeleeA
 import net.tslat.smartbrainlib.util.BrainUtil;
 
 /**
- * The bite of a dinosaur. It starts only on a target inside the reach, and it hurts the target a
- * fixed time later. A target that runs is then a little outside the reach, so a bite that has
- * started lands up to {@link #FOLLOW_THROUGH_BLOCKS} beyond it.
+ * The bite of a dinosaur. It starts only on a target inside the reach and before the mouth ({@link
+ * Dinosaur#canBite}), and it hurts the target a fixed time later. A target that runs is then a
+ * little outside the reach, so a bite that has started lands up to {@link #FOLLOW_THROUGH_BLOCKS}
+ * beyond it. It misses a target that got beside or behind the animal, or behind a wall.
  */
 public final class BiteAttack extends AnimatableMeleeAttack<Dinosaur> {
     /** How far beyond the reach a bite that has started still lands, in blocks. */
@@ -28,7 +29,7 @@ public final class BiteAttack extends AnimatableMeleeAttack<Dinosaur> {
         if (this.target != null
                 && this.target.isAlive()
                 && BrainUtil.canSee(biter, this.target)
-                && biter.isWithinBiteReach(this.target, FOLLOW_THROUGH_BLOCKS)) {
+                && biter.canBite(this.target, FOLLOW_THROUGH_BLOCKS)) {
             biter.doHurtTarget((ServerLevel) biter.level(), this.target);
         }
     }

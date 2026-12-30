@@ -4,9 +4,10 @@ import it.unimi.dsi.fastutil.ints.IntArraySet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import java.util.List;
 import java.util.Set;
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.FoodWay;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.ActionClips;
@@ -33,8 +34,9 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>On land the animal comes to a stand at the carcass before its eat clip starts. When it is full
  * or the carcass is empty, it takes no more, and the round of the clip that runs plays to its end.
- * The clip ends at once when the carcass is taken away or gets out of reach, and when a hit or a
- * startle takes its place. After a hit the animal begins a new meal.
+ * The clip ends at once when the carcass is taken away or the animal cannot eat it any more from
+ * where it stands ({@link ActReach#canAct}), and when a hit or a startle takes its place. After a
+ * hit the animal begins a new meal.
  *
  * <p>Cost: one entity query per hungry meat eater per second, so it grows in a straight line with
  * their number. The searches spread over the ticks as the animals got hungry, and after a load by
@@ -102,7 +104,18 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
     private long avoidEndTime;
     private long nextSearchTime;
     private @Nullable CarcassEntity carcass;
+
+    /** Where {@link #carcass} is, and the reach to it; null before the first carcass. */
+    private @Nullable Aim aim;
+
     private @Nullable WalkTarget walk;
+
+    /**
+     * TODO(W17, second half): remove. The walk is over where the animal stands: it only turns to
+     * the carcass.
+     */
+    private boolean turnsOnly;
+
     private long walkEndTime;
     private long nextWalkTime;
 
@@ -163,8 +176,9 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
             return;
         }
         this.atCarcass = false;
+        this.aim = aimOf(this.carcass);
         this.walkEndTime = animal.level().getGameTime() + WALK_LIMIT_TICKS;
-        if (!inReach(animal, this.carcass)) {
+        if (!ActReach.canAct(animal, this.aim)) {
             this.startWalk(animal);
         }
     }
@@ -194,7 +208,9 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
             return;
         }
         long now = animal.level().getGameTime();
-        if (!inReach(animal, this.carcass)) {
+        // Something can push the carcass.
+        this.aim = this.aim.at(this.carcass.position());
+        if (!ActReach.canAct(animal, this.aim)) {
             if (this.atCarcass) {
                 // Something pushed the animal or the carcass away.
                 this.leaveCarcass(animal);
@@ -203,7 +219,8 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
                     this.startWalk(animal);
                 }
             } else if (now >= this.nextWalkTime
-                    && !BrainUtil.hasMemory(animal, MemoryModuleType.WALK_TARGET)) {
+                    && (!BrainUtil.hasMemory(animal, MemoryModuleType.WALK_TARGET)
+                            || this.turnsOnly && !ActReach.needsTurnOnly(animal, this.aim))) {
                 this.startWalk(animal);
             }
             return;
@@ -250,23 +267,31 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
      * animal elsewhere, its last path ended and could not reach the carcass, or it took too long.
      */
     private boolean walkFailed(E animal) {
-        if (this.atCarcass || !this.canEat(animal) || inReach(animal, this.carcass)) {
+        if (this.atCarcass || !this.canEat(animal) || ActReach.canAct(animal, this.aim)) {
             return false;
         }
         WalkTarget target = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
         boolean isFailed =
                 target == null
                         ? BrainUtil.hasMemory(animal, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE)
+                                && !ActReach.needsTurnOnly(animal, this.aim)
                         : target != this.walk;
         return isFailed || animal.level().getGameTime() > this.walkEndTime;
     }
 
     private void startWalk(E animal) {
-        this.walk = new WalkTarget(this.carcass, WALK_SPEED, 0);
+        this.turnsOnly = ActReach.needsTurnOnly(animal, this.aim);
+        this.walk =
+                new WalkTarget(this.carcass, WALK_SPEED, this.turnsOnly ? this.steps(animal) : 0);
         this.nextWalkTime = animal.level().getGameTime() + NEXT_WALK_TICKS;
         BrainUtil.setMemory(animal, MemoryModuleType.WALK_TARGET, this.walk);
         BrainUtil.setMemory(
                 animal, MemoryModuleType.LOOK_TARGET, new EntityTracker(this.carcass, false));
+    }
+
+    /** How far away the carcass is, in steps along the axes. */
+    private int steps(E animal) {
+        return this.carcass.blockPosition().distManhattan(animal.blockPosition());
     }
 
     /** Clears the walk target, but only the one of this walk. */
@@ -293,8 +318,7 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
      * draw it off before it eats.
      */
     private void holdPlace(E animal) {
-        int blocksAway = this.carcass.blockPosition().distManhattan(animal.blockPosition());
-        this.walk = new WalkTarget(this.carcass, WALK_SPEED, blocksAway);
+        this.walk = new WalkTarget(this.carcass, WALK_SPEED, this.steps(animal));
         BrainUtil.setMemory(animal, MemoryModuleType.WALK_TARGET, this.walk);
     }
 
@@ -386,9 +410,12 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
         return carcass.isRemoved() && carcass.stagesLeft() > 0;
     }
 
-    /** Whether the animal can bite now: the carcass is near, and nothing holds the meat back. */
-    private static boolean inReach(Dinosaur animal, CarcassEntity carcass) {
-        return animal.bodyBoxInWorld().distanceToSqr(carcass.getBoundingBox()) <= REACH_SQR
-                && FoodWay.isFreeToBody(animal, carcass);
+    private static Aim aimOf(CarcassEntity carcass) {
+        return new Aim(
+                carcass.position(),
+                animal ->
+                        animal.bodyBoxInWorld().distanceToSqr(carcass.getBoundingBox())
+                                <= REACH_SQR,
+                ActReach.HALF_ANGLE);
     }
 }

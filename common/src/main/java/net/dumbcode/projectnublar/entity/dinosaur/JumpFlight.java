@@ -8,9 +8,9 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The flight of a two-block jump (F2.1, D754). It takes the body from box to box of a plan that was
- * tested before the launch, one box per tick, so vanilla's gravity and the speed of the run do not
- * count. One object is one jump.
+ * The flight of a jump ({@link JumpRules}, D754). It takes the body from box to box of a plan that
+ * was tested before the launch, one box per tick, so vanilla's gravity and the speed of the run do
+ * not count. One object is one jump.
  *
  * <p>The flight ends on the ground of the landing. It also ends when the body comes into water, on
  * its way up too, or is not where the plan has it: something hit it or was in its way. Then

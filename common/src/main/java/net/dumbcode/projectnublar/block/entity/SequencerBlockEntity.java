@@ -889,7 +889,8 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
     /**
      * Writes {@code after} onto the drive in the slot when it is not {@code before}, and tells the
      * sequencing run that the drive is the same one ({@link SequenceTask#driveRewritten}), so a
-     * run in progress keeps its progress. Its own write raises no {@link #viewVersion}.
+     * run in progress keeps its progress, and a drive that was there before a wait its credit. Its
+     * own write raises no {@link #viewVersion}.
      *
      * @return true when the drive changed
      */
@@ -902,7 +903,29 @@ public final class SequencerBlockEntity extends MachineBlockEntity {
         after.saveTo(stack);
         this.editState.ownDrive(after);
         this.sequence.driveRewritten(old);
+        stackRewritten(SequencerMachine.SLOT_STORAGE, old);
         return true;
+    }
+
+    @Override
+    protected void slotsReplaced() {
+        this.sequence.slotsReplaced();
+    }
+
+    /** The water, the sugar, the bone matter and the plant matter of the synthesis. */
+    @Override
+    protected int awayAmountCount() {
+        return SynthesisTask.STORES;
+    }
+
+    @Override
+    protected int awayAmount(int index) {
+        return this.synthesis.store(index);
+    }
+
+    @Override
+    protected void setAwayAmount(int index, int amount) {
+        this.synthesis.setStore(index, amount);
     }
 
     /** Adds the Edit data and the synthesis switch for the screen. */

@@ -44,11 +44,7 @@ final class Meal {
 
     void start() {
         this.animal = GrowthGameTests.spawn(this.helper, this.type, this.place, 1);
-        // Before its first tick: after it a dinosaur eases each change of its yaw.
-        float yaw = this.facing.toYRot();
-        this.animal.snapTo(this.animal.position(), yaw, 0F);
-        this.animal.setYBodyRot(yaw);
-        this.animal.setYHeadRot(yaw);
+        WalkScenes.face(this.animal, this.facing.toYRot());
         this.animal.setNoAi(false);
     }
 

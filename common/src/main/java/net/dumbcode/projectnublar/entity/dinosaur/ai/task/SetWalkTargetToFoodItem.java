@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
@@ -14,6 +16,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
 import net.tslat.smartbrainlib.util.BrainUtil;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Set;
 import java.util.function.BiFunction;
@@ -31,6 +34,9 @@ public class SetWalkTargetToFoodItem<E extends Dinosaur> extends ExtendedBehavio
     protected BiFunction<E, BlockPos, Integer> closeEnoughDist = (entity, pos) -> 2;
 
     protected ItemEntity target = null;
+    private @Nullable Aim aim;
+    /** The item of {@link #aim}. */
+    private @Nullable ItemEntity aimedItem;
     private final WalkTry walkTry = new WalkTry();
 
     @Override
@@ -63,7 +69,17 @@ public class SetWalkTargetToFoodItem<E extends Dinosaur> extends ExtendedBehavio
         if (this.target == null || !LabHatchling.mayGoTo(entity, this.target.getX(), this.target.getZ())) {
             return false;
         }
-        if (this.walkTry.hasFailed(entity, this.target) && !Eat.inReach(entity, this.target)) {
+        this.aim =
+                this.aimedItem == this.target
+                        ? this.aim.at(this.target.position())
+                        : Eat.aimOf(this.target);
+        this.aimedItem = this.target;
+        if (ActReach.canAct(entity, this.aim)) {
+            // In reach is not walked to: it eats.
+            return false;
+        }
+        if (this.walkTry.hasFailed(entity, this.target)
+                && !ActReach.needsTurnOnly(entity, this.aim)) {
             entity.failedGoals().addItem(this.target, level.getGameTime());
             NeedLook.end(entity, this.target.blockPosition());
             // It holds a hunt back no longer, and the sensor's next scan finds other food.
@@ -75,9 +91,15 @@ public class SetWalkTargetToFoodItem<E extends Dinosaur> extends ExtendedBehavio
 
     @Override
     protected void start(E entity) {
-        this.walkTry.walk(entity, this.target, new WalkTarget(this.target, this.speedMod.apply(entity, this.target.blockPosition()), this.closeEnoughDist.apply(entity, this.target.blockPosition())));
-        NeedWalkNavigation.name(entity, this.target.blockPosition());
-        BrainUtil.setMemory(entity, MemoryModuleType.LOOK_TARGET, new BlockPosTracker(this.target.blockPosition()));
+        BlockPos place = this.target.blockPosition();
+        int closeEnough =
+                WalkTry.closeEnough(entity, this.aim, this.closeEnoughDist.apply(entity, place));
+        this.walkTry.walk(entity, this.target,
+                new WalkTarget(this.target, this.speedMod.apply(entity, place), closeEnough));
+        NeedWalkNavigation.name(entity, place);
+        // The item itself and not its block: a body beside it turns after this look.
+        BrainUtil.setMemory(
+                entity, MemoryModuleType.LOOK_TARGET, new BlockPosTracker(this.aim.place()));
     }
 
     @Override

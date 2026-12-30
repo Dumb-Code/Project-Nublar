@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.task.Eat;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.EatFromMeatFeeder;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.world.entity.EntityType;
@@ -62,8 +63,8 @@ public final class FeederReachGameTests {
         DinosaurFeederBlockEntity feeder = Meal.placeFeeder(helper, pos, food);
         GameTestSequence sequence = helper.startSequence();
         for (Block barrier : List.of(Blocks.STONE, Blocks.OAK_FENCE)) {
-            Meal held = new Meal(helper, type, place);
-            Meal free = new Meal(helper, type, place);
+            Meal held = new Meal(helper, type, place, Direction.EAST);
+            Meal free = new Meal(helper, type, place, Direction.EAST);
             sequence.thenExecute(
                             () -> {
                                 fillBarrier(helper, barrier);
@@ -163,6 +164,7 @@ public final class FeederReachGameTests {
             ItemEntity item,
             double feederReach) {
         Dinosaur animal = GrowthGameTests.spawn(helper, type, pos.east(5), 1);
+        WalkScenes.face(animal, Direction.WEST.toYRot());
         BlockPos feeder = helper.absolutePos(pos);
         for (double extra : new double[] {-0.01, 0.01}) {
             placeSide(helper, animal, pos, feederReach + extra);

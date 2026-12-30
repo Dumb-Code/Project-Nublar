@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:twentylinestaketurns",
+  "function": "projectnublar:twentylinestaketurns",
+  "max_ticks": 20,
+  "structure": "projectnublar:herd_arena"
+}

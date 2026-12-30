@@ -310,7 +310,7 @@ class BlockFilterTest {
     private static WaterNodes search(SmallWorld world, BlockFilter filter) {
         WaterNodes nodes = new WaterNodes(NOTHING);
         WaterNodes.Body body = new WaterNodes.Body(1, 0.7, 2, 2, 0.5, 1.1, 1);
-        nodes.begin(world, null, body, NOTHING, filter, false, false);
+        nodes.begin(world, null, body, NOTHING, filter, false);
         return nodes;
     }
 

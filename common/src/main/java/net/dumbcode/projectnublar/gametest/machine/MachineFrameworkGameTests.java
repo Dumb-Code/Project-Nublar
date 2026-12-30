@@ -608,6 +608,7 @@ public final class MachineFrameworkGameTests {
     }
 
     private static void tickProcessor(GameTestHelper helper, MachineBlockEntity machine) {
+        AllowedTick.allow(machine, helper.getLevel());
         MachineBlockEntity.serverTick(helper.getLevel(), machine.getBlockPos(),
                 machine.getBlockState(), machine);
     }

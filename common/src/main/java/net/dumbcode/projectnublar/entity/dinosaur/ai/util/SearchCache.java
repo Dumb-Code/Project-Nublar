@@ -44,7 +44,7 @@ final class SearchCache {
     final Things<PathType> blockTypes = new Things<>("the type of a block");
 
     /** The path types in a column over the height of the body, from the row of a node up. */
-    final Things<ColumnTypes> columnTypes = new Things<>("the types of a column");
+    final Things<Set<PathType>> columnTypes = new Things<>("the types of a column");
 
     /** Whether a column holds the body at a node in its row. */
     final Things<Boolean> grounded = new Things<>("the ground of a column");
@@ -93,15 +93,6 @@ final class SearchCache {
     private boolean isBypassed;
     private boolean isComparing;
     private @Nullable CountedBlocks counted;
-
-    /**
-     * The path types of the blocks in a column.
-     *
-     * @param types the types
-     * @param hasOpenedFence whether one of the blocks is a fence that the animal goes at as if it
-     *     were not there
-     */
-    record ColumnTypes(Set<PathType> types, boolean hasOpenedFence) {}
 
     /**
      * A step up from a node.

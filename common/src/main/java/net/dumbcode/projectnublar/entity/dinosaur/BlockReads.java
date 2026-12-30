@@ -45,8 +45,6 @@ public final class BlockReads {
     /** Two heights this close are equal for a step. In blocks. */
     private static final double SAME_HEIGHT = 1.0E-4;
 
-    private static final Predicate<BlockState> NOTHING = state -> false;
-
     private BlockReads() {
         throw new AssertionError("No instances");
     }
@@ -443,26 +441,6 @@ public final class BlockReads {
     }
 
     /**
-     * Returns whether a box is free for a body, as {@link #isFree(CollisionGetter, Entity, AABB,
-     * Predicate)}, with more blocks that do not count.
-     *
-     * @param level the blocks and the entities to ask
-     * @param walker the body that the box belongs to, or null for none
-     * @param box the box
-     * @param readAsAir the blocks that count as air when they lie on water ({@link
-     *     ThinCover#readAsAir})
-     * @param opened the blocks that count as air at each place
-     */
-    public static boolean isFree(
-            CollisionGetter level,
-            @Nullable Entity walker,
-            AABB box,
-            Predicate<BlockState> readAsAir,
-            Predicate<BlockState> opened) {
-        return isFreeFor(level, walker, box, readAsAir, opened, BlockFilter.VANILLA);
-    }
-
-    /**
      * Returns whether a box is free for a body that goes through some blocks: no other block, no
      * boat and no other solid entity is in it, and it lies inside the world border. A thing on
      * water that the body breaks does not count.
@@ -480,25 +458,9 @@ public final class BlockReads {
             AABB box,
             Predicate<BlockState> readAsAir,
             BlockFilter filter) {
-        return isFreeFor(level, walker, box, readAsAir, NOTHING, filter);
-    }
-
-    /**
-     * Returns whether a box is free for a body, as {@link #isFreeFor(CollisionGetter, Entity, AABB,
-     * Predicate, BlockFilter)}, with more blocks that do not count.
-     *
-     * @param opened the blocks that count as air at each place
-     */
-    public static boolean isFreeFor(
-            CollisionGetter level,
-            @Nullable Entity walker,
-            AABB box,
-            Predicate<BlockState> readAsAir,
-            Predicate<BlockState> opened,
-            BlockFilter filter) {
         CollisionContext body =
                 walker == null ? CollisionContext.empty() : CollisionContext.of(walker);
-        return isFreeFor(level, walker, box, readAsAir, opened, filter, body);
+        return isFreeFor(level, walker, box, readAsAir, filter, body);
     }
 
     /**
@@ -515,26 +477,13 @@ public final class BlockReads {
             Predicate<BlockState> readAsAir,
             BlockFilter filter,
             CollisionContext body) {
-        return isFreeFor(level, walker, box, readAsAir, NOTHING, filter, body);
-    }
-
-    private static boolean isFreeFor(
-            CollisionGetter level,
-            @Nullable Entity walker,
-            AABB box,
-            Predicate<BlockState> readAsAir,
-            Predicate<BlockState> opened,
-            BlockFilter filter,
-            CollisionContext body) {
         BlockCollisions<Boolean> hits =
                 new BlockCollisions<>(
                         level,
                         new FilteredContext(body, filter),
                         box,
                         false,
-                        (pos, shape) ->
-                                opened.test(level.getBlockState(pos))
-                                        || isBrokenCover(level, pos, readAsAir));
+                        (pos, shape) -> isBrokenCover(level, pos, readAsAir));
         while (hits.hasNext()) {
             if (!hits.next()) {
                 return false;

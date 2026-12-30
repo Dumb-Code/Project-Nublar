@@ -404,7 +404,8 @@ public final class VehicleMover {
         return SURROUNDINGS.get();
     }
 
-    private static CarSpace.Outline outline(VehicleKind kind, boolean closedRoof) {
+    /** Returns the outline of a kind of vehicle with nothing on its deck. */
+    static CarSpace.Outline outline(VehicleKind kind, boolean closedRoof) {
         Roofs roofs = OUTLINES.get(kind);
         return closedRoof ? roofs.closed() : roofs.open();
     }
@@ -466,9 +467,13 @@ public final class VehicleMover {
         private double maxX;
         private double maxZ;
 
-        /** Turns both sets of boxes. */
+        /** Turns both sets of boxes. A vehicle that carries another one is as high as that one. */
         void setBoxes(VehicleEntity vehicle, float yaw, float newYaw) {
-            outline = outline(vehicle.kind(), vehicle.coversRiders());
+            VehicleLashing.Loaded loaded = VehicleLashing.loaded(vehicle);
+            outline =
+                    loaded == null
+                            ? outline(vehicle.kind(), vehicle.coversRiders())
+                            : loaded.outline();
             before.set(outline, yaw);
             after.set(outline, newYaw);
             highest = outline.highest();

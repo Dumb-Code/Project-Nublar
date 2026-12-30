@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 import java.util.List;
 import java.util.Set;
 import net.dumbcode.projectnublar.api.dinosaur.PlantFood;
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
@@ -155,7 +156,7 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
     @Override
     protected void start(E animal) {
         this.walks = 0;
-        if (!this.meal.isInReach(animal)) {
+        if (!this.meal.canBegin(animal)) {
             this.walk(animal);
         }
     }
@@ -166,21 +167,26 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
         this.idleTicks = 0;
         BlockPos spot =
                 WalkToNearestFeeder.standingSpot(this.plant, animal).atY(animal.getBlockY());
-        this.walk = new WalkTarget(spot, WALK_SPEED, 0);
+        // TODO(W17, second half): always 0. A walk that is over where it stands only turns it.
+        int closeEnough =
+                ActReach.needsTurnOnly(animal, this.meal.firstAim())
+                        ? spot.distManhattan(animal.blockPosition())
+                        : 0;
+        this.walk = new WalkTarget(spot, WALK_SPEED, closeEnough);
         this.walkTry.walk(animal, this.plant, this.walk);
         NeedWalkNavigation.name(animal, spot);
     }
 
     /**
-     * Ends as soon as the plant is in reach or gone, and when the animal is fed, sees food on the
-     * ground or a feeder, or goes to something else. When its walk is over and the plant is not in
-     * reach, it tries again, but not with no way to it.
+     * Ends as soon as the animal can eat the plant or the plant is gone, and when the animal is
+     * fed, sees food on the ground or a feeder, or goes to something else. When its walk is over
+     * and it cannot eat the plant from there, it tries again, but not with no way to it.
      */
     @Override
     protected boolean shouldKeepRunning(E animal) {
         if (!this.hasRequiredMemories(animal)
-                || !this.meal.isPlantThere(animal)
-                || this.meal.isInReach(animal)) {
+                || !this.meal.isFoodThere(animal)
+                || ActReach.canAct(animal, this.meal.firstAim())) {
             return false;
         }
         WalkTarget now = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
@@ -200,7 +206,8 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
      * target: the animal would stand there for ever.
      */
     private boolean isWalkOver(E animal) {
-        if (animal.getNavigation().isInProgress()) {
+        if (animal.getNavigation().isInProgress()
+                || ActReach.needsTurnOnly(animal, this.meal.firstAim())) {
             return false;
         }
         BlockPos spot = this.walk.getTarget().currentBlockPosition();
@@ -208,7 +215,8 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
     }
 
     private boolean hasTriedEnough(E animal) {
-        return this.walks >= MOST_WALKS || this.walkTry.hasFailed(animal, this.plant);
+        return (this.walks >= MOST_WALKS || this.walkTry.hasFailed(animal, this.plant))
+                && !ActReach.needsTurnOnly(animal, this.meal.firstAim());
     }
 
     @Override
@@ -229,8 +237,8 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
         if (now == this.walk) {
             BrainUtil.clearMemory(animal, MemoryModuleType.WALK_TARGET);
         }
-        if (!this.meal.isFoodInReach(animal, 0)) {
-            if (now == null && this.meal.isPlantThere(animal) && this.hasTriedEnough(animal)) {
+        if (!this.meal.canBegin(animal)) {
+            if (now == null && this.meal.isFoodThere(animal) && this.hasTriedEnough(animal)) {
                 animal.failedGoals().addPlant(this.plant, animal.level().getGameTime());
                 this.meal.countEmptyScan();
             }

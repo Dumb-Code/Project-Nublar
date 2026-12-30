@@ -19,8 +19,13 @@ public record HookAim(Target target, int blocks, int range, boolean isTooFar) {
         BUMPER,
         /** A vehicle that takes the hook. */
         VEHICLE,
-        /** A vehicle that takes no hook: its own one is out, or it is the one with this winch. */
-        VEHICLE_ON_A_CABLE
+        /**
+         * A vehicle that takes no hook: its own one is out, another one tows it, or it is the one
+         * with this winch.
+         */
+        VEHICLE_ON_A_CABLE,
+        /** A vehicle that is fixed on the deck of another one: it takes no hook. */
+        VEHICLE_TIED_DOWN
     }
 
     /**

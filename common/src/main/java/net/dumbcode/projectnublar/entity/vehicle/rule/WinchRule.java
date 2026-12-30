@@ -20,12 +20,32 @@ public final class WinchRule {
 
     /**
      * So high above the ground that it stood on a car on its cable can rise whatever the height of
-     * its hook, in blocks. To a higher hook it rises until its winch is as high ({@link #highest}).
+     * its hook, in blocks. To a higher hook it rises until its wheels are as high ({@link
+     * #highest}).
      */
     public static final double MOST_RISE = 3.0;
 
     /** Up to this height a bank lifts the car, also toward a hook that is lower than the winch. */
     public static final double LOW_BANK = 2.0;
+
+    /** A vehicle that drags another one drives at this share of its own top speed. */
+    public static final double TOW_SPEED_SHARE = 0.3;
+
+    /** So far before its end a cable to a vehicle slows the one that drags, in blocks. */
+    private static final double SLOWS_BEFORE = 1.0;
+
+    /**
+     * A cable to a vehicle drags from so far beyond its range on, in blocks. Less is rounding, and
+     * a vehicle that it moves would never stand still.
+     */
+    private static final double TIGHT = 1.0E-3;
+
+    /**
+     * A vehicle that hangs on such a cable is held until the cable is so much shorter than its
+     * range, in blocks. It has come up by a little more than it had to, and it must not fall and
+     * rise again for ever.
+     */
+    private static final double HOLDS = 0.25;
 
     /** With late packets a vehicle on its cable can look faster than it is, by this factor. */
     private static final double SEEN_FASTER = 1.5;
@@ -67,7 +87,7 @@ public final class WinchRule {
     private static final double LEAST_AHEAD = 0.2;
 
     /** The front wheels are on the bank when it is at most this far below the car, in blocks. */
-    private static final double ON_THE_BANK = 0.3;
+    public static final double ON_THE_BANK = 0.3;
 
     /**
      * A car whose way is free lies on the bank after a few ticks. With nothing under it for longer
@@ -119,6 +139,9 @@ public final class WinchRule {
         /** Whether the car hangs on its cable. */
         private boolean lifted;
 
+        /** Whether the cable has lifted the car by its tail. */
+        private boolean tailFirst;
+
         /** The speed of the lift, in blocks per tick. */
         private double rise;
 
@@ -148,6 +171,11 @@ public final class WinchRule {
             return lifted;
         }
 
+        /** Returns whether the cable has lifted the car by its tail; ask while it hangs. */
+        public boolean isTailFirst() {
+            return tailFirst;
+        }
+
         /**
          * Copies every value of another state into this one.
          *
@@ -162,6 +190,7 @@ public final class WinchRule {
             blocked = other.blocked;
             atBank = other.atBank;
             lifted = other.lifted;
+            tailFirst = other.tailFirst;
             rise = other.rise;
             freeTicks = other.freeTicks;
             ground = other.ground;
@@ -173,10 +202,10 @@ public final class WinchRule {
      *
      * @param wayX the way from the winch to the hook, in blocks to the east
      * @param wayZ the way from the winch to the hook, in blocks to the south
-     * @param up how much higher the hook is than the winch, in blocks; any sign
+     * @param hookY the height of the hook, in the coordinates of the world
      * @param lever the way from the rear point of the car to its winch, in blocks
      */
-    public record Cable(double wayX, double wayZ, double up, double lever) {}
+    public record Cable(double wayX, double wayZ, double hookY, double lever) {}
 
     // ---- The hook ----
 
@@ -211,13 +240,27 @@ public final class WinchRule {
     }
 
     /**
-     * Returns whether a cable is so long that its hook comes loose.
+     * Returns the length of the cable at which the one with the winch gets no farther, in blocks.
+     * On a vehicle that is some blocks beyond the range: at the range the drag begins, and each
+     * side sees the other some ticks late.
+     *
+     * @param range the longest cable, in blocks; 0 = no winch
+     * @param isOnBlock whether a block holds the hook, and no vehicle
+     */
+    public static double heldAt(double range, boolean isOnBlock) {
+        return isOnBlock || range <= 0.0 ? range : range + STRETCH;
+    }
+
+    /**
+     * Returns whether a cable is so long that its hook comes loose. No driver gets that far: it is
+     * for a teleport and for a fall.
      *
      * @param length the length of the cable now, in blocks
      * @param range the longest cable, in blocks; 0 = no winch, and no hook holds
+     * @param isOnBlock whether a block holds the hook, and no vehicle
      */
-    public static boolean isTooLong(double length, double range) {
-        return range <= 0.0 || length > range + STRETCH;
+    public static boolean isTooLong(double length, double range, boolean isOnBlock) {
+        return range <= 0.0 || length > heldAt(range, isOnBlock) + STRETCH;
     }
 
     /**
@@ -333,44 +376,172 @@ public final class WinchRule {
             // It rolls backward: the cable first stops it.
             car.speed = holds ? before : Math.min(0.0, before + PULL * DT);
         } else {
-            double aside = most == 0.0 ? 0.0 : wrap(Math.atan2(wayX, wayZ) - car.heading);
-            boolean isBehind = Math.abs(aside) > Math.PI / 2.0;
-            double ahead = isBehind ? 0.0 : winch.speed * Math.max(LEAST_AHEAD, Math.cos(aside));
-            if (before <= ahead) {
-                double turn = winch.speed / cable.lever() * DT;
-                car.speed = ahead;
-                // The slide after a glancing hit would go on for as long as the cable pulls.
-                car.skid = 0.0;
-                if (isBehind) {
-                    boolean isRight = aside < 0.0 && aside > STRAIGHT_BEHIND - Math.PI;
-                    car.heading += isRight ? -turn : turn;
-                    winch.turns = true;
-                } else {
-                    car.heading +=
-                            Math.clamp(turn * Math.sin(aside), -Math.abs(aside), Math.abs(aside));
-                }
-            }
+            follow(winch, car, cable, Double.POSITIVE_INFINITY);
         }
-        // The wheels have rolled by the speed that the car had before the pull.
-        double more = (car.speed - before) * DT;
-        car.wheelTravel += more;
-        car.rearWheelTravel += more;
+        rollWheels(car, before);
 
         if (winch.lifted) {
-            double room = highest(winch.ground, height + cable.up()) - height;
+            double room = highest(winch.ground, cable.hookY()) - height;
             lift(winch, car, holds, room, values.winchLiftSpeed() * DT);
         }
     }
+
+    /**
+     * Lets a car follow the cable, as a trailer does, unless it rolls faster than that. Hooked at
+     * its tail it runs backward.
+     *
+     * @param mostTurn the most that it turns in this tick, in radians
+     */
+    private static void follow(State winch, CarState car, Cable cable, double mostTurn) {
+        boolean isTailFirst = cable.lever() < 0.0;
+        double side = isTailFirst ? -1.0 : 1.0;
+        double line = Math.atan2(cable.wayX(), cable.wayZ()) - (isTailFirst ? Math.PI : 0.0);
+        double aside = winch.speed == 0.0 ? 0.0 : wrap(line - car.heading);
+        boolean isBehind = Math.abs(aside) > Math.PI / 2.0;
+        double ahead = isBehind ? 0.0 : winch.speed * Math.max(LEAST_AHEAD, Math.cos(aside));
+        if (side * car.speed > ahead) {
+            return;
+        }
+        double turn = Math.min(mostTurn, winch.speed / Math.abs(cable.lever()) * DT);
+        car.speed = side * ahead;
+        // The slide after a glancing hit would go on for as long as the cable pulls.
+        car.skid = 0.0;
+        if (isBehind) {
+            boolean isRight = aside < 0.0 && aside > STRAIGHT_BEHIND - Math.PI;
+            car.heading += isRight ? -turn : turn;
+            winch.turns = true;
+        } else {
+            car.heading += Math.clamp(turn * Math.sin(aside), -Math.abs(aside), Math.abs(aside));
+        }
+    }
+
+    /** The wheels have rolled by the speed that the car had before the cable changed it. */
+    private static void rollWheels(CarState car, double before) {
+        double more = (car.speed - before) * DT;
+        car.wheelTravel += more;
+        car.rearWheelTravel += more;
+    }
+
+    // ---- The drag ----
+
+    /**
+     * Returns whether the cable of another vehicle drags a vehicle, or holds it up.
+     *
+     * @param beyond how much longer than its range the cable is, in blocks; any sign
+     * @param hangs whether the vehicle hangs on it already
+     */
+    public static boolean drags(double beyond, boolean hangs) {
+        return beyond > (hangs ? -HOLDS : TIGHT);
+    }
+
+    /**
+     * Returns the highest speed of a vehicle that drags another one, and of the dragged one, in
+     * blocks per second.
+     *
+     * @param puller the values of the vehicle that drags
+     */
+    public static double towSpeed(VehicleHandling puller) {
+        return TOW_SPEED_SHARE * puller.engine().topSpeed();
+    }
+
+    /**
+     * Holds a vehicle to the tow speed while its cable to another one is tight.
+     *
+     * @param car the car that drags, after its own step; it is changed
+     * @param length the length of the cable, in blocks; NaN = nothing holds the hook
+     * @param puller its values
+     */
+    public static void slowThePuller(CarState car, double length, VehicleHandling puller) {
+        if (length > puller.extras().winchRange() - SLOWS_BEFORE) {
+            double before = car.speed;
+            double most = towSpeed(puller);
+            car.speed = Math.clamp(before, -most, most);
+            rollWheels(car, before);
+        }
+    }
+
+    /**
+     * Notes that a tight cable drags the car in this tick, in place of {@link #pulls}.
+     *
+     * @param winch the winch state of the dragged car, which may have no winch; it is changed
+     */
+    public static void tighten(State winch) {
+        winch.flat = Double.NaN;
+        winch.arrived = false;
+        winch.pulls = true;
+        winch.turns = false;
+    }
+
+    /**
+     * Returns the keys that the model of a dragged car gets: its brakes only. The gas and the wheel
+     * do nothing, and the foot brake never puts it into reverse.
+     *
+     * @param car the car
+     * @param held the keys that its driver holds
+     */
+    public static CarInput dragKeys(CarState car, CarInput held) {
+        int keys = held.brake() && car.speed > 0.0 ? CarInput.BRAKE : 0;
+        if (held.handbrake() || (held.brake() && car.speed < 0.0)) {
+            keys |= CarInput.HANDBRAKE;
+        }
+        return CarInput.ofBits(keys);
+    }
+
+    /**
+     * Brings a car after the one that drags it for one tick, after its own step: toward the winch
+     * of that one, with the speed that takes the cable back to its range. Its brakes hold it where
+     * it is, and a cable that is no longer too long only holds it up. At a bank it rises as one on
+     * its own winch does, until its wheels are as high as those of the one that drags. What leads
+     * it away from the other end the caller takes with {@link #slowAtTheEnd}.
+     *
+     * @param winch the winch state of the dragged car; it is changed
+     * @param car the dragged car; it is changed
+     * @param held the keys that its driver holds
+     * @param cable the way from its hooked end to the winch; the lever of a hook at the tail is
+     *     below 0
+     * @param beyond how much longer than its range the cable is, in blocks
+     * @param height the height of the dragged car, in the coordinates of the world
+     * @param puller the values of the vehicle that drags
+     * @param mostTurn the most that an honest car turns in a tick, in radians
+     */
+    public static void drag(
+            State winch,
+            CarState car,
+            CarInput held,
+            Cable cable,
+            double beyond,
+            double height,
+            VehicleHandling puller,
+            double mostTurn) {
+        boolean holds = held.brake() || held.handbrake();
+        double flat = Math.hypot(cable.wayX(), cable.wayZ());
+        double before = car.speed;
+        double back = Math.max(0.0, beyond) / DT;
+        winch.speed = holds || flat < ABOVE ? 0.0 : Math.min(back, towSpeed(puller));
+        if (winch.lifted) {
+            // It has no way of its own then: rolling on, it would make the cable loose and fall.
+            car.speed = 0.0;
+        }
+        follow(winch, car, cable, mostTurn);
+        rollWheels(car, before);
+        if (winch.lifted) {
+            double room = highest(winch.ground, cable.hookY()) - height;
+            lift(winch, car, holds, room, puller.extras().winchLiftSpeed() * DT);
+        }
+    }
+
+    // ---- The lift and the end of the cable ----
 
     /**
      * Returns the greatest height of a car on its cable, in the coordinates of the world. The car
      * model and the guard of the server both ask it.
      *
      * @param ground the height of the ground that it stood on last
-     * @param atTheHook the height of the car when its winch is as high as its hook
+     * @param hookY the height of its hook: a hook on the ground of a bank brings the car over the
+     *     edge
      */
-    public static double highest(double ground, double atTheHook) {
-        return Math.max(ground + MOST_RISE, atTheHook);
+    public static double highest(double ground, double hookY) {
+        return Math.max(ground + MOST_RISE, hookY);
     }
 
     /**
@@ -408,6 +579,38 @@ public final class WinchRule {
     public static double beyondTheEnd(double before, double after, double up, double range) {
         double longest = Math.sqrt(Math.max(0.0, range * range - up * up));
         return Math.max(0.0, after - Math.max(before, longest));
+    }
+
+    /**
+     * Takes the speed from a car whose step leads beyond the end of its cable. What leads away from
+     * the hook is lost, and so is what the engine has won by it: a cable never makes a car faster
+     * across its line, and a car that only pulls at its cable comes to rest. A step straight across
+     * the cable or toward the hook costs nothing.
+     *
+     * @param car the car, after its own step; it is changed
+     * @param stepX the way that it wants to go in this tick, in blocks to the east
+     * @param stepZ the same way to the south
+     * @param wayX the way from the winch to the hook, in blocks to the east
+     * @param wayZ the same way to the south
+     * @param beyond how far the step leads beyond the end, in blocks
+     * @return the part of the step that is left, from 0 to 1
+     */
+    public static double slowAtTheEnd(
+            CarState car, double stepX, double stepZ, double wayX, double wayZ, double beyond) {
+        double step = Math.hypot(stepX, stepZ);
+        double flat = Math.hypot(wayX, wayZ);
+        double away = flat == 0.0 ? 1.0 : -(stepX * wayX + stepZ * wayZ) / (step * flat);
+        if (away <= 0.0) {
+            return 1.0;
+        }
+        double before = car.speed;
+        double speed = Math.abs(before);
+        double won = Math.max(0.0, speed - Math.abs(car.oldSpeed));
+        double left = Math.max(0.0, speed * (1.0 - away * away) - won * away);
+        car.speed = Math.copySign(left, before);
+        rollWheels(car, before);
+        double free = Math.max(0.0, 1.0 - beyond / (step * away));
+        return speed == 0.0 ? free : free + (1.0 - free) * left / speed;
     }
 
     // ---- After the move ----
@@ -508,9 +711,12 @@ public final class WinchRule {
      *
      * @param winch the winch; it is changed
      * @param car the car; it is changed
+     * @param isTailFirst whether the cable holds the tail. The car keeps that end up until it has
+     *     landed, also when somebody takes the hook off
      */
-    public static void lift(State winch, CarState car) {
+    public static void lift(State winch, CarState car, boolean isTailFirst) {
         winch.lifted = true;
+        winch.tailFirst = isTailFirst;
         winch.rise = 0.0;
         winch.freeTicks = 0;
         car.airTicks = 1;
@@ -523,29 +729,47 @@ public final class WinchRule {
     }
 
     /**
+     * Lets a car hang on whose lift another side has run until now.
+     *
+     * @param winch the winch; it is changed
+     * @param car the car; it is changed
+     * @param ground the height of the ground under it, in the coordinates of the world
+     * @param isTailFirst whether the cable holds the tail
+     */
+    public static void hangOn(State winch, CarState car, double ground, boolean isTailFirst) {
+        lift(winch, car, isTailFirst);
+        winch.ground = ground;
+    }
+
+    /**
      * Holds a car that hangs on its cable, after its move: the nose is up and the rear wheels stand
      * on the old ground. When the way ahead is free the cable pulls the rear end up too, and it
      * ends with the front wheels on the bank. When the pull ends, the nose comes down again with
      * the car, and the car lands as after a jump.
      *
+     * <p>A dragged car can hang by its tail. Then the tail is up, and the wheels at that end come
+     * onto the bank first.
+     *
      * @param winch the winch; it is changed
      * @param car the car; it is changed
      * @param height the height of the car now, in the coordinates of the world
-     * @param underFront the height of the ground under the front wheels, above the car; NaN = none
+     * @param underEnd the height of the ground under the wheels at the raised end, above the car;
+     *     NaN = none
      * @param baseline the way from the first to the last axle, in blocks
      */
     public static void hang(
-            State winch, CarState car, double height, double underFront, double baseline) {
-        boolean isOver = winch.pulls && !winch.blocked && !car.standing;
-        winch.freeTicks = isOver ? winch.freeTicks + 1 : 0;
+            State winch, CarState car, double height, double underEnd, double baseline) {
+        // A brake stops the cable too, and then the car hangs where it is.
         boolean goesOn = winch.pulls && !winch.blocked && winch.speed > 0.0;
-        double wanted = goesOn ? 0.0 : pitchDegrees(height - winch.ground, baseline);
+        winch.freeTicks = goesOn && !car.standing ? winch.freeTicks + 1 : 0;
+        double risen = goesOn ? 0.0 : pitchDegrees(height - winch.ground, baseline);
+        double wanted = winch.tailFirst ? -risen : risen;
         double most = winch.pulls ? TILT : STEEPEST;
         car.airPitch += Math.clamp(wanted - car.airPitch, -most, most);
         boolean onTheBank =
-                underFront >= -ON_THE_BANK && height + underFront > winch.ground + ON_THE_BANK;
+                underEnd >= -ON_THE_BANK && height + underEnd > winch.ground + ON_THE_BANK;
         // While the way goes on, the rear end comes up first. The next bank begins a new lift.
-        if (onTheBank && (!goesOn || car.airPitch < LEVEL)) {
+        if (onTheBank && (!goesOn || Math.abs(car.airPitch) < LEVEL)) {
             winch.lifted = false;
             CarModel.endFlight(car);
             CarModel.forgetGround(car);

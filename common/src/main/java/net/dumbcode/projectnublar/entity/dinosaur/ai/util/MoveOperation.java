@@ -12,7 +12,7 @@ public enum MoveOperation {
     NONE,
     /** The kick out of deep water onto a ledge ({@link ClimbOut}). */
     CLIMB_OUT,
-    /** The jump up a rise of two blocks. */
+    /** The jump onto a ledge or a fence, or over a fence ({@link JumpEdge}). */
     JUMP,
     /** The walk backward out of a tight spot. */
     REVERSE
