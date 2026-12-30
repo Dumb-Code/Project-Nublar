@@ -47,9 +47,10 @@
     }
   },
   "body": {
-    "_basis": "weight_class: a guess, between the Gallimimus and the Triceratops (D758). adult_mass_kg: a guess, about the mass of the real animal; D741 wants the franchise mass, and no source of ours gives it. waterline: measured on the model by the rule of D742: as deep as the lowest mouth of the main idle allows, so the upper two fifths of the trunk are dry. In the swim clip the mouth is 0.6 blocks above the water. acceleration_ticks and wade_share absent: the values of the class (D758). spine: measured on the model on 2026-12-29 in the rest pose on four legs, for an adult at size ratio 1, in blocks from the origin. trunk: the torso as two squares, the front one first.",
+    "_basis": "weight_class: a guess, between the Gallimimus and the Triceratops (D758). adult_mass_kg: a guess, about the mass of the real animal; D741 wants the franchise mass, and no source of ours gives it. waterline: measured on the model by the rule of D742: as deep as the lowest mouth of the main idle allows, so the upper two fifths of the trunk are dry. In the swim clip the mouth is 0.6 blocks above the water. acceleration_ticks and wade_share absent: the values of the class (D758). wade_max_blocks: as the Triceratops (D1240), below the surface of a pond 2 blocks deep, so that an adult swims there and gets out over a steep bank. spine: measured on the model on 2026-12-29 in the rest pose on four legs, for an adult at size ratio 1, in blocks from the origin. trunk: the torso as two squares, the front one first.",
     "weight_class": "heavy",
     "adult_mass_kg": 3000,
+    "wade_max_blocks": 1.85,
     "waterline": 0.65,
     "spine": {
       "nose_reach": 4.25,
