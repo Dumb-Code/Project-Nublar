@@ -27,13 +27,15 @@ public enum FossilPiece implements StringRepresentable {
     DILOPHOSAURUS_SKULL("dilophosaurus_skull", "dilophosaurus", "skull"),
     TRICERATOPS_SKULL("triceratops_skull", "triceratops", "skull"),
     BRACHIOSAURUS_SKULL("brachiosaurus_skull", "brachiosaurus", "skull"),
-    GALLIMIMUS_SKULL("gallimimus_skull", "gallimimus", "skull");
+    GALLIMIMUS_SKULL("gallimimus_skull", "gallimimus", "skull"),
+    PARASAUROLOPHUS_SKULL("parasaurolophus_skull", "parasaurolophus", "skull");
 
     private static final Map<String, FossilPiece> BY_NAME = Arrays.stream(values())
             .collect(Collectors.toUnmodifiableMap(FossilPiece::getSerializedName,
                     Function.identity()));
     private static final Set<FossilPiece> SPECIAL = Set.of(TYRANNOSAURUS_SKULL, VELOCIRAPTOR_SKULL,
-            DILOPHOSAURUS_SKULL, TRICERATOPS_SKULL, BRACHIOSAURUS_SKULL, GALLIMIMUS_SKULL);
+            DILOPHOSAURUS_SKULL, TRICERATOPS_SKULL, BRACHIOSAURUS_SKULL, GALLIMIMUS_SKULL,
+            PARASAUROLOPHUS_SKULL);
 
     private final String serializedName;
     private final String folder;

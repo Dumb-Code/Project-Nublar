@@ -20,7 +20,7 @@ from surface import Surface  # noqa: E402
 
 NAMES = {"tyrannosaurus_rex": "Tyrannosaurus rex"}
 LOOKS = "albino amelanistic leucistic piebald hypomelanistic isabelline ino vitiligo melanistic erythristic xanthic axanthic anerythristic cyan".split()
-SETS = {"": "Nublar", "sorna": "Sorna", "jw": "Jurassic World", "jptg": "JPTG"}
+SETS = {"": "Nublar", "sorna": "Sorna", "jw": "Jurassic World", "jptg": "JPTG", "jp3": "Jurassic Park III", "tlw": "The Lost World"}
 # The layers that a white patch leaves alone: everything that is not skin.
 NO_PATCH = ("eyes", "mouth", "teeth", "nostrils", "claws", "toes", "horn", "quills")
 

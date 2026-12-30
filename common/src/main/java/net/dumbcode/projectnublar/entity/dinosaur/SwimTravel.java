@@ -90,7 +90,7 @@ public final class SwimTravel {
         }
 
         BodyProfile body = BodyMass.profile(animal);
-        double entry = WaterMotion.swimEntryDepth(body.wadeShare(), height);
+        double entry = body.swimEntryDepth(height);
         BlockPos feet = animal.blockPosition();
         // With its water gone the animal must fall in this tick, so that probe does not wait.
         if (!isInWater || !feet.equals(state.probedFeet) || isProbeTick(animal)) {

@@ -115,6 +115,7 @@ public final class ActReachGameTests {
     private static final List<EntityType<? extends Dinosaur>> PLANT_EATERS =
             List.of(
                     EntityInit.GALLIMIMUS.get(),
+                    EntityInit.PARASAUROLOPHUS.get(),
                     EntityInit.TRICERATOPS.get(),
                     EntityInit.BRACHIOSAURUS.get());
 
@@ -340,7 +341,7 @@ public final class ActReachGameTests {
         steps.thenSucceed();
     }
 
-    /** All six species: the food lies inside the smallest circle of each. */
+    /** All seven species: the food lies inside the smallest circle of each. */
     public static void anActOneAndAHalfBlocksBesideItIsReachedWithNoCircle(GameTestHelper helper) {
         Scene scene = new Scene(helper);
         GameTestSequence sequence = helper.startSequence();

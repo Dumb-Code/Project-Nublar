@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:anactoneandahalfblocksbesideitisreachedwithnocircle",
   "function": "projectnublar:anactoneandahalfblocksbesideitisreachedwithnocircle",
-  "max_ticks": 4000,
+  "max_ticks": 4700,
   "sky_access": true,
   "structure": "projectnublar:herd_field"
 }

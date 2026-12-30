@@ -28,6 +28,7 @@ final class AdvancementFilesTest {
                     "brachiosaurus",
                     "dilophosaurus",
                     "gallimimus",
+                    "parasaurolophus",
                     "triceratops",
                     "tyrannosaurus_rex",
                     "velociraptor");

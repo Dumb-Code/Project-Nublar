@@ -7,7 +7,8 @@
  *       neighbours it connects to. The network package installs the handler at start-up.
  *   <li>{@code PowerSource}: what a generator tells its network.
  *   <li>{@code PowerConsumer}: what a block that the network feeds by rated draw tells its network.
- *   <li>{@code PowerKeeper}: how a fence post keeps its charge while its network feeds nobody.
+ *   <li>{@code PowerKeeper}: how a fence post keeps its charge while its network feeds nobody, and
+ *       what its fence spends.
  *   <li>{@code AwayMember}: how a generator or a lab machine waits for its line and gets the work
  *       of the time in which its chunk was away.
  * </ul>

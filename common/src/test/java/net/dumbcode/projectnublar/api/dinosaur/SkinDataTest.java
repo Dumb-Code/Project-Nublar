@@ -317,8 +317,8 @@ class SkinDataTest {
         SkinData three = new SkinData(withGaits(3, Optional.of(own), models(1)), Optional.empty());
 
         assertEquals(two, SkinData.STREAM_CODEC.decode(encoded(two)));
-        // On two legs: 6 doubles, 2 for the legs, and a byte for each of the 4 optional numbers.
-        int gaitBytes = 8 * 8 + 4;
+        // On two legs: 6 doubles, 2 for the legs, and a byte for each of the 5 optional numbers.
+        int gaitBytes = 8 * 8 + 5;
         int withName = 1 + "model_0".length() + gaitBytes;
         assertEquals(
                 encoded(none).readableBytes() + gaitBytes + withName, encoded(two).readableBytes());
@@ -424,7 +424,8 @@ class SkinDataTest {
                 3.48,
                 0.25,
                 new SpeciesGait.LegShifts(0.013, -0.016, Optional.empty(), Optional.empty()),
-                Optional.of(3.5));
+                Optional.of(3.5),
+                Optional.empty());
     }
 
     private static ByteBuf encoded(SkinData data) {

@@ -176,6 +176,7 @@ public record SpeciesData(
             Map.entry(MOVEMENT_KEY + ".heights", Heights.MAP_CODEC),
             Map.entry(MOVEMENT_KEY + ".gait", SpeciesGait.MAP_CODEC),
             Map.entry(MOVEMENT_KEY + ".gait.leg_shifts", SpeciesGait.LegShifts.MAP_CODEC),
+            Map.entry(MOVEMENT_KEY + ".gait.upright_walk", SpeciesGait.UprightWalk.MAP_CODEC),
             Map.entry(GROWTH_KEY + ".young_size_ratios", YoungSizeRatios.MAP_CODEC),
             Map.entry(GROWTH_KEY + ".gender_size_weights", GenderSizeWeights.MAP_CODEC),
             Map.entry(BEHAVIOUR_KEY + ".sleep_windows", SleepWindow.MAP_CODEC),
@@ -228,7 +229,7 @@ public record SpeciesData(
             new Group(1, 1, new DominanceWeights(0.5, 0.3, 0.2)),
             new Breeding(0, 0, 0, 0, 30),
             new Growth(45, 1.0, Optional.empty(), Optional.empty(),
-                    new YoungSizeRatios(0.08, 0.32), Optional.empty()),
+                    new YoungSizeRatios(0.08, 0.32), Optional.empty(), Optional.empty()),
             new Behaviour(ActivityWindow.DIURNAL, List.of(), List.of(), 3000, 50, FleeOrStand.FLEES,
                     5, 1, 1, Optional.empty(), 10, Optional.empty(), Optional.empty(),
                     Optional.empty(), Senses.DEFAULT, IdleHabits.DEFAULT),
@@ -598,6 +599,9 @@ public record SpeciesData(
      * @param heightRangeMax    {@code height_range_max}: the highest adult height, in blocks
      * @param youngSizeRatios   {@code young_size_ratios}
      * @param genderSizeWeights {@code gender_size_weights}
+     * @param sizeVariationPercent {@code size_variation_percent}: how far in percent the size of a
+     *                          clone can differ, up or down; the server file's
+     *                          {@code editing.variation_percent} when the key is absent
      */
     public record Growth(
             int growthDays,
@@ -605,7 +609,8 @@ public record SpeciesData(
             Optional<Double> heightRangeMin,
             Optional<Double> heightRangeMax,
             YoungSizeRatios youngSizeRatios,
-            Optional<GenderSizeWeights> genderSizeWeights) {
+            Optional<GenderSizeWeights> genderSizeWeights,
+            Optional<Double> sizeVariationPercent) {
         /** The keys of the {@code growth} block. */
         public static final MapCodec<Growth> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
@@ -619,7 +624,9 @@ public record SpeciesData(
                         YoungSizeRatios.CODEC.fieldOf("young_size_ratios")
                                 .forGetter(Growth::youngSizeRatios),
                         GenderSizeWeights.CODEC.optionalFieldOf("gender_size_weights")
-                                .forGetter(Growth::genderSizeWeights)
+                                .forGetter(Growth::genderSizeWeights),
+                        Codec.DOUBLE.optionalFieldOf("size_variation_percent")
+                                .forGetter(Growth::sizeVariationPercent)
                 ).apply(instance, Growth::new));
 
         /** The {@code growth} block as a JSON object. */
@@ -631,6 +638,7 @@ public record SpeciesData(
             Objects.requireNonNull(heightRangeMax, "heightRangeMax");
             Objects.requireNonNull(youngSizeRatios, "youngSizeRatios");
             Objects.requireNonNull(genderSizeWeights, "genderSizeWeights");
+            Objects.requireNonNull(sizeVariationPercent, "sizeVariationPercent");
         }
     }
 
@@ -1589,6 +1597,8 @@ public record SpeciesData(
      *                          the animal floats; absent for the class value
      * @param spine             {@code spine}: the reaches and the trunk of an adult; absent when
      *                          the species has only its box ({@link BodySpine#ofBox})
+     * @param wadeMaxBlocks     {@code wade_max_blocks}: the water depth above which the animal
+     *                          swims whatever its height; absent for none
      */
     public record Body(
             String weightClass,
@@ -1596,7 +1606,8 @@ public record SpeciesData(
             Optional<Integer> accelerationTicks,
             Optional<Double> wadeShare,
             Optional<Double> waterline,
-            Optional<BodySpine> spine) {
+            Optional<BodySpine> spine,
+            Optional<Double> wadeMaxBlocks) {
         /** The keys of the {@code body} block. */
         public static final MapCodec<Body> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
@@ -1606,7 +1617,9 @@ public record SpeciesData(
                                 .forGetter(Body::accelerationTicks),
                         Codec.DOUBLE.optionalFieldOf("wade_share").forGetter(Body::wadeShare),
                         Codec.DOUBLE.optionalFieldOf("waterline").forGetter(Body::waterline),
-                        BodySpine.CODEC.optionalFieldOf("spine").forGetter(Body::spine)
+                        BodySpine.CODEC.optionalFieldOf("spine").forGetter(Body::spine),
+                        Codec.DOUBLE.optionalFieldOf("wade_max_blocks")
+                                .forGetter(Body::wadeMaxBlocks)
                 ).apply(instance, Body::new));
 
         /** The {@code body} block as a JSON object. */
@@ -1620,14 +1633,15 @@ public record SpeciesData(
             Objects.requireNonNull(wadeShare, "wadeShare");
             Objects.requireNonNull(waterline, "waterline");
             Objects.requireNonNull(spine, "spine");
+            Objects.requireNonNull(wadeMaxBlocks, "wadeMaxBlocks");
         }
 
-        /** A block that names no {@code spine}. */
+        /** A block that names no {@code spine} and no {@code wade_max_blocks}. */
         public Body(String weightClass, Optional<Double> adultMassKg,
                     Optional<Integer> accelerationTicks, Optional<Double> wadeShare,
                     Optional<Double> waterline) {
             this(weightClass, adultMassKg, accelerationTicks, wadeShare, waterline,
-                    Optional.empty());
+                    Optional.empty(), Optional.empty());
         }
     }
 

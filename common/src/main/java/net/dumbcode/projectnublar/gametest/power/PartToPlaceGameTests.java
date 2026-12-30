@@ -10,7 +10,9 @@ import net.dumbcode.projectnublar.block.AdvancedGeneratorParts;
 import net.dumbcode.projectnublar.block.entity.IncubatorMachine;
 import net.dumbcode.projectnublar.block.entity.ProcessorMachine;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
+import net.dumbcode.projectnublar.item.GeneratorBlockItem;
 import net.dumbcode.projectnublar.item.PartToPlace;
+import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.advancements.predicates.BlockPredicate;
@@ -22,11 +24,16 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.AdventureModePredicate;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
@@ -196,6 +203,154 @@ public final class PartToPlaceGameTests {
         helper.succeed();
     }
 
+    /** The Basic and the Creative Generator go on every face of a block, from either hand. */
+    public static void aGeneratorOfOneBlockGoesOnEveryFace(GameTestHelper helper) {
+        var click = new Click(helper);
+        BlockPos floor = click.place.below();
+        click.hold(basicGenerator(), ItemStack.EMPTY);
+        click.expect(
+                floor,
+                Direction.UP,
+                click.part(InteractionHand.MAIN_HAND, PartToPlace.FIRST, null, floor),
+                "a Basic Generator on the floor");
+
+        BlockPos generator = click.place;
+        click.hold(basicGenerator(), ItemStack.EMPTY);
+        click.expect(generator, Direction.NORTH, null, "one on a generator that opens its screen");
+        click.player.setShiftKeyDown(true);
+        click.expect(
+                generator,
+                Direction.NORTH,
+                click.part(InteractionHand.MAIN_HAND, PartToPlace.FIRST, null, generator),
+                "one on a side of another one, of a player who sneaks");
+        click.player.setShiftKeyDown(false);
+
+        helper.setBlock(PLACE.east(3), Blocks.STONE);
+        BlockPos stone = click.place.east(3);
+        var creative = new ItemStack(BlockInit.CREATIVE_GENERATOR.get());
+        click.hold(new ItemStack(Items.STICK), creative);
+        click.expect(
+                stone,
+                Direction.EAST,
+                click.part(InteractionHand.OFF_HAND, PartToPlace.FIRST, null, stone),
+                "a Creative Generator in the off hand on a side of a stone");
+        helper.succeed();
+    }
+
+    /** The answer that colours the ghost of a generator is that of the click. */
+    public static void aGeneratorFitsWhereTheClickPlacesIt(GameTestHelper helper) {
+        var click = new Click(helper);
+        BlockPos floor = click.place.below();
+        var stand = helper.spawn(EntityTypes.ARMOR_STAND, PLACE);
+        click.expectRoom(hit(floor, Direction.UP), false, "where an armor stand stands");
+        stand.discard();
+
+        BlockPos stone = click.place.east(3);
+        helper.setBlock(PLACE.east(3), Blocks.STONE);
+        helper.setBlock(PLACE.east(4), Blocks.STONE);
+        click.expectRoom(hit(stone, Direction.EAST), false, "in the place of a stone");
+
+        var level = helper.getLevel();
+        BlockPos highest = click.place.atY(level.getMaxY());
+        level.setBlockAndUpdate(highest, Blocks.STONE.defaultBlockState());
+        click.expectRoom(hit(highest, Direction.UP), false, "over the build height");
+        level.removeBlock(highest, false);
+
+        helper.setBlock(PLACE, Blocks.SNOW);
+        click.expectRoom(hit(click.place, Direction.UP), true, "in the place of thin snow");
+        click.expectRoom(hit(stone, Direction.UP), true, "on a stone");
+        helper.succeed();
+    }
+
+    /** The two finished machines of the creative tab place nothing for a survival player. */
+    public static void aFinishedMachineGoesDownInCreativeModeOnly(GameTestHelper helper) {
+        var finished = BlockInit.PROCESSOR_MACHINE.assembledItem().get();
+        var upgraded = BlockInit.PROCESSOR_MACHINE.maxUpgradedItem().get();
+        var survival = new Click(helper);
+        BlockPos floor = survival.place.below();
+        for (Item machine : List.of(finished, upgraded)) {
+            survival.hold(new ItemStack(machine), ItemStack.EMPTY);
+            survival.expect(floor, Direction.UP, null, machine + " in survival mode");
+        }
+
+        var creative = new Click(helper, makeMenuPlayer(helper, PLACE, GameType.CREATIVE));
+        var stack = new ItemStack(finished);
+        creative.hold(stack, ItemStack.EMPTY);
+        creative.expect(floor, Direction.NORTH, null, "a finished machine on a side face");
+        var context =
+                new BlockPlaceContext(
+                        creative.player,
+                        InteractionHand.MAIN_HAND,
+                        stack,
+                        hit(floor, Direction.UP));
+        helper.setBlock(PLACE.above(), Blocks.STONE);
+        helper.assertFalse(
+                finished.placement(context).fits(), "a finished machine fits around a stone");
+        helper.setBlock(PLACE.above(), Blocks.AIR);
+        var placement = finished.placement(context);
+        helper.assertTrue(placement.fits(), "a finished machine has no room on free ground");
+        creative.expect(
+                floor,
+                Direction.UP,
+                creative.part(InteractionHand.MAIN_HAND, PartToPlace.FIRST, null, floor),
+                "a finished machine");
+        helper.assertValueEqual(
+                creative.state(placement.master()).getValue(MachineBlock.PARTS),
+                placement.state().getValue(MachineBlock.PARTS),
+                "the parts of the ghost and of the machine");
+
+        creative.hold(ItemStack.EMPTY, new ItemStack(upgraded));
+        BlockPos beside = floor.east(6);
+        creative.expect(
+                beside,
+                Direction.UP,
+                creative.part(InteractionHand.OFF_HAND, PartToPlace.FIRST, null, beside),
+                "an upgraded machine in the off hand");
+        helper.succeed();
+    }
+
+    /** A dye that the generator takes, or a block, leaves the part in the off hand no turn. */
+    public static void noPartInTheOffHandWhenTheMainHandUsesTheClick(GameTestHelper helper) {
+        var click = new Click(helper);
+        BlockPos floor = click.place.below();
+        click.hold(chassis(), ItemStack.EMPTY);
+        click.expect(
+                floor,
+                Direction.UP,
+                click.part(InteractionHand.MAIN_HAND, PartToPlace.FIRST, null, floor),
+                "a Chassis");
+        BlockPos core = click.place;
+        BlockPos top = click.topOf(core);
+        ItemStack housing = generator(AdvancedGeneratorParts.HOUSING);
+        var dye = new ItemStack(Items.DYE.pick(DyeColor.RED), 2);
+        click.hold(dye, housing);
+        click.expect(top, Direction.UP, null, "a Housing beside a dye");
+        click.hold(dye, chassis());
+        click.expect(top, Direction.UP, null, "a Chassis beside a dye");
+
+        click.hold(new ItemStack(Blocks.STONE), housing);
+        BlockHitResult aim = hit(top, Direction.UP);
+        helper.assertTrue(
+                PartToPlace.at(click.player, aim) == null, "a Housing beside a stone shows");
+        click.use(aim);
+        helper.assertTrue(click.state(top.above()).is(Blocks.STONE), "no stone on the Chassis");
+        helper.assertValueEqual(housing.getCount(), 1, "the Housing in the off hand");
+        helper.getLevel().removeBlock(top.above(), false);
+
+        click.player.setShiftKeyDown(true);
+        click.hold(dye, housing);
+        click.expect(
+                top,
+                Direction.UP,
+                click.part(InteractionHand.OFF_HAND, AdvancedGeneratorParts.HOUSING, core, core),
+                "a Housing beside a dye of a player who sneaks");
+        helper.succeed();
+    }
+
+    private static ItemStack basicGenerator() {
+        return new ItemStack(BlockInit.BASIC_GENERATOR.get());
+    }
+
     private static ItemStack processor(int part) {
         return new ItemStack(BlockInit.PROCESSOR_MACHINE.partItems().get(part).get());
     }
@@ -219,15 +374,20 @@ public final class PartToPlaceGameTests {
         return stack;
     }
 
-    /** A survival player who looks south at the place. All positions are in the world. */
+    /** A player who looks south at the place. All positions are in the world. */
     private static final class Click {
         private final GameTestHelper helper;
         private final ServerPlayer player;
         private final BlockPos place;
 
+        /** Takes a survival player who can open a menu. */
         Click(GameTestHelper helper) {
+            this(helper, makeMenuPlayer(helper, PLACE));
+        }
+
+        Click(GameTestHelper helper, ServerPlayer player) {
             this.helper = helper;
-            this.player = makeMenuPlayer(helper, PLACE);
+            this.player = player;
             this.place = helper.absolutePos(PLACE);
             standAt(helper, player, PLACE, BLOCKS_NORTH);
             player.setYRot(Direction.SOUTH.toYRot());
@@ -270,6 +430,21 @@ public final class PartToPlaceGameTests {
             if (player.containerMenu != player.inventoryMenu) {
                 player.closeContainer();
             }
+        }
+
+        /** Requires that a Basic Generator fits, and that the click places it, or neither. */
+        void expectRoom(BlockHitResult aim, boolean room, String where) {
+            ItemStack stack = basicGenerator();
+            hold(stack, ItemStack.EMPTY);
+            var context = new BlockPlaceContext(player, InteractionHand.MAIN_HAND, stack, aim);
+            BlockPos cell = context.getClickedPos();
+            helper.assertValueEqual(
+                    ((GeneratorBlockItem) stack.getItem()).fits(context),
+                    room,
+                    "the room for a generator " + where);
+            use(aim);
+            helper.assertValueEqual(
+                    state(cell).is(BlockInit.BASIC_GENERATOR.get()), room, "a generator " + where);
         }
 
         /** Gives each hand its turn, as the client does for one click. */

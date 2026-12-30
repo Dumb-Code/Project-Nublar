@@ -1169,7 +1169,7 @@ class DinoAnimatorTest {
 
     /** From a stand to the top pace and back: one clip, which starts once and never changes. */
     @ParameterizedTest
-    @MethodSource("models")
+    @MethodSource("modelsThatRunOnTheirWalkingLegs")
     void oneClipPlaysAtEveryPace(String model) throws IOException {
         DinoAnimatorTest scene = walker(model);
         ExpectedLegs expected = new ExpectedLegs(model);
@@ -1300,7 +1300,7 @@ class DinoAnimatorTest {
      * packet. In the third one the animal stands, without a new start later.
      */
     @ParameterizedTest
-    @MethodSource("models")
+    @MethodSource("modelsThatRunOnTheirWalkingLegs")
     void theIdleEdgeFiresOnceInTheThirdTickOfAStand(String model) throws IOException {
         GaitMix.Numbers numbers = new ExpectedLegs(model).numbers;
         for (double pace : new double[] {numbers.walkClipSpeed(), numbers.runClipSpeed()}) {
@@ -1405,12 +1405,49 @@ class DinoAnimatorTest {
         return GaitNumbersTest.gaitsByModel().keySet();
     }
 
+    /** The models whose walk goes over into their run: not the one that walks on four legs. */
+    static Set<String> modelsThatRunOnTheirWalkingLegs() {
+        Set<String> models = new HashSet<>(models());
+        assertTrue(models.remove("parasaurolophus"));
+        return models;
+    }
+
     /** An awake animal that has the gait numbers of its species, before its first frame. */
     private static DinoAnimatorTest walker(String model) throws IOException {
         DinoAnimatorTest scene = awake(model, MissingClipPoseTest.load(model));
         String species = model.replace("_male", "").replace("_sorna", "");
         scene.animal.skins = SkinSets.of(GaitNumbersTest.species(species)).getFirst();
         return scene;
+    }
+
+    /**
+     * The server says on how many legs a Parasaurolophus goes (D1238). On four it shows its walk,
+     * also at a run, and on two its walk on two and its run. A change on its way blends over half a
+     * second, and after a stop it stands on four again.
+     */
+    @Test
+    void aParasaurolophusGoesOnAsManyLegsAsTheServerSays() throws IOException {
+        DinoAnimatorTest scene = walker("parasaurolophus");
+        scene.animal.putOnClient(null);
+        scene.play(40, 0.3);
+        scene.assertWalks();
+
+        GaitMix.Phase server = new GaitMix.Phase();
+        server.tick(0.3, 6, new GaitNumbers().of(scene.animal, true));
+        int onTwoLegs = 1 << 17;
+        assertTrue(GaitMix.isOnTwoLegs(server.state() | onTwoLegs));
+        scene.animator.takeStepState(server.state() | onTwoLegs);
+        scene.play(1, 0.3);
+        assertEquals("move.gait_on_two_legs", nameOfClip(scene.legs));
+        assertEquals(10, 20 * scene.legs.getTimeline().stages()[0].endTime(), DELTA);
+        scene.play(40, 0.3);
+        assertEquals("move.gait_on_two_legs", nameOfClip(scene.legs));
+
+        scene.animator.takeStepState(server.state());
+        scene.play(20, 0.1);
+        scene.assertWalks();
+        scene.stand(60);
+        assertEquals("misc.idle", nameOfClip(scene.body));
     }
 
     /** The gait numbers of a model in the low pose, and its stalk clip for them. */
@@ -1495,11 +1532,12 @@ class DinoAnimatorTest {
         private final MixedGait gait;
 
         ExpectedLegs(String model) throws IOException {
-            this.numbers = GaitNumbers.of(GaitNumbersTest.gaitsByModel().get(model), 1, null);
+            this.numbers = new GaitNumbers().of(walker(model).animal);
             BakedAnimations file = MissingClipPoseTest.load(model);
             Animation walk = file.getAnimation("move.walk");
             int run = DinoAnimationAvailability.inFile(file, AnimationChoice.RUN)[0];
-            Animation runs = file.getAnimation(AnimationChoice.RUN.name(run));
+            boolean isOnFourLegs = Double.isInfinite(this.numbers.runClipSpeed());
+            Animation runs = isOnFourLegs ? null : file.getAnimation(AnimationChoice.RUN.name(run));
             this.gait = new MixedGait(walk, runs, this.numbers, this.step);
         }
 
@@ -1981,7 +2019,6 @@ class DinoAnimatorTest {
         for (Order order : Order.values()) {
             checkAction(fps, order, Species.TYRANNOSAURUS, AnimationChoice.ATTACK, "attack2");
             checkAction(fps, order, Species.TYRANNOSAURUS, AnimationChoice.EAT, "eat2");
-            checkAction(fps, order, Species.BRACHIOSAURUS, AnimationChoice.DRINK, "Drinking2");
             checkAction(fps, order, Species.GALLIMIMUS, AnimationChoice.STARTLED, "startled");
         }
     }

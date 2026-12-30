@@ -41,7 +41,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The size of the species sync: the largest projection that the byte bounds allow, 256 of them in
- * chunks that each stay inside the budget of one payload, and the six shipped species.
+ * chunks that each stay inside the budget of one payload, and the seven shipped species.
  */
 class SpeciesProjectionBudgetTest {
     private static final int BUDGET = 524_288;
@@ -54,7 +54,8 @@ class SpeciesProjectionBudgetTest {
                     "dilophosaurus",
                     "gallimimus",
                     "triceratops",
-                    "brachiosaurus");
+                    "brachiosaurus",
+                    "parasaurolophus");
 
     /** Every biome group, by its name in a species file. */
     private static final List<String> GROUPS =
@@ -90,9 +91,9 @@ class SpeciesProjectionBudgetTest {
         SpeciesProjection.STREAM_CODEC.encode(buf, projection);
 
         assertEquals(17, projection.skins().sets().size());
-        assertEquals(16_130, buf.readableBytes());
-        assertEquals(16_130, projection.encodedBytes());
-        assertEquals(16_114, projection.withSizeWeights(Optional.empty()).encodedBytes());
+        assertEquals(16_283, buf.readableBytes());
+        assertEquals(16_283, projection.encodedBytes());
+        assertEquals(16_267, projection.withSizeWeights(Optional.empty()).encodedBytes());
         assertEquals(projection, SpeciesProjection.STREAM_CODEC.decode(buf));
     }
 
@@ -131,7 +132,7 @@ class SpeciesProjectionBudgetTest {
                 SpeciesSyncPayload.ofSnapshot(true, Integer.MAX_VALUE, List.of(largest));
 
         assertEquals(17, skins.sets().size());
-        assertEquals(16_633, largest.encodedBytes());
+        assertEquals(16_786, largest.encodedBytes());
         assertEquals(1, payloads.size());
         RegistryFriendlyByteBuf buf = encoded(payloads.getFirst());
         assertTrue(buf.readableBytes() <= BUDGET, "one species: " + buf.readableBytes());
@@ -170,7 +171,7 @@ class SpeciesProjectionBudgetTest {
     }
 
     @Test
-    void theSixShippedSpeciesAreOneChunk() throws IOException {
+    void theShippedSpeciesAreOneChunk() throws IOException {
         List<EntityType<?>> standIns =
                 List.of(
                         EntityTypes.COW,
@@ -178,7 +179,8 @@ class SpeciesProjectionBudgetTest {
                         EntityTypes.PIG,
                         EntityTypes.CHICKEN,
                         EntityTypes.GOAT,
-                        EntityTypes.FOX);
+                        EntityTypes.FOX,
+                        EntityTypes.WOLF);
         Map<EntityType<?>, SpeciesData> records = new HashMap<>();
         for (int i = 0; i < SHIPPED.size(); i++) {
             records.put(standIns.get(i), shipped(SHIPPED.get(i)));
@@ -193,11 +195,11 @@ class SpeciesProjectionBudgetTest {
             List<SpeciesSyncPayload> payloads = SpeciesRegistry.syncPayloads();
 
             assertEquals(1, payloads.size());
-            assertEquals(6, payloads.getFirst().species().size());
+            assertEquals(7, payloads.getFirst().species().size());
             assertEquals(1, payloads.getFirst().chunk().count());
             RegistryFriendlyByteBuf buf = encoded(payloads.getFirst());
             Constants.LOG.info(
-                    "The species sync of the 6 shipped species takes {} bytes",
+                    "The species sync of the 7 shipped species takes {} bytes",
                     buf.readableBytes());
             assertEquals(payloads.getFirst(), SpeciesSyncPayload.STREAM_CODEC.decode(buf));
         } finally {
@@ -206,7 +208,10 @@ class SpeciesProjectionBudgetTest {
         }
     }
 
-    /** What the clients get of the two sexes: only the female Dilophosaurus is larger. */
+    /**
+     * What the clients get of the two sexes: only the female Dilophosaurus is larger than its male.
+     * An average Triceratops or Tyrannosaurus is larger than the base height of its species.
+     */
     @Test
     void theSyncCarriesTheSizeOfEachSexOfTheShippedSpecies() throws IOException {
         Map<EntityType<?>, SpeciesData> before = SpeciesRegistry.records();
@@ -215,8 +220,14 @@ class SpeciesProjectionBudgetTest {
                 SpeciesRegistry.replace(Map.of(EntityTypes.COW, shipped(species)));
                 SpeciesProjection sent = sentAndRead();
 
-                assertEquals(1.0, sent.sizeWeightOf(Gender.MALE), species);
-                double female = species.equals("dilophosaurus") ? 1.1 : 1.0;
+                double male =
+                        switch (species) {
+                            case "triceratops" -> 1.1667;
+                            case "tyrannosaurus_rex" -> 1.25;
+                            default -> 1.0;
+                        };
+                assertEquals(male, sent.sizeWeightOf(Gender.MALE), species);
+                double female = species.equals("dilophosaurus") ? 1.1 : male;
                 assertEquals(female, sent.sizeWeightOf(Gender.FEMALE), species);
             }
         } finally {
@@ -362,7 +373,8 @@ class SpeciesProjectionBudgetTest {
                 3.56,
                 0.01,
                 new SpeciesGait.LegShifts(-0.034, 0.084, Optional.of(-0.18), Optional.of(0.14)),
-                Optional.of(5.95));
+                Optional.of(5.95),
+                Optional.of(new SpeciesGait.UprightWalk(3.1, 6.4)));
     }
 
     private static SpeciesProjection boundSized(int species, int medians, SkinData skins) {

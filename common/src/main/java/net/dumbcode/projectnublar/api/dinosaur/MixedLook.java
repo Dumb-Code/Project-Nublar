@@ -40,7 +40,8 @@ import org.jetbrains.annotations.Nullable;
  * not sure can hatch the other sex than the one that the player picked layers for ({@link
  * #forSex}).
  *
- * <p>The horns are no part of it ({@link HornLook}). Pure but for the random.
+ * <p>The horns and the crest of a Parasaurolophus are no part of it ({@link HornLook}, {@link
+ * CrestLook}). Pure but for the random.
  */
 public final class MixedLook {
     /** How the names of the horn rows of a Triceratops start: they are detail rows too. */
@@ -424,7 +425,7 @@ public final class MixedLook {
         private Map<String, String> detailColours(String model, Parents parents) {
             Map<String, String> colours = new HashMap<>();
             for (Layer row : this.table.details(model, this.sex)) {
-                if (row.name().startsWith(HORN_ROWS)) {
+                if (row.name().startsWith(HORN_ROWS) || CrestLook.isRow(row.name())) {
                     continue;
                 }
                 Parent parent = parents.either();

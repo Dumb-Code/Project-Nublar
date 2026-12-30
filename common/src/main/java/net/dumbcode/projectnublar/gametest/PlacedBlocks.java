@@ -81,6 +81,17 @@ final class PlacedBlocks {
         return this;
     }
 
+    /** One block of water in stone, with two blocks of stone between it and the floor. */
+    PlacedBlocks buriedWater(int x, int z) {
+        BlockPos water = new BlockPos(x, BabyGameTests.FLOOR_Y - 3, z);
+        for (BlockPos pos :
+                BlockPos.betweenClosed(water.offset(-1, -1, -1), water.offset(1, 1, 1))) {
+            set(pos, Blocks.STONE);
+        }
+        set(water, Blocks.WATER);
+        return this;
+    }
+
     /**
      * A pit of 5 x 5 blocks with walls of stone. Its water is 2 blocks deep, and the top block of
      * the water is 2 blocks below the floor blocks round the pit.

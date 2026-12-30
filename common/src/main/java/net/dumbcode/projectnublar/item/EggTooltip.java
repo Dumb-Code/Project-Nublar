@@ -13,6 +13,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.EggHatch;
 import net.dumbcode.projectnublar.api.dinosaur.GenderChoice;
+import net.dumbcode.projectnublar.api.dinosaur.ScientificNames;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.minecraft.SharedConstants;
@@ -70,7 +71,7 @@ public final class EggTooltip {
     static Component genomeName(@Nullable DinoData genome, String descriptionId) {
         return genome == null
                 ? Component.translatable("item.projectnublar.egg.bare")
-                : Component.translatable(descriptionId, genome.getBaseDino().getDescription());
+                : Component.translatable(descriptionId, ScientificNames.of(genome));
     }
 
     /**
@@ -156,7 +157,7 @@ public final class EggTooltip {
             int ticksLeft,
             boolean withGenome,
             Consumer<Component> tooltips) {
-        tooltips.accept(genome == null ? eggName : genome.getBaseDino().getDescription());
+        tooltips.accept(genome == null ? eggName : ScientificNames.of(genome));
         int progressLines =
                 appendProgress((double) percent / PERCENT, Math.max(0, ticksLeft), tooltips);
         if (withGenome && genome != null) {
@@ -190,7 +191,7 @@ public final class EggTooltip {
         }
         int room = MAX_DETAIL_LINES - precedingLines - GENDER_AND_CHANCE_LINES;
         if (kind == EggKind.UNINCUBATED) {
-            tooltips.accept(genome.getBaseDino().getDescription());
+            tooltips.accept(ScientificNames.of(genome));
             room--;
         }
         var values = genome.eggValues();

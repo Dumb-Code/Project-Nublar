@@ -45,6 +45,12 @@ public final class GaitMix {
     /** The parts of a cycle in a synced state: 16 bits, a tenth of a millimetre of way. */
     private static final int STATE_PARTS = 1 << 16;
 
+    /**
+     * Set in a synced state of an animal that goes on two legs now and else on four: above the
+     * parts and the bit of {@link #isStepping}. {@link Phase} does not read it.
+     */
+    static final int ON_TWO_LEGS = 1 << 17;
+
     private GaitMix() {
         throw new AssertionError();
     }
@@ -129,6 +135,15 @@ public final class GaitMix {
      */
     public static boolean isStepping(int state) {
         return (state & 1) != 0;
+    }
+
+    /**
+     * Returns whether an animal that also walks on four legs goes on two in the tick of a state.
+     *
+     * @param state a value of {@code Dinosaur.STEP_STATE}
+     */
+    public static boolean isOnTwoLegs(int state) {
+        return (state & ON_TWO_LEGS) != 0;
     }
 
     private static double fraction(double value) {
@@ -420,7 +435,8 @@ public final class GaitMix {
          */
         public void take(int state, double wayLeft, Numbers numbers) {
             double pointThere = this.point + wayLeft / numbers.cycleBlocks(this.share);
-            double way = (double) (state >> 1) / STATE_PARTS - fraction(pointThere);
+            int part = state >> 1 & STATE_PARTS - 1;
+            double way = (double) part / STATE_PARTS - fraction(pointThere);
             way -= Math.rint(way);
             if (!this.isWalking) {
                 this.point += way;

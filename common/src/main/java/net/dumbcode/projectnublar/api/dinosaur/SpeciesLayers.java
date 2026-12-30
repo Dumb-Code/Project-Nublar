@@ -55,6 +55,13 @@ public final class SpeciesLayers {
                     "crest4RSorna");
 
     /**
+     * The three crests of a Parasaurolophus, one detail layer per shape. Each paints the whole
+     * crest of its shape and the beak. Each animal draws one of them (D1238).
+     */
+    private static final List<String> PARASAUROLOPHUS_CRESTS =
+            List.of("crest_walkeri", "crest_tubicen", "crest_cyrtocristatus");
+
+    /**
      * The twelve Triceratops horn layers of both sexes, one per horn set and horn colour: the art's
      * Brown ({@code horn<N>}), Grey ({@code horn<N>_grey}) and Black ({@code horn<N>_black})
      * textures. Each paints one horn set, plus the nose horn, beak and frill spikes that every set
@@ -204,7 +211,25 @@ public final class SpeciesLayers {
                             shared(male("claws", FIXED)),
                             shared(male("nostrils", FIXED)),
                             shared(male("eyes", FIXED)),
-                            male("eyelids", FIXED)));
+                            male("eyelids", FIXED)),
+                    // The JP skins.
+                    baseSetOf("parasaurolophus"),
+                    withCrestsAndEyelids(
+                            // The crest of the male paints his head, and the stripes lie on it.
+                            "stripes",
+                            shared(both("greenback", 1)), // as back
+                            female("purpleback", 1), // as back
+                            male("blackback", 1), // as back
+                            // The two paints of one patch: one layer would get one hue.
+                            female("red", 3), // markings, as the Dilophosaurus red
+                            female("yellow", 2), // as the male Tyrannosaurus yellow
+                            both("stripes", 3),
+                            female("feet", 3), // as the male Tyrannosaurus feet
+                            both(BELLY, 2),
+                            both("mouth", FIXED),
+                            shared(both("eyes", FIXED)),
+                            shared(both("nostrils", FIXED)),
+                            shared(both("toes", FIXED))));
 
     /**
      * The rows of each other skin set of the mod, in the art set's order. A colour index follows
@@ -289,7 +314,50 @@ public final class SpeciesLayers {
                             shared(both("mouth", FIXED)),
                             shared(female("nostrils", FIXED)),
                             shared(both("eyes", FIXED)),
-                            both("eyelids", FIXED)));
+                            both("eyelids", FIXED)),
+                    new SetKey("parasaurolophus", "jp3"),
+                    withCrestsAndEyelids(
+                            "mouth",
+                            male("dark-spots", 3), // markings, as pattern
+                            both(BELLY, 2),
+                            female("spots", 3), // markings, as pattern
+                            female("stripes", 3),
+                            male("leg-stripes", 3), // as stripes
+                            both("black-stripe", 3), // as stripes
+                            both("tan-stripe", 3), // as stripes
+                            both("red", 3), // markings, as the Dilophosaurus red
+                            both("mouth", FIXED),
+                            both("claws", FIXED),
+                            both("eyes", FIXED),
+                            both("nostrils", FIXED)),
+                    new SetKey("parasaurolophus", "jw"),
+                    withCrestsAndEyelids(
+                            "mouth",
+                            both("back", 1),
+                            both(BELLY, 2),
+                            both("stripes", 3),
+                            shared(both("mouth", FIXED)),
+                            shared(both("eyes", FIXED)),
+                            shared(both("nostrils", FIXED)),
+                            shared(both("toes", FIXED))),
+                    // The base is the pale underside of this set, so it has no belly layer.
+                    new SetKey("parasaurolophus", "tlw"),
+                    withCrestsAndEyelids(
+                            "mouth",
+                            female("tan-tail", 2), // as tan
+                            female("stripe-yellow", 3), // as stripes
+                            both("tan", 2), // as the female Gallimimus peach
+                            male("feet", 3), // as the male Tyrannosaurus feet
+                            female("dark-yellow", 2), // as the male Tyrannosaurus yellow
+                            male("yellow", 2), // as the male Tyrannosaurus yellow
+                            male("red", 1), // as the Sorna Brachiosaurus red
+                            female("back-striping", 3), // as stripes
+                            both("brown", 2), // as Gallimimus brown
+                            both("claws", FIXED),
+                            both("mouth", FIXED),
+                            female("eyesockets", 1), // as the male Triceratops eyesockets
+                            both("eyes", FIXED),
+                            both("nostrils", FIXED)));
 
     /**
      * The layers that were painted again for the model of another set of the species. The body
@@ -446,6 +514,21 @@ public final class SpeciesLayers {
                         Stream.of(rows),
                         TRICERATOPS_HORNS.stream().map(horns),
                         YELLOW_TIPS.stream())
+                .flatMap(all -> all)
+                .toList();
+    }
+
+    /**
+     * Returns the rows of a Parasaurolophus set with the crests and the eyelids after them.
+     *
+     * @param above the layer that the crests are drawn directly below, as the artist stacked them:
+     *     on top, they would hide the nostrils
+     */
+    private static List<Row> withCrestsAndEyelids(String above, Row... rows) {
+        return Stream.of(
+                        Stream.of(rows),
+                        PARASAUROLOPHUS_CRESTS.stream().map(name -> both(name, FIXED, above)),
+                        Stream.of(both("eyelids", FIXED)))
                 .flatMap(all -> all)
                 .toList();
     }

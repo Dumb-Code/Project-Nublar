@@ -15,7 +15,7 @@ import net.minecraft.util.GsonHelper;
 import org.junit.jupiter.api.Test;
 
 /**
- * The natural heal of the six shipped species files (D922): each file has {@code
+ * The natural heal of the seven shipped species files (D922): each file has {@code
  * stats.health_regen_ticks_per_half_heart}, and an animal left alone heals from 0 to its {@code
  * max_health} in the time that the lead picked on 2026-12-17.
  */
@@ -33,12 +33,13 @@ class SpeciesHealingTest {
                     "gallimimus", 8,
                     "velociraptor", 10,
                     "dilophosaurus", 12,
+                    "parasaurolophus", 30,
                     "tyrannosaurus_rex", 40,
                     "triceratops", 45,
                     "brachiosaurus", 60);
 
     @Test
-    void allSixFilesHaveARate() throws IOException {
+    void everyFileHasARate() throws IOException {
         for (String species : FULL_HEAL_MINUTES.keySet()) {
             int ticks =
                     stats(species)

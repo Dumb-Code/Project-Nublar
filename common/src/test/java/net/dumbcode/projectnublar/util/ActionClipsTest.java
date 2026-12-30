@@ -30,14 +30,17 @@ class ActionClipsTest {
 
     private static final Map<String, Lengths> MODELS =
             Map.of(
+                    // The second one is for an animal that goes up on two legs, so it never plays.
                     "brachiosaurus",
-                    new Lengths(ticks(137), ticks(415, 436), ticks(165)),
+                    new Lengths(ticks(137, 200), ticks(251), ticks(91)),
                     "brachiosaurus_sorna",
                     new Lengths(ticks(137), ticks(415, 436), ticks(165)),
                     "dilophosaurus",
                     new Lengths(ticks(72), ticks(80), ticks(58)),
                     "gallimimus",
                     new Lengths(ticks(), ticks(100), ticks(NO_LENGTH)),
+                    "parasaurolophus",
+                    new Lengths(ticks(112, 75), ticks(144), ticks(60)),
                     "triceratops",
                     new Lengths(ticks(134), ticks(142), ticks(46)),
                     "tyrannosaurus_rex",

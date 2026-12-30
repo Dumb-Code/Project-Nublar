@@ -205,7 +205,9 @@ final class SynthesisTask extends MachineTask {
         if (!bucket.is(Items.WATER_BUCKET) || bucket.getCount() != 1) {
             return;
         }
-        int fillMb = SynthesisRun.bucketFill(this.waterMb, waterLimitMb());
+        int fillMb =
+                SynthesisRun.bucketFill(
+                        this.waterMb + this.sequencer.hiddenWaterMb(), waterLimitMb());
         if (fillMb > 0) {
             this.waterMb += fillMb;
             this.sequencer.setItem(SequencerMachine.SLOT_WATER, new ItemStack(Items.BUCKET));

@@ -482,7 +482,7 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
             @Nullable GeoBone femaleCrest, ThroatBones throats, FarPose farPose) implements PosedBody.Poser {
         private static CodeBones of(BakedGeoModel model, CubeMeshes meshes, FarPose farPose) {
             Map<String, GeoBone> bones = model.boneLookup().get();
-            return new CodeBones(DrawnBones.of(model, meshes), List.copyOf(bones.values()), bones.get(MALE_CREST),
+            return new CodeBones(DrawnBones.ofAnimal(model, meshes), List.copyOf(bones.values()), bones.get(MALE_CREST),
                     bones.get(FEMALE_CREST), ThroatBones.of(model), farPose);
         }
 

@@ -7,6 +7,7 @@ import java.util.function.Consumer;
 import java.util.function.ToDoubleFunction;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.GaitMix;
 import net.dumbcode.projectnublar.entity.dinosaur.GroundSpeed;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -52,7 +53,7 @@ public final class SpeciesSpeedGameTests {
         throw new AssertionError("No SpeciesSpeedGameTests instances");
     }
 
-    /** All six walk side by side. */
+    /** All seven walk side by side. */
     public static void eachAdultWalksAtItsOwnSpeed(GameTestHelper helper) {
         List<Walk> walks =
                 List.of(
@@ -61,7 +62,8 @@ public final class SpeciesSpeedGameTests {
                         new Walk(helper, EntityInit.DILOPHOSAURUS.get(), 9, 0.115),
                         new Walk(helper, EntityInit.GALLIMIMUS.get(), 12, 0.14),
                         new Walk(helper, EntityInit.TRICERATOPS.get(), 15, 0.07),
-                        new Walk(helper, EntityInit.BRACHIOSAURUS.get(), 19, 0.065));
+                        new Walk(helper, EntityInit.BRACHIOSAURUS.get(), 19, 0.065),
+                        new Walk(helper, EntityInit.PARASAUROLOPHUS.get(), 22, 0.09));
         helper.onEachTick(() -> walks.forEach(Walk::measure));
         helper.startSequence()
                 .thenExecuteAfter(
@@ -73,9 +75,9 @@ public final class SpeciesSpeedGameTests {
     }
 
     /**
-     * All six go side by side over 30 blocks, three times: at the speed modifier 1, at a stroll and
-     * at a run. Each is a female of the clean genome of its species. The stroll is the middle of
-     * the range from the amble to the run. A change of the movement must keep all three (W10).
+     * All seven go side by side over 30 blocks, three times: at the speed modifier 1, at a stroll
+     * and at a run. Each is a female of the clean genome of its species. The stroll is the middle
+     * of the range from the amble to the run. A change of the movement must keep all three (W10).
      */
     public static void anAdultMovesAtItsStrollPace(GameTestHelper helper) {
         List<PaceLane> lanes = paces().stream().map(pace -> new PaceLane(helper, pace)).toList();
@@ -119,7 +121,9 @@ public final class SpeciesSpeedGameTests {
                         new StrollLane(
                                 helper, EntityInit.TRICERATOPS.get(), 15, 0.41, 0.67, 4.0, 1.4),
                         new StrollLane(
-                                helper, EntityInit.BRACHIOSAURUS.get(), 19, 0.42, 0.73, 2.9, 1.3));
+                                helper, EntityInit.BRACHIOSAURUS.get(), 19, 0.42, 0.73, 2.9, 1.3),
+                        new StrollLane(
+                                helper, EntityInit.PARASAUROLOPHUS.get(), 22, 0.35, 2.0, 6.0, 1.8));
         helper.onEachTick(() -> lanes.forEach(StrollLane::measure));
         GameTestSequence sequence = helper.startSequence();
         strollAll(sequence, lanes, lane -> lane.start(lane.lowestWish));
@@ -267,7 +271,8 @@ public final class SpeciesSpeedGameTests {
 
     /**
      * The three paces of an adult, in blocks per second: at the speed modifier 1, at a stroll and
-     * at a run. They were measured on the old control before W10.
+     * at a run. They were measured on the old control before W10, but those of the Parasaurolophus
+     * are the numbers of its file.
      *
      * @param z the row of its lane
      */
@@ -281,7 +286,8 @@ public final class SpeciesSpeedGameTests {
                 new Pace(EntityInit.DILOPHOSAURUS.get(), 9, 2.296, 3.511, 6.297),
                 new Pace(EntityInit.GALLIMIMUS.get(), 12, 2.797, 3.141, 8.593),
                 new Pace(EntityInit.TRICERATOPS.get(), 15, 1.400, 1.637, 4.000),
-                new Pace(EntityInit.BRACHIOSAURUS.get(), 19, 1.299, 1.454, 2.898));
+                new Pace(EntityInit.BRACHIOSAURUS.get(), 19, 1.299, 1.454, 2.898),
+                new Pace(EntityInit.PARASAUROLOPHUS.get(), 22, 1.800, 3.464, 6.000));
     }
 
     /** The walks of one species, one after the other: at the modifier 1, a stroll and a run. */
@@ -332,6 +338,11 @@ public final class SpeciesSpeedGameTests {
             this.assertPace(0, this.pace.atOne());
             this.assertPace(1, this.pace.stroll());
             this.assertPace(2, this.pace.run());
+            // Only the Parasaurolophus walks on four legs and runs on two (D1238).
+            this.helper.assertValueEqual(
+                    this.walks.get(2).isOnTwoLegs,
+                    this.pace.type() == EntityInit.PARASAUROLOPHUS.get(),
+                    "a run on two legs that is no walk, of " + this.pace.type());
         }
 
         private void assertPace(int walk, double blocksPerSecond) {
@@ -379,6 +390,9 @@ public final class SpeciesSpeedGameTests {
         private long fromTick;
         private double speed = Double.NaN;
 
+        /** Whether the clients showed it on two legs at the end of the measured way. */
+        private boolean isOnTwoLegs;
+
         Walk(
                 GameTestHelper helper,
                 EntityType<? extends Dinosaur> type,
@@ -418,6 +432,8 @@ public final class SpeciesSpeedGameTests {
                 }
             } else if (Double.isNaN(this.speed) && x >= this.fromX + this.way.measuredBlocks) {
                 this.speed = (x - this.fromX) / (this.helper.getTick() - this.fromTick);
+                int step = this.animal.getEntityData().get(Dinosaur.STEP_STATE);
+                this.isOnTwoLegs = GaitMix.isOnTwoLegs(step);
             }
         }
 

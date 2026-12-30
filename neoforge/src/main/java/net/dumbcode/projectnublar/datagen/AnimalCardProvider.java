@@ -40,7 +40,7 @@ public final class AnimalCardProvider extends JsonCodecProvider<AnimalCard> {
 
     /**
      * Writes vanilla donors' real-world diets, with game-specific choices for fictional animals.
-     * The six Nublar species use the F2.0 diet table.
+     * The seven Nublar species use the F2.0 diet table.
      */
     @Override
     protected void gather() {
@@ -92,7 +92,11 @@ public final class AnimalCardProvider extends JsonCodecProvider<AnimalCard> {
                 EntityInit.DILOPHOSAURUS.get(),
                 EntityInit.TYRANNOSAURUS_REX.get(),
                 EntityInit.VELOCIRAPTOR.get());
-        cards(Diet.HERBIVORE, EntityInit.BRACHIOSAURUS.get(), EntityInit.TRICERATOPS.get());
+        cards(
+                Diet.HERBIVORE,
+                EntityInit.BRACHIOSAURUS.get(),
+                EntityInit.PARASAUROLOPHUS.get(),
+                EntityInit.TRICERATOPS.get());
         cards(Diet.OMNIVORE, EntityInit.GALLIMIMUS.get());
     }
 

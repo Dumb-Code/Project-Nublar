@@ -11,12 +11,12 @@ import org.junit.jupiter.api.Test;
 class FossilPieceTest {
 
     @Test
-    void eighteenPieces() {
-        assertEquals(18, FossilPiece.values().length);
+    void nineteenPieces() {
+        assertEquals(19, FossilPiece.values().length);
     }
 
     @Test
-    void onlyTheSixSkullsAreSpecial() {
+    void onlyTheSkullsAreSpecial() {
         Set<FossilPiece> special = EnumSet.noneOf(FossilPiece.class);
         for (FossilPiece piece : FossilPiece.values()) {
             if (piece.special()) {
@@ -25,7 +25,8 @@ class FossilPieceTest {
         }
         assertEquals(Set.of(FossilPiece.TYRANNOSAURUS_SKULL, FossilPiece.VELOCIRAPTOR_SKULL,
                 FossilPiece.GALLIMIMUS_SKULL, FossilPiece.DILOPHOSAURUS_SKULL,
-                FossilPiece.TRICERATOPS_SKULL, FossilPiece.BRACHIOSAURUS_SKULL), special);
+                FossilPiece.TRICERATOPS_SKULL, FossilPiece.BRACHIOSAURUS_SKULL,
+                FossilPiece.PARASAUROLOPHUS_SKULL), special);
     }
 
     @Test

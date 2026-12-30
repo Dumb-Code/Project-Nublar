@@ -182,6 +182,9 @@ public final class GeneTestInit {
         TEST_FUNCTIONS.register(
                 "thehatchedtriceratopshasthepickedhorns",
                 () -> HornLookGameTests::theHatchedTriceratopsHasThePickedHorns);
+        TEST_FUNCTIONS.register(
+                "aparasaurolophusgrowsupwiththecrestofitsfossils",
+                () -> CrestLookGameTests::aParasaurolophusGrowsUpWithTheCrestOfItsFossils);
         // The tint that a donor gives by itself (F1.5b Task 9, D878).
         TEST_FUNCTIONS.register(
                 "ahalfdonorshiftsmorethanatenthandaplayercolourstays",

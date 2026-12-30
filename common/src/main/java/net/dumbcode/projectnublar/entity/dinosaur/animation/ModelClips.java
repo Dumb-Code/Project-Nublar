@@ -46,11 +46,17 @@ final class ModelClips {
      */
     static final int LEAST_HOLD_TICKS = 40;
 
+    /** The act in which the animal goes up on two legs, by its index: the last one of the list. */
+    private static final int RISING_ACT = AnimationChoice.IDLE.size() - 1;
+
     /** The clip of an animal that ducks ({@code LowPose}). */
     private static final String STALK_CLIP = "stalk";
 
     /** The name of the made clip of {@link #stalk}. No animation file has it. */
     static final String STALK = "move.stalk";
+
+    /** The name of the made clip of {@link #gaitOnTwoLegs}. No animation file has it. */
+    static final String GAIT_ON_TWO_LEGS = "move.gait_on_two_legs";
 
     /** The loaded files of the game. */
     private static final Files LOADED =
@@ -78,6 +84,15 @@ final class ModelClips {
     /** The answer of {@link #stalk}; null before the first one, or with no such clip. */
     private @Nullable MixedGait stalk;
 
+    /** The answer of {@link #gaitOnTwoLegs}; null before the first one, or with no such walk. */
+    private @Nullable MixedGait gaitOnTwoLegs;
+
+    /** How an animal that walks on four legs goes up on two; null for a file with no such clips. */
+    private final @Nullable TwoLegs twoLegs;
+
+    /** The animal has come to a stand on two legs, and its next idle is the way down. */
+    private boolean comesDown;
+
     /** The picks of the last attack, meal and drink; null before the first. */
     private @Nullable RawAnimation attackPick;
 
@@ -103,6 +118,7 @@ final class ModelClips {
         this.model = model;
         this.files = files;
         this.file = file;
+        this.twoLegs = TwoLegs.of(file);
         this.actTicks = new int[AnimationChoice.IDLE.size()];
         for (int act = 0; act < this.actTicks.length; act++) {
             this.actTicks[act] = this.ticksOfAct(act);
@@ -163,6 +179,9 @@ final class ModelClips {
 
     /** One whole cycle of an idle, or at least {@link #LEAST_HOLD_TICKS} of one that holds. */
     private int ticksOfAct(int act) {
+        if (this.twoLegs != null && act == RISING_ACT) {
+            return this.twoLegs.actTicks();
+        }
         int ticks = this.lengthTicks(AnimationChoice.IDLE, act);
         Animation clip =
                 this.file == null ? null : this.file.getAnimation(AnimationChoice.IDLE.name(act));
@@ -174,9 +193,10 @@ final class ModelClips {
 
     /**
      * Returns the mix of the walk clip and the run clip of the file. It is made once, at the first
-     * call.
+     * call. An animal with two gaits ({@link #hasTwoGaits}) runs on two legs, so on four it shows
+     * its walk clip alone.
      *
-     * @param numbers the gait numbers of the animal
+     * @param numbers the gait numbers of the animal on four legs, or on its only two
      * @param phase the step of the animal, which the mix shows
      * @return the mix, or null when no file is loaded or the file has no walk
      */
@@ -185,10 +205,38 @@ final class ModelClips {
         if (this.gait == null) {
             Animation walk = this.legClip(AnimationChoice.WALK);
             if (walk != null) {
-                this.gait = new MixedGait(walk, this.legClip(AnimationChoice.RUN), numbers, phase);
+                Animation run = this.hasTwoGaits() ? null : this.legClip(AnimationChoice.RUN);
+                this.gait = new MixedGait(walk, run, numbers, phase);
             }
         }
         return this.gait;
+    }
+
+    /**
+     * Returns the mix of the walk on two legs and the run, for an animal that walks on four legs
+     * too ({@link TwoLegs}).
+     *
+     * @param numbers the gait numbers of the animal on two legs
+     * @param phase the step of the animal, which the mix shows
+     * @return the mix, or null for a file with one gait
+     */
+    @Nullable
+    MixedGait gaitOnTwoLegs(GaitMix.Numbers numbers, GaitMix.Phase phase) {
+        if (this.gaitOnTwoLegs == null && this.hasTwoGaits()) {
+            this.gaitOnTwoLegs =
+                    new MixedGait(
+                            GAIT_ON_TWO_LEGS,
+                            this.legClip(AnimationChoice.WALK_UPRIGHT),
+                            this.legClip(AnimationChoice.RUN),
+                            numbers,
+                            phase);
+        }
+        return this.gaitOnTwoLegs;
+    }
+
+    /** Whether the animal walks on four legs and goes up on two ({@link TwoLegs}). */
+    boolean hasTwoGaits() {
+        return this.twoLegs != null;
     }
 
     /**
@@ -216,6 +264,45 @@ final class ModelClips {
         return first == null || this.file == null
                 ? null
                 : this.file.getAnimation(first.getAnimationStages().getFirst().animationName());
+    }
+
+    // On two legs.
+
+    /** Whether the animal stands on two legs now, to look around. */
+    boolean standsUp() {
+        return this.playing == TwoLegs.RISE || this.playing == TwoLegs.LOOK;
+    }
+
+    /**
+     * The animal has come to a stand on two legs: the next {@link #idle} takes it down on four.
+     *
+     * @param now the age of the animal, in ticks
+     * @param blendTicks the blend into the way down
+     */
+    void comeDown(long now, int blendTicks) {
+        if (this.twoLegs != null) {
+            this.comesDown = true;
+            this.idleRhythm.begin(RISING_ACT, now + blendTicks + this.twoLegs.dropTicks());
+        }
+    }
+
+    /**
+     * Whether a clip is the meal of an animal that stands on two legs, and the file is of one that
+     * goes up for it.
+     */
+    boolean isHighMeal(RawAnimation clip) {
+        return this.twoLegs != null
+                && clip
+                        == DinoAnimationAvailability.raw(
+                                AnimationChoice.EAT, AnimationChoice.EAT.size() - 1);
+    }
+
+    /** Whether the animal is on its way down from two legs, which nothing calm cuts short. */
+    boolean isComingDown(long now) {
+        return this.comesDown
+                || this.playing == TwoLegs.DROP
+                        && this.idle == TwoLegs.DROP
+                        && this.idleRhythm.ticksLeft(now) > 0;
     }
 
     // The picks.
@@ -363,15 +450,21 @@ final class ModelClips {
      * @param habits the calm time and the weights of the species
      */
     RawAnimation idle(long now, int blendTicks, IdleHabits habits, RandomSource random) {
-        if (this.playing != this.idle) {
+        if (this.playing != this.idle && !this.comesDown) {
             this.idleRhythm.stop();
         }
+        boolean goesDown = this.comesDown || this.idle == TwoLegs.DROP;
+        this.comesDown = false;
         int[] available = this.files.available(this.model, AnimationChoice.IDLE);
         int next = this.idleRhythm.next(now, blendTicks, available, this.actTicks, habits, random);
-        this.idle =
-                next == AnimationChoice.MAIN_IDLE
-                        ? this.mainIdleOf(available)
-                        : DinoAnimationAvailability.raw(AnimationChoice.IDLE, next);
+        if (next == AnimationChoice.MAIN_IDLE) {
+            this.idle = this.mainIdleOf(available);
+        } else if (next == RISING_ACT && this.twoLegs != null) {
+            this.idle =
+                    goesDown ? TwoLegs.DROP : this.twoLegs.clipAt(this.idleRhythm.ticksLeft(now));
+        } else {
+            this.idle = DinoAnimationAvailability.raw(AnimationChoice.IDLE, next);
+        }
         return this.idle;
     }
 
@@ -381,6 +474,7 @@ final class ModelClips {
      */
     RawAnimation mainIdle() {
         this.idleRhythm.stop();
+        this.comesDown = false;
         this.idle = this.mainIdleOf(this.files.available(this.model, AnimationChoice.IDLE));
         return this.idle;
     }

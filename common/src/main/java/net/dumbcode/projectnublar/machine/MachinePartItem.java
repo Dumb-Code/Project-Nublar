@@ -146,7 +146,8 @@ public class MachinePartItem extends Item {
         return placement(context, machine(), BASE_ONLY);
     }
 
-    private static Placement placement(UseOnContext context, MachineBlock master, int partsMask) {
+    /** Returns {@link #basePlacement} for a machine that a use places with these parts at once. */
+    static Placement placement(UseOnContext context, MachineBlock master, int partsMask) {
         BlockPlaceContext place = new BlockPlaceContext(context);
         Level level = context.getLevel();
         BlockPos masterPos = place.getClickedPos();

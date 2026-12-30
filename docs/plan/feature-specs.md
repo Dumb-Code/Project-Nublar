@@ -43,7 +43,7 @@ Fossil ore and amber hide in the right rock at the right depth, and each find ca
 
 - Fossil ore generates in stone, sandstone and deepslate.
 - Three forms in M1: single ore, small cluster, skeleton cluster. The digsite deposit comes with the digsites (F4.1).
-- Veins per chunk and blocks per vein: single ore 1.593 and 1, small cluster 0.791 and 4, skeleton cluster 0.395 and 15, amber 0.2625 and 3. These are config values, tuned in the M1 playtest (D541).
+- Veins per chunk and blocks per vein: single ore 1.03545 and 1, small cluster 0.51415 and 4, skeleton cluster 0.25675 and 15, amber 0.42 and 3. These are config values, tuned in the M1 playtests (D541, D1204).
 - A vein try picks a time period first, by period rarity, then one species of that period with equal chance, then a height in that species' band (D542). New species change the shares.
 - Each try is a vein of its own species, so the fossils per chunk rise with the period-first pick: a default world about 2.5 → 5.8 fossil blocks per chunk (D557). The lead sets the target after the count. A vein takes the biome group of its own height.
 - One cluster holds one species. A skeleton cluster holds the bones of one animal.
@@ -654,7 +654,7 @@ Same frame, screen style, screen motion and screen cost as F1.4.
   - Gender: a button that cycles Male, Female, Random ("‹ Male ›"), and a "Reset Gene" button. A line under it shows whether the gender is sure ("Sure at 80%" with a tick).
   - Number gene: a box with the %, a "Reset" button, and a slider centred on 0 with its range at each end ("−22%", "+22%"). The handle gets thinner while the player drags it.
   - Choice gene (special gene, Triceratops horn set, Triceratops horn colour): a list. The Phenotype gene, which holds the skin variant, has its own list (D811).
-  - **Phenotype gene (D811).** The game calls each skin set a "variant" (Brachiosaurus: Nublar, Sorna). There is no hybrid mode: a mixed look is the result of the Phenotype picks. A click on the Phenotype gene's bar puts its list at the left in place of the grid, and the preview fills the right side. Rows: "Variant ‹Nublar›" (the model); then the layers in paint order: Base, Belly and the pattern layers, each with its variant ("Stripes · Sorna"); then the detail colours (eyes, mouth, nostrils, teeth, claws or toes). Base, Belly and each detail layer have a "‹Variant›" button; detail layers keep the model's shapes and take only the colour. Each pattern has a tick box, and any number can be on together. The player drags Belly and the patterns by a grip to change the order; a lower row draws on top, Base stays first and the details last. The layer picks open at 100 % DNA once the drive has hatched every variant; until then the Variant row picks a whole variant and a small amber chip in the list says what is missing ("Hatch a Sorna"). A mixed look uses no edit slot and adds no risk.
+  - **Phenotype gene (D811).** The game calls each skin set a "variant" (Brachiosaurus: Nublar, Sorna). The Edit tab shows a species name where a look has one (D1241): the Nublar and Sorna Brachiosaurus are Altithorax and Brancai, the Nublar and Sorna Velociraptor are Mongoliensis and Galtuul, and the curved Triceratops horns are Prorsus, the straight and upturned ones Horridus. Every other look shows the name of its set: Nublar, Sorna, JP, JPTG or JW. There is no hybrid mode: a mixed look is the result of the Phenotype picks. A click on the Phenotype gene's bar puts its list at the left in place of the grid, and the preview fills the right side. Rows: "Variant ‹Nublar›" (the model); then the layers in paint order: Base, Belly and the pattern layers, each with its variant ("Stripes · Sorna"); then the detail colours (eyes, mouth, nostrils, teeth, claws or toes). Base, Belly and each detail layer have a "‹Variant›" button; detail layers keep the model's shapes and take only the colour. Each pattern has a tick box, and any number can be on together. The player drags Belly and the patterns by a grip to change the order; a lower row draws on top, Base stays first and the details last. The layer picks open at 100 % DNA once the drive has hatched every variant; until then the Variant row picks a whole variant and a small amber chip in the list says what is missing ("Hatch a Sorna"). A mixed look uses no edit slot and adds no risk.
   - **Colour gene (D811).** The Colour gene opens the approved colour window (C5 B, D583). Its layer list shows Base, Belly and the patterns that are on, each pattern with its variant ("Stripes · Sorna"); detail layers take their variant's colour and are not listed. The window keeps its wheel and brightness strip, sliders, presets, Natural, Random, Reset and Apply, and adds the hidden colour line.
   - **Named variants (D800).** At 100 % DNA some species offer named variants in the Variant row of the Phenotype gene. Each gives a skin set and fixed behaviour-gene values. A pick locks those gene bars. It uses no edit slot and adds no risk, but each gene it sets must be isolated first. A clone never gets one by chance, and young do not inherit the name. The six species have none.
 - **Colour:** While the colour gene is picked, a raised colour window opens over the gene grid side, with a close mark. The preview moves right and stays fully visible.
@@ -1128,7 +1128,7 @@ F1.9 gives each kind of dinosaur a real egg that rocks while it incubates, crack
 
 - **Egg models.** Each species has its egg model from the asset repo, with a printed or a natural texture.
 - **Incubation.** In the incubator each egg rocks now and then.
-- **Hatch.** The player places the incubated egg on the ground. It starts to shake at once, then shakes harder and cracks in stages.
+- **Hatch.** The player places the incubated egg on the ground. An egg that will hatch starts to shake at once, then shakes harder and cracks in stages. One that will fail lies still and whole.
 - **Baby.** 60 s after placing, a baby steps out at the start of its growth.
 - **Physics.** Dinosaurs can push a placed egg.
 - **Variation.** The hatch rolls the clone's own variation and can fail.
@@ -1422,7 +1422,7 @@ F1.11 is the lab's power: a fuel-burning Basic Generator and a power conduit run
 
 - Generators and machines keep their stored energy over a reload.
 - While a generator's chunk is not loaded, its fence keeps its last power state.
-- When the chunk loads, the generator burns fuel for the time that passed. No forced chunk loading. The machines get the work that this fuel paid for, and no energy is left over (audit 426).
+- When the chunk loads, the generator burns fuel for the time that passed. No forced chunk loading. The machines get the work that this fuel paid for, and their buffers end as in a lab that stayed loaded (audit 426).
 
 #### Screen, look and sounds
 
@@ -2444,13 +2444,13 @@ Tyrannosaurus has a real species card. The other five species use interim workin
 #### Size
 
 - **Scale:** 1 metre = 1 block.
-- **Tyrannosaurus:** hatchling 0.30 blocks, infant 1.20, adult 3.78 to 6, with gender weights on the card.
+- **Tyrannosaurus:** most adults are 4 to 6 blocks tall, 5 on average. Some are as small as 3.8 or as tall as 6.2 (D1240). An average hatchling is 0.40 blocks and an infant 1.60.
 - **Young of every species:** use the T. rex ratios. Hatchling is 8 % and infant is 32 % of adult height. Playtests tune them.
+- **Triceratops:** most adults are 3 to 4 blocks tall at the top of the frill, 3.5 on average. Some are as small as 2.9 or as tall as 4.1 (D1240).
 - **Interim adult heights until real cards exist:**
-  - Triceratops 3.0 blocks (scale 1.32). Card range 2.7-4.5.
   - Brachiosaurus 12.5 blocks (scale 1.61). Card range 12.4-15.85.
   - Dilophosaurus about 3 blocks.
-  - The other three species stay near their size today.
+  - The other two species stay near their size today.
 
 #### Hit damage
 
@@ -2494,7 +2494,7 @@ See Art list → each species (Sprites: raw and cooked meat), Fossils and amber 
 - **Gender.** Males and females look different.
 - **Skin set from the dig site.** The biome group that gave most of the DNA sets the skin set. At 100 % DNA the player picks any set.
 - **Unique colours.** Each colour layer has its own tint, so no two clones look the same. A colour that a clone roll, a laying or an edit gives is never the same shade as the animal's other layers: a too-close colour shifts a little (D796). Animals already saved keep their colours.
-- **Eyeshine** (D812). The eyes of a T. rex, a Velociraptor and a Dilophosaurus glow in the dark, as a spider's do. The glow keeps the eye's pattern at full brightness: the iris glows in the species' eyeshine colour, the pupil at 55 % of it, and the highlight stays white. It stands out at night and in caves. Closed eyelids hide it: a blink, sleep and death. The Tyrannosaurus and the Dilophosaurus glow green-yellow, the Velociraptor amber gold. Herbivores and the Gallimimus have no eyeshine.
+- **Eyeshine** (D812). The eyes of every species glow in the dark, as a spider's do. The glow keeps the eye's pattern at full brightness: the iris glows in the species' eyeshine colour, the pupil at 55 % of it, and the highlight stays white. It stands out at night and in caves. Closed eyelids hide it: a blink, sleep and death. The Tyrannosaurus and the Dilophosaurus glow green-yellow, the Velociraptor amber gold, the Triceratops orange-red, the Brachiosaurus light green and the Gallimimus light blue.
 - **Pigment genes.** Fourteen hidden colour genes, such as albino, melanistic and piebald, plus vitiligo with age and the rare chimera. About one clone in twenty shows one. Carriers look normal and pass them to their young (D936).
 - **Raptor looks.** A Velociraptor from Nublar biomes is a Nublar raptor. One from Sorna biomes is a Sorna raptor. Mixed looks come from breeding or advanced editing.
 - **Triceratops horns.** Each Triceratops shows one of four horn sets in one of three horn colours. The player picks and edits both in the Sequencer. Bred young inherit them.
@@ -3772,7 +3772,7 @@ See Art list → Fences: posts, lamps, textures, wires, voltage signs, switch le
 - Fuel ends: the generator runs on its buffer for about 5 s.
 - Then each post runs on its own 350 FE, and the lamps fade post by post over about 2 s.
 - While a generator's chunk is not loaded, its fence keeps its last power state.
-- When the chunk loads, the generator burns fuel for the time that passed. The machines get the work that this fuel paid for, and no energy is left over (audit 426).
+- When the chunk loads, the generator burns fuel for the time that passed. The machines get the work that this fuel paid for, and their buffers end as in a lab that stayed loaded (audit 426).
 
 #### Numbers
 

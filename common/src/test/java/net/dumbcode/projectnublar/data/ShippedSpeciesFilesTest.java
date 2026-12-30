@@ -40,6 +40,7 @@ import net.dumbcode.projectnublar.api.dinosaur.SpeciesGait;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesValidation;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
 import net.dumbcode.projectnublar.api.dinosaur.WeightClass;
+import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -51,7 +52,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * The six shipped species files, {@code data/projectnublar/species/<species>.json} (engineering
+ * The seven shipped species files, {@code data/projectnublar/species/<species>.json} (engineering
  * backlog M0.B00 "Filling the files"): each decodes with no unknown key and no rule break, holds
  * the working stats and the body values of backlog F2.1, names the source of every block, and keeps
  * the sleep windows of the backlog F2.0 table. No text of a file is over a byte bound of the
@@ -65,9 +66,9 @@ class ShippedSpeciesFilesTest {
     private static final List<String> CARNIVORES =
             List.of("tyrannosaurus_rex", "velociraptor", "dilophosaurus");
     private static final List<String> HERBIVORES =
-            List.of("gallimimus", "triceratops", "brachiosaurus");
+            List.of("gallimimus", "triceratops", "brachiosaurus", "parasaurolophus");
     private static final List<String> SPECIES = List.of("tyrannosaurus_rex", "velociraptor",
-            "dilophosaurus", "gallimimus", "triceratops", "brachiosaurus");
+            "dilophosaurus", "gallimimus", "triceratops", "brachiosaurus", "parasaurolophus");
 
     /**
      * The M0.B00 table rows that this test pins: the stats of section 11.16 and the T. rex card
@@ -79,14 +80,16 @@ class ShippedSpeciesFilesTest {
             new WorkingStats("dilophosaurus", 40, 135, 3),
             new WorkingStats("gallimimus", 40, 203, 12),
             new WorkingStats("triceratops", 140, 162, 6),
-            new WorkingStats("brachiosaurus", 300, 244, 5));
+            new WorkingStats("brachiosaurus", 300, 244, 5),
+            new WorkingStats("parasaurolophus", 100, 180, 10));
 
     /** Backlog M0.B00 table: the windows of a herbivore that the nocturnal gene shifts. */
     private static final Map<String, List<SleepWindow>> SHIFTED_WINDOWS = Map.of(
             "gallimimus", List.of(new SleepWindow(17_000, 21_000), new SleepWindow(3500, 5000)),
             "triceratops", List.of(new SleepWindow(18_000, 22_000), new SleepWindow(5000, 7000)),
             "brachiosaurus",
-            List.of(new SleepWindow(19_000, 22_000), new SleepWindow(9000, 10_000)));
+            List.of(new SleepWindow(19_000, 22_000), new SleepWindow(9000, 10_000)),
+            "parasaurolophus", List.of(new SleepWindow(17_500, 21_500), new SleepWindow(4000, 6000)));
     /** The decode error of a window that ends before it starts ({@link SleepWindow#CODEC}). */
     private static final String BACKWARDS_WINDOW_ERROR = "A sleep window must start before it ends";
 
@@ -125,7 +128,8 @@ class ShippedSpeciesFilesTest {
                 "dilophosaurus", "medium",
                 "gallimimus", "light",
                 "triceratops", "heavy",
-                "brachiosaurus", "titanic");
+                "brachiosaurus", "titanic",
+                "parasaurolophus", "heavy");
         for (String name : SPECIES) {
             String weightClass = species(name).body().orElseThrow().weightClass();
             assertEquals(classes.get(name), weightClass, name);
@@ -136,7 +140,7 @@ class ShippedSpeciesFilesTest {
 
     /** Each species is tuned from its own model (D742), so no file takes the class value. */
     @Test
-    void eachOfTheSixFilesWritesItsOwnWaterlineInRange() throws IOException {
+    void eachFileWritesItsOwnWaterlineInRange() throws IOException {
         for (String name : SPECIES) {
             JsonObject body = file(name).getAsJsonObject("body");
             assertTrue(body.has("waterline"), name + " has no body.waterline");
@@ -156,7 +160,7 @@ class ShippedSpeciesFilesTest {
         assertTrue(triceratops < lowestNostril - 0.05 && triceratops > lowestNostril - 0.15,
                 "The water is " + triceratops + " blocks above the feet, the nostrils " + lowestNostril);
 
-        double lowestBack = 5.318;
+        double lowestBack = 5.532;
         double brachiosaurus = surfaceAboveFeet("brachiosaurus");
         assertTrue(brachiosaurus < lowestBack - 0.05 && brachiosaurus > lowestBack - 0.2,
                 "The water is " + brachiosaurus + " blocks above the feet, the back " + lowestBack);
@@ -174,13 +178,23 @@ class ShippedSpeciesFilesTest {
         assertFloatsLow("gallimimus", 1.65, 2.38, 2.75);
     }
 
+    /** Its head hangs low in the main idle, so it floats only as deep as its mouth allows. */
+    @Test
+    void theParasaurolophusKeepsItsMouthOutOfTheWater() throws IOException {
+        double lowestMouth = 2.83;
+        double surface = surfaceAboveFeet("parasaurolophus");
+        assertTrue(surface < lowestMouth - 0.05 && surface > lowestMouth - 0.15,
+                "The water is " + surface + " blocks above the feet, the mouth " + lowestMouth);
+    }
+
     /**
-     * Only a swimmer climbs out over a bank. An animal of the largest size that hatches, 8 % above base height and of
-     * the larger sex, still swims in a steep pond whose bank is too high for its step.
+     * Only a swimmer climbs out over a bank. An animal of the largest size that hatches, of the larger sex and at the
+     * top of the size roll, still swims in a steep pond whose bank is too high for its step.
      */
     @Test
     void aLargeAdultSwimsInAPondThatItCannotWalkOutOf() throws IOException {
         assertSwimsAtLargestSize("tyrannosaurus_rex", 3);
+        assertSwimsAtLargestSize("triceratops", 2);
         assertSwimsAtLargestSize("dilophosaurus", 2);
         assertSwimsAtLargestSize("gallimimus", 2);
     }
@@ -190,10 +204,11 @@ class ShippedSpeciesFilesTest {
         double largerSex = data.growth().genderSizeWeights()
                 .map(weights -> Math.max(weights.male(), weights.female()))
                 .orElse(1.0);
-        double height = 1.08 * largerSex * data.growth().baseHeightBlocks();
+        double variation = data.growth().sizeVariationPercent().orElse(EditGates.DEFAULTS.variationPercent()) / 100;
+        double height = (1 + variation) * largerSex * data.growth().baseHeightBlocks();
         SpeciesData.Body body = data.body().orElseThrow();
         WeightClass weightClass = WeightClassReloadListener.builtIn().byName(body.weightClass()).orElseThrow();
-        double entry = WaterMotion.swimEntryDepth(BodyProfile.of(weightClass, body).wadeShare(), height);
+        double entry = BodyProfile.of(weightClass, body).swimEntryDepth(height);
         double depth = pondBlocks - 1.0 / 9.0;
         WaterMotion.Column pond = new WaterMotion.Column(
                 depth, false, WaterMotion.Surface.OPEN, depth, Double.NaN, pondBlocks);
@@ -224,7 +239,8 @@ class ShippedSpeciesFilesTest {
                 "dilophosaurus", 400.0,
                 "gallimimus", 600.0,
                 "triceratops", 6940.0,
-                "brachiosaurus", 56_400.0);
+                "brachiosaurus", 56_400.0,
+                "parasaurolophus", 3000.0);
         for (String name : SPECIES) {
             assertEquals(masses.get(name),
                     species(name).body().orElseThrow().adultMassKg().orElseThrow(), DELTA, name);
@@ -240,7 +256,8 @@ class ShippedSpeciesFilesTest {
                 "dilophosaurus", 18,
                 "gallimimus", 20,
                 "triceratops", 15,
-                "brachiosaurus", 12);
+                "brachiosaurus", 12,
+                "parasaurolophus", 17);
         for (String name : SPECIES) {
             SpeciesData.Movement movement = species(name).movement();
             assertEquals(rates.get(name), movement.hatchlingTurnRateDegPerTick(), DELTA, name);
@@ -257,14 +274,16 @@ class ShippedSpeciesFilesTest {
                 "dilophosaurus", 2.3,
                 "gallimimus", 2.8,
                 "triceratops", 1.4,
-                "brachiosaurus", 1.3);
+                "brachiosaurus", 1.3,
+                "parasaurolophus", 1.8);
         Map<String, Double> runs = Map.of(
                 "tyrannosaurus_rex", 6.5,
                 "velociraptor", 7.5,
                 "dilophosaurus", 6.3,
                 "gallimimus", 8.6,
                 "triceratops", 4.0,
-                "brachiosaurus", 2.9);
+                "brachiosaurus", 2.9,
+                "parasaurolophus", 6.0);
         for (String name : SPECIES) {
             SpeciesData.Movement movement = species(name).movement();
             assertEquals(walks.get(name), movement.walkSpeed().orElseThrow(), DELTA, name);
@@ -303,14 +322,20 @@ class ShippedSpeciesFilesTest {
                         new BodySpine.TrunkBox(-0.51, 1.67, 0.90, 2.81)),
                 4, breakAtThreeQuarters);
         assertTravels("brachiosaurus",
-                new BodySpine(3.45, 3.08, 2.47, 7.51, 1.185,
-                        new BodySpine.TrunkBox(1.69, 2.77, 1.72, 5.74),
-                        new BodySpine.TrunkBox(-1.09, 2.77, 1.72, 5.74)),
+                new BodySpine(4.93, 2.95, 2.79, 7.81, 1.185,
+                        new BodySpine.TrunkBox(1.52, 2.87, 1.54, 5.96),
+                        new BodySpine.TrunkBox(-1.35, 2.87, 1.54, 5.96)),
                 6, new LeafRule(LeafRule.Mode.BREAK, 0.5));
+        assertTravels("parasaurolophus",
+                new BodySpine(4.25, 2.73, 0.81, 5.82, 0.815,
+                        new BodySpine.TrunkBox(1.85, 1.77, 1.49, 3.77),
+                        new BodySpine.TrunkBox(0.07, 1.77, 1.49, 3.77)),
+                3.5, pass);
 
         assertBands("gallimimus", 24, 12, 12);
         assertBands("triceratops", 6, 6, 12);
         assertBands("brachiosaurus", 5, 5, 16);
+        assertBands("parasaurolophus", 20, 10, 12);
         for (String hunter : CARNIVORES) {
             assertEquals(Optional.empty(), species(hunter).group().bandLimit(), hunter);
         }
@@ -349,37 +374,44 @@ class ShippedSpeciesFilesTest {
 
     /**
      * The table "The numbers, and where they live" of the F2.2 plan: the motion that the lead
-     * approved on 2026-12-27. Each line: the pace (amble, seconds of a half turn, speed up, brake),
-     * the heights and the gait of the model.
+     * approved on 2026-12-27, with the second model of the Brachiosaurus and the Parasaurolophus,
+     * which were measured in the same way on 2026-12-30. Each line: the pace (amble, seconds of a
+     * half turn, speed up, brake), the heights and the gait of the model.
      */
     @Test
     void eachFileHoldsTheNumbersOfTheApprovedMotion() throws IOException {
         assertMotion("tyrannosaurus_rex", new SpeciesData.Pace(2.25, 4, 2.9, 4.1),
                 new SpeciesData.Heights(4, Optional.of(3.0)),
                 new SpeciesGait(Optional.of(1.5), 2.81, 6.64, 4.70, 8.30, 0.505,
-                        biped(0.013, -0.010), Optional.of(5.95)));
+                        biped(0.013, -0.010), Optional.of(5.95), Optional.empty()));
         assertMotion("triceratops", new SpeciesData.Pace(0.67, 6, 1.8, 2.5),
                 new SpeciesData.Heights(4, Optional.empty()),
                 new SpeciesGait(Optional.empty(), 0.84, 3.89, 2.51, 3.56, 0.010,
                         new SpeciesGait.LegShifts(-0.034, 0.084, Optional.of(-0.180),
-                                Optional.of(0.140)), Optional.empty()));
+                                Optional.of(0.140)), Optional.empty(),
+                        Optional.empty()));
         assertMotion("brachiosaurus", new SpeciesData.Pace(0.73, 9.5, 0.9, 1.2),
                 new SpeciesData.Heights(13, Optional.empty()),
-                new SpeciesGait(Optional.empty(), 0.92, 1.62, 3.70, 4.51, 0.960,
-                        new SpeciesGait.LegShifts(0.000, 0.036, Optional.of(0.007),
-                                Optional.of(-0.039)), Optional.empty()));
+                new SpeciesGait(Optional.empty(), 1.17, 2.30, 4.83, 5.74, 0.250,
+                        new SpeciesGait.LegShifts(-0.228, -0.222, Optional.of(0.228),
+                                Optional.of(0.223)), Optional.empty(), Optional.empty()));
         assertMotion("gallimimus", new SpeciesData.Pace(1.15, 2.5, 12.9, 18.1),
                 new SpeciesData.Heights(4, Optional.empty()),
                 new SpeciesGait(Optional.of(1.0), 1.44, 7.59, 2.70, 6.01, 0.050,
-                        biped(0.013, -0.016), Optional.empty()));
+                        biped(0.013, -0.016), Optional.empty(), Optional.empty()));
         assertMotion("velociraptor", new SpeciesData.Pace(1.15, 1.4, 11.2, 15.7),
                 new SpeciesData.Heights(2, Optional.empty()),
                 new SpeciesGait(Optional.of(0.7), 1.44, 4.64, 1.92, 3.48, 0.000,
-                        biped(0.003, 0.002), Optional.empty()));
+                        biped(0.003, 0.002), Optional.empty(), Optional.empty()));
         assertMotion("dilophosaurus", new SpeciesData.Pace(1.96, 2.7, 7.1, 9.9),
                 new SpeciesData.Heights(3, Optional.empty()),
                 new SpeciesGait(Optional.of(0.8), 2.45, 5.04, 3.27, 5.04, 0.565,
-                        biped(0.002, 0.002), Optional.empty()));
+                        biped(0.002, 0.002), Optional.empty(), Optional.empty()));
+        assertMotion("parasaurolophus", new SpeciesData.Pace(2.0, 5, 2.7, 3.8),
+                new SpeciesData.Heights(4, Optional.empty()),
+                new SpeciesGait(Optional.of(3.0), 2.50, 8.59, 4.15, 10.73, 0.000,
+                        biped(-0.002, -0.003), Optional.empty(),
+                        Optional.of(new SpeciesGait.UprightWalk(3.86, 6.40))));
 
         assertEquals(List.of("velociraptor", "dilophosaurus", "gallimimus"),
                 speciesWith(data -> data.movement().jumpsWithGene()));
@@ -393,10 +425,17 @@ class ShippedSpeciesFilesTest {
         assertEquals(Optional.of(heights), movement.heights(), name);
         assertEquals(Optional.of(gait), movement.gait(), name);
         // Another model has its own way per cycle, but the shifts and the time of the species.
+        // The model of the Sorna Brachiosaurus keeps the shifts of the first model.
         for (SpeciesGait own : movement.options().gaitByModel().values()) {
+            boolean isFirst = name.equals("brachiosaurus");
             assertEquals(gait.feetSettleSeconds(), own.feetSettleSeconds(), name);
-            assertEquals(gait.runShift(), own.runShift(), DELTA, name);
-            assertEquals(gait.legShifts(), own.legShifts(), name);
+            assertEquals(isFirst ? 0.960 : gait.runShift(), own.runShift(), DELTA, name);
+            assertEquals(
+                    isFirst
+                            ? new SpeciesGait.LegShifts(0.000, 0.036, Optional.of(0.007),
+                                    Optional.of(-0.039))
+                            : gait.legShifts(),
+                    own.legShifts(), name);
         }
     }
 
@@ -507,10 +546,11 @@ class ShippedSpeciesFilesTest {
         Map<String, Integer> colours = Map.of(
                 "tyrannosaurus_rex", 0xC8F03C,
                 "velociraptor", 0xFFB93C,
-                "dilophosaurus", 0xC8F03C,
+                "dilophosaurus", 0xD9D93A,
                 "gallimimus", 0x96D7FF,
                 "triceratops", 0xFF5A1E,
-                "brachiosaurus", 0x96FFAA);
+                "brachiosaurus", 0x96FFAA,
+                "parasaurolophus", 0xE4F06A);
         for (String name : SPECIES) {
             SpeciesData.Eyeshine eyeshine = species(name).eyeshine().orElseThrow();
             assertEquals(colours.get(name), eyeshine.colour(), name);
@@ -565,8 +605,8 @@ class ShippedSpeciesFilesTest {
     }
 
     @Test
-    void onlyTheGallimimusHasCorneredDefence() throws IOException {
-        assertEquals(List.of("gallimimus"),
+    void onlyTheTwoThatFleeHaveCorneredDefence() throws IOException {
+        assertEquals(List.of("gallimimus", "parasaurolophus"),
                 speciesWith(data -> data.behaviour().senses().corneredDefence()));
     }
 

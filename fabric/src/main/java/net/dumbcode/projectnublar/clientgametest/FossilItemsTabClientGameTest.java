@@ -35,7 +35,7 @@ import org.jetbrains.annotations.Nullable;
  * backlog lines "The creative tab shows each fossil item in all four qualities" and "The common
  * and pristine sauropod neck items show their art", and the Art row "Poor overlays" (item half).
  *
- * <p>Code checks: the tab the client builds holds 169 stacks (42 pieces in four qualities, then
+ * <p>Code checks: the tab the client builds holds 193 stacks (48 pieces in four qualities, then
  * one amber; plan Task 10), each species, piece and quality exactly once; the item model of each
  * fossil stack draws the overlay file of its own piece and quality, and no stack (amber included)
  * draws the missing texture; the hotbar stacks of the two later pictures reach the client.
@@ -61,8 +61,8 @@ import org.jetbrains.annotations.Nullable;
  * two hotbar pictures show the world behind the panel's tabs and stay with the judges.
  */
 public final class FossilItemsTabClientGameTest implements FabricClientGameTest {
-    /** 42 pieces across the six species, in four qualities, and one amber (plan Task 10). */
-    private static final int TAB_STACKS = 169;
+    /** 48 pieces across the seven species, in four qualities, and one amber (plan Task 10). */
+    private static final int TAB_STACKS = 193;
     private static final Identifier BRACHIOSAURUS = Constants.modLoc("brachiosaurus");
     private static final Identifier TYRANNOSAURUS = Constants.modLoc("tyrannosaurus_rex");
     /** The window size of the round-2 pictures the golden templates were cut from. */

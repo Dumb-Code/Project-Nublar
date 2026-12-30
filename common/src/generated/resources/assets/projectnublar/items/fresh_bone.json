@@ -127,6 +127,13 @@
           "model": "projectnublar:item/fossil/gallimimus_skull_pristine"
         },
         "when": "gallimimus_skull_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/parasaurolophus_skull_pristine"
+        },
+        "when": "parasaurolophus_skull_common"
       }
     ],
     "fallback": {

@@ -34,7 +34,7 @@ import org.junit.jupiter.api.Test;
  * The species sync payload must read back exactly what it wrote, the time period of each species
  * included, refuse a list longer than {@link SpeciesSyncPayload#MAX_SPECIES} before it allocates
  * and more than {@link SpeciesSyncPayload#MAX_MEDIANS} layer medians in all,
- * and stay small for the six Beta species, with the median of each of their colour layers (F1.5
+ * and stay small for the seven Beta species, with the median of each of their colour layers (F1.5
  * Task 8c).
  */
 class SpeciesSyncPayloadTest {
@@ -122,38 +122,41 @@ class SpeciesSyncPayloadTest {
                 () -> new SpeciesSyncPayload(true, WHOLE, projections(max + 1)));
     }
 
+    /** About 170 bytes for each species. */
     @Test
-    void sixSpeciesStayUnder1Kilobyte() {
+    void theSevenSpeciesStayUnder1200Bytes() {
         SpeciesSyncPayload payload = new SpeciesSyncPayload(true, WHOLE, List.of(
                 projection("brachiosaurus", 12.43F, "jurassic"),
                 projection("dilophosaurus", 3.01F, "jurassic"),
                 projection("gallimimus", 3.3F, "cretaceous"),
+                projection("parasaurolophus", 4.25F, "cretaceous"),
                 projection("triceratops", 3.0F, "cretaceous"),
                 projection("tyrannosaurus_rex", 4.0F, "cretaceous"),
                 projection("velociraptor", 2.1F, "cretaceous")));
         RegistryFriendlyByteBuf buf = newBuffer();
         SpeciesSyncPayload.STREAM_CODEC.encode(buf, payload);
         int bytes = buf.readableBytes();
-        assertTrue(bytes < 1024, "six species took " + bytes + " bytes");
+        assertTrue(bytes < 1200, "seven species took " + bytes + " bytes");
     }
 
     /**
-     * The six Beta species with as many medians as their shipped files name, each with a layer name
+     * The seven Beta species with as many medians as their shipped files name, each with a layer name
      * of eight characters: the medians add most of the bytes of the join sync.
      */
     @Test
-    void sixSpeciesWithTheirMediansStayUnderFiveKilobytes() throws IOException {
+    void theSpeciesWithTheirMediansStayUnderSixKilobytes() throws IOException {
         SpeciesSyncPayload payload = new SpeciesSyncPayload(true, WHOLE, List.of(
                 withShippedMedians("brachiosaurus", 12.43F, "jurassic"),
                 withShippedMedians("dilophosaurus", 3.01F, "jurassic"),
                 withShippedMedians("gallimimus", 3.3F, "cretaceous"),
+                withShippedMedians("parasaurolophus", 4.25F, "cretaceous"),
                 withShippedMedians("triceratops", 3.0F, "cretaceous"),
                 withShippedMedians("tyrannosaurus_rex", 4.0F, "cretaceous"),
                 withShippedMedians("velociraptor", 2.1F, "cretaceous")));
         RegistryFriendlyByteBuf buf = newBuffer();
         SpeciesSyncPayload.STREAM_CODEC.encode(buf, payload);
         int bytes = buf.readableBytes();
-        assertTrue(bytes < 5120, "six species with their medians took " + bytes + " bytes");
+        assertTrue(bytes < 6144, "seven species with their medians took " + bytes + " bytes");
         assertEquals(payload, SpeciesSyncPayload.STREAM_CODEC.decode(buf));
     }
 

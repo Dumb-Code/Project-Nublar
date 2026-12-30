@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.carnivore.DilophosaurusEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.carnivore.TyrannosaurusRexEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.carnivore.VelociraptorEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.herbivore.BrachiosaurusEntity;
+import net.dumbcode.projectnublar.entity.dinosaur.herbivore.ParasaurolophusEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.herbivore.TriceratopsEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.omnivore.GallimimusEntity;
 import net.dumbcode.projectnublar.item.RemainsRoll;
@@ -67,7 +68,11 @@ public class EntityInit {
                     Dinosaur::createAttributes);
     public static final DeferredSupplier<EntityType<BrachiosaurusEntity>> BRACHIOSAURUS =
             registerEntity("brachiosaurus",
-                    () -> EntityType.Builder.of(BrachiosaurusEntity::new, MobCategory.CREATURE).sized(2.37F, 5.74F).clientTrackingRange(10),
+                    () -> EntityType.Builder.of(BrachiosaurusEntity::new, MobCategory.CREATURE).sized(2.37F, 5.96F).clientTrackingRange(10),
+                    Dinosaur::createAttributes);
+    public static final DeferredSupplier<EntityType<ParasaurolophusEntity>> PARASAUROLOPHUS =
+            registerEntity("parasaurolophus",
+                    () -> EntityType.Builder.of(ParasaurolophusEntity::new, MobCategory.CREATURE).sized(1.63F, 3.77F).clientTrackingRange(10),
                     Dinosaur::createAttributes);
 
     // Omnivores.
@@ -113,9 +118,9 @@ public class EntityInit {
     /** Dinosaur registrations in base order. Their ids are available before the registry binds. */
     public static final List<DeferredSupplier<? extends EntityType<?>>> DINOSAURS =
             List.of(TYRANNOSAURUS_REX, VELOCIRAPTOR, DILOPHOSAURUS, TRICERATOPS,
-                    BRACHIOSAURUS, GALLIMIMUS);
+                    BRACHIOSAURUS, GALLIMIMUS, PARASAUROLOPHUS);
 
-    /** Returns the six dinosaur bases after entity registration, excluding helper entities. */
+    /** Returns the seven dinosaur bases after entity registration, excluding helper entities. */
     public static List<EntityType<?>> dinosaurTypes() {
         return RegisteredDinosaurs.TYPES;
     }

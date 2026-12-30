@@ -536,7 +536,8 @@ public final class VehicleDrive {
         } else if (puller != null) {
             drag(vehicle, car, input, puller);
         } else if (car.speed != 0.0 && vehicle.winchEntityId() != 0) {
-            WinchRule.slowThePuller(car, VehicleWinch.cableLength(vehicle), handling);
+            WinchRule.slowThePuller(
+                    car, VehicleWinch.cableLength(vehicle), leavesItsHook(vehicle, car), handling);
         }
         slowInLeaves(vehicle, car, handling.hits());
 
@@ -558,6 +559,15 @@ public final class VehicleDrive {
         if (way != 0.0 && VehicleWinch.isOnACable(vehicle)) {
             holdAtTheEnd(vehicle, car, stepX, stepZ, pose);
         }
+    }
+
+    /** Returns whether a car that rolls drives away from its hook. */
+    private static boolean leavesItsHook(VehicleEntity vehicle, CarState car) {
+        Vec3 cable = VehicleWinch.wayToHook(vehicle);
+        double ahead = Math.copySign(1.0, car.speed);
+        return cable != null
+                && ahead * (cable.x * Math.sin(car.heading) + cable.z * Math.cos(car.heading))
+                        < 0.0;
     }
 
     /** Brings a car after the one whose cable is tight between them ({@link WinchRule#drag}). */

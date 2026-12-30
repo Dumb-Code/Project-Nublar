@@ -21,7 +21,7 @@ from surface import load_faces  # noqa: E402
 
 OUT, SHEETS = sp.ROOT / "docs/art/palettes", sp.ROOT / "docs/mockups/palettes"
 DETAILS = {"eyes", "mouth", "nostrils", "teeth", "claws", "toes", "frills", "frillsgreen", "frillswhite", "frillsred"}
-SETS_TEXT = {"": "base set", "sorna": "set `sorna`", "jw": "set `jw`", "jptg": "set `jptg`"}
+SETS_TEXT = {"": "base set", "sorna": "set `sorna`", "jw": "set `jw`", "jptg": "set `jptg`", "jp3": "set `jp3`", "tlw": "set `tlw`"}
 FILES = {
     "velociraptor-sorna": ("velociraptor", "sorna", ("female", "male")),
     "velociraptor-nublar-crest": ("velociraptor", "", ("female", "male")),
@@ -30,11 +30,14 @@ FILES = {
     "triceratops-sorna": ("triceratops", "sorna", ("female", "male")),
     "brachiosaurus-sorna": ("brachiosaurus", "sorna", ("female", "male")),
     "gallimimus-jw": ("gallimimus", "jw", ("female", "male")),
+    "parasaurolophus-jp3": ("parasaurolophus", "jp3", ("female", "male")),
+    "parasaurolophus-jw": ("parasaurolophus", "jw", ("female", "male")),
+    "parasaurolophus-tlw": ("parasaurolophus", "tlw", ("female", "male")),
 }
 
 
 def colour_layers(key):
-    return [n for n in sp.SKINS[key] if n not in DETAILS and not n.startswith("horn")]
+    return [n for n in sp.SKINS[key] if n not in DETAILS and not n.startswith(("horn", "crest_"))]
 
 
 def fitted(species, texture_set, sex):

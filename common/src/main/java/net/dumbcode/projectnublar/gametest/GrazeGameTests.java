@@ -199,6 +199,33 @@ public final class GrazeGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * One plant is one bite and one round of 60 ticks: it does not stand there for a second one. A
+     * look reads random places, so it starts on a meadow, which is gone after the first bite.
+     */
+    public static void aMealOfOnePlantEndsWithItsRound(GameTestHelper helper) {
+        // A grass block of the floor is food too.
+        BlockPos first = floor(FIRST, FIRST).above();
+        BlockPos last = floor(LAST, LAST).above();
+        PlacedBlocks blocks =
+                arena(helper).floor(Blocks.DIRT).fill(first, last, Blocks.SHORT_GRASS);
+        Dinosaur gallimimus = hungry(helper, EntityInit.GALLIMIMUS.get(), MIDDLE);
+        int before = countPlants(helper);
+        long[] start = new long[1];
+        blocks.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(gallimimus.isEating(), "it does not eat"))
+                .thenExecute(() -> start[0] = helper.getTick())
+                .thenWaitUntil(
+                        () -> helper.assertTrue(countPlants(helper) < before, "it took no bite"))
+                .thenExecute(() -> blocks.fill(first, last, Blocks.AIR))
+                .thenWaitUntil(() -> helper.assertFalse(gallimimus.isEating(), "it still eats"))
+                .thenExecute(() -> {
+                    long ticks = helper.getTick() - start[0];
+                    helper.assertTrue(ticks >= 55 && ticks <= 70, "it ate for " + ticks + " ticks");
+                })
+                .thenSucceed();
+    }
+
     /** It is hungry on a meadow for two minutes, and its diet names no plant. */
     public static void aTyrannosaurusNeverEatsAPlant(GameTestHelper helper) {
         PlacedBlocks blocks = meadow(helper);

@@ -1090,7 +1090,7 @@ public final class BodyRuleGameTests {
 
     /** In the order of the species list; the orbs of each animal go before the next one dies. */
     public static void aPlayerKillOfEachAdultGivesItsExperience(GameTestHelper helper) {
-        int[] expected = {500, 233, 350, 223, 409, 500};
+        int[] expected = {500, 233, 350, 223, 409, 500, 450};
         List<EntityType<? extends Dinosaur>> species = allSpecies();
         for (int i = 0; i < expected.length; i++) {
             Dinosaur adult = GrowthGameTests.spawn(helper, species.get(i), 1);
@@ -1418,7 +1418,7 @@ public final class BodyRuleGameTests {
 
     // Set-up.
 
-    /** The species in the order of the plan's value lists. */
+    /** The species in the order of the plan's value lists, and then the Parasaurolophus. */
     private static List<EntityType<? extends Dinosaur>> allSpecies() {
         return List.of(
                 EntityInit.TYRANNOSAURUS_REX.get(),
@@ -1426,7 +1426,8 @@ public final class BodyRuleGameTests {
                 EntityInit.DILOPHOSAURUS.get(),
                 EntityInit.GALLIMIMUS.get(),
                 EntityInit.TRICERATOPS.get(),
-                EntityInit.BRACHIOSAURUS.get());
+                EntityInit.BRACHIOSAURUS.get(),
+                EntityInit.PARASAUROLOPHUS.get());
     }
 
     /** A Velociraptor that is not in the world, with the values of its growth. */

@@ -33,6 +33,8 @@ import java.util.Set;
 import java.util.function.IntUnaryOperator;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.dinosaur.MassRules;
+import net.dumbcode.projectnublar.api.dinosaur.SkinNumbers;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
 import net.dumbcode.projectnublar.entity.dinosaur.BareDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
@@ -439,10 +441,18 @@ class StandingAnimalTest {
             }
         }
 
-        /** The way of a tick between the speeds of the walk clip, 0, and of the run clip, 1. */
+        /**
+         * The way of a tick between the speeds of the walk clip, 0, and of the run clip, 1. A
+         * Parasaurolophus does not run on four legs (D1238): there 1 is its fastest stroll.
+         */
         double blocksAt(double part) {
             double walk = this.numbers.walkClipSpeed();
-            return (walk + part * (this.numbers.runClipSpeed() - walk)) / 20;
+            double run = this.numbers.runClipSpeed();
+            if (Double.isInfinite(run)) {
+                SkinNumbers skin = this.animal.skins.numbers();
+                run = MassRules.paceSpeed(skin.ambleSpeed(), skin.runSpeed(), 0.65);
+            }
+            return (walk + part * (run - walk)) / 20;
         }
 
         /** Plays some ticks in which the body goes ahead. */

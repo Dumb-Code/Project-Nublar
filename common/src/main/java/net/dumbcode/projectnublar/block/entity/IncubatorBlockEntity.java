@@ -710,6 +710,11 @@ public final class IncubatorBlockEntity extends MachineBlockEntity {
         arm.queueRolls(rolls);
     }
 
+    /** Gives the next eggs half a turn in place, for a GameTest. Then the arm draws again. */
+    public void turnInPlaceForTests(int turns) {
+        arm.turnInPlace(turns);
+    }
+
     private float roll(ServerLevel server) {
         return nextRoll < rolls.length ? rolls[nextRoll++] : server.getRandom().nextFloat();
     }

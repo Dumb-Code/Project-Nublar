@@ -92,6 +92,7 @@ public class ModLangProvider extends LanguageProvider {
             "brachiosaurus", "Brachiosaurus Altithorax",
             "dilophosaurus", "Dilophosaurus Wetherilli",
             "gallimimus", "Gallimimus Bullatus",
+            "parasaurolophus", "Parasaurolophus Walkeri",
             "triceratops", "Triceratops Horridus",
             "velociraptor", "Velociraptor Mongoliensis");
 
@@ -417,6 +418,7 @@ public class ModLangProvider extends LanguageProvider {
                 ItemInit.WIRE_SPOOL
         ).forEach(this::itemLang);
         addSpawnEggs();
+        addScientificNames();
         addMachineFramework();
         addPartNames();
         addDebugTools();
@@ -427,22 +429,63 @@ public class ModLangProvider extends LanguageProvider {
         addVehicles();
         addVehicleKeys();
         addVehicleSubtitles();
+        addParasaurolophusSubtitles();
     }
 
     /** The spawn eggs, by the name of the species and of the look where it has one. */
     private void addSpawnEggs() {
         add(DinosaurSpawnEggItem.SEXES_KEY, "Use: female. Sneak and use: male.");
         addSpawnEgg(EntityInit.TYRANNOSAURUS_REX, SkinSets.BASE, "%s Spawn Egg");
-        addSpawnEgg(EntityInit.VELOCIRAPTOR, SkinSets.BASE, "%s Nublar Spawn Egg");
-        addSpawnEgg(EntityInit.VELOCIRAPTOR, "sorna", "%s Sorna Spawn Egg");
+        addNamedSpawnEgg(EntityInit.VELOCIRAPTOR, SkinSets.BASE, "Velociraptor Mongoliensis");
+        addNamedSpawnEgg(EntityInit.VELOCIRAPTOR, "sorna", "Velociraptor Galtuul");
         addSpawnEgg(EntityInit.DILOPHOSAURUS, SkinSets.BASE, "%s Spawn Egg");
         addSpawnEgg(EntityInit.DILOPHOSAURUS, "jptg", "%s JPTG Spawn Egg");
-        addSpawnEgg(EntityInit.TRICERATOPS, SkinSets.BASE, "%s Nublar Spawn Egg");
-        addSpawnEgg(EntityInit.TRICERATOPS, "sorna", "%s Sorna Spawn Egg");
-        addSpawnEgg(EntityInit.BRACHIOSAURUS, SkinSets.BASE, "%s Nublar Spawn Egg");
-        addSpawnEgg(EntityInit.BRACHIOSAURUS, "sorna", "%s Sorna Spawn Egg");
+        addNamedSpawnEgg(EntityInit.TRICERATOPS, SkinSets.BASE, "Triceratops Nublar");
+        addNamedSpawnEgg(EntityInit.TRICERATOPS, "sorna", "Triceratops Sorna");
+        addNamedSpawnEgg(EntityInit.BRACHIOSAURUS, SkinSets.BASE, "Brachiosaurus Altithorax");
+        addNamedSpawnEgg(EntityInit.BRACHIOSAURUS, "sorna", "Brachiosaurus Brancai");
         addSpawnEgg(EntityInit.GALLIMIMUS, SkinSets.BASE, "%s Spawn Egg");
         addSpawnEgg(EntityInit.GALLIMIMUS, "jw", "%s JW Spawn Egg");
+        addSpawnEgg(EntityInit.PARASAUROLOPHUS, SkinSets.BASE, "%s Spawn Egg");
+        addSpawnEgg(EntityInit.PARASAUROLOPHUS, "tlw", "%s TLW Spawn Egg");
+        addSpawnEgg(EntityInit.PARASAUROLOPHUS, "jp3", "%s JP3 Spawn Egg");
+        addSpawnEgg(EntityInit.PARASAUROLOPHUS, "jw", "%s JW Spawn Egg");
+    }
+
+    /**
+     * A spawn egg with one name for both choices of the client option. The horns of a Triceratops
+     * are random, so its egg cannot name them.
+     */
+    private void addNamedSpawnEgg(DeferredSupplier<? extends EntityType<?>> species,
+            String lookSet, String name) {
+        Item egg = ItemInit.spawnEggOf(species.get(), lookSet).orElseThrow();
+        add(egg.getDescriptionId(), name + " Spawn Egg");
+    }
+
+    /**
+     * The names that some looks have of their own (D1241): on the Edit tab, and of an animal with
+     * the look.
+     */
+    private void addScientificNames() {
+        add("phenotype.projectnublar.velociraptor.base", "Mongoliensis");
+        add("phenotype.projectnublar.velociraptor.sorna", "Galtuul");
+        add("phenotype.projectnublar.brachiosaurus.base", "Altithorax");
+        add("phenotype.projectnublar.brachiosaurus.sorna", "Brancai");
+        // The other base sets have the name of their set.
+        add("phenotype.projectnublar.dilophosaurus.base", "JP");
+        add("phenotype.projectnublar.gallimimus.base", "JP");
+        add("phenotype.projectnublar.parasaurolophus.base", "JP");
+        add("phenotype.projectnublar.triceratops.base", "Nublar");
+        addSpeciesName(EntityInit.VELOCIRAPTOR.get().getDescriptionId() + ".sorna",
+                "Velociraptor Galtuul", UnaryOperator.identity());
+        addSpeciesName(EntityInit.BRACHIOSAURUS.get().getDescriptionId() + ".sorna",
+                "Brachiosaurus Brancai", UnaryOperator.identity());
+        addSpeciesName(EntityInit.TRICERATOPS.get().getDescriptionId() + ".prorsus",
+                "Triceratops Prorsus", UnaryOperator.identity());
+        addSpeciesName(EntityInit.PARASAUROLOPHUS.get().getDescriptionId() + ".tubicen",
+                "Parasaurolophus Tubicen", UnaryOperator.identity());
+        addSpeciesName(EntityInit.PARASAUROLOPHUS.get().getDescriptionId() + ".cyrtocristatus",
+                "Parasaurolophus Cyrtocristatus", UnaryOperator.identity());
     }
 
     private void addSpawnEgg(DeferredSupplier<? extends EntityType<?>> species, String lookSet,
@@ -481,6 +524,9 @@ public class ModLangProvider extends LanguageProvider {
         add("message.projectnublar.vehicle.wrong_door", "This door does not fit");
         add("message.projectnublar.vehicle.not_empty", "Everyone must get out first");
         add("message.projectnublar.vehicle.stalled", "Engine stalled: too deep. Use the winch.");
+        add(
+                "message.projectnublar.vehicle.stalled.no_winch",
+                "Engine stalled: too deep. Tow it out with a Jeep.");
         add("message.projectnublar.vehicle.load_first", "Take the Jeep off first");
         String winch = "message.projectnublar.vehicle.winch.";
         add(winch + "stop_first", "Stop the Jeep first");
@@ -522,6 +568,7 @@ public class ModLangProvider extends LanguageProvider {
         // While the hook of the winch is on a block, these two stand in the place of "Winch".
         add("gui.projectnublar.vehicle.winch_pull", "Winch pull");
         add("gui.projectnublar.vehicle.winch_off", "Winch off");
+        add("gui.projectnublar.vehicle.winch_tow", "Drive off to tow");
         // The messages of the dashboard; the second form is for a cable of 10 blocks and more.
         add("gui.projectnublar.vehicle.stalled", "Engine stalled");
         add("gui.projectnublar.vehicle.cable", "Winch: %s of %s blocks");
@@ -535,6 +582,14 @@ public class ModLangProvider extends LanguageProvider {
         add(hook + "attach", "%s attach");
         add(hook + "hook_vehicle", "%s hook this vehicle");
         add(hook + "put_back", "%s put the hook back");
+    }
+
+    private void addParasaurolophusSubtitles() {
+        String subtitle = "subtitles.projectnublar.entity.parasaurolophus.";
+        add(subtitle + "ambient", "Parasaurolophus breathes");
+        add(subtitle + "vocals.broadcast", "Parasaurolophus calls the herd");
+        add(subtitle + "hurt", "Parasaurolophus hurts");
+        add(subtitle + "death", "Parasaurolophus dies");
     }
 
     /** One subtitle for each of the 33 vehicle sounds. */
@@ -1213,6 +1268,7 @@ public class ModLangProvider extends LanguageProvider {
         add(advanced + "no_jump", "%s · no jump for this species");
         add(advanced + "phenotype", "Phenotype");
         add(advanced + "horn_set", "Horn set");
+        add(advanced + "crest", "Crest");
         add(advanced + "horn_colour", "Horn color");
         add(advanced + "yellow_tips", "Yellow tips");
         add(advanced + "special_gene", "Special gene");
@@ -1248,12 +1304,17 @@ public class ModLangProvider extends LanguageProvider {
         add(advanced + "id.stripes", "Stripes");
         add(advanced + "id.head", "Head");
         add(advanced + "id.blue", "Blue");
-        add(advanced + "id.horn1", "Horn set 1");
+        add(advanced + "id.horn1", "Prorsus 1");
         add(advanced + "id.jw", "JW");
         add(advanced + "id.jptg", "JPTG");
-        add(advanced + "id.horn2", "Horn set 2");
-        add(advanced + "id.horn3", "Horn set 3");
-        add(advanced + "id.horn4", "Horn set 4");
+        add(advanced + "id.horn2", "Horridus 1");
+        add(advanced + "id.horn3", "Prorsus 2");
+        add(advanced + "id.horn4", "Horridus 2");
+        add(advanced + "id.walkeri", "Walkeri");
+        add(advanced + "id.tubicen", "Tubicen");
+        add(advanced + "id.cyrtocristatus", "Cyrtocristatus");
+        add(advanced + "id.jp3", "JP3");
+        add(advanced + "id.tlw", "TLW");
         add(advanced + "id.brown", "Brown");
         add(advanced + "id.grey", "Gray");
         add(advanced + "id.black", "Black");

@@ -10,6 +10,7 @@ import com.mojang.serialization.DataResult;
 import java.util.Locale;
 import java.util.Map;
 import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
+import net.dumbcode.projectnublar.api.dinosaur.CrestLook;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
@@ -171,7 +172,8 @@ public final class DebugSpawnCommand {
         }
         animal.snapTo(place.x, place.y, place.z, 0, 0);
         Gender sex = gender != null ? gender : genderOf(genome, level.getRandom());
-        animal.prepareSpawn(CloneRoll.averageOfSex(animal.getSpeciesData(), genome, sex), ADULT);
+        DinoData crested = CrestLook.withShownCrest(genome, animal.getUUID());
+        animal.prepareSpawn(CloneRoll.averageOfSex(animal.getSpeciesData(), crested, sex), ADULT);
         double sizeRatio = BodyMass.sizeRatio(animal);
         if (!BodyRoom.hasRoom(animal, sizeRatio, place)) {
             EntityDimensions body = BodyRoom.standingBox(animal, sizeRatio);

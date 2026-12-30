@@ -89,6 +89,7 @@ public final class StuckGameTests {
                         EntityInit.GALLIMIMUS.get(),
                         EntityInit.DILOPHOSAURUS.get(),
                         EntityInit.TYRANNOSAURUS_REX.get(),
+                        EntityInit.PARASAUROLOPHUS.get(),
                         EntityInit.TRICERATOPS.get(),
                         EntityInit.BRACHIOSAURUS.get())) {
             Held[] held = new Held[1];
@@ -979,6 +980,7 @@ public final class StuckGameTests {
                         EntityInit.GALLIMIMUS.get(),
                         EntityInit.DILOPHOSAURUS.get(),
                         EntityInit.TYRANNOSAURUS_REX.get(),
+                        EntityInit.PARASAUROLOPHUS.get(),
                         EntityInit.TRICERATOPS.get(),
                         EntityInit.BRACHIOSAURUS.get())) {
             for (int turn = 0; turn < 4; turn++) {

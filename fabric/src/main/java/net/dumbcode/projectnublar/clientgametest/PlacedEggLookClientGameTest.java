@@ -455,14 +455,15 @@ public final class PlacedEggLookClientGameTest implements FabricClientGameTest {
         }
     }
 
-    /** The six Beta species and the egg model that the F1.9 plan gives each of them. */
+    /** The seven Beta species and the egg model that the F1.9 plan gives each of them. */
     enum Species {
         BRACHIOSAURUS("brachiosaurus", "round"),
         TYRANNOSAURUS("tyrannosaurus_rex", "tyrannosaurus"),
         TRICERATOPS("triceratops", "tall_3"),
         GALLIMIMUS("gallimimus", "normal"),
         VELOCIRAPTOR("velociraptor", "velociraptor"),
-        DILOPHOSAURUS("dilophosaurus", "velociraptor");
+        DILOPHOSAURUS("dilophosaurus", "velociraptor"),
+        PARASAUROLOPHUS("parasaurolophus", "normal");
 
         /** One species for each of the five egg models. */
         static final List<Species> FIVE_MODELS =

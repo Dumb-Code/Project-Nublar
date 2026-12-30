@@ -84,7 +84,7 @@ class FrameAllocationTest {
     @BeforeEach
     void makeTheHerd() throws IOException {
         BakedGeoModel model = new GlowRig().shippedModel("gallimimus");
-        this.bones = DrawnBones.of(model, new CubeMeshes());
+        this.bones = DrawnBones.ofAnimal(model, new CubeMeshes());
         this.throats = ThroatBones.of(model);
         for (int i = 0; i < HERD; i++) {
             PoseStack place = new PoseStack();
@@ -257,6 +257,8 @@ class FrameAllocationTest {
         this.poses.incrementAndGet();
         this.farPose.pose(pass, this.bones.all(), snapshots);
         this.throats.sway(snapshots, 1.5, 1);
+        // An open mouth, so that the skins of the cheeks are drawn too.
+        snapshots.get("jawLower1").orElseThrow().setRotX(-0.6F);
     }
 
     /** Stands for the clips: what GeckoLib makes for them is its own. */

@@ -51,7 +51,8 @@ public final class HiddenSidesClientGameTest implements FabricClientGameTest {
                             Body.DILOPHOSAURUS, 13.0,
                             Body.GALLIMIMUS, 12.0,
                             Body.TRICERATOPS, 14.0,
-                            Body.BRACHIOSAURUS, 28.0));
+                            Body.BRACHIOSAURUS, 28.0,
+                            Body.PARASAUROLOPHUS, 17.0));
 
     private static final List<Vec3> SIDES =
             List.of(

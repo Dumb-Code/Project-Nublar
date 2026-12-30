@@ -366,11 +366,11 @@ public final class SpawnEggGameTests {
                 "pick block on " + egg + " gives " + picked);
     }
 
-    /** The Eggs tab ends with the eleven eggs and the stick. */
+    /** The Eggs tab ends with the fifteen eggs and the stick. */
     public static void theElevenSpawnEggsStandAfterTheEggsOfTheTab(GameTestHelper helper) {
         List<Item> expected = new ArrayList<>();
         ItemInit.SPAWN_EGGS.forEach(egg -> expected.add(egg.item().get()));
-        helper.assertValueEqual(Set.copyOf(expected).size(), 11, "spawn eggs");
+        helper.assertValueEqual(Set.copyOf(expected).size(), 15, "spawn eggs");
         expected.add(ItemInit.DEV_STICK.get());
 
         List<Item> shown =

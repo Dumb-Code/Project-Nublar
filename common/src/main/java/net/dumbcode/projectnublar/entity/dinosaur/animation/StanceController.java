@@ -617,7 +617,7 @@ final class StanceController<T extends GeoAnimatable> extends RestartableAnimati
 
     /**
      * The pose of a leg on a body in the model's own pose. The uppermost bone of the leg takes the
-     * way and the turn of the body bone that carried it, so the rest of the leg is where it was.
+     * way and the turn of the body bones that carried it, so the rest of the leg is where it was.
      *
      * @param leg the pose of the leg and of the body that carries it
      * @param hip the name of the uppermost bone
@@ -637,22 +637,26 @@ final class StanceController<T extends GeoAnimatable> extends RestartableAnimati
                 GeoBone bone = model.getBone(name).orElse(null);
                 GeoBone carrier = bone == null ? null : bone.parent();
                 if (carrier != null && WalkLegs.Leg.ofBone(carrier.name()) != which) {
-                    return of(leg, bone, carrier);
+                    return of(leg, bone);
                 }
             }
             return leg;
         }
 
-        private static HipPose of(Pose leg, GeoBone hip, GeoBone carrier) {
-            Matrix4f onBody =
-                    new Matrix4f()
-                            .translate(carrier.pivotX(), carrier.pivotY(), carrier.pivotZ())
-                            .rotateZYX(carrier.baseRotZ(), carrier.baseRotY(), carrier.baseRotX())
-                            .translate(-carrier.pivotX(), -carrier.pivotY(), -carrier.pivotZ())
-                            .invert()
-                            .mul(atPivot(carrier, leg))
-                            .translate(-carrier.pivotX(), -carrier.pivotY(), -carrier.pivotZ())
-                            .mul(atPivot(hip, leg));
+        private static HipPose of(Pose leg, GeoBone hip) {
+            Matrix4f atRest = new Matrix4f();
+            Matrix4f carried = new Matrix4f();
+            for (GeoBone body = hip.parent(); body != null; body = body.parent()) {
+                atRest.mulLocal(
+                        new Matrix4f()
+                                .translation(body.pivotX(), body.pivotY(), body.pivotZ())
+                                .rotateZYX(body.baseRotZ(), body.baseRotY(), body.baseRotX())
+                                .translate(-body.pivotX(), -body.pivotY(), -body.pivotZ()));
+                carried.mulLocal(
+                        atPivot(body, leg)
+                                .translate(-body.pivotX(), -body.pivotY(), -body.pivotZ()));
+            }
+            Matrix4f onBody = atRest.invert().mul(carried).mul(atPivot(hip, leg));
             Vector3f turn =
                     onBody.getEulerAnglesZYX(new Vector3f())
                             .sub(hip.baseRotX(), hip.baseRotY(), hip.baseRotZ());

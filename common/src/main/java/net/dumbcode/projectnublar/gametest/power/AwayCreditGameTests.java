@@ -5,6 +5,7 @@ import static net.dumbcode.projectnublar.gametest.power.AwayLineFixtures.stockPr
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunkWait;
 
 import java.util.List;
+import net.blay09.mods.balm.platform.fluid.FluidTank;
 import net.dumbcode.projectnublar.block.entity.EggPrinterBlockEntity;
 import net.dumbcode.projectnublar.block.entity.EggPrinterMachine;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
@@ -50,6 +51,10 @@ public final class AwayCreditGameTests {
     // Each test has a region of the far west of its own, after those of AwayLineBehindGameTests
     // and LineRecordGameTests.
     private static final int FIRST_REGION = 47;
+
+    // The regions after the first 28 are those of AwayLabGameTests and AwayLineBehindGameTests.
+    private static final int PROCESSOR_BUCKET_TEST = 45;
+    private static final int SEQUENCER_BUCKET_TEST = 46;
 
     /** The Processor of a lab in the arena that has the chip all the time. */
     private static final BlockPos FAST_LAB = new BlockPos(3, GridMemoryFixtures.FLOOR_Y, 11);
@@ -320,6 +325,53 @@ public final class AwayCreditGameTests {
                                     trip.machine().getFluidTank().getFluid(0) == Fluids.WATER,
                                     "the tank holds no water");
                         }));
+    }
+
+    /**
+     * The tank lacks the water of three runs, too little for the bucket in the slot, and a pipe
+     * fills it in the wait. Three runs of the past make room for a bucket, but not beside the new
+     * water: the bucket stays full, and no water is above the tank's limit.
+     */
+    public static void aBucketTakenInThePastLeavesRoomForNewWater(GameTestHelper helper) {
+        var trip = processor(helper, PROCESSOR_BUCKET_TEST);
+        int newWater = FOSSILS * NublarConfig.processorWaterPerRunMb();
+        var left =
+                trip.leaveAndWait(
+                                trip.start(),
+                                TRIP,
+                                () -> {
+                                    ProcessorBlockEntity processor = trip.machine();
+                                    stockProcessor(helper, processor, FOSSILS);
+                                    processor.setItem(
+                                            ProcessorBlockEntity.SLOT_WATER,
+                                            new ItemStack(Items.WATER_BUCKET));
+                                    FluidTank tank = processor.getFluidTank();
+                                    tank.setAmount(0, tank.getCapacity(0) - newWater);
+                                })
+                        .thenExecute(() -> fillWithPipe(helper, trip.machine(), newWater));
+        trip.clearAndSucceed(
+                trip.settleAtOnce(left)
+                        .thenExecute(() -> {
+                            ProcessorBlockEntity processor = trip.machine();
+                            assertProcessor(helper, processor, FOSSILS, 0);
+                            helper.assertValueEqual(
+                                    processor.waterMb(),
+                                    processor.getFluidTank().getCapacity(0) - newWater,
+                                    "mB of water left");
+                            helper.assertTrue(
+                                    processor
+                                            .getItem(ProcessorBlockEntity.SLOT_WATER)
+                                            .is(Items.WATER_BUCKET),
+                                    "the bucket was taken in");
+                        }));
+    }
+
+    private static void fillWithPipe(
+            GameTestHelper helper, MachineBlockEntity machine, int waterMb) {
+        helper.assertValueEqual(
+                machine.getFluidTank().fill(0, Fluids.WATER, waterMb, false),
+                waterMb,
+                "mB of water that went in");
     }
 
     /** Every output slot was full all the time. The player empties them. */
@@ -886,6 +938,54 @@ public final class AwayCreditGameTests {
                                     trip.machine().ratedDrawFePerTick(),
                                     NublarConfig.sequencerSequenceDrawFePerTick(),
                                     "FE of a replayed tick");
+                        }));
+    }
+
+    /**
+     * A synthesis runs, and the tank has 750 of its 1,000 mB: no room for the bucket in the slot. A
+     * pipe fills the tank in the wait. The synthesis of the past takes 500 mB, and then the bucket
+     * goes in. With the new water the tank is full, and not above its limit.
+     */
+    public static void aBucketAfterASynthesisOfThePastLeavesRoomForNewWater(GameTestHelper helper) {
+        var trip = sequencer(helper, SEQUENCER_BUCKET_TEST);
+        int newWater = 250;
+        var running =
+                trip.start()
+                        .thenExecute(() -> SequencerMachine.rigSynthesis(trip.machine()))
+                        .thenWaitUntil(() ->
+                                helper.assertTrue(trip.machine().canSynth(), "it cannot start yet"))
+                        .thenExecute(() ->
+                                helper.assertTrue(
+                                        trip.machine().beginSynthesis(null), "Begin did not start"))
+                        .thenWaitUntil(() ->
+                                helper.assertTrue(
+                                        progress(trip.machine(), SYNTHESIS) > 0,
+                                        "the synthesis does not run yet"));
+        var left =
+                trip.leaveAndWait(
+                                running,
+                                TRIP,
+                                () -> {
+                                    FluidTank tank = trip.machine().getFluidTank();
+                                    tank.setAmount(0, tank.getCapacity(0) - newWater);
+                                    trip.machine()
+                                            .setItem(
+                                                    SequencerMachine.SLOT_WATER,
+                                                    new ItemStack(Items.WATER_BUCKET));
+                                })
+                        .thenExecute(() -> fillWithPipe(helper, trip.machine(), newWater));
+        trip.clearAndSucceed(
+                trip.settleAtOnce(left)
+                        .thenExecute(() -> {
+                            SequencerBlockEntity sequencer = trip.machine();
+                            FluidTank tank = sequencer.getFluidTank();
+                            helper.assertFalse(
+                                    sequencer.isSynthesizing(), "the synthesis did not end");
+                            helper.assertTrue(
+                                    sequencer.getItem(SequencerMachine.SLOT_WATER).is(Items.BUCKET),
+                                    "the bucket did not go in");
+                            helper.assertValueEqual(
+                                    tank.getAmount(0), tank.getCapacity(0), "mB of water left");
                         }));
     }
 

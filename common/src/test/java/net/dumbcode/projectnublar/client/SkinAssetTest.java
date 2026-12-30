@@ -17,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -24,7 +25,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
@@ -44,6 +47,7 @@ import net.dumbcode.projectnublar.client.renderer.mask.SparseLayer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -63,7 +67,8 @@ class SkinAssetTest {
                     "dilophosaurus",
                     "gallimimus",
                     "triceratops",
-                    "brachiosaurus");
+                    "brachiosaurus",
+                    "parasaurolophus");
 
     private static final String TEXTURES = "/assets/projectnublar/textures/entity/";
     private static final String BASE = "base";
@@ -73,10 +78,19 @@ class SkinAssetTest {
     private static final Set<String> SETS_CUT_BY_CODE =
             Set.of("velociraptor/sorna", "dilophosaurus/jptg");
 
-    /** The species whose eyelids the artist painted; an agent made the others. */
-    private static final Set<String> EYELIDS_OF_THE_ARTIST = Set.of("gallimimus", "triceratops");
+    /** The species, or the sets, whose eyelids the artist painted; an agent made the others. */
+    private static final Set<String> EYELIDS_OF_THE_ARTIST =
+            Set.of("gallimimus", "triceratops", "parasaurolophus/jp3", "parasaurolophus/tlw");
 
     private static final int SKIN = 1024;
+
+    /** A side of a cheek box that is shorter is a rim, in units of the model file. */
+    private static final float THINNEST_CHEEK = 0.5F;
+
+    /** A corner of a side that looks straight out of the head is so near to the plane of it. */
+    private static final float IN_PLANE = 0.01F;
+
+    private static final Pattern CHEEK_BOX = Pattern.compile("cheek\\d+");
 
     /** The digest of each picture in the texture folders, by its path. */
     private static Map<String, Integer> pictures;
@@ -116,13 +130,13 @@ class SkinAssetTest {
         assertEquals(List.of(), breaks(assets, pictures, waiting()));
     }
 
-    /** The six base sets and the five other sets of Beta, so that the walk is not over nothing. */
+    /** The seven base sets and the eight others of Beta, so that the walk is not over nothing. */
     @Test
-    void theWalkGoesOverElevenSetsOfBothSexes() {
+    void theWalkGoesOverFifteenSetsOfBothSexes() {
         Set<String> skins = new HashSet<>();
         assets.forEach(asset -> skins.add(asset.skin()));
 
-        assertEquals(22, skins.size(), skins.toString());
+        assertEquals(30, skins.size(), skins.toString());
         assertTrue(skins.contains("velociraptor, sorna set, male"), skins.toString());
         assertTrue(assets.stream().anyMatch(asset -> asset.model() != null));
     }
@@ -335,6 +349,83 @@ class SkinAssetTest {
         assertTrue(seen.size() > 80, "only " + seen.size() + " layers");
     }
 
+    /**
+     * Code stretches the paint of a cheek over the open mouth ({@code CheekSkin}), so a clear texel
+     * there is a hole in the animal.
+     */
+    @Test
+    void theCheeksOfEverySkinHaveNoClearTexel() throws IOException {
+        Map<String, BitSet> painted = new TreeMap<>();
+        Map<String, Identifier> models = new HashMap<>();
+        for (Asset asset : assets) {
+            if (asset.model() != null || !pictures.containsKey(asset.file())) {
+                continue;
+            }
+            SparseLayer layer = layer(asset.file());
+            BitSet texels = painted.computeIfAbsent(asset.skin(), _ -> new BitSet());
+            for (int i = 0; i < layer.size(); i++) {
+                texels.set(layer.index(i));
+            }
+            models.put(asset.skin(), drawnModel(asset));
+        }
+
+        List<String> holes = new ArrayList<>();
+        for (Map.Entry<String, BitSet> skin : painted.entrySet()) {
+            BitSet cheeks = cheekTexels(surface(models.get(skin.getKey())));
+            assertTrue(!cheeks.isEmpty(), skin.getKey() + " has no cheek");
+            cheeks.andNot(skin.getValue());
+            if (!cheeks.isEmpty()) {
+                holes.add(skin.getKey() + ": " + cheeks.cardinality() + " clear texels");
+            }
+        }
+        assertEquals(List.of(), holes);
+        assertEquals(30, painted.size());
+    }
+
+    /**
+     * The texels of the two sides of each cheek bone. The rims of a panel are thinner than a texel.
+     * A box across the mouth ({@code cheek1}) gives the skin the paint of its two outer sides, and
+     * its other four are never drawn.
+     */
+    private static BitSet cheekTexels(ModelSurface surface) {
+        BitSet texels = new BitSet();
+        for (ModelSurface.Face face : surface.faces()) {
+            float[] corners = face.corners();
+            boolean isRim =
+                    distance(corners, 0, 1) < THINNEST_CHEEK
+                            || distance(corners, 1, 2) < THINNEST_CHEEK;
+            boolean isSideOfPanel =
+                    !isRim && Set.of("cheekLeft", "cheekRight").contains(face.bone());
+            boolean isSideOfBox = CHEEK_BOX.matcher(face.bone()).matches() && looksOutward(corners);
+            if (isSideOfPanel || isSideOfBox) {
+                for (int v = Math.min(face.v0(), face.v1());
+                        v < Math.max(face.v0(), face.v1());
+                        v++) {
+                    texels.set(
+                            v * SKIN + Math.min(face.u0(), face.u1()),
+                            v * SKIN + Math.max(face.u0(), face.u1()));
+                }
+            }
+        }
+        return texels;
+    }
+
+    /** Whether the corners of a side are all as far from the middle of the animal. */
+    private static boolean looksOutward(float[] corners) {
+        return Math.abs(corners[0] - corners[3]) < IN_PLANE
+                && Math.abs(corners[3] - corners[6]) < IN_PLANE;
+    }
+
+    private static float distance(float[] corners, int from, int to) {
+        return Vector3f.distance(
+                corners[3 * from],
+                corners[3 * from + 1],
+                corners[3 * from + 2],
+                corners[3 * to],
+                corners[3 * to + 1],
+                corners[3 * to + 2]);
+    }
+
     /** The eyeshine is made in the game from the eyes layer of each set. */
     @Test
     void noEyeshineMaskHasABlackOrAStrayTexel() throws IOException {
@@ -359,8 +450,9 @@ class SkinAssetTest {
             assertEquals(0, CoverageAudit.strayTexels(surface, mask), asset + " eyeshine");
             masks++;
         }
-        // Two sexes of the Tyrannosaurus, and of two sets each of the other five species.
-        assertEquals(22, masks);
+        // Two sexes of the Tyrannosaurus, of two sets each of five species, and of four sets of
+        // the Parasaurolophus.
+        assertEquals(30, masks);
     }
 
     /**
@@ -421,7 +513,9 @@ class SkinAssetTest {
                         && asset.set().isEmpty()
                         && asset.sex() == Gender.MALE;
         boolean isLidOfAnAgent =
-                asset.layer().equals(EYELIDS) && !EYELIDS_OF_THE_ARTIST.contains(asset.species());
+                asset.layer().equals(EYELIDS)
+                        && !EYELIDS_OF_THE_ARTIST.contains(asset.species())
+                        && !EYELIDS_OF_THE_ARTIST.contains(asset.species() + "/" + asset.set());
         return asset.model() != null
                 || isMaleJpDilophosaurus
                 || isLidOfAnAgent

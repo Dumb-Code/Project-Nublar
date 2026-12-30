@@ -256,6 +256,7 @@ public final class TurnGameTests {
         addCurveCheck(helper, sequence, EntityInit.GALLIMIMUS.get(), 1, 7.5, 1.6);
         addCurveCheck(helper, sequence, EntityInit.DILOPHOSAURUS.get(), 1, 4.5, 2.8);
         addCurveCheck(helper, sequence, EntityInit.TRICERATOPS.get(), 1, 4.5, 1.6);
+        addCurveCheck(helper, sequence, EntityInit.PARASAUROLOPHUS.get(), 1, 3, 2.8);
         addCurveCheck(helper, sequence, EntityInit.TYRANNOSAURUS_REX.get(), 1, 3, 3.9);
         addCurveCheck(helper, sequence, EntityInit.BRACHIOSAURUS.get(), 1, 2.5, 4.8);
         // The pace at which a follower catches up with its herd.

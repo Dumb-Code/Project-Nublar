@@ -105,8 +105,8 @@ TABLE_KEY = re.compile(r'^\s*baseSetOf\("(\w+)"\),\s*$', re.M)
 def table_lists():
     """{species: {sex: [(name, colour index, below or None)]}}: the base set of SpeciesLayers.java in list order.
 
-    A row of one sex is in the list of that sex only, and withTriceratopsHorns(...) adds the twelve horn rows and
-    the four rows of yellow tips.
+    A row of one sex is in the list of that sex only. withTriceratopsHorns(...) adds the twelve horn rows and the
+    four rows of yellow tips, and withCrestsAndEyelids(...) the three crest rows and the eyelids.
     Stops when a species file in SPECIES has no lists in the table."""
     source = LAYERS_JAVA.read_text(encoding="utf-8")
     constants = dict(re.findall(r'static final String (\w+) = "([^"]*)";', source))
@@ -120,12 +120,15 @@ def table_lists():
                 for sex, name, index, below in TABLE_ROW.findall(text)]
 
     horns = rows(source[source.index("TRICERATOPS_HORNS ="):source.index(" ROWS =")])
+    crests = re.findall(r'"(\w+)"', source[source.index("PARASAUROLOPHUS_CRESTS ="):source.index("TRICERATOPS_HORNS =")])
     block = source[source.index(" ROWS ="):source.index(" ROWS_OF_SETS =")]
     keys = list(TABLE_KEY.finditer(block))
     lists = {}
     for i, key in enumerate(keys):
         body = block[key.end():keys[i + 1].start() if i + 1 < len(keys) else len(block)]
         species_rows = rows(body) + (horns if "withTriceratopsHorns(" in body else [])
+        if "withCrestsAndEyelids(" in body:
+            species_rows += [("both", name, -1, None) for name in (*crests, "eyelids")]
         lists[key.group(1)] = {sex: [(name, index, below) for only, name, index, below in species_rows
                                      if only in ("both", sex)] for sex in SEXES}
     missing = sorted(path.stem for path in SPECIES.glob("*.json") if path.stem not in lists)

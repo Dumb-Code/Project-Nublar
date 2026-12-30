@@ -10,6 +10,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A creative-only item that places a finished machine in one use: every cell, with the full
@@ -45,10 +46,23 @@ public class AssembledMachineItem extends Item {
         return this.variant;
     }
 
+    /** Returns whether these items place their machine for a player: only in creative mode. */
+    public static boolean placesFor(@Nullable Player player) {
+        return player != null && player.isCreative();
+    }
+
+    /**
+     * Returns where a use of this item on a top face would put its machine, and whether it fits. It
+     * changes nothing, on either side.
+     */
+    public MachinePartItem.Placement placement(UseOnContext context) {
+        MachineBlock master = this.machine.get();
+        return MachinePartItem.placement(context, master, master.definition().fullPartsMask());
+    }
+
     @Override
     public InteractionResult useOn(UseOnContext context) {
-        Player player = context.getPlayer();
-        if (player == null || !player.isCreative()) {
+        if (!placesFor(context.getPlayer())) {
             return InteractionResult.PASS;
         }
         MachineBlock master = this.machine.get();

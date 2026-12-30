@@ -1,9 +1,9 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
-import net.dumbcode.projectnublar.entity.dinosaur.animation.WalkLegs;
 import net.minecraft.SharedConstants;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.phys.AABB;
 
 /**
  * The steps of one animal on the server (F2.2, rule 6): each foot that lands makes one sound, and
@@ -14,6 +14,10 @@ import org.jetbrains.annotations.Nullable;
  * They get the state of this one ({@link Dinosaur#STEP_STATE}) only when they cannot know it: when
  * a walk begins, ends or turns round, after a push or a teleport, and when a player begins to see
  * the animal.
+ *
+ * <p>A species that walks on four legs and on two ({@link GaitNumbers#hasTwoGaits}) has another way
+ * per step and other feet that land on each. So the server decides how it goes, and the clients
+ * hear it with the step.
  */
 final class FootSteps {
     /**
@@ -28,53 +32,101 @@ final class FootSteps {
      */
     private static final int TICKS_AFTER_PUSH = 3;
 
+    /** The chance of a calm walk on two legs (D1238, start value for the playtest). */
+    private static final double UPRIGHT_WALK_CHANCE = 0.25;
+
+    /** How much room over its movement box it needs for one, as a share of its height. */
+    private static final double ROOM_ABOVE = 0.41;
+
+    /**
+     * An animal with two gaits runs from this speed modifier on, against that of its fastest
+     * stroll: the margin that a run had before F2.2.
+     */
+    private static final double RUN_MARGIN = 1.05;
+
     private final Dinosaur animal;
     private final GaitNumbers numbers = new GaitNumbers();
     private final GaitMix.Phase phase = new GaitMix.Phase();
 
-    /** The landing phase of each leg, in the order of {@link WalkLegs.Leg}. */
-    private final double[] landsAt;
+    /** Whether an animal with two gaits goes on two legs in its last walk, the one of now too. */
+    private boolean isOnTwoLegs;
+
+    /** Whether its next calm walk is on two legs, where there is room. */
+    private boolean isNextOnTwoLegs;
 
     /** What the clients know: whether the animal walks, and whether backward. */
     private boolean toldWalk;
 
     private boolean toldBack;
 
+    private boolean toldTwoLegs;
+
     /** The ticks until the clients hear the state again, 0 for no reason to. */
     private int ticksToTell;
 
     FootSteps(Dinosaur animal) {
         this.animal = animal;
-        this.landsAt = landingPhases(animal.walkLegs());
-    }
-
-    private static double[] landingPhases(@Nullable WalkLegs legs) {
-        if (legs == null) {
-            return new double[0];
-        }
-        double[] phases = new double[legs.steps().size()];
-        legs.steps().forEach((leg, step) -> phases[leg.ordinal()] = step.lands());
-        return phases;
     }
 
     /** Once per server tick, after the animal moved. */
     void tick() {
         double way = this.ownWay();
+        boolean walked = this.phase.isWalking();
+        this.chooseLegs(way, walked);
         this.phase.tick(
                 way,
                 Math.abs(way) * SharedConstants.TICKS_PER_SECOND,
-                this.numbers.of(this.animal));
-        if (this.animal.hasLegsOutOfStep()) {
+                this.numbers.of(this.animal, this.isOnTwoLegs));
+        if (walked && !this.phase.isWalking() && this.numbers.hasTwoGaits(this.animal)) {
+            this.isNextOnTwoLegs = this.animal.getRandom().nextDouble() < UPRIGHT_WALK_CHANCE;
+        }
+        // From two legs it comes down on four when it stops, and stands in no step then.
+        if (this.isOnTwoLegs || this.animal.hasLegsOutOfStep()) {
             this.phase.dropPoint();
         }
-        for (int leg = 0; leg < this.landsAt.length; leg++) {
-            for (int foot = this.phase.landings(leg, this.landsAt[leg]); foot > 0; foot--) {
+        double[] landsAt = this.numbers.landings(this.animal, this.isOnTwoLegs);
+        for (int leg = 0; leg < landsAt.length; leg++) {
+            for (int foot = this.phase.landings(leg, landsAt[leg]); foot > 0; foot--) {
                 // The block whose step sound vanilla plays.
                 this.animal.playFootfall(
                         this.animal.level().getBlockState(this.animal.getOnPosLegacy()));
             }
         }
         this.tellClients(way);
+    }
+
+    /**
+     * Decides on how many legs an animal with two gaits goes (D1238): it runs on two, and a walk
+     * that comes out of a run stays on two. It backs on four. Any other walk is on two by chance,
+     * and only where there is room for it.
+     *
+     * @param way the own way of this tick, in blocks
+     * @param walked whether it walked in the last tick
+     */
+    private void chooseLegs(double way, boolean walked) {
+        if (way == 0 || !this.numbers.hasTwoGaits(this.animal)) {
+            return;
+        }
+        if (way < 0) {
+            this.isOnTwoLegs = false;
+        } else if (way > this.runBlocksPerTick()) {
+            this.isOnTwoLegs = true;
+        } else if (!walked) {
+            this.isOnTwoLegs = this.isNextOnTwoLegs && this.hasRoomOnTwoLegs();
+        }
+    }
+
+    private double runBlocksPerTick() {
+        double modifier = RUN_MARGIN * this.animal.paceModifier(Dinosaur.FASTEST_STROLL);
+        double attribute = this.animal.getAttributeValue(Attributes.MOVEMENT_SPEED);
+        return GroundSpeed.groundSpeed(modifier, attribute);
+    }
+
+    /** Whether nothing is over the animal that its head would go into on two legs. */
+    private boolean hasRoomOnTwoLegs() {
+        AABB box = this.animal.getBoundingBox();
+        double above = ROOM_ABOVE * box.getYsize();
+        return this.animal.level().noCollision(this.animal, box.expandTowards(0, above, 0));
     }
 
     /** The clients hear the state again in the next tick, when the animal walks then. */
@@ -95,10 +147,13 @@ final class FootSteps {
         boolean isWalk = this.phase.isWalking();
         boolean isBack = way == 0 ? this.toldBack : way < 0;
         boolean isDue = this.ticksToTell > 0 && --this.ticksToTell == 0;
-        if (isWalk != this.toldWalk || isWalk && (isDue || isBack != this.toldBack)) {
-            this.animal.getEntityData().set(Dinosaur.STEP_STATE, this.phase.state());
+        boolean isOther = isBack != this.toldBack || this.isOnTwoLegs != this.toldTwoLegs;
+        if (isWalk != this.toldWalk || isWalk && (isDue || isOther)) {
+            int legs = this.isOnTwoLegs ? GaitMix.ON_TWO_LEGS : 0;
+            this.animal.getEntityData().set(Dinosaur.STEP_STATE, this.phase.state() | legs);
             this.toldWalk = isWalk;
             this.toldBack = isBack;
+            this.toldTwoLegs = this.isOnTwoLegs;
             this.ticksToTell = 0;
         }
         if (this.isPushed(way)) {

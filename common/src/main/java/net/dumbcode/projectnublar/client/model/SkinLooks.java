@@ -9,6 +9,7 @@ import java.util.function.Function;
 import java.util.function.IntUnaryOperator;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.CrestLook;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EyeSide;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
@@ -806,7 +807,8 @@ public final class SkinLooks {
         /**
          * Adds a detail layer of the drawn model in the colour of the artist. The closed eyes are
          * not among them: only a rare animal that rests has them in its skin. Of the horns an
-         * animal has one set in one colour, and the yellow tips lie on them.
+         * animal has one set in one colour, and the yellow tips lie on them; of the crests of a
+         * Parasaurolophus it has one.
          */
         private void addDetail(
                 List<Row> layers,
@@ -817,11 +819,15 @@ public final class SkinLooks {
             if (EYELIDS.equals(name)) {
                 return;
             }
+            DinoData genome = this.animal.genome;
+            if (CrestLook.isRow(name)
+                    && !CrestLook.isRowOf(name, CrestLook.shape(genome, this.animal.id))) {
+                return;
+            }
             if (!isHornRow(name)) {
                 addPainted(layers, name, detailSets);
                 return;
             }
-            DinoData genome = this.animal.genome;
             String hornSet = HornLook.SETS.get(HornLook.set(genome, this.animal.id) - 1);
             String colour = HORN_COLOURS.get(HornLook.colour(genome, this.animal.id));
             if (name.equals(hornSet + colour)) {

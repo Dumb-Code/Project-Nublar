@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
 class DietFilesTest {
     private static final String SPECIES_FOLDER = "/data/projectnublar/species/";
     private static final List<String> SPECIES = List.of("tyrannosaurus_rex", "velociraptor",
-            "dilophosaurus", "gallimimus", "triceratops", "brachiosaurus");
+            "dilophosaurus", "gallimimus", "triceratops", "brachiosaurus", "parasaurolophus");
 
     private static SpeciesData species(String species) throws IOException {
         InputStream stream = DietFilesTest.class.getResourceAsStream(

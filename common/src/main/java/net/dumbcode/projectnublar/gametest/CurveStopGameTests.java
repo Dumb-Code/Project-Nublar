@@ -13,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Six adults walk curves side by side on the open field, and something comes into the way of each
+ * Seven adults walk curves side by side on the open field, and something comes into the way of each
  * (F2.2, design, check 13): it stops before it. That the order then goes on by another way, or ends
  * with none, is in {@link WalkMeasureGameTests#afterEachInterventionItFindsAnotherWayOrHasNoWay}.
  */

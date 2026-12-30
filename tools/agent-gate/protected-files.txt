@@ -2866,6 +2866,7 @@ common/src/generated/resources/data/projectnublar/test_instance/apacktablecanask
 common/src/generated/resources/data/projectnublar/test_instance/apacktakesoneprey.json
 common/src/generated/resources/data/projectnublar/test_instance/apackthatfindsacarcassbehindarivergatherstherebeforeitsjourneyends.json
 common/src/generated/resources/data/projectnublar/test_instance/apaintedpartdropswithitscolour.json
+common/src/generated/resources/data/projectnublar/test_instance/aparasaurolophusgrowsupwiththecrestofitsfossils.json
 common/src/generated/resources/data/projectnublar/test_instance/aparentbehindawallwinsoverastrangerinsight.json
 common/src/generated/resources/data/projectnublar/test_instance/aparrotandacatdrawkeeptheiroldvariantids.json
 common/src/generated/resources/data/projectnublar/test_instance/aparrotgivesdnaonly.json
@@ -5183,6 +5184,7 @@ common/src/main/java/net/dumbcode/projectnublar/gametest/WaterPathGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/WorldStateTestEnvironment.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/gene/ApplyColourGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/gene/ColourButtonGameTests.java
+common/src/main/java/net/dumbcode/projectnublar/gametest/gene/CrestLookGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/gene/DebugPoseGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/gene/DonorTintGameTests.java
 common/src/main/java/net/dumbcode/projectnublar/gametest/gene/EditCheckGameTests.java

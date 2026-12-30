@@ -50,7 +50,7 @@ class OreLookFilesTest {
                 blocks++;
             }
         }
-        assertEquals(18, blocks);
+        assertEquals(21, blocks);
     }
 
     private static void assertVariants(JsonArray variants, FossilPiece piece,
@@ -171,7 +171,7 @@ class OreLookFilesTest {
             }
         }
         try (var files = Files.walk(COPIES)) {
-            assertEquals(216, files.filter(Files::isRegularFile).count());
+            assertEquals(228, files.filter(Files::isRegularFile).count());
         }
     }
 

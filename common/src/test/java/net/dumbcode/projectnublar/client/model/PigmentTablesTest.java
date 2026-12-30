@@ -100,6 +100,7 @@ class PigmentTablesTest {
                         "brachiosaurus",
                         "dilophosaurus",
                         "gallimimus",
+                        "parasaurolophus",
                         "triceratops",
                         "tyrannosaurus_rex",
                         "velociraptor")) {

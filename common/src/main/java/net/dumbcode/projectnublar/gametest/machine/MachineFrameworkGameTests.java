@@ -2569,7 +2569,13 @@ public final class MachineFrameworkGameTests {
      * game's own check of the open menu.
      */
     public static ServerPlayer makeMenuPlayer(GameTestHelper helper, BlockPos near) {
-        ServerPlayer player = (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL);
+        return makeMenuPlayer(helper, near, GameType.SURVIVAL);
+    }
+
+    /** As {@link #makeMenuPlayer(GameTestHelper, BlockPos)}, in a game mode that stays. */
+    public static ServerPlayer makeMenuPlayer(
+            GameTestHelper helper, BlockPos near, GameType gameType) {
+        ServerPlayer player = (ServerPlayer) helper.makeMockServerPlayer(gameType);
         // The listener's constructor sets itself as the player's connection.
         new RecordingPacketListener(helper.getLevel().getServer(), player);
         standAt(helper, player, near, START_BLOCKS);

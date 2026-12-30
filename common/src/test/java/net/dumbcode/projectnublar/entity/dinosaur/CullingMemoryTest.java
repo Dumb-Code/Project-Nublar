@@ -22,7 +22,7 @@ class CullingMemoryTest {
 
     /**
      * Width, height and vanilla draw distance of each adult hitbox: Tyrannosaurus, Velociraptor,
-     * Dilophosaurus, Gallimimus, Triceratops, Brachiosaurus.
+     * Dilophosaurus, Gallimimus, Triceratops, Brachiosaurus, Parasaurolophus.
      */
     private static final double[][] ADULTS = {
         {1.56, 4.0, 151.9},
@@ -31,6 +31,7 @@ class CullingMemoryTest {
         {1.2, 2.6, 106.7},
         {1.45, 3.0, 125.9},
         {2.37, 12.43, 366.3},
+        {1.63, 4.25, 160.2},
     };
 
     @Test

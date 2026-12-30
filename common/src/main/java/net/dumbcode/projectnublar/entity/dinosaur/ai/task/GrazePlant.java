@@ -40,6 +40,9 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
     /** The plant is eaten, and the animal has not looked for the next one yet. */
     private boolean seeksNext;
 
+    /** The game time of the bite that ate the last plant. */
+    private long eatenAt;
+
     /** The looks since the last bite of a first choice that gave the animal nothing. */
     private int emptyScans;
 
@@ -101,6 +104,12 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
         return false;
     }
 
+    /** Food whose reach does not begin at the ground hangs on a tree. */
+    @Override
+    boolean isFoodHigh() {
+        return this.food != null && this.food.reachBlocks().minInclusive() > 0;
+    }
+
     @Override
     BlockPos foodPos() {
         return this.plant;
@@ -126,6 +135,7 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
         if (level.getGameRules().get(GameRules.MOB_GRIEFING)) {
             takeAway(level, animal, this.plant);
             this.seeksNext = true;
+            this.eatenAt = level.getGameTime();
         }
     }
 
@@ -186,7 +196,8 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
                                 ActReach.isBeforeMouth(
                                         animal, Vec3.atCenterOf(place), ActReach.HALF_ANGLE));
         if (next == null) {
-            this.finish(now);
+            // The meal ends with the round of its last bite, not with an empty one after it.
+            this.finish(this.eatenAt);
         } else {
             this.aimAt(animal, this.food, next);
         }

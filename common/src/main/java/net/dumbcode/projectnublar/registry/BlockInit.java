@@ -32,6 +32,7 @@ import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerBlockEntity;
 import net.dumbcode.projectnublar.block.entity.SequencerMachine;
 import net.dumbcode.projectnublar.item.AdvancedGeneratorItem;
+import net.dumbcode.projectnublar.item.GeneratorBlockItem;
 import net.dumbcode.projectnublar.machine.LabBlockProperties;
 import net.dumbcode.projectnublar.machine.MachineRegistration;
 import net.minecraft.core.registries.Registries;
@@ -95,12 +96,10 @@ public class BlockInit {
                             properties.noOcclusion(), EnumConnectionType.HIGH_SECURITY));
 
     // Generators (F1.11). The Basic Generator's output and buffer are config values.
-    public static DeferredSupplier<Block> BASIC_GENERATOR = registerBlock("basic_generator",
-            properties -> new GeneratorBlock(
-                    LabBlockProperties.machine(properties), GeneratorBlock.Kind.BASIC));
-    public static DeferredSupplier<Block> CREATIVE_GENERATOR = registerBlock("creative_generator",
-            properties -> new GeneratorBlock(
-                    LabBlockProperties.machine(properties), GeneratorBlock.Kind.CREATIVE));
+    public static DeferredSupplier<Block> BASIC_GENERATOR =
+            registerGenerator("basic_generator", GeneratorBlock.Kind.BASIC);
+    public static DeferredSupplier<Block> CREATIVE_GENERATOR =
+            registerGenerator("creative_generator", GeneratorBlock.Kind.CREATIVE);
     /** The assembled item owns pick block. The block gives the placed parts in code. */
     public static final DeferredSupplier<Block> ADVANCED_GENERATOR = registerBlock("advanced_generator",
             properties -> new AdvancedGeneratorBlock(
@@ -167,6 +166,15 @@ public class BlockInit {
     /** The registry key of the mod block {@code name}; block properties must carry it on 26.2. */
     public static ResourceKey<Block> blockKey(String name) {
         return ResourceKey.create(Registries.BLOCK, Constants.modLoc(name));
+    }
+
+    /** Registers a generator that fills one block, with its item under the same id. */
+    private static DeferredSupplier<Block> registerGenerator(
+            String name, GeneratorBlock.Kind kind) {
+        return registerBlock(name,
+                properties -> new GeneratorBlock(LabBlockProperties.machine(properties), kind),
+                block -> () -> new GeneratorBlockItem(block.get(),
+                        ItemInit.getItemProperties(name).useBlockDescriptionPrefix()));
     }
 
     /** Registers a block with a plain {@link BlockItem} under the same id. */

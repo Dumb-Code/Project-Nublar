@@ -25,6 +25,12 @@ public final class HornLook {
      */
     public static final List<String> SETS = List.of("horn1", "horn2", "horn3", "horn4");
 
+    /**
+     * The sets whose horns curve outward and forward; the others are straight or turn up. The
+     * texture of {@code horn1} paints the model's horns 2, and that of {@code horn3} its horns 1.
+     */
+    static final List<String> CURVED = List.of("horn1", "horn3");
+
     /** The horn colours in the order of the Horn colour list. */
     public static final List<String> COLOURS = List.of("brown", "grey", "black");
 
@@ -104,6 +110,20 @@ public final class HornLook {
         String picked = genome.lookChoices().hornSet().orElse(null);
         RolledHorns rolled = genome.variation().horns().orElse(null);
         return 1 + placeOf(SETS, picked, rolled == null ? null : rolled.set(), setPlaceOf(animal));
+    }
+
+    /**
+     * Returns whether the animal shows the curved horns of a Triceratops prorsus (D1241).
+     *
+     * @param genome the animal's genome
+     * @param animal the animal's UUID; null for an animal that has not hatched, whose horns are
+     *     known only when its genome names them
+     */
+    static boolean hasCurvedHorns(DinoData genome, @Nullable UUID animal) {
+        if (animal != null) {
+            return CURVED.contains(SETS.get(set(genome, animal) - 1));
+        }
+        return genome.lookChoices().hornSet().filter(CURVED::contains).isPresent();
     }
 
     /**

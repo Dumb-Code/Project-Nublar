@@ -22,11 +22,13 @@ import net.dumbcode.projectnublar.power.PowerNetworkManager;
 import net.dumbcode.projectnublar.power.rule.LineWait.Verdict;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
 
 /**
@@ -50,6 +52,9 @@ public final class AwayLineBehindGameTests {
     private static final int DARK_FENCE_REGION = 85;
     private static final int NO_GENERATOR_FENCE_REGION = 86;
     private static final int STOPPED_TRIP_REGION = 87;
+    // After those of AwayLabGameTests.
+    private static final int DEAD_CABLE_REGION = 90;
+    private static final int FAR_FENCE_REGION = 91;
 
     private static final BlockPos MASTER = new BlockPos(6, FLOOR_Y, 6);
 
@@ -318,6 +323,72 @@ public final class AwayLineBehindGameTests {
                 .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 1, false)))
                 .thenExecuteFor(WATCH_TICKS, () -> assertFence(helper, posts, true))
                 .thenExecute(() -> AwayLineFixtures.remove(helper.getLevel(), lab.generator()))
+                // Two full posts share what they have: 35 ticks each, and some to spare.
+                .thenIdle(100)
+                .thenExecuteFor(WATCH_TICKS, () -> assertFence(helper, posts, false))
+                .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 1, true)))
+                .thenExecute(lab::clear)
+                .thenSucceed();
+    }
+
+    /** The generator of a fence is in land that is not loaded: the fence keeps its power. */
+    public static void aFenceKeepsItsPowerWhileItsGeneratorIsUnloaded(GameTestHelper helper) {
+        Lab lab = AwayLineFixtures.nearAndFar(helper, FAR_FENCE_REGION, 2, false);
+        List<BlockPos> posts = lab.addFarFence();
+
+        helper.startSequence()
+                .thenWaitUntil(chunkWait(helper, lab::assertTicks))
+                .thenExecute(() -> lab.stock(8, 3))
+                .thenWaitUntil(() -> assertFence(helper, posts, true))
+                .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 0, false)))
+                .thenExecuteFor(FENCE_TICKS, () -> assertFence(helper, posts, true))
+                .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 0, true)))
+                .thenExecute(lab::clear)
+                .thenSucceed();
+    }
+
+    /**
+     * A fence post stands between the cable of the generator and one that has no generator and goes
+     * on into land that is not loaded. The generator stops: the fence goes dark on its own charge,
+     * because the cable with the loose end never gave it power.
+     */
+    public static void aFenceBesideADeadCableWithALooseEndGoesDark(GameTestHelper helper) {
+        Lab lab = AwayLineFixtures.nearAndFar(helper, DEAD_CABLE_REGION, 2, false);
+        List<BlockPos> posts = lab.cutRunWithFence(9);
+        // The first conduit of the far part is missing.
+        BlockPos middle = lab.conduitIn(1);
+        BlockPos gap = middle.west(SectionPos.sectionRelative(middle.getX()));
+        helper.getLevel().setBlockAndUpdate(gap, Blocks.AIR.defaultBlockState());
+
+        helper.startSequence()
+                .thenWaitUntil(chunkWait(helper, lab::assertTicks))
+                .thenExecute(() -> lab.stock(8, 3))
+                .thenWaitUntil(() -> {
+                    assertNearPartWorks(helper, lab);
+                    assertFence(helper, posts, true);
+                })
+                .thenWaitUntil(chunkWait(helper, () -> setLoaded(lab, 1, false)))
+                .thenExecuteFor(WATCH_TICKS, () -> assertFence(helper, posts, true))
+                // Put down again, the last loaded conduit reaches into land that nobody knows.
+                .thenExecute(() -> {
+                    BlockState conduit = helper.getLevel().getBlockState(gap.west(2));
+                    int flags = GridMemoryFixtures.NO_NEIGHBOUR_FLAGS;
+                    BlockState air = Blocks.AIR.defaultBlockState();
+                    helper.getLevel().setBlock(gap.west(), air, flags);
+                    helper.getLevel().setBlock(gap.west(), conduit, flags);
+                })
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    PowerNetworkManager manager = PowerNetworkManager.get(helper.getLevel());
+                    BlockPos deadConduit = posts.getFirst().east();
+                    helper.assertTrue(
+                            manager.networkOf(deadConduit).holdsGridMemory()
+                                    && manager.networkOf(deadConduit).hasEndpoint(posts.getFirst()),
+                            "the dead cable has no loose end, or does not touch the fence: "
+                                    + manager.networkOf(deadConduit));
+                    lab.generatorEntity().setSwitchedOn(false);
+                    lab.generatorEntity().buffer().setEnergy(0);
+                })
                 // Two full posts share what they have: 35 ticks each, and some to spare.
                 .thenIdle(100)
                 .thenExecuteFor(WATCH_TICKS, () -> assertFence(helper, posts, false))

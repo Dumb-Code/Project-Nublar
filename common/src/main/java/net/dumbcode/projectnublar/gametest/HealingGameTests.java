@@ -381,11 +381,12 @@ public final class HealingGameTests {
                         new ExpectedMaxHealth(EntityInit.DILOPHOSAURUS.get(), 40D),
                         new ExpectedMaxHealth(EntityInit.GALLIMIMUS.get(), 40D),
                         new ExpectedMaxHealth(EntityInit.TRICERATOPS.get(), 140D),
-                        new ExpectedMaxHealth(EntityInit.BRACHIOSAURUS.get(), 300D));
+                        new ExpectedMaxHealth(EntityInit.BRACHIOSAURUS.get(), 300D),
+                        new ExpectedMaxHealth(EntityInit.PARASAUROLOPHUS.get(), 100D));
         List<Dinosaur> animals = new ArrayList<>(expected.size());
         for (int i = 0; i < expected.size(); i++) {
-            // Two rows of three, 8 blocks apart in the 24 x 24 arena.
-            BlockPos pos = new BlockPos(4 + 8 * (i % 3), FLOOR_Y, 6 + 12 * (i / 3));
+            // Three rows of up to three, 8 blocks apart in the 24 x 24 arena.
+            BlockPos pos = new BlockPos(4 + 8 * (i % 3), FLOOR_Y, 4 + 8 * (i / 3));
             animals.add(helper.spawn(expected.get(i).type(), pos));
         }
 

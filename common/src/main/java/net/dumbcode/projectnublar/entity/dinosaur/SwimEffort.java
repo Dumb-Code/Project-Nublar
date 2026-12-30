@@ -191,7 +191,7 @@ public final class SwimEffort {
             this.filter = animal.blockFilter();
             this.height = BodyMass.heightBlocks(animal);
             BodyProfile body = BodyMass.profile(animal);
-            this.entryDepth = WaterMotion.swimEntryDepth(body.wadeShare(), this.height);
+            this.entryDepth = body.swimEntryDepth(this.height);
             SpeciesCoreConfig config = NublarConfig.species();
             this.exitDepth =
                     WaterMotion.exitDepth(

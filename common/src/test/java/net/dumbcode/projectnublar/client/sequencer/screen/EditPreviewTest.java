@@ -79,9 +79,9 @@ class EditPreviewTest {
     /** The vanilla player: 0.6 by 1.8 blocks. */
     private static final EntityDimensions PLAYER = EntityDimensions.scalable(0.6F, 1.8F);
 
-    /** {@code BrachiosaurusEntity}'s model bounds (reach 4.666, top 7.723) at its scale 1.61. */
+    /** {@code BrachiosaurusEntity}'s model bounds (reach 5.176, top 8.219) at its scale 1.51. */
     private static final EntityDimensions BRACHIOSAURUS =
-            EntityDimensions.scalable(2 * 4.666F, 7.723F).scale(1.61F);
+            EntityDimensions.scalable(2 * 5.176F, 8.219F).scale(1.51F);
 
     /** {@code TyrannosaurusRexEntity}'s model bounds (reach 6.194, top 4.023) at its scale 1. */
     private static final EntityDimensions TYRANNOSAURUS =

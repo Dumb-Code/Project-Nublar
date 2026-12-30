@@ -27,7 +27,12 @@ class VeinPickTest {
     private static final double CRETACEOUS = 2.95;
     private static final List<String> JURASSIC_SPECIES = List.of("brachiosaurus", "dilophosaurus");
     private static final List<String> CRETACEOUS_SPECIES =
-            List.of("gallimimus", "triceratops", "tyrannosaurus_rex", "velociraptor");
+            List.of(
+                    "gallimimus",
+                    "parasaurolophus",
+                    "triceratops",
+                    "tyrannosaurus_rex",
+                    "velociraptor");
     private static List<SpeciesData> records;
     private static Map<Identifier, FossilSet> sets;
     private static FossilTable shipped;
@@ -88,13 +93,13 @@ class VeinPickTest {
     }
 
     @Test
-    void theSixSpeciesGetAbout24And13Percent() {
+    void theSpeciesGetAbout24And10Percent() {
         var counts = counts(shipped, BiomeGroup.DESERT);
         for (String species : JURASSIC_SPECIES) {
             assertEquals(0.24, share(counts, species), 0.01, species);
         }
         for (String species : CRETACEOUS_SPECIES) {
-            assertEquals(0.13, share(counts, species), 0.01, species);
+            assertEquals(0.10, share(counts, species), 0.01, species);
         }
     }
 
@@ -116,12 +121,12 @@ class VeinPickTest {
         }
         double cretaceous = share(counts, CRETACEOUS_SPECIES);
         for (String species : CRETACEOUS_SPECIES) {
-            assertEquals(cretaceous / 4, share(counts, species), 0.005, species);
+            assertEquals(cretaceous / 5, share(counts, species), 0.005, species);
         }
     }
 
     @Test
-    void aSeventhSpeciesChangesTheSharesWithNoCodeChange() {
+    void oneMoreSpeciesChangesTheSharesWithNoCodeChange() {
         var species = new ArrayList<>(shipped.species());
         FossilTable.Entry brachiosaurus = species.getFirst();
         species.add(
@@ -140,7 +145,7 @@ class VeinPickTest {
             assertEquals(jurassic / 3, share(counts, name), 0.005, name);
         }
         for (String name : CRETACEOUS_SPECIES) {
-            assertEquals((1 - jurassic) / 4, share(counts, name), 0.005, name);
+            assertEquals((1 - jurassic) / 5, share(counts, name), 0.005, name);
         }
     }
 
@@ -148,9 +153,12 @@ class VeinPickTest {
     void onlyPeriodsWithASpeciesInTheGroupTakeTries() {
         var counts = counts(shipped, BiomeGroup.TAIGA);
         assertEquals(
-                Set.of(Constants.modLoc("triceratops"), Constants.modLoc("tyrannosaurus_rex")),
+                Set.of(
+                        Constants.modLoc("parasaurolophus"),
+                        Constants.modLoc("triceratops"),
+                        Constants.modLoc("tyrannosaurus_rex")),
                 counts.keySet());
-        assertEquals(0.5, share(counts, "triceratops"), 0.01);
+        assertEquals(1 / 3.0, share(counts, "triceratops"), 0.01);
     }
 
     @Test
@@ -158,7 +166,7 @@ class VeinPickTest {
         var counts = counts(build(0), BiomeGroup.DESERT);
         assertEquals(0, share(counts, JURASSIC_SPECIES), 0);
         for (String species : CRETACEOUS_SPECIES) {
-            assertEquals(0.25, share(counts, species), 0.01, species);
+            assertEquals(0.2, share(counts, species), 0.01, species);
         }
     }
 

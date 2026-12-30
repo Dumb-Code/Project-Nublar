@@ -107,7 +107,9 @@
       "male": 1.0,
       "_female": "Required in the object.",
       "female": 1.05
-    }
+    },
+    "_size_variation_percent": "Optional. 0 to 50. How far in percent the size of a clone can differ, up or down. Absent: editing.variation_percent of the server file.",
+    "size_variation_percent": 10
   },
 
   "_body": "Optional. The mass and the behavior in water. Without the block, the species takes the block of the mod's built-in file for its entity type, or fixed values when there is none.",
@@ -120,6 +122,8 @@
     "acceleration_ticks": 8,
     "_wade_share": "Optional. 0.2 to 1.0. The water depth above which the animal swims, as a share of its height. Without the key: the value of the class.",
     "wade_share": 0.55,
+    "_wade_max_blocks": "Optional. 0.01 to 15. The animal swims in deeper water than this, in blocks, whatever its height. Without the key: only wade_share counts.",
+    "wade_max_blocks": 2.0,
     "_waterline": "Optional. 0.2 to 0.9. The share of the height that is under water while the animal floats. Without the key: the value of the class.",
     "waterline": 0.5,
     "_spine": "Optional. How far the body of an adult reaches from its origin, and where its trunk is, in blocks. It decides how much room the animal needs to turn, and the distances in a herd. Without the key: the trunk is the box of the animal, and nothing reaches out of it.",
@@ -284,6 +288,13 @@
         "front_left": 0.0,
         "_front_right": "Optional. -1 to 1. The right front leg.",
         "front_right": 0.0
+      },
+      "_upright_walk": "Optional, for a species that walks on four legs and runs on two. Its walk on two legs. On four legs it then shows its walk clip alone, and run_shift and leg_shifts are between this walk and the run.",
+      "upright_walk": {
+        "_clip_speed": "Required in the object. Above 0, in blocks per second. The ground speed that the clip is made for. Times 1.1 it is below 0.97 of run_clip_speed.",
+        "clip_speed": 3.0,
+        "_cycle_blocks": "Required in the object. Above 0. The way of one step cycle of the clip, in blocks.",
+        "cycle_blocks": 4.0
       }
     },
     "_gait_by_model": "Optional. At most 8 entries. The gait of each model that does not step as the model of the species does, by the name of the model, at most 64 bytes. Each entry is an object as gait.",

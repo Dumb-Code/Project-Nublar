@@ -38,6 +38,7 @@ final class CarcassLootFilesTest {
                     "brachiosaurus",
                     "dilophosaurus",
                     "gallimimus",
+                    "parasaurolophus",
                     "triceratops",
                     "tyrannosaurus_rex",
                     "velociraptor");

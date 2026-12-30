@@ -83,6 +83,9 @@ import org.jetbrains.annotations.Nullable;
  *       colour that the text file names, and the last columns are empty.
  * </ul>
  *
+ * <p>{@code f115_t4_feeder_hand} and {@code f115_t4_feeder_slot} show the Carnivore Feeder. It is
+ * not purple and black.
+ *
  * <p>The machines in a second world were built from parts of different colours:
  *
  * <ul>
@@ -205,6 +208,7 @@ public final class DyedItemsClientGameTest implements FabricClientGameTest {
                     showSlots(scene, group);
                     showSheet(scene, group);
                 }
+                showFeeder(scene);
             }
             try (Restore _ = scene.processor.window(WORLD_WINDOW);
                     Restore _ = scene.narrowView()) {
@@ -259,6 +263,20 @@ public final class DyedItemsClientGameTest implements FabricClientGameTest {
         }
         requireSeeThrough(
                 icon(scene, picture, WHITE_GLASS_SLOT), icon(scene, picture, BLACK_GLASS_SLOT));
+        scene.input.closeScreen();
+        scene.input.give(Map.of());
+    }
+
+    /** The Carnivore Feeder in the hand and in the first slot of the hotbar. */
+    private static void showFeeder(EggScene scene) {
+        scene.input.gameMode(GameType.SURVIVAL);
+        scene.input.give(Map.of(0, new ItemStack(BlockInit.CARNIVORE_FEEDER_ONE.get())));
+        scene.context.waitTicks(SETTLE_TICKS);
+        scene.processor.capture("f115_t4_feeder_hand");
+        scene.input.openInventory();
+        scene.input.parkMouse();
+        scene.context.waitTicks(2);
+        scene.processor.capture("f115_t4_feeder_slot");
         scene.input.closeScreen();
         scene.input.give(Map.of());
     }

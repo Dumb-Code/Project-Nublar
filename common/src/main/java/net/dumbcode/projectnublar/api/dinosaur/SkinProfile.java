@@ -142,7 +142,8 @@ public record SkinProfile(
                     heightRangeMin.or(species::heightRangeMin),
                     heightRangeMax.or(species::heightRangeMax),
                     species.youngSizeRatios(),
-                    species.genderSizeWeights());
+                    species.genderSizeWeights(),
+                    species.sizeVariationPercent());
         }
     }
 
@@ -267,7 +268,8 @@ public record SkinProfile(
                     species.adultMassKg(),
                     accelerationTicks.orElse(species.accelerationTicks()),
                     wadeShare.orElse(species.wadeShare()),
-                    waterline.orElse(species.waterline()));
+                    waterline.orElse(species.waterline()),
+                    species.wadeMaxBlocks());
         }
     }
 }

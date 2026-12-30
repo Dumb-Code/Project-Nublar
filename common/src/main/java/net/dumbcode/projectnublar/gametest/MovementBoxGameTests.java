@@ -135,9 +135,11 @@ public final class MovementBoxGameTests {
                         new Adult(EntityInit.GALLIMIMUS.get(), 0.8, 2.39, 2.21, 1.2, 2.6, 1),
                         new Adult(EntityInit.TRICERATOPS.get(), 1.45, 2.81, 2.55, 1.45, 3.0, 1),
                         new Adult(
+                                EntityInit.PARASAUROLOPHUS.get(), 1.63, 3.77, 3.6125, 1.63, 4.25, 1),
+                        new Adult(
                                 EntityInit.BRACHIOSAURUS.get(),
                                 2.37,
-                                5.74,
+                                5.96,
                                 10.5655,
                                 2.37,
                                 12.43,
@@ -698,7 +700,7 @@ public final class MovementBoxGameTests {
     }
 
     /**
-     * The roof is 10 blocks up, and the adult is 12.43 high, 5.74 of them in the box by which it
+     * The roof is 10 blocks up, and the adult is 12.43 high, 5.96 of them in the box by which it
      * walks. From 6.795 blocks it takes passes of 0.2486 and stops at 9.778.
      */
     public static void

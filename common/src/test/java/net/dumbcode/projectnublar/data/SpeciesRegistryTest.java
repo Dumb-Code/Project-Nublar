@@ -332,7 +332,8 @@ class SpeciesRegistryTest {
                 Constants.modLoc("dilophosaurus"), EntityTypes.PIG,
                 Constants.modLoc("gallimimus"), EntityTypes.CHICKEN,
                 Constants.modLoc("triceratops"), EntityTypes.GOAT,
-                Constants.modLoc("brachiosaurus"), EntityTypes.FOX);
+                Constants.modLoc("brachiosaurus"), EntityTypes.FOX,
+                Constants.modLoc("parasaurolophus"), EntityTypes.WOLF);
         Map<Identifier, JsonElement> files = new HashMap<>();
         for (Identifier file : standIns.keySet()) {
             files.put(file, SpeciesReloadListener.builtInFile(file).orElseThrow());
@@ -671,7 +672,7 @@ class SpeciesRegistryTest {
         SpeciesData.Growth growth = base.growth();
         SpeciesData.Growth tall = new SpeciesData.Growth(growth.growthDays(), baseHeightBlocks,
                 growth.heightRangeMin(), growth.heightRangeMax(), growth.youngSizeRatios(),
-                growth.genderSizeWeights());
+                growth.genderSizeWeights(), growth.sizeVariationPercent());
         SpeciesData.Fossil fossil = base.fossil();
         SpeciesData.Fossil dated = new SpeciesData.Fossil(period, fossil.depthMin(),
                 fossil.depthMax(), fossil.biomes(), fossil.fossilSet(), fossil.amberWeight());

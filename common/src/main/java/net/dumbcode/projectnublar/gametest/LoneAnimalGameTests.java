@@ -46,22 +46,25 @@ public final class LoneAnimalGameTests {
     /** An animal walks at least this far in its day: the way to its food (a guess). */
     private static final double LEAST_WALK_BLOCKS = 9;
 
-    /** The pens of the six species: from one wall to the next, in blocks. */
+    /** The pens stand in three columns: from one wall to the next, in blocks. */
     private static final int PEN_STEP_X = 37;
 
-    private static final int PEN_STEP_Z = 55;
-    private static final int PEN_COLUMNS = 3;
+    /** The large species have two pens in a column, and the small ones three. */
+    private static final int LONG_PEN = 55;
+
+    private static final int SHORT_PEN = 37;
 
     private static final int WALL_TOP = FLOOR_Y + 11;
 
     private static final List<Species> SPECIES =
             List.of(
-                    new Species(EntityInit.TYRANNOSAURUS_REX, Items.BEEF),
-                    new Species(EntityInit.VELOCIRAPTOR, Items.BEEF),
-                    new Species(EntityInit.DILOPHOSAURUS, Items.BEEF),
-                    new Species(EntityInit.TRICERATOPS, Items.WHEAT),
-                    new Species(EntityInit.BRACHIOSAURUS, Items.WHEAT),
-                    new Species(EntityInit.GALLIMIMUS, Items.WHEAT));
+                    new Species(EntityInit.TYRANNOSAURUS_REX, Items.BEEF, 0, 0, LONG_PEN),
+                    new Species(EntityInit.TRICERATOPS, Items.WHEAT, 0, 1, LONG_PEN),
+                    new Species(EntityInit.BRACHIOSAURUS, Items.WHEAT, 1, 0, LONG_PEN),
+                    new Species(EntityInit.PARASAUROLOPHUS, Items.WHEAT, 1, 1, LONG_PEN),
+                    new Species(EntityInit.VELOCIRAPTOR, Items.BEEF, 2, 0, SHORT_PEN),
+                    new Species(EntityInit.DILOPHOSAURUS, Items.BEEF, 2, 1, SHORT_PEN),
+                    new Species(EntityInit.GALLIMIMUS, Items.WHEAT, 2, 2, SHORT_PEN));
 
     /** Ticks for 12 blocks at the step of {@link BabyGameTests#stepEast}. */
     private static final int TWELVE_BLOCKS_TICKS = 240;
@@ -80,8 +83,24 @@ public final class LoneAnimalGameTests {
     /** The effect level at which no bite kills the prey. */
     private static final int PREY_RESISTANCE = 4;
 
-    /** A species and what it eats in {@link #eachSpeciesLivesADayAlone}. */
-    private record Species(Supplier<? extends EntityType<? extends Dinosaur>> type, Item food) {}
+    /**
+     * A species, what it eats in {@link #eachSpeciesLivesADayAlone} and its pen there.
+     *
+     * @param column the column of the pen, from the west
+     * @param row the row of the pen in its column, from the north
+     * @param length from the north wall of the pen to its south wall, in blocks
+     */
+    private record Species(
+            Supplier<? extends EntityType<? extends Dinosaur>> type,
+            Item food,
+            int column,
+            int row,
+            int length) {
+        /** The north west corner of the walls. */
+        private BlockPos corner() {
+            return new BlockPos(this.column * PEN_STEP_X, FLOOR_Y, this.row * this.length);
+        }
+    }
 
     private LoneAnimalGameTests() {
         throw new AssertionError("No LoneAnimalGameTests instances");
@@ -90,7 +109,7 @@ public final class LoneAnimalGameTests {
     /**
      * A whole day of each species, from one morning to the next. It begins hungry and thirsty, 9
      * blocks from its food and its water, and later its sleep comes. Walls of stone, higher than
-     * the eyes of a Brachiosaurus, stand between the six, so none of them sees another animal.
+     * the eyes of a Brachiosaurus, stand between the seven, so none of them sees another animal.
      */
     public static void eachSpeciesLivesADayAlone(GameTestHelper helper) {
         WalkScenes.requireClockChangeAllowed(helper);
@@ -99,15 +118,15 @@ public final class LoneAnimalGameTests {
         buildPens(helper);
         PlacedBlocks blocks = new PlacedBlocks(helper);
         List<Day> days = new ArrayList<>();
-        for (int i = 0; i < SPECIES.size(); i++) {
-            int x = 1 + i % PEN_COLUMNS * PEN_STEP_X;
-            int z = 1 + i / PEN_COLUMNS * PEN_STEP_Z;
-            Species species = SPECIES.get(i);
-            blocks.feeder(new BlockPos(x + 18, FLOOR_Y, z + 22), species.food);
-            blocks.water(x + 18, z + 32);
+        for (Species species : SPECIES) {
+            BlockPos corner = species.corner();
+            int x = corner.getX() + 1;
+            int middleZ = corner.getZ() + species.length / 2 + 1;
+            blocks.feeder(new BlockPos(x + 18, FLOOR_Y, middleZ - 5), species.food);
+            blocks.water(x + 18, middleZ + 5);
             CompoundTag needs = DrinkGameTests.savedNeeds(HALF_PERCENT);
             needs.putFloat(MealGameTests.HUNGER_BAR_KEY, HALF_PERCENT);
-            BlockPos place = new BlockPos(x + 10, FLOOR_Y, z + 27);
+            BlockPos place = new BlockPos(x + 10, FLOOR_Y, middleZ);
             Dinosaur animal = WalkScenes.loadDinosaur(helper, species.type.get(), needs, place);
             MoveMetrics.noStandingTurn(helper, animal);
             days.add(new Day(helper, animal));
@@ -119,15 +138,17 @@ public final class LoneAnimalGameTests {
                 .thenSucceed();
     }
 
-    /** Six pens in two rows, each of 36 by 54 blocks. */
+    /** Seven pens, each 36 blocks wide and 54 or 36 long. Two beside each other share a wall. */
     private static void buildPens(GameTestHelper helper) {
-        int lastX = PEN_COLUMNS * PEN_STEP_X;
-        int lastZ = SPECIES.size() / PEN_COLUMNS * PEN_STEP_Z;
-        for (int x = 0; x <= lastX; x += PEN_STEP_X) {
-            fillStone(helper, new BlockPos(x, FLOOR_Y, 0), new BlockPos(x, WALL_TOP, lastZ));
-        }
-        for (int z = 0; z <= lastZ; z += PEN_STEP_Z) {
-            fillStone(helper, new BlockPos(0, FLOOR_Y, z), new BlockPos(lastX, WALL_TOP, z));
+        for (Species species : SPECIES) {
+            BlockPos northWest = species.corner();
+            BlockPos southEast = northWest.offset(PEN_STEP_X, 0, species.length);
+            BlockPos upToEast = new BlockPos(PEN_STEP_X, WALL_TOP - FLOOR_Y, 0);
+            BlockPos upToSouth = new BlockPos(0, WALL_TOP - FLOOR_Y, species.length);
+            fillStone(helper, northWest, northWest.offset(upToEast));
+            fillStone(helper, northWest, northWest.offset(upToSouth));
+            fillStone(helper, southEast.west(PEN_STEP_X), southEast.above(upToEast.getY()));
+            fillStone(helper, southEast.north(species.length), southEast.above(upToEast.getY()));
         }
     }
 

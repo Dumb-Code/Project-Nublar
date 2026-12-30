@@ -1,0 +1,20 @@
+{
+  "valid_food_items": {
+    "item.minecraft.wheat": 10.0,
+    "item.minecraft.apple": 10.0
+    },
+  "food_blocks": [
+    {
+      "_basis": "D1238, start values for the playtest. It grazes low plants on four legs. points: of a bar of 70, so twenty plants fill it. reach_blocks: from the ground, as the other plant eaters.",
+      "tag": "projectnublar:diet/parasaurolophus",
+      "points": 3.5,
+      "reach_blocks": [0.0, 1.5]
+    },
+    {
+      "_basis": "D1238, start values for the playtest. It goes up on two legs for high leaves: a reach_blocks that starts above the ground plays that meal. reach_blocks: where the mouth of an adult is while it eats on two legs.",
+      "tag": "projectnublar:diet/brachiosaurus",
+      "points": 3.5,
+      "reach_blocks": [3.0, 5.5]
+    }
+  ]
+}

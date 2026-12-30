@@ -219,6 +219,10 @@ public final class VehicleSeats {
             return;
         }
         vehicle.writeRiderId(seat, riderId);
+        if (seat == 0 && !vehicle.level().isClientSide()) {
+            // The next driver can sit there in the same tick, and he never let go of the key.
+            VehicleNoise.hornOff(vehicle);
+        }
         if (seat == 0 && riderId == VehicleEntity.NO_RIDER && !vehicle.isRemoved()) {
             VehicleDrive.takeOver(vehicle);
         }

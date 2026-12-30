@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Test;
 class LineRecordTest {
     private static final LineRecord.Member GENERATOR = new LineRecord.Member(11L, true, false);
     private static final LineRecord.Member MACHINE = new LineRecord.Member(-12L, false, true);
-    private static final LineRecord.RestLoad FENCE = new LineRecord.RestLoad(13L, 10, 25);
-    private static final LineRecord.RestLoad FEEDER = new LineRecord.RestLoad(14L, 0, 9_000);
+    private static final LineRecord.RestLoad FENCE = new LineRecord.RestLoad(13L, 10, 25, true);
+    private static final LineRecord.RestLoad FEEDER = new LineRecord.RestLoad(14L, 0, 9_000, false);
 
     private static LineRecord twoNetworks() {
         return new LineRecord(
@@ -39,6 +39,24 @@ class LineRecordTest {
         assertEquals(36_000L, loaded.fedTo());
         assertEquals(0L, loaded.settlements(), "the counts for the tests are not saved");
         assertEquals(0L, loaded.replayedTicks(), "the counts for the tests are not saved");
+    }
+
+    /** The replay reads the list in each tick, so a long fence must not make it long. */
+    @Test
+    void theReplayReadsThePolesOfOneLossAsOneLoad() {
+        LineRecord.RestLoad user = new LineRecord.RestLoad(15L, 7, 25, false);
+        LineRecord.RestLoad secondPole = new LineRecord.RestLoad(16L, 10, 25, true);
+        LineRecord.RestLoad farPole = new LineRecord.RestLoad(17L, 10, 30, true);
+        LineRecord.Network network =
+                new LineRecord.Network(
+                        LongList.of(11L), List.of(FENCE, FEEDER, user, farPole, secondPole));
+
+        LineRecord.Network replayed = network.forReplay();
+
+        assertEquals(network.generators(), replayed.generators());
+        assertEquals(
+                List.of(user, new LineRecord.RestLoad(13L, 20, 25, true), farPole),
+                replayed.restLoads());
     }
 
     @Test

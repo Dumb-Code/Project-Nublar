@@ -4,8 +4,11 @@ import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
 import net.dumbcode.projectnublar.block.AdvancedGeneratorParts;
+import net.dumbcode.projectnublar.block.GeneratorBlock;
 import net.dumbcode.projectnublar.item.AdvancedGeneratorItem;
+import net.dumbcode.projectnublar.item.GeneratorBlockItem;
 import net.dumbcode.projectnublar.item.PartToPlace;
+import net.dumbcode.projectnublar.machine.AssembledMachineItem;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachinePartItem;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
@@ -25,9 +28,9 @@ import net.minecraft.world.phys.HitResult;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The part of a lab machine or of the Advanced Generator that a click of the local player would
- * place now. {@link MachineGhostLayer} draws it see-through at its place, in red when it has no
- * room. The choice asks the checks of the click itself. Nothing is sent.
+ * The part of a lab machine or of a generator, or the whole build, that a click of the local player
+ * would place now. {@link MachineGhostLayer} draws it see-through at its place, in red when it has
+ * no room. The choice asks the checks of the click itself. Nothing is sent.
  *
  * <p>There is one crosshair, so there is at most one ghost. Client thread only.
  */
@@ -48,7 +51,7 @@ public final class MachineGhost {
      *
      * @param master the cell that owns the build
      * @param facing the facing of the build
-     * @param part the index of the part, 0 for the first piece on a free top face
+     * @param part the index of the part, 0 for the first piece or for a build in one piece
      * @param blocked true when the part has no room
      */
     public record Shown(BlockPos master, Direction facing, int part, boolean blocked) {}
@@ -101,23 +104,40 @@ public final class MachineGhost {
     }
 
     private static void tickFirstPiece(BlockPlaceContext context) {
-        if (context.getItemInHand().getItem() instanceof MachinePartItem base) {
-            var placement = base.basePlacement(context);
-            BlockState state = placement.state();
-            Direction facing = state.getValue(MachineBlock.FACING);
-            Shown ghost = firstPiece(placement.master(), facing, placement.fits());
-            show(context.getLevel(), ghost, state, 0);
-        } else {
-            BlockState state = AdvancedGeneratorItem.baseState(context);
-            var cells = AdvancedGeneratorItem.placementCells(context);
-            Direction facing = state.getValue(AdvancedGeneratorBlock.FACING);
-            boolean fits = PlacementCells.canPlace(cells);
-            Shown ghost = firstPiece(cells.getFirst().pos(), facing, fits);
-            show(context.getLevel(), ghost, state, 0);
+        switch (context.getItemInHand().getItem()) {
+            case MachinePartItem base ->
+                    showMachine(context.getLevel(), base.basePlacement(context));
+            case AssembledMachineItem machine ->
+                    showMachine(context.getLevel(), machine.placement(context));
+            case GeneratorBlockItem generator -> showGenerator(context, generator);
+            default -> showAdvancedGenerator(context);
         }
     }
 
-    /** Returns the ghost of a first piece at the place that a click on this top face gives it. */
+    private static void showMachine(Level level, MachinePartItem.Placement placement) {
+        BlockState state = placement.state();
+        Direction facing = state.getValue(MachineBlock.FACING);
+        show(level, firstPiece(placement.master(), facing, placement.fits()), state, 0);
+    }
+
+    private static void showGenerator(BlockPlaceContext context, GeneratorBlockItem generator) {
+        BlockState state = generator.stateToPlace(context);
+        // The Creative Generator has no front.
+        Direction facing = state.getValueOrElse(GeneratorBlock.FACING, Direction.NORTH);
+        Shown ghost = firstPiece(context.getClickedPos(), facing, generator.fits(context));
+        show(context.getLevel(), ghost, state, 0);
+    }
+
+    private static void showAdvancedGenerator(BlockPlaceContext context) {
+        BlockState state = AdvancedGeneratorItem.baseState(context);
+        var cells = AdvancedGeneratorItem.placementCells(context);
+        Direction facing = state.getValue(AdvancedGeneratorBlock.FACING);
+        boolean fits = PlacementCells.canPlace(cells);
+        Shown ghost = firstPiece(cells.getFirst().pos(), facing, fits);
+        show(context.getLevel(), ghost, state, 0);
+    }
+
+    /** Returns the ghost of a first piece at the place that the click gives it. */
     static Shown firstPiece(BlockPos master, Direction facing, boolean fits) {
         return new Shown(master, facing, PartToPlace.FIRST, !fits);
     }

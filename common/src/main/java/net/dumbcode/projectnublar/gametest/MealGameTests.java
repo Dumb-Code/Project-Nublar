@@ -104,7 +104,8 @@ public final class MealGameTests {
                     new Numbers(EntityInit.DILOPHOSAURUS, Items.BEEF, 1, 200, 400),
                     new Numbers(EntityInit.TRICERATOPS, Items.WHEAT, 2, 100, 200),
                     new Numbers(EntityInit.BRACHIOSAURUS, Items.WHEAT, 3, 100, 200),
-                    new Numbers(EntityInit.GALLIMIMUS, Items.WHEAT, 1, 60, 160));
+                    new Numbers(EntityInit.GALLIMIMUS, Items.WHEAT, 1, 60, 160),
+                    new Numbers(EntityInit.PARASAUROLOPHUS, Items.WHEAT, 2, 80, 180));
 
     /** How far the body may turn while the animal eats, in degrees. */
     private static final float MOST_TURN_IN_MEAL = 10;
@@ -157,7 +158,7 @@ public final class MealGameTests {
                 .thenSucceed();
     }
 
-    /** All six species, one after the other, each at a full feeder. */
+    /** All seven species, one after the other, each at a full feeder. */
     public static void theEatFlagIsOnForWholeRounds(GameTestHelper helper) {
         eachSpecies(
                 helper,
@@ -706,6 +707,7 @@ public final class MealGameTests {
                 case "brachiosaurus", "brachiosaurus_sorna" -> 137;
                 case "dilophosaurus" -> 72;
                 case "gallimimus" -> BITE_TICKS;
+                case "parasaurolophus" -> 112;
                 case "triceratops" -> 134;
                 case "tyrannosaurus_rex", "tyrannosaurus_rex_male" -> this.variant == 0 ? 150 : 78;
                 case "velociraptor", "velociraptor_sorna" -> 80;

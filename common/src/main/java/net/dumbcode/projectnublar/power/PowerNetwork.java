@@ -51,7 +51,8 @@ import org.jetbrains.annotations.Nullable;
  * change of the flag raises {@link #version()} and tells each consumer once, after every network of
  * the level fed ({@link #tellConsumersIfDue}): a consumer is powered while any network that feeds
  * it is. The demand and supply sums are computed after a membership change, a {@code demandChanged}
- * or a path pass ({@link #markSumsDirty}). A quiet feed allocates nothing.
+ * or a path pass, and at each heartbeat of a network that feeds a fence ({@link #markSumsDirty}). A
+ * quiet feed allocates nothing.
  *
  * <p><b>Line loss.</b> A change of conductors, contacts, offering sources or loss settings runs
  * {@link ConduitPaths} before the split. Each endpoint keeps the loss of its cheapest line. The
@@ -188,6 +189,9 @@ public final class PowerNetwork {
     private long supplyFePerTick;
     private int lineLossPercent;
     private long sumsComputed;
+
+    /** Whether a loaded endpoint was a {@link PowerKeeper} at the last sums. */
+    private boolean feedsKeeper;
 
     /**
      * The framework machine masters among the endpoints, in chain order, that {@link
@@ -466,6 +470,11 @@ public final class PowerNetwork {
         this.sumsDirty = true;
     }
 
+    /** Returns true when the network feeds a fence, whose wires change with no word to it. */
+    boolean feedsKeeper() {
+        return this.feedsKeeper;
+    }
+
     /**
      * Starts the network powered: the manager built it from conductors of a network that was
      * powered, so a network built again while its generator is away keeps the flag (grid memory). A
@@ -641,23 +650,30 @@ public final class PowerNetwork {
 
     /**
      * Prices the consumers at the loss of their current lines, and each remembered load at its own.
+     * A fence counts in neither: it takes only what is left.
      */
     private void computeLoad(NetworkStep step) {
         long demand = 0;
         long price = 0;
+        boolean keeper = false;
         for (int i = 0; i < this.endpoints.size(); i++) {
             long pos = this.endpoints.getLong(i);
-            if (step.receiver(pos) instanceof PowerConsumer consumer) {
+            BlockEntity receiver = step.receiver(pos);
+            keeper |= receiver instanceof PowerKeeper;
+            if (receiver instanceof PowerConsumer consumer) {
                 int draw = Math.max(0, consumer.ratedDrawFePerTick());
                 demand += draw;
                 price += ConduitLoss.price(draw, this.lineLosses.get(pos));
             }
         }
+        this.feedsKeeper = keeper;
         List<LineRecord.RestLoad> loads = step.restLoads(this);
         for (int i = 0; i < loads.size(); i++) {
             LineRecord.RestLoad load = loads.get(i);
-            demand += load.drawFePerTick();
-            price += ConduitLoss.price(load.drawFePerTick(), load.lossTenThousandths());
+            if (!load.surplus()) {
+                demand += load.drawFePerTick();
+                price += ConduitLoss.price(load.drawFePerTick(), load.lossTenThousandths());
+            }
         }
         this.demandFePerTick = demand;
         this.loadFePerTick = ConduitLoss.wholeFe(price);
@@ -936,7 +952,12 @@ public final class PowerNetwork {
         }
         for (int i = 0; i < loads.size(); i++) {
             LineRecord.RestLoad load = loads.get(i);
-            tickSplit.setConsumer(count + i, load.drawFePerTick(), 0, load.lossTenThousandths());
+            int draw = load.drawFePerTick();
+            if (load.surplus()) {
+                tickSplit.setOther(count + i, draw, load.lossTenThousandths());
+            } else {
+                tickSplit.setConsumer(count + i, draw, 0, load.lossTenThousandths());
+            }
         }
         tickSplit.split(offer);
         return tickSplit;

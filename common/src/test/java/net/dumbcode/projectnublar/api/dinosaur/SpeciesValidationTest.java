@@ -607,6 +607,10 @@ class SpeciesValidationTest {
             assertOneBreak(withClips(gait, 0, 5), gait + ".walk_clip_speed", "0.0");
             assertOneBreak(withClips(gait, 1, 0), gait + ".run_clip_speed", "0.0");
         }
+        String upright = "movement.gait.upright_walk";
+        assertRange(upright, "cycle_blocks", 0.01, 60, 0, -1);
+        // The run clip of the file is made for 6.64: 1.1 x 5.85 = 6.435 and 0.97 x 6.64 = 6.441.
+        assertRange(upright, "clip_speed", 0.01, 5.85, 0, 5.86);
     }
 
     private static SpeciesData withClips(String gait, double walk, double run) {
@@ -813,6 +817,9 @@ class SpeciesValidationTest {
 
     @Test
     void aSizeAbove15Fails() {
+        assertOneBreak(with("body", "wade_max_blocks", 15.5), "body.wade_max_blocks", "15.5");
+        assertOneBreak(with("growth", "size_variation_percent", 50.5),
+                "growth.size_variation_percent", "50.5");
         assertOneBreak(with("growth", "base_height_blocks", 15.5),
                 "growth.base_height_blocks", "15.5");
     }

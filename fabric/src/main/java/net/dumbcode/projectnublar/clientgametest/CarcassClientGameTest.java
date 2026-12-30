@@ -21,7 +21,6 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
@@ -171,7 +170,7 @@ public final class CarcassClientGameTest implements FabricClientGameTest {
     }
 
     private static DinoData clean(Body body) {
-        return DefaultBase.cleanGenome(body.type());
+        return body.cleanGenome();
     }
 
     private static DinoData green() {
@@ -192,6 +191,7 @@ public final class CarcassClientGameTest implements FabricClientGameTest {
             case VELOCIRAPTOR -> 43;
             case TRICERATOPS -> 53;
             case BRACHIOSAURUS -> 173;
+            case PARASAUROLOPHUS -> 50;
         };
     }
 

@@ -59,17 +59,9 @@ final class IncubatorSoundFilesTest {
 
     /** An event with the name that its entry and its subtitle key have. */
     private record Event(Identifier id, String name, String subtitle) {
-        /**
-         * Returns the names of the event's sound files. The hum has two. The swing of the arm has
-         * the one file of the arm, and the other three moves have none until the lead picks them.
-         */
+        /** Returns the names of the event's sound files. The hum has two. */
         List<String> files() {
-            return switch (name) {
-                case "hum" -> List.of("hum_1", "hum_2");
-                case "arm_swing" -> List.of("arm_move");
-                case "arm_reach", "arm_grip", "arm_turn" -> List.of();
-                default -> List.of(name);
-            };
+            return name.equals("hum") ? List.of("hum_1", "hum_2") : List.of(name);
         }
     }
 
@@ -141,7 +133,7 @@ final class IncubatorSoundFilesTest {
 
     /** No sound of the arm plays into the next one. */
     @Test
-    void aTemporaryFileFitsTheShortestUseOfItsEvent() throws IOException {
+    void anArmSoundFitsTheShortestUseOfItsEvent() throws IOException {
         for (Event event : EVENTS) {
             Integer gapTicks = ARM_GAP_TICKS.get(event.name());
             if (gapTicks == null) {

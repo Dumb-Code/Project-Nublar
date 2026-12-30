@@ -5,9 +5,10 @@ Triceratops, Gallimimus): the shape of the eye in a dark tone of the skin with a
 these simpler (2026-12-23): DRAWING is that lid with one lid colour and one crease, 5 x 5 as on Big Eatie. The lid
 colour lies close to the skin beside the eye. The Nublar raptors keep the artist's crease colour.
 
-Run from the repository root:  python -B tools/skins/eyelids.py
-Writes eyelids.png beside the eyes layer of each skin below, and the sheet docs/mockups/skins/eyelids.png.
+Run from the repository root:  python -B tools/skins/eyelids.py [--only <species>]
+Writes eyelids.png for each skin below, and the sheet docs/mockups/skins/eyelids.png (eyelids-<species>.png).
 """
+import argparse
 import sys
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from surface import load_faces  # noqa: E402
 
 SHEETS = sp.ROOT / "docs/mockups/skins"
 SKINS = [k for k in sp.SKINS if k[0] in ("tyrannosaurus_rex", "velociraptor", "dilophosaurus", "brachiosaurus") and k != ("dilophosaurus", "jptg", "male")]
+SKINS += [k for k in sp.SKINS if k[0] == "parasaurolophus" and k[1] in ("", "jw")]  # jp3 and tlw have the artist's own
 DRAWING = [".....", ".....", ".....", ".###.", "....."]  # the lid and its crease; a round eye has no corners
 LID, CREASE = 0.88, 0.45  # their lightness against the skin
 LIFT, LIFT_TO = 0.05, 0.4  # on a dark skin the lid goes lighter than the skin, up to this, so the crease shows
@@ -96,8 +98,11 @@ def lids(key, eyes, skin, faces):
 
 
 def main():
+    options = argparse.ArgumentParser()
+    options.add_argument("--only")
+    only = options.parse_args().only
     tiles = []
-    for species, texture_set, sex in SKINS:
+    for species, texture_set, sex in (k for k in SKINS if only in (None, k[0])):
         layers = sp.layers_of(species, texture_set, sex)
         faces = load_faces(sp.model_file(species, texture_set, sex))
         lid = lids((species, texture_set, sex), layers["eyes"], sp.stack({n: v for n, v in layers.items() if n != "eyes"}), faces)
@@ -111,12 +116,14 @@ def main():
         eye_faces = [f for f, box in faces_of(faces) if (layers["eyes"][box][..., 3] >= 128).any()]
         side = max(eye_faces, key=lambda f: (f["p"] + f["r"] / 2 + f["d"] / 2)[0])
         centre = side["p"] + side["r"] / 2 + side["d"] / 2
-        wide = {"tyrannosaurus_rex": 22, "velociraptor": 13, "dilophosaurus": 14, "brachiosaurus": 16}[species]
+        wide = {"tyrannosaurus_rex": 22, "velociraptor": 13, "dilophosaurus": 14, "brachiosaurus": 16, "parasaurolophus": 14}[species]
         view = View(faces, (420, 300), HEAD, whole[..., 3] >= 26, centre, wide)
-        name = f"{species.split('_')[0].capitalize()} {texture_set.upper() if texture_set == 'jptg' else texture_set.capitalize() or 'Nublar'} {sex if sex != 'shared' else 'both sexes'}"
+        base = "JP" if species == "parasaurolophus" else "Nublar"
+        name = f"{species.split('_')[0].capitalize()} {texture_set.upper() if texture_set in ('jptg', 'jw') else texture_set.capitalize() or base} {sex if sex != 'shared' else 'both sexes'}"
         tiles += [(name, view.draw(whole)), ("asleep", view.draw(shut))]
         print(name, int((lid[..., 3] > 0).sum()), "texels")
-    board("Eyelids: awake and asleep", tiles, 6, (420, 300)).save(SHEETS / "eyelids.png")
+    SHEETS.mkdir(parents=True, exist_ok=True)
+    board("Eyelids: awake and asleep", tiles, 6, (420, 300)).save(SHEETS / (f"eyelids-{only}.png" if only else "eyelids.png"))
 
 
 if __name__ == "__main__":

@@ -1095,7 +1095,7 @@ public final class DebugToolGameTests {
         animal.discard();
     }
 
-    /** The roof is far above the box by which it walks (2.37 x 5.74), but not above its neck. */
+    /** The roof is far above the box by which it walks (2.37 x 5.96), but not above its neck. */
     public static void spawnUnderALowRoofGivesAnErrorAndNoEntity(GameTestHelper helper) {
         GrowthGameTests.placeRoof(helper, MIDDLE.above(10), Blocks.STONE.defaultBlockState());
 
@@ -1124,22 +1124,21 @@ public final class DebugToolGameTests {
     }
 
     /**
-     * The room test uses the size of the genome: 4.8 blocks. The model of a female ends at 4.83,
-     * and that of a male at 4.8. The command rolls the sex when it names none, so each has its
-     * turn.
+     * The room test uses the size of the genome: 6 blocks. The model of a female ends at 6.03, and
+     * that of a male at 6. The command rolls the sex when it names none, so each has its turn.
      */
     public static void aTyrannosaurusWithASizeGeneOfPlus20NeedsItsRealHeight(
             GameTestHelper helper) {
-        assertNeedsRoom(helper, "tyrannosaurus_rex female genome {genes:{size:20}}", "4.83");
-        assertNeedsRoom(helper, "tyrannosaurus_rex male genome {genes:{size:20}}", "4.80");
+        assertNeedsRoom(helper, "tyrannosaurus_rex female genome {genes:{size:20}}", "6.03");
+        assertNeedsRoom(helper, "tyrannosaurus_rex male genome {genes:{size:20}}", "6.00");
         helper.succeed();
     }
 
-    /** An animal 4.8 blocks high needs this height under a low roof, and stands under 5 blocks. */
+    /** An animal 6 blocks high needs this height under a low roof, and stands under 7 blocks. */
     private static void assertNeedsRoom(GameTestHelper helper, String command, String height) {
         GrowthGameTests.placeRoof(
                 helper,
-                MIDDLE.above(4),
+                MIDDLE.above(5),
                 Blocks.SMOOTH_STONE_SLAB
                         .defaultBlockState()
                         .setValue(SlabBlock.TYPE, SlabType.TOP));
@@ -1148,15 +1147,15 @@ public final class DebugToolGameTests {
                 message.getContents() instanceof TranslatableContents text
                         && text.getKey().equals(KEYS + "spawn.no_room")
                         && text.getArgs()[0].equals(height),
-                command + ": the answer under a roof 4.5 blocks up is " + message);
+                command + ": the answer under a roof 5.5 blocks up is " + message);
         helper.assertValueEqual(animalsAt(helper, MIDDLE), List.of(), "the animals");
 
-        GrowthGameTests.placeRoof(helper, MIDDLE.above(4), Blocks.AIR.defaultBlockState());
-        GrowthGameTests.placeRoof(helper, MIDDLE.above(5), Blocks.STONE.defaultBlockState());
+        GrowthGameTests.placeRoof(helper, MIDDLE.above(5), Blocks.AIR.defaultBlockState());
+        GrowthGameTests.placeRoof(helper, MIDDLE.above(7), Blocks.STONE.defaultBlockState());
         Dinosaur animal = spawn(helper, source(helper, MIDDLE), command);
         GrowthGameTests.assertNear(
-                helper, animal.bodyBox().height(), 4.8, SIZE_TOLERANCE, "the box height");
-        GrowthGameTests.placeRoof(helper, MIDDLE.above(5), Blocks.AIR.defaultBlockState());
+                helper, animal.bodyBox().height(), 6, SIZE_TOLERANCE, "the box height");
+        GrowthGameTests.placeRoof(helper, MIDDLE.above(7), Blocks.AIR.defaultBlockState());
         animal.discard();
     }
 
@@ -1180,14 +1179,19 @@ public final class DebugToolGameTests {
         animal.discard();
     }
 
-    /** The five species with no gender size weights: both sexes have the height of the file. */
+    /** Of each other species both sexes have the same height: that of an average clone. */
     public static void theOtherSpeciesAreEqual(GameTestHelper helper) {
         for (EntityType<?> type : EntityInit.dinosaurTypes()) {
             if (type == EntityInit.DILOPHOSAURUS.get()) {
                 continue;
             }
             String species = EntityType.getKey(type).getPath();
-            double height = SpeciesRegistry.get(type).growth().baseHeightBlocks();
+            SpeciesData.Growth growth = SpeciesRegistry.get(type).growth();
+            double height =
+                    growth.baseHeightBlocks()
+                            * growth.genderSizeWeights()
+                                    .map(SpeciesData.GenderSizeWeights::male)
+                                    .orElse(1.0);
             for (Gender gender : Gender.values()) {
                 String arguments = species + " " + gender.getSerializedName();
                 Dinosaur animal = spawn(helper, source(helper, MIDDLE), arguments);

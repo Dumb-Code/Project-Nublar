@@ -30,11 +30,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DinoNeedsUtilsTest {
 
     private static final float MAX_HUNGER = 100F;
-    /** The hunger and the thirst maximum of the six species, each once (lead, 2026-10-12). */
+    /** The hunger and the thirst maximum of the seven species, each once (lead, 2026-10-12). */
     private static final List<Float> SPECIES_MAXIMA =
-            List.of(80F, 27F, 40F, 67F, 160F, 70F, 23F, 35F, 58F, 140F);
+            List.of(80F, 27F, 40F, 67F, 160F, 70F, 23F, 35F, 58F, 140F, 56F, 48F);
     private static final List<String> SPECIES = List.of("tyrannosaurus_rex", "velociraptor",
-            "dilophosaurus", "gallimimus", "triceratops", "brachiosaurus");
+            "dilophosaurus", "gallimimus", "triceratops", "brachiosaurus", "parasaurolophus");
     private static final double STEP_TOLERANCE = 1.0E-6;
     private static final String BEEF = "item.minecraft.beef";
     private static final String WHEAT = "item.minecraft.wheat";

@@ -6,6 +6,14 @@
 		"1": "projectnublar:block/feeder/meat/feeder_one/full",
 		"particle": "projectnublar:block/feeder/meat/feeder_one/full"
 	},
+	"display": {
+		"gui": {"rotation": [30, 225, 0], "translation": [0, 1.8, 0], "scale": [0.21, 0.21, 0.21]},
+		"ground": {"translation": [0, 4, 0], "scale": [0.085, 0.085, 0.085]},
+		"fixed": {"translation": [0, 2, 0], "scale": [0.17, 0.17, 0.17]},
+		"thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.9, 1.5], "scale": [0.125, 0.125, 0.125]},
+		"firstperson_righthand": {"rotation": [0, 45, 0], "translation": [0, 1.6, 0], "scale": [0.135, 0.135, 0.135]},
+		"firstperson_lefthand": {"rotation": [0, 225, 0], "translation": [0, 1.6, 0], "scale": [0.135, 0.135, 0.135]}
+	},
 	"elements": [
 		{
 			"from": [-16, 0, -16],

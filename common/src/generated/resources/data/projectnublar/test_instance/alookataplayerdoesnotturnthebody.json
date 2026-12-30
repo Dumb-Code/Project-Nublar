@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:alookataplayerdoesnotturnthebody",
   "function": "projectnublar:alookataplayerdoesnotturnthebody",
-  "max_ticks": 400,
+  "max_ticks": 470,
   "sky_access": true,
   "structure": "projectnublar:herd_track"
 }

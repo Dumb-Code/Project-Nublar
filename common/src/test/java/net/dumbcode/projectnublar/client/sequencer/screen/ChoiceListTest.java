@@ -19,6 +19,7 @@ import java.util.stream.Stream;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
+import net.dumbcode.projectnublar.api.dinosaur.CrestLook;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditContext;
@@ -730,7 +731,7 @@ class ChoiceListTest {
         return facts.rows().rows(set, model, sex).stream()
                 .filter(row -> row.kind() == SpeciesLayers.Kind.DETAIL)
                 .map(SpeciesLayers.Layer::name)
-                .filter(name -> !name.startsWith("horn"))
+                .filter(name -> !name.startsWith("horn") && !CrestLook.isRow(name))
                 .toList();
     }
 

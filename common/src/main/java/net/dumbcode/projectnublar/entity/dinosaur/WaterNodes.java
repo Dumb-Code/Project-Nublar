@@ -143,7 +143,7 @@ public final class WaterNodes {
                     animal.bodyBox().height(),
                     height,
                     profile.waterline(),
-                    WaterMotion.swimEntryDepth(profile.wadeShare(), height),
+                    profile.swimEntryDepth(height),
                     animal.maxUpStep());
         }
 

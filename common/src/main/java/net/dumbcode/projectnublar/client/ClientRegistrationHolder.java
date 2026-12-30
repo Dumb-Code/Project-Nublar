@@ -44,6 +44,7 @@ public class ClientRegistrationHolder {
         EntityRenderers.register(EntityInit.TRICERATOPS.get(), (context) -> new TriceratopsRenderer(context, new DinosaurGeoModel(Constants.modLoc("triceratops"))));
         EntityRenderers.register(EntityInit.BRACHIOSAURUS.get(), (context) -> new BrachiosaurusRenderer(context, new DinosaurGeoModel(Constants.modLoc("brachiosaurus"))));
         EntityRenderers.register(EntityInit.GALLIMIMUS.get(), (context) -> new GallimimusRenderer(context, new DinosaurGeoModel(Constants.modLoc("gallimimus"))));
+        EntityRenderers.register(EntityInit.PARASAUROLOPHUS.get(), (context) -> new ParasaurolophusRenderer(context, new DinosaurGeoModel(Constants.modLoc("parasaurolophus"))));
     }
 
     public static void menuScreens() {

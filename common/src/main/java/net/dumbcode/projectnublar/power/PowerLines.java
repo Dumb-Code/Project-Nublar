@@ -12,6 +12,7 @@ import java.util.List;
 import net.dumbcode.projectnublar.machine.MachineBlockEntity;
 import net.dumbcode.projectnublar.power.api.AwayMember;
 import net.dumbcode.projectnublar.power.api.PowerConsumer;
+import net.dumbcode.projectnublar.power.api.PowerKeeper;
 import net.dumbcode.projectnublar.power.api.PowerSource;
 import net.dumbcode.projectnublar.power.rule.LineWait;
 import net.minecraft.core.BlockPos;
@@ -517,6 +518,7 @@ final class PowerLines {
                 remembered.set(index, remembered.get(index).with(network));
             }
         }
+        remembered.replaceAll(LineRecord.Network::forReplay);
         LineSettlement settlement =
                 new LineSettlement(this.manager, record, line.networks, remembered);
         for (LineRecord.Member member : record.members()) {
@@ -567,8 +569,9 @@ final class PowerLines {
     }
 
     /**
-     * Returns true when a line that still has a generator knows a generator or a user of {@code
-     * network}. A cable with a loose end that no generator can feed is on no such line.
+     * Returns true when a line that still has a generator knows {@code network} as one that a
+     * generator feeds. A cable with a loose end that no generator can feed is no such network, also
+     * when it shares a machine or a fence post with one.
      */
     private boolean isOfLineWithGenerator(ServerLevel level, PowerNetwork network) {
         for (LineRecord record : this.records) {
@@ -576,7 +579,7 @@ final class PowerLines {
                 continue;
             }
             for (LineRecord.Network remembered : record.networks()) {
-                if (isSameNetwork(network, remembered)) {
+                if (!remembered.generators().isEmpty() && isSameNetwork(network, remembered)) {
                     return true;
                 }
             }
@@ -900,7 +903,8 @@ final class PowerLines {
     /**
      * Reads the generators and the loads of each network of {@code line}, and adds what the old
      * records know of the generators in {@code absent} and of the users that are not loaded. A
-     * network in grid memory did not feed, so what the old records know of its loads counts.
+     * network in grid memory did not feed, so what the old records know of its loads counts. Each
+     * pole of a fence counts once, also when two cables of the line reach its fence.
      */
     private List<LineRecord.Network> readNetworks(
             ServerLevel level,
@@ -911,12 +915,13 @@ final class PowerLines {
         for (LineRecord.Member member : absent) {
             absentPositions.add(member.pos());
         }
+        LongOpenHashSet countedPoles = new LongOpenHashSet();
         List<LineRecord.Network> networks = new ArrayList<>();
         for (PowerNetwork network : line.networks) {
             networks.add(
                     network.holdsGridMemory() && isRemembered(replaced, network)
                             ? new LineRecord.Network(network.sources(), List.of())
-                            : readNetwork(level, network));
+                            : readNetwork(level, network, countedPoles));
         }
         for (LineRecord record : replaced) {
             for (LineRecord.Network remembered : record.networks()) {
@@ -929,8 +934,8 @@ final class PowerLines {
                 generators.removeIf(pos -> !absentPositions.contains(pos));
                 List<LineRecord.RestLoad> loads = new ArrayList<>(remembered.restLoads());
                 loads.removeIf(load ->
-                        PowerNetworkManager.chunkAt(level, load.pos()) != null
-                                && (held == null || !held.hasEndpoint(load.pos())));
+                        !lastReadingCounts(level, load, held)
+                                || (load.surplus() && !countedPoles.add(load.pos())));
                 if (generators.isEmpty() && loads.isEmpty()) {
                     continue;
                 }
@@ -945,8 +950,32 @@ final class PowerLines {
         return networks;
     }
 
-    /** Reads one network. A user whose chunk is not loaded is left out: its last reading counts. */
-    private LineRecord.Network readNetwork(ServerLevel level, PowerNetwork network) {
+    /**
+     * Returns true when what an old record knows of a user still counts, because the user could not
+     * be read now.
+     *
+     * @param held the network of the user when it is in grid memory; else null
+     */
+    private static boolean lastReadingCounts(
+            ServerLevel level, LineRecord.RestLoad load, @Nullable PowerNetwork held) {
+        if (load.surplus()) {
+            return held != null
+                    || !level.isPositionTickingWithEntitiesLoaded(
+                            PowerNetworkManager.chunkKey(load.pos()));
+        }
+        return PowerNetworkManager.chunkAt(level, load.pos()) == null
+                || (held != null && held.hasEndpoint(load.pos()));
+    }
+
+    /**
+     * Reads one network. A user whose chunk is not loaded is left out: its last reading counts. A
+     * fence post is in the list as a user that draws nothing, by which the network is known again,
+     * and each pole that gets its charge through it is there with what it spends.
+     *
+     * @param countedPoles the poles that a network of this line has counted; the new ones join them
+     */
+    private LineRecord.Network readNetwork(
+            ServerLevel level, PowerNetwork network, LongOpenHashSet countedPoles) {
         List<LineRecord.RestLoad> loads = new ArrayList<>();
         LongList endpoints = network.endpoints();
         for (int i = 0; i < endpoints.size(); i++) {
@@ -956,11 +985,21 @@ final class PowerLines {
                 continue;
             }
             BlockPos at = this.cursor.set(pos);
+            BlockEntity user = chunk.getBlockEntity(at);
+            int loss = network.lineLossOf(at);
             int draw =
-                    chunk.getBlockEntity(at) instanceof PowerConsumer consumer
+                    user instanceof PowerConsumer consumer
                             ? Math.max(0, consumer.ratedDrawFePerTick())
                             : 0;
-            loads.add(new LineRecord.RestLoad(pos, draw, network.lineLossOf(at)));
+            loads.add(new LineRecord.RestLoad(pos, draw, loss, false));
+            if (user instanceof PowerKeeper keeper && network.sourceCount() > 0) {
+                LongList poles = keeper.findFed(countedPoles);
+                for (int j = 0; j < poles.size(); j++) {
+                    loads.add(
+                            new LineRecord.RestLoad(
+                                    poles.getLong(j), keeper.drainFePerTick(), loss, true));
+                }
+            }
         }
         return new LineRecord.Network(network.sources(), loads);
     }
@@ -990,14 +1029,32 @@ final class PowerLines {
         return false;
     }
 
+    /**
+     * Returns true when {@code network} has a generator of {@code remembered}, or a user of it that
+     * is not on the cable of such a generator: a fence post can stand between two cables.
+     */
     private boolean isSameNetwork(PowerNetwork network, LineRecord.Network remembered) {
-        for (int i = 0; i < remembered.generators().size(); i++) {
-            if (this.manager.networkOf(remembered.generators().getLong(i)) == network) {
+        LongList generators = remembered.generators();
+        for (int i = 0; i < generators.size(); i++) {
+            if (this.manager.networkOf(generators.getLong(i)) == network) {
                 return true;
             }
         }
         for (LineRecord.RestLoad load : remembered.restLoads()) {
-            if (network.hasEndpoint(load.pos())) {
+            if (!load.surplus()
+                    && network.hasEndpoint(load.pos())
+                    && !isUserOfAny(load.pos(), generators)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Returns true when the user at {@code user} is on a network of one of {@code generators}. */
+    private boolean isUserOfAny(long user, LongList generators) {
+        for (int i = 0; i < generators.size(); i++) {
+            PowerNetwork network = this.manager.networkOf(generators.getLong(i));
+            if (network != null && network.hasEndpoint(user)) {
                 return true;
             }
         }
@@ -1272,7 +1329,8 @@ final class PowerLines {
     }
 
     /** GameTest seam ({@link PowerNetworkManager#addRestLoadForTests}). */
-    void addRestLoadForTests(BlockPos generator, int drawFePerTick, int lossTenThousandths) {
+    void addRestLoadForTests(
+            BlockPos generator, int drawFePerTick, int lossTenThousandths, boolean surplus) {
         LineRecord record = recordForTests(generator);
         BlockPos user = generator.east(TEST_LOAD_BLOCKS_AWAY + record.restLoads().size());
         LineRecord.Network added =
@@ -1280,7 +1338,10 @@ final class PowerLines {
                         LongList.of(),
                         List.of(
                                 new LineRecord.RestLoad(
-                                        user.asLong(), drawFePerTick, lossTenThousandths)));
+                                        user.asLong(),
+                                        drawFePerTick,
+                                        lossTenThousandths,
+                                        surplus)));
         List<LineRecord.Network> networks = new ArrayList<>(record.networks());
         networks.replaceAll(network ->
                 network.generators().contains(generator.asLong()) ? network.with(added) : network);

@@ -20,6 +20,9 @@
     "projectnublar:deepslate_triceratops_fossil",
     "projectnublar:stone_brachiosaurus_fossil",
     "projectnublar:sandstone_brachiosaurus_fossil",
-    "projectnublar:deepslate_brachiosaurus_fossil"
+    "projectnublar:deepslate_brachiosaurus_fossil",
+    "projectnublar:stone_parasaurolophus_fossil",
+    "projectnublar:sandstone_parasaurolophus_fossil",
+    "projectnublar:deepslate_parasaurolophus_fossil"
   ]
 }

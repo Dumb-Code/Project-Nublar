@@ -615,6 +615,36 @@ class CloneRollTest {
     }
 
     /**
+     * The heights of the lead (2026-12-29): most adults inside the range of the films, some below
+     * and some above it, for both sexes.
+     */
+    @Test
+    void mostTriceratopsAndTyrannosaurusHatchInsideTheHeightsOfTheFilms() {
+        assertHeights("triceratops", 3, 4, 2.9, 4.1);
+        assertHeights("tyrannosaurus_rex", 4, 6, 3.78, 6.2);
+    }
+
+    private static void assertHeights(
+            String name, double low, double high, double lowest, double highest) {
+        SpeciesData species = SpeciesDataCodecTest.shipped(name);
+        RandomSource random = RandomSource.create(32);
+        int below = 0;
+        int above = 0;
+        for (int i = 0; i < MANY_ROLLS; i++) {
+            double height =
+                    roll(egg(), species, random).variation().sizeFactor()
+                            * species.growth().baseHeightBlocks();
+            assertTrue(height >= lowest && height <= highest, name + " of " + height + " blocks");
+            below += height < low ? 1 : 0;
+            above += height > high ? 1 : 0;
+        }
+        double fewest = 0.05 * MANY_ROLLS;
+        double most = 0.12 * MANY_ROLLS;
+        assertTrue(below > fewest && below < most, below + " " + name + " below " + low);
+        assertTrue(above > fewest && above < most, above + " " + name + " above " + high);
+    }
+
+    /**
      * A species with no height range keeps the drawn factor, also a male's 0.92, while the same
      * seed of the ranged species is held ({@link #assertADrawBelowTheRangeIsHeld}).
      */
@@ -1093,7 +1123,8 @@ class CloneRollTest {
                         Optional.empty(),
                         Optional.empty(),
                         growth.youngSizeRatios(),
-                        growth.genderSizeWeights()),
+                        growth.genderSizeWeights(),
+                        growth.sizeVariationPercent()),
                 species.behaviour(),
                 species.diet(),
                 species.fossil(),

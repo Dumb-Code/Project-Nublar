@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:eachspecieswalksupapathofslabs",
   "function": "projectnublar:eachspecieswalksupapathofslabs",
-  "max_ticks": 2600,
+  "max_ticks": 3050,
   "sky_access": true,
   "structure": "projectnublar:herd_arena"
 }

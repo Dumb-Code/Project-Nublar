@@ -9,9 +9,11 @@ import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.block
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.chunkWait;
 import static net.dumbcode.projectnublar.gametest.power.GridMemoryFixtures.isLoaded;
 
+import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.block.entity.AdvancedGeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
+import net.dumbcode.projectnublar.gametest.FenceGameTests;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
 import net.dumbcode.projectnublar.gametest.power.AwayLineFixtures.Lab;
@@ -68,6 +70,12 @@ public final class LineRecordGameTests {
 
     /** The Test Machine at the east end of the row. */
     private static final BlockPos MACHINE = RUN.east(RUN_LENGTH);
+
+    /** Conduits between the posts of a fence, those beside the posts included. */
+    private static final int RUN_BETWEEN_FENCES = 7;
+
+    /** What a fence post with power spends. */
+    private static final int POST_FE_PER_TICK = 10;
 
     /** Ticks for a placed or broken block to change its line. */
     private static final int JOIN_TICKS = 2;
@@ -172,7 +180,8 @@ public final class LineRecordGameTests {
                                             new LineRecord.RestLoad(
                                                     user.asLong(),
                                                     TestConsumerBlockEntity.DRAW_FE_PER_TICK,
-                                                    loss)),
+                                                    loss,
+                                                    false)),
                                     "remembered loads");
                             helper.assertTrue(
                                     manager(helper).recordAt(helper.absolutePos(darkConduit.east()))
@@ -180,6 +189,66 @@ public final class LineRecordGameTests {
                                     "a line with no generator has a record");
                         })
                 .thenSucceed();
+    }
+
+    /**
+     * Both posts of one fence stand at the cable. A second fence has one post there and one at the
+     * end of its wires. The record counts each of the four posts once. The far one is broken, which
+     * no block at the cable notices: the record soon counts three.
+     */
+    public static void aRecordCountsEachPostOfAFenceOnce(GameTestHelper helper) {
+        PowerFlowFixtures.placeGenerator(helper, GENERATOR);
+        PowerNetworkGameTests.placeRun(helper, RUN, RUN_BETWEEN_FENCES);
+        BlockPos farPost = RUN.east(3).south(7);
+        FenceGameTests.placeFence(
+                helper,
+                helper.absolutePos(RUN.north()),
+                helper.absolutePos(RUN.east(RUN_BETWEEN_FENCES - 1).north()));
+        FenceGameTests.placeFence(
+                helper, helper.absolutePos(farPost.north(6)), helper.absolutePos(farPost));
+
+        helper.startSequence()
+                .thenExecuteAfter(JOIN_TICKS, () -> assertPostsInRecord(helper, 4))
+                .thenExecute(() -> helper.destroyBlock(farPost))
+                .thenExecuteAfter(
+                        PowerNetworkManager.HEARTBEAT_TICKS + 1,
+                        () -> assertPostsInRecord(helper, 3))
+                .thenSucceed();
+    }
+
+    /**
+     * One post of a fence of 33 stands at the cable. It shares at most 300 FE per tick, which pays
+     * for 30 posts, so the record counts no more than these and itself.
+     */
+    public static void aLongFenceCountsTheThirtyPostsThatItsCablePostCanPay(GameTestHelper helper) {
+        PowerFlowFixtures.placeGenerator(helper, GENERATOR);
+        PowerNetworkGameTests.placeRun(helper, RUN, 1);
+        List<BlockPos> posts = new ArrayList<>(List.of(RUN.south(), RUN.south(4)));
+        for (int i = 0; i < 31; i++) {
+            int row = i / 10;
+            int step = row % 2 == 0 ? i % 10 : 9 - i % 10;
+            posts.add(RUN.south(7 + 3 * row).east(2 * step));
+        }
+        for (int i = 1; i < posts.size(); i++) {
+            FenceGameTests.placeFence(
+                    helper, helper.absolutePos(posts.get(i - 1)), helper.absolutePos(posts.get(i)));
+        }
+
+        helper.startSequence()
+                .thenExecuteAfter(
+                        PowerNetworkManager.HEARTBEAT_TICKS + JOIN_TICKS,
+                        () -> assertPostsInRecord(helper, 31))
+                .thenSucceed();
+    }
+
+    /** Fails unless the fences in the record of the generator draw as {@code posts} posts do. */
+    private static void assertPostsInRecord(GameTestHelper helper, int posts) {
+        int draw = 0;
+        for (LineRecord.RestLoad load :
+                recordAt(helper, helper.absolutePos(GENERATOR)).restLoads()) {
+            draw += load.surplus() ? load.drawFePerTick() : 0;
+        }
+        helper.assertValueEqual(draw, posts * POST_FE_PER_TICK, "FE per tick of the fences");
     }
 
     /**

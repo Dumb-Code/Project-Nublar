@@ -309,6 +309,28 @@ public final class FailedGoalGameTests {
                 .thenSucceed();
     }
 
+    /** Water under the ground is the nearest one. Before, the raptor stood over it and died. */
+    public static void waterUnderTheGroundDoesNotHoldAThirstyAnimal(GameTestHelper helper) {
+        PlacedBlocks blocks = arena(helper).buriedWater(10, ROW).water(4, ROW);
+        Dinosaur raptor = raptor(helper, floor(10, ROW));
+        BlockPos buried = helper.absolutePos(floor(10, ROW).below(3));
+        long[] thirstyTime = new long[1];
+        blocks.startSequence()
+                .thenWaitUntil(() -> assertKnowsWater(helper, raptor, buried))
+                .thenExecute(() -> {
+                    makeThirsty(raptor);
+                    thirstyTime[0] = helper.getTick();
+                })
+                .thenWaitUntil(() -> assertHasDrunk(helper, raptor))
+                .thenExecute(() -> {
+                    assertInTime(helper, thirstyTime[0], NEXT_GOAL_TICKS, "it drank");
+                    helper.assertTrue(
+                            raptor.distanceToSqr(Vec3.atCenterOf(pond(helper, 4))) < 9,
+                            "it did not drink at the pond");
+                })
+                .thenSucceed();
+    }
+
     /** It is hungry too, and there is no way to the only food. That fails the food alone. */
     public static void aThirstyAnimalWithPennedMeatDrinksAtTheFreePond(GameTestHelper helper) {
         BlockPos place = floor(15, ROW);

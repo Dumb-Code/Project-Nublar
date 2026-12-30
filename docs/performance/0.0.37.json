@@ -1,0 +1,819 @@
+{
+  "version": "0.0.37",
+  "commit": "37f91919c7bb75852aa9950bd5909bb27521aabd",
+  "tests": [
+    "CrowdFlatWorldClientGameTest",
+    "CrowdRegularWorldClientGameTest",
+    "HerdTravelCostClientGameTest",
+    "VehiclePerformanceClientGameTest"
+  ],
+  "accepted": [
+    {
+      "stage": "100 Gallimimus that walk about",
+      "lead": "\"those performance numbers are fine\" (2026-12-29), to the numbers of this round"
+    },
+    {
+      "stage": "herd travel, 36 Gallimimus in bands, REGULAR WORLD, EVERY SETTING AT ITS MOST",
+      "lead": "\"those performance numbers are fine\" (2026-12-29), to the numbers of this round"
+    },
+    {
+      "stage": "8 vehicles stand with their drivers",
+      "lead": "\"those performance numbers are fine\" (2026-12-29), to the numbers of this round"
+    },
+    {
+      "stage": "the first drive, warm-up",
+      "lead": "\"those performance numbers are fine\" (2026-12-29), to the numbers of this round"
+    },
+    {
+      "stage": "8 vehicles drive by day",
+      "lead": "\"those performance numbers are fine\" (2026-12-29), to the numbers of this round"
+    },
+    {
+      "stage": "8 vehicles drive at night",
+      "lead": "\"those performance numbers are fine\" (2026-12-29), to the numbers of this round"
+    },
+    {
+      "stage": "8 vehicles drive at night, headlight_real_light off",
+      "lead": "\"those performance numbers are fine\" (2026-12-29), to the numbers of this round"
+    },
+    {
+      "stage": "8 vehicles drive at night, headlight_soft_light off",
+      "lead": "\"those performance numbers are fine\" (2026-12-29), to the numbers of this round"
+    },
+    {
+      "stage": "8 vehicles drive at night, headlight_beam off",
+      "lead": "\"those performance numbers are fine\" (2026-12-29), to the numbers of this round"
+    },
+    {
+      "stage": "8 vehicles drive at night, tail_light_glow off",
+      "lead": "\"those performance numbers are fine\" (2026-12-29), to the numbers of this round"
+    },
+    {
+      "stage": "8 vehicles drive at night past 30 walking dinosaurs",
+      "lead": "\"those performance numbers are fine\" (2026-12-29), to the numbers of this round"
+    },
+    {
+      "stage": "the driver's view, truck, no gauge",
+      "lead": "\"those performance numbers are fine\" (2026-12-29), to the numbers of this round"
+    },
+    {
+      "stage": "8 vehicles drive by day past 30 walking dinosaurs",
+      "lead": "\"those performance numbers are fine\" (2026-12-29), to the numbers of this round"
+    }
+  ],
+  "stages": [
+    {
+      "name": "view of the herds, empty, REGULAR WORLD, FANCY",
+      "settings": "the herds, REGULAR WORLD, FANCY, 2560 x 1440, 16 chunks",
+      "fps": 477.8,
+      "slowest_1_percent_ms": 4.115,
+      "tick_ms": {
+        "median": 5.7,
+        "95_percent": 7.2,
+        "longest": 18.7
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "view with 20 Gallimimus and 10 Dilophosaurus, REGULAR WORLD, FANCY",
+      "settings": "the herds, REGULAR WORLD, FANCY, 2560 x 1440, 16 chunks",
+      "fps": 299.3,
+      "slowest_1_percent_ms": 5.234,
+      "tick_ms": {
+        "median": 6.3,
+        "95_percent": 7.5,
+        "longest": 7.6
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "empty floor",
+      "settings": "the crowds, 2560 x 1440, 16 chunks",
+      "fps": 462.4,
+      "slowest_1_percent_ms": 4.671,
+      "tick_ms": {
+        "median": 6.1,
+        "95_percent": 8.0,
+        "longest": 9.2
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "100 Gallimimus settled",
+      "settings": "the crowds, 2560 x 1440, 16 chunks",
+      "fps": 255.9,
+      "slowest_1_percent_ms": 6.16,
+      "tick_ms": {
+        "median": 7.0,
+        "95_percent": 7.6,
+        "longest": 8.5
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "100 Gallimimus that walk about",
+      "settings": "the crowds, 2560 x 1440, 16 chunks",
+      "fps": 208.7,
+      "slowest_1_percent_ms": 8.849,
+      "tick_ms": {
+        "median": 13.2,
+        "95_percent": 17.7,
+        "longest": 27.9
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "140 edited settled",
+      "settings": "the crowds, 2560 x 1440, 16 chunks",
+      "fps": 90.7,
+      "slowest_1_percent_ms": 19.755,
+      "tick_ms": {
+        "median": 11.2,
+        "95_percent": 15.3,
+        "longest": 18.0
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "140 Gallimimus that walk about",
+      "settings": "the crowds, 2560 x 1440, 16 chunks",
+      "fps": 121.1,
+      "slowest_1_percent_ms": 20.415,
+      "tick_ms": {
+        "median": 15.4,
+        "95_percent": 29.3,
+        "longest": 80.6
+      },
+      "ticks_over_50_ms": 4,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "view of the herds, empty, REGULAR WORLD, EVERY SETTING AT ITS MOST",
+      "settings": "the herds, REGULAR WORLD, EVERY SETTING AT ITS MOST, 2560 x 1440, 32 chunks",
+      "fps": 122.3,
+      "slowest_1_percent_ms": 10.937,
+      "tick_ms": {
+        "median": 23.0,
+        "95_percent": 32.3,
+        "longest": 51.3
+      },
+      "ticks_over_50_ms": 1,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "view with 20 Gallimimus and 10 Dilophosaurus, REGULAR WORLD, EVERY SETTING AT ITS MOST",
+      "settings": "the herds, REGULAR WORLD, EVERY SETTING AT ITS MOST, 2560 x 1440, 32 chunks",
+      "fps": 102.3,
+      "slowest_1_percent_ms": 14.909,
+      "tick_ms": {
+        "median": 24.8,
+        "95_percent": 30.6,
+        "longest": 32.7
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "empty floor",
+      "settings": "the crowds, 2560 x 1440, 32 chunks",
+      "fps": 123.4,
+      "slowest_1_percent_ms": 11.055,
+      "tick_ms": {
+        "median": 22.5,
+        "95_percent": 28.6,
+        "longest": 37.3
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "100 Gallimimus settled",
+      "settings": "the crowds, 2560 x 1440, 32 chunks",
+      "fps": 104.5,
+      "slowest_1_percent_ms": 14.736,
+      "tick_ms": {
+        "median": 24.3,
+        "95_percent": 31.7,
+        "longest": 35.3
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "100 Gallimimus that walk about",
+      "settings": "the crowds, 2560 x 1440, 32 chunks",
+      "fps": 88.7,
+      "slowest_1_percent_ms": 17.978,
+      "tick_ms": {
+        "median": 30.7,
+        "95_percent": 39.4,
+        "longest": 211.0
+      },
+      "ticks_over_50_ms": 1,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "140 edited settled",
+      "settings": "the crowds, 2560 x 1440, 32 chunks",
+      "fps": 63.4,
+      "slowest_1_percent_ms": 22.59,
+      "tick_ms": {
+        "median": 30.7,
+        "95_percent": 35.4,
+        "longest": 49.1
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "140 Gallimimus that walk about",
+      "settings": "the crowds, 2560 x 1440, 32 chunks",
+      "fps": 58.9,
+      "slowest_1_percent_ms": 26.294,
+      "tick_ms": {
+        "median": 39.8,
+        "95_percent": 48.5,
+        "longest": 60.5
+      },
+      "ticks_over_50_ms": 23,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "warm-up",
+      "settings": "the crowds, 2560 x 1440, 32 chunks",
+      "fps": 704.6,
+      "slowest_1_percent_ms": 4.196,
+      "tick_ms": {
+        "median": 2.5,
+        "95_percent": 4.6,
+        "longest": 9.2
+      },
+      "ticks_over_50_ms": 0
+    },
+    {
+      "name": "herd travel, empty view, FLAT WORLD, FANCY",
+      "settings": "herd travel, FLAT WORLD, FANCY, 2560 x 1440, 16 chunks",
+      "fps": 859.9,
+      "slowest_1_percent_ms": 2.218,
+      "tick_ms": {
+        "median": 1.4,
+        "95_percent": 1.8,
+        "longest": 2.0
+      },
+      "ticks_over_50_ms": 0
+    },
+    {
+      "name": "herd travel, 12 Gallimimus, FLAT WORLD, FANCY",
+      "settings": "herd travel, FLAT WORLD, FANCY, 2560 x 1440, 16 chunks",
+      "fps": 776.3,
+      "slowest_1_percent_ms": 2.382,
+      "tick_ms": {
+        "median": 2.3,
+        "95_percent": 3.2,
+        "longest": 4.1
+      },
+      "ticks_over_50_ms": 0
+    },
+    {
+      "name": "herd travel, 36 Gallimimus in bands, FLAT WORLD, FANCY",
+      "settings": "herd travel, FLAT WORLD, FANCY, 2560 x 1440, 16 chunks",
+      "fps": 605.3,
+      "slowest_1_percent_ms": 2.951,
+      "tick_ms": {
+        "median": 4.6,
+        "95_percent": 6.0,
+        "longest": 7.8
+      },
+      "ticks_over_50_ms": 0
+    },
+    {
+      "name": "herd travel, empty view, FLAT WORLD, EVERY SETTING AT ITS MOST",
+      "settings": "herd travel, FLAT WORLD, EVERY SETTING AT ITS MOST, 2560 x 1440, 32 chunks",
+      "fps": 217.8,
+      "slowest_1_percent_ms": 6.472,
+      "tick_ms": {
+        "median": 7.7,
+        "95_percent": 9.4,
+        "longest": 11.1
+      },
+      "ticks_over_50_ms": 0
+    },
+    {
+      "name": "herd travel, 12 Gallimimus, FLAT WORLD, EVERY SETTING AT ITS MOST",
+      "settings": "herd travel, FLAT WORLD, EVERY SETTING AT ITS MOST, 2560 x 1440, 32 chunks",
+      "fps": 216.4,
+      "slowest_1_percent_ms": 6.767,
+      "tick_ms": {
+        "median": 8.9,
+        "95_percent": 11.2,
+        "longest": 12.9
+      },
+      "ticks_over_50_ms": 0
+    },
+    {
+      "name": "herd travel, 36 Gallimimus in bands, FLAT WORLD, EVERY SETTING AT ITS MOST",
+      "settings": "herd travel, FLAT WORLD, EVERY SETTING AT ITS MOST, 2560 x 1440, 32 chunks",
+      "fps": 221.3,
+      "slowest_1_percent_ms": 7.151,
+      "tick_ms": {
+        "median": 11.2,
+        "95_percent": 14.3,
+        "longest": 20.3
+      },
+      "ticks_over_50_ms": 0
+    },
+    {
+      "name": "warm-up",
+      "settings": "herd travel, FLAT WORLD, EVERY SETTING AT ITS MOST, 2560 x 1440, 32 chunks",
+      "fps": 691.1,
+      "slowest_1_percent_ms": 2.963,
+      "tick_ms": {
+        "median": 2.5,
+        "95_percent": 3.5,
+        "longest": 16.1
+      },
+      "ticks_over_50_ms": 0
+    },
+    {
+      "name": "herd travel, empty view, REGULAR WORLD, FANCY",
+      "settings": "herd travel, REGULAR WORLD, FANCY, 2560 x 1440, 16 chunks",
+      "fps": 246.8,
+      "slowest_1_percent_ms": 6.788,
+      "tick_ms": {
+        "median": 6.1,
+        "95_percent": 9.3,
+        "longest": 26.5
+      },
+      "ticks_over_50_ms": 0
+    },
+    {
+      "name": "herd travel, 12 Gallimimus, REGULAR WORLD, FANCY",
+      "settings": "herd travel, REGULAR WORLD, FANCY, 2560 x 1440, 16 chunks",
+      "fps": 263.6,
+      "slowest_1_percent_ms": 6.249,
+      "tick_ms": {
+        "median": 6.8,
+        "95_percent": 8.7,
+        "longest": 10.1
+      },
+      "ticks_over_50_ms": 0
+    },
+    {
+      "name": "herd travel, 36 Gallimimus in bands, REGULAR WORLD, FANCY",
+      "settings": "herd travel, REGULAR WORLD, FANCY, 2560 x 1440, 16 chunks",
+      "fps": 246.1,
+      "slowest_1_percent_ms": 6.838,
+      "tick_ms": {
+        "median": 8.2,
+        "95_percent": 10.6,
+        "longest": 12.3
+      },
+      "ticks_over_50_ms": 0
+    },
+    {
+      "name": "herd travel, empty view, REGULAR WORLD, EVERY SETTING AT ITS MOST",
+      "settings": "herd travel, REGULAR WORLD, EVERY SETTING AT ITS MOST, 2560 x 1440, 32 chunks",
+      "fps": 123.1,
+      "slowest_1_percent_ms": 13.369,
+      "tick_ms": {
+        "median": 26.2,
+        "95_percent": 33.9,
+        "longest": 55.6
+      },
+      "ticks_over_50_ms": 1
+    },
+    {
+      "name": "herd travel, 12 Gallimimus, REGULAR WORLD, EVERY SETTING AT ITS MOST",
+      "settings": "herd travel, REGULAR WORLD, EVERY SETTING AT ITS MOST, 2560 x 1440, 32 chunks",
+      "fps": 115.6,
+      "slowest_1_percent_ms": 14.492,
+      "tick_ms": {
+        "median": 26.6,
+        "95_percent": 37.1,
+        "longest": 401.5
+      },
+      "ticks_over_50_ms": 6
+    },
+    {
+      "name": "herd travel, 36 Gallimimus in bands, REGULAR WORLD, EVERY SETTING AT ITS MOST",
+      "settings": "herd travel, REGULAR WORLD, EVERY SETTING AT ITS MOST, 2560 x 1440, 32 chunks",
+      "fps": 99.3,
+      "slowest_1_percent_ms": 22.083,
+      "tick_ms": {
+        "median": 36.7,
+        "95_percent": 66.5,
+        "longest": 213.8
+      },
+      "ticks_over_50_ms": 226
+    },
+    {
+      "name": "view of the herds, empty, FLAT WORLD, FANCY",
+      "settings": "the herds, FLAT WORLD, FANCY, 2560 x 1440, 16 chunks",
+      "fps": 1304.2,
+      "slowest_1_percent_ms": 1.192,
+      "tick_ms": {
+        "median": 1.3,
+        "95_percent": 1.7,
+        "longest": 1.7
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "view with 20 Gallimimus and 10 Dilophosaurus, FLAT WORLD, FANCY",
+      "settings": "the herds, FLAT WORLD, FANCY, 2560 x 1440, 16 chunks",
+      "fps": 367.3,
+      "slowest_1_percent_ms": 5.457,
+      "tick_ms": {
+        "median": 1.9,
+        "95_percent": 2.7,
+        "longest": 2.7
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "empty floor",
+      "settings": "the crowds, 2560 x 1440, 16 chunks",
+      "fps": 1001.9,
+      "slowest_1_percent_ms": 1.845,
+      "tick_ms": {
+        "median": 1.4,
+        "95_percent": 1.9,
+        "longest": 1.9
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "100 Gallimimus settled",
+      "settings": "the crowds, 2560 x 1440, 16 chunks",
+      "fps": 268.1,
+      "slowest_1_percent_ms": 8.001,
+      "tick_ms": {
+        "median": 2.5,
+        "95_percent": 3.7,
+        "longest": 4.4
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "100 Gallimimus that walk about",
+      "settings": "the crowds, 2560 x 1440, 16 chunks",
+      "fps": 185.9,
+      "slowest_1_percent_ms": 13.206,
+      "tick_ms": {
+        "median": 10.4,
+        "95_percent": 15.5,
+        "longest": 42.2
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "140 edited settled",
+      "settings": "the crowds, 2560 x 1440, 16 chunks",
+      "fps": 190.5,
+      "slowest_1_percent_ms": 7.706,
+      "tick_ms": {
+        "median": 2.4,
+        "95_percent": 3.1,
+        "longest": 3.2
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "140 Gallimimus that walk about",
+      "settings": "the crowds, 2560 x 1440, 16 chunks",
+      "fps": 122.6,
+      "slowest_1_percent_ms": 15.459,
+      "tick_ms": {
+        "median": 10.3,
+        "95_percent": 14.9,
+        "longest": 27.1
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "view of the herds, empty, FLAT WORLD, EVERY SETTING AT ITS MOST",
+      "settings": "the herds, FLAT WORLD, EVERY SETTING AT ITS MOST, 2560 x 1440, 32 chunks",
+      "fps": 235.9,
+      "slowest_1_percent_ms": 6.364,
+      "tick_ms": {
+        "median": 6.6,
+        "95_percent": 8.9,
+        "longest": 9.9
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "view with 20 Gallimimus and 10 Dilophosaurus, FLAT WORLD, EVERY SETTING AT ITS MOST",
+      "settings": "the herds, FLAT WORLD, EVERY SETTING AT ITS MOST, 2560 x 1440, 32 chunks",
+      "fps": 224.2,
+      "slowest_1_percent_ms": 6.178,
+      "tick_ms": {
+        "median": 6.9,
+        "95_percent": 7.7,
+        "longest": 7.8
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "empty floor",
+      "settings": "the crowds, 2560 x 1440, 32 chunks",
+      "fps": 234.3,
+      "slowest_1_percent_ms": 6.632,
+      "tick_ms": {
+        "median": 6.6,
+        "95_percent": 8.0,
+        "longest": 9.9
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "100 Gallimimus settled",
+      "settings": "the crowds, 2560 x 1440, 32 chunks",
+      "fps": 210.2,
+      "slowest_1_percent_ms": 7.051,
+      "tick_ms": {
+        "median": 8.1,
+        "95_percent": 9.2,
+        "longest": 9.6
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "100 Gallimimus that walk about",
+      "settings": "the crowds, 2560 x 1440, 32 chunks",
+      "fps": 202.8,
+      "slowest_1_percent_ms": 7.875,
+      "tick_ms": {
+        "median": 13.3,
+        "95_percent": 16.1,
+        "longest": 19.4
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "140 edited settled",
+      "settings": "the crowds, 2560 x 1440, 32 chunks",
+      "fps": 135.1,
+      "slowest_1_percent_ms": 11.888,
+      "tick_ms": {
+        "median": 8.5,
+        "95_percent": 11.0,
+        "longest": 12.0
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "140 Gallimimus that walk about",
+      "settings": "the crowds, 2560 x 1440, 32 chunks",
+      "fps": 63.7,
+      "slowest_1_percent_ms": 26.854,
+      "tick_ms": {
+        "median": 28.8,
+        "95_percent": 42.2,
+        "longest": 79.0
+      },
+      "ticks_over_50_ms": 11,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "the empty road",
+      "settings": "the regular world, 854 x 480, 32 chunks",
+      "fps": 104.8,
+      "slowest_1_percent_ms": 14.3,
+      "tick_ms": {
+        "median": 24.9,
+        "95_percent": 33.5,
+        "longest": 61.6
+      },
+      "ticks_over_50_ms": 2,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "8 vehicles stand with their drivers",
+      "settings": "the regular world, 854 x 480, 32 chunks",
+      "fps": 85.4,
+      "slowest_1_percent_ms": 20.253,
+      "tick_ms": {
+        "median": 24.8,
+        "95_percent": 42.5,
+        "longest": 49.9
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "the first drive, warm-up",
+      "settings": "the regular world, 854 x 480, 32 chunks",
+      "fps": 70.7,
+      "slowest_1_percent_ms": 25.184,
+      "tick_ms": {
+        "median": 30.1,
+        "95_percent": 51.4,
+        "longest": 385.2
+      },
+      "ticks_over_50_ms": 10,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "8 vehicles drive by day",
+      "settings": "the regular world, 854 x 480, 32 chunks",
+      "fps": 94.0,
+      "slowest_1_percent_ms": 18.377,
+      "tick_ms": {
+        "median": 23.3,
+        "95_percent": 36.9,
+        "longest": 46.6
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "8 vehicles drive in rain",
+      "settings": "the regular world, 854 x 480, 32 chunks",
+      "fps": 103.7,
+      "slowest_1_percent_ms": 14.962,
+      "tick_ms": {
+        "median": 17.7,
+        "95_percent": 23.7,
+        "longest": 24.6
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "8 vehicles drive in rain, roofs off",
+      "settings": "the regular world, 854 x 480, 32 chunks",
+      "fps": 111.0,
+      "slowest_1_percent_ms": 16.268,
+      "tick_ms": {
+        "median": 16.4,
+        "95_percent": 21.7,
+        "longest": 24.9
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "8 vehicles drive at night",
+      "settings": "the regular world, 854 x 480, 32 chunks",
+      "fps": 88.6,
+      "slowest_1_percent_ms": 19.464,
+      "tick_ms": {
+        "median": 20.9,
+        "95_percent": 28.8,
+        "longest": 48.7
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "8 vehicles drive at night, headlight_real_light off",
+      "settings": "the regular world, 854 x 480, 32 chunks",
+      "fps": 67.0,
+      "slowest_1_percent_ms": 25.765,
+      "tick_ms": {
+        "median": 26.4,
+        "95_percent": 52.2,
+        "longest": 443.8
+      },
+      "ticks_over_50_ms": 9,
+      "ticks_in_a_second": 19.0
+    },
+    {
+      "name": "8 vehicles drive at night, headlight_soft_light off",
+      "settings": "the regular world, 854 x 480, 32 chunks",
+      "fps": 97.5,
+      "slowest_1_percent_ms": 16.843,
+      "tick_ms": {
+        "median": 18.9,
+        "95_percent": 24.5,
+        "longest": 28.0
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "8 vehicles drive at night, headlight_beam off",
+      "settings": "the regular world, 854 x 480, 32 chunks",
+      "fps": 98.5,
+      "slowest_1_percent_ms": 18.664,
+      "tick_ms": {
+        "median": 17.4,
+        "95_percent": 27.8,
+        "longest": 51.4
+      },
+      "ticks_over_50_ms": 1,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "8 vehicles drive at night, tail_light_glow off",
+      "settings": "the regular world, 854 x 480, 32 chunks",
+      "fps": 69.2,
+      "slowest_1_percent_ms": 23.055,
+      "tick_ms": {
+        "median": 25.6,
+        "95_percent": 42.6,
+        "longest": 112.9
+      },
+      "ticks_over_50_ms": 6,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "8 vehicles drive at night past 30 walking dinosaurs",
+      "settings": "the regular world, 854 x 480, 32 chunks",
+      "fps": 57.3,
+      "slowest_1_percent_ms": 30.808,
+      "tick_ms": {
+        "median": 30.1,
+        "95_percent": 44.5,
+        "longest": 76.2
+      },
+      "ticks_over_50_ms": 7,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "the driver's view, jeep, with the gauge",
+      "settings": "the regular world, 854 x 480, 32 chunks",
+      "fps": 102.2,
+      "slowest_1_percent_ms": 17.564,
+      "tick_ms": {
+        "median": 17.2,
+        "95_percent": 26.4,
+        "longest": 296.7
+      },
+      "ticks_over_50_ms": 2,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "the driver's view, jeep, no gauge",
+      "settings": "the regular world, 854 x 480, 32 chunks",
+      "fps": 105.9,
+      "slowest_1_percent_ms": 17.45,
+      "tick_ms": {
+        "median": 14.7,
+        "95_percent": 20.1,
+        "longest": 31.7
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "the driver's view, truck, with the gauge",
+      "settings": "the regular world, 854 x 480, 32 chunks",
+      "fps": 163.4,
+      "slowest_1_percent_ms": 10.313,
+      "tick_ms": {
+        "median": 13.9,
+        "95_percent": 19.5,
+        "longest": 27.6
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "the driver's view, truck, no gauge",
+      "settings": "the regular world, 854 x 480, 32 chunks",
+      "fps": 97.9,
+      "slowest_1_percent_ms": 22.236,
+      "tick_ms": {
+        "median": 14.2,
+        "95_percent": 17.8,
+        "longest": 21.8
+      },
+      "ticks_over_50_ms": 0,
+      "ticks_in_a_second": 20.0
+    },
+    {
+      "name": "8 vehicles drive by day past 30 walking dinosaurs",
+      "settings": "the regular world, 854 x 480, 32 chunks",
+      "fps": 79.7,
+      "slowest_1_percent_ms": 19.191,
+      "tick_ms": {
+        "median": 21.2,
+        "95_percent": 29.7,
+        "longest": 118.1
+      },
+      "ticks_over_50_ms": 1,
+      "ticks_in_a_second": 20.0
+    }
+  ]
+}

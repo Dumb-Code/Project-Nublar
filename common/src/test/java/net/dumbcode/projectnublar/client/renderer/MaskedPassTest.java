@@ -221,6 +221,7 @@ class MaskedPassTest {
                         "brachiosaurus",
                         "dilophosaurus",
                         "gallimimus",
+                        "parasaurolophus",
                         "triceratops",
                         "tyrannosaurus_rex",
                         "velociraptor")) {
@@ -452,6 +453,7 @@ class MaskedPassTest {
                     "brachiosaurus",
                     "dilophosaurus",
                     "gallimimus",
+                    "parasaurolophus",
                     "triceratops",
                     "tyrannosaurus_rex",
                     "velociraptor");
@@ -503,6 +505,49 @@ class MaskedPassTest {
         }
     }
 
+    /** The skins are in the block of the body too, and a mask on a cheek draws the same skin. */
+    @Test
+    void aPosedAnimalHasCheekSkinsInPlaceOfItsCheekBoxes() throws IOException {
+        for (String species : SPECIES) {
+            BakedGeoModel model = this.rig.shippedModel(species);
+            CubeMeshes meshes = new CubeMeshes();
+            Consumer<BoneSnapshots> open =
+                    bones -> bones.ifPresent("jawLower1", jaw -> jaw.setRotX(-0.6F));
+            Animal boxes = new Animal(model, meshes, DrawnBones.of(model, meshes), open);
+            DrawnBones withSkins = DrawnBones.ofAnimal(model, meshes);
+            Animal animal = new Animal(model, meshes, withSkins, open);
+
+            List<Vertex> body = drawPosed(animal, null);
+            String[] cheeks =
+                    species.equals("parasaurolophus")
+                            ? new String[] {"cheek1", "cheek2"}
+                            : new String[] {"cheekLeft", "cheekRight"};
+            List<Vertex> flat = boxes.masked(maskOf(model, cheeks));
+            List<Vertex> skins = drawPosed(animal, maskOf(model, cheeks));
+            List<Vertex> rest = new ArrayList<>(boxes.body());
+            rest.removeAll(flat);
+
+            assertTrue(Collections.disjoint(body, flat), species + " still draws the flat cheeks");
+            assertTrue(!skins.isEmpty(), species + " has no cheek skin");
+            assertEquals(rest, body.subList(0, body.size() - skins.size()), species);
+            assertEquals(skins, body.subList(body.size() - skins.size(), body.size()), species);
+
+            bytesOf(animal::drawPosed);
+            FrameCount.next();
+            byte[] singles = bytesOf(buffer -> body.forEach(vertex -> vertex.addTo(buffer)));
+            assertArrayEquals(singles, bytesOf(animal::drawPosed), species + ", as one block");
+            FrameCount.next();
+        }
+    }
+
+    private static List<Vertex> drawPosed(Animal animal, GlowMasks.@Nullable Pass mask) {
+        Waiting waiting = animal.submitPosed(mask);
+        animal.startPosed();
+        List<Vertex> drawn = waiting.draw();
+        FrameCount.next();
+        return drawn;
+    }
+
     /** Each has a pose of its own, and the threads work on many at once. */
     @Test
     void aHerdOfPosedBodiesKeepsItsPosesApart() throws IOException {
@@ -541,7 +586,7 @@ class MaskedPassTest {
      */
     @Test
     void onlySidesThatNobodySeesAreLeftOut() throws IOException {
-        BakedGeoModel model = this.rig.shippedModel("brachiosaurus");
+        BakedGeoModel model = this.rig.shippedModel("brachiosaurus_sorna");
         for (float turn = 0; turn < 6; turn += 0.7F) {
             float yaw = turn;
             Animal animal =

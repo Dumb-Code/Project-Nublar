@@ -62,15 +62,21 @@ class EyeshineMaskTest {
 
     /** The same of the plant eaters, which have no bone for an eye. */
     private static final Map<String, Integer> PLANT_EATERS =
-            Map.of(
-                    "triceratops triceratops female", 26,
-                    "triceratops triceratops male", 26,
-                    "triceratops triceratops sorna/shared", 26,
-                    "gallimimus gallimimus shared", 16,
-                    "gallimimus gallimimus jw/shared", 16,
-                    "brachiosaurus brachiosaurus female", 21,
-                    "brachiosaurus brachiosaurus male", 21,
-                    "brachiosaurus_sorna brachiosaurus sorna/shared", 21);
+            Map.ofEntries(
+                    Map.entry("triceratops triceratops female", 26),
+                    Map.entry("triceratops triceratops male", 26),
+                    Map.entry("triceratops triceratops sorna/shared", 26),
+                    Map.entry("gallimimus gallimimus shared", 16),
+                    Map.entry("gallimimus gallimimus jw/shared", 16),
+                    Map.entry("brachiosaurus brachiosaurus female", 21),
+                    Map.entry("brachiosaurus brachiosaurus male", 21),
+                    Map.entry("brachiosaurus_sorna brachiosaurus sorna/shared", 21),
+                    Map.entry("parasaurolophus parasaurolophus shared", 21),
+                    Map.entry("parasaurolophus parasaurolophus jp3/female", 21),
+                    Map.entry("parasaurolophus parasaurolophus jp3/male", 21),
+                    Map.entry("parasaurolophus parasaurolophus jw/shared", 21),
+                    Map.entry("parasaurolophus parasaurolophus tlw/female", 21),
+                    Map.entry("parasaurolophus parasaurolophus tlw/male", 21));
 
     @Test
     void aNearBlackPupilOfTheVelociraptorTakesFiftyFivePercentOfTheColour() {
@@ -220,7 +226,7 @@ class EyeshineMaskTest {
         }
     }
 
-    /** Every skin of the nine models. */
+    /** Every skin of the ten models. */
     @Test
     void bothEyesGlow() throws IOException {
         for (Map.Entry<String, Integer> skin : HUNTERS.entrySet()) {

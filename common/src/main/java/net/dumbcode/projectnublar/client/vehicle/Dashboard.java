@@ -240,7 +240,7 @@ final class Dashboard {
             gas = (VehicleKeys.held() & CarInput.GAS) != 0 || state.burnTicks > 0;
             lights = vehicle.flag(VehicleEntity.LIGHTS);
             handbrake = state.wheelsLocked;
-            drift = chargeOf(vehicle);
+            drift = chargeOf(state);
             driftAllowed = vehicle.kind().handling().drift().enabled();
             winch = winchOf(vehicle);
             cable = VehicleWinch.cableLength(vehicle);
@@ -249,11 +249,13 @@ final class Dashboard {
             readSong(vehicle);
         }
 
-        private static Charge chargeOf(VehicleEntity vehicle) {
-            if (vehicle.flag(CarModel.CHARGE_FULL)) {
+        /** Only the driver has the gauge, and his own car is ahead of the flags of the server. */
+        private static Charge chargeOf(CarState car) {
+            int bits = CarModel.bits(car, CarInput.ofBits(VehicleKeys.held()));
+            if ((bits & CarModel.CHARGE_FULL) != 0) {
                 return Charge.FULL;
             }
-            return vehicle.flag(CarModel.CHARGE_SMALL) ? Charge.SMALL : Charge.NONE;
+            return (bits & CarModel.CHARGE_SMALL) != 0 ? Charge.SMALL : Charge.NONE;
         }
 
         private static Winch winchOf(VehicleEntity vehicle) {

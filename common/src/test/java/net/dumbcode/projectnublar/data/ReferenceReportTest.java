@@ -69,7 +69,9 @@ class ReferenceReportTest {
                     Constants.modLoc("triceratops"),
                     EntityTypes.HORSE,
                     Constants.modLoc("brachiosaurus"),
-                    EntityTypes.CAMEL);
+                    EntityTypes.CAMEL,
+                    Constants.modLoc("parasaurolophus"),
+                    EntityTypes.WOLF);
 
     /** The diet line of {@link #dietWith} with {@code item.othermod.steak}. */
     private static final String STEAK_FAULT =
@@ -99,14 +101,14 @@ class ReferenceReportTest {
     }
 
     @Test
-    void theSixShippedSpeciesGiveNoLine() {
+    void theShippedSpeciesGiveNoLine() {
         List<String> fallbacks = new ArrayList<>();
         Map<EntityType<?>, SpeciesData> loaded = applySpecies(shipped("species"), fallbacks);
         applyDiets(shipped("diet"));
 
         assertEquals(List.of(), report());
         assertEquals(List.of(), fallbacks);
-        assertEquals(6, loaded.size());
+        assertEquals(7, loaded.size());
         Set<String> genes =
                 loaded.values().stream()
                         .flatMap(data -> data.behaviour().defaultSpecialGene().stream())

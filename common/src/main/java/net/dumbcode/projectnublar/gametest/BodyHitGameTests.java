@@ -63,7 +63,7 @@ import org.jetbrains.annotations.Nullable;
  * animals are those of {@link MovementBoxGameTests}.
  */
 public final class BodyHitGameTests {
-    /** The neck of an adult Brachiosaurus, in blocks over its feet. It walks by a box of 5.74. */
+    /** The neck of an adult Brachiosaurus, in blocks over its feet. It walks by a box of 5.96. */
     private static final double NECK = 11;
 
     /** From the middle of a Brachiosaurus to a projectile that starts: one block from its neck. */
@@ -645,7 +645,7 @@ public final class BodyHitGameTests {
 
     /**
      * The adult is 16.7 blocks over the feet of a hatchling that is 0.994 blocks high and walks by
-     * a box of 0.459. It looks 16 blocks up from its body.
+     * a box of 0.477. It looks 16 blocks up from its body.
      */
     public static void aLabHatchlingSeesAnAdultFromItsBodyBox(GameTestHelper helper) {
         EntityType<? extends Dinosaur> type = EntityInit.BRACHIOSAURUS.get();
@@ -759,7 +759,7 @@ public final class BodyHitGameTests {
         GrowthGameTests.assertNear(
                 helper,
                 animal.getBoundingBox().getYsize(),
-                5.74,
+                5.96,
                 GrowthGameTests.TOLERANCE,
                 "the height of the box by which it walks");
     }

@@ -505,6 +505,34 @@
           "model": "projectnublar:item/fossil/gallimimus_skull_pristine"
         },
         "when": "gallimimus_skull_pristine"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/parasaurolophus_skull_fragmented"
+        },
+        "when": "parasaurolophus_skull_fragmented"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/parasaurolophus_skull_poor"
+        },
+        "when": "parasaurolophus_skull_poor"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/parasaurolophus_skull_common"
+        },
+        "when": "parasaurolophus_skull_common"
+      },
+      {
+        "model": {
+          "type": "minecraft:model",
+          "model": "projectnublar:item/fossil/parasaurolophus_skull_pristine"
+        },
+        "when": "parasaurolophus_skull_pristine"
       }
     ],
     "fallback": {

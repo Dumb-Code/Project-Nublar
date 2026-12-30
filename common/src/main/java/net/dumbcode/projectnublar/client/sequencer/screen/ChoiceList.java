@@ -11,6 +11,7 @@ import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.CrestLook;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
@@ -409,9 +410,6 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
     }
 
     private static Component label(String id) {
-        if (id.isEmpty()) {
-            return Component.translatable(KEY + "own");
-        }
         return Component.translatableWithFallback(
                 KEY + "id." + id,
                 Character.toUpperCase(id.charAt(0)) + id.substring(1).replace('_', ' '));
@@ -782,7 +780,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
             EntityType<?> base = this.model.candidate().getBaseDino();
             Component name =
                     pickedId == null
-                            ? label(variant)
+                            ? VariantNames.of(base, variant)
                             : VariantPicks.namedVariantName(base, pickedId);
             return new Variant(
                     new Caption(Component.translatable(KEY + "variant"), cycled(name, cycles)),
@@ -818,16 +816,19 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
                     missing.isPresent()
                             ? Component.translatable(
                                     KEY + "hatch",
-                                    missing.orElseThrow().isEmpty()
-                                            ? genome.getBaseDino().getDescription()
-                                            : label(missing.orElseThrow()))
+                                    VariantNames.toHatch(
+                                            genome.getBaseDino(), missing.orElseThrow()))
                             : Component.translatable(KEY + "choose_gender");
             lines.add(new Alert(new Caption(text, Component.empty())));
         }
 
         /** The variant of a Base or detail row, with the cycle mark when it has a next. */
         private Component tag(VariantLayer key) {
-            return cycled(label(key.variant()), nextLayer(this.model, key) != null);
+            return cycled(variantName(key), nextLayer(this.model, key) != null);
+        }
+
+        private Component variantName(VariantLayer key) {
+            return VariantNames.of(this.model.candidate().getBaseDino(), key.variant());
         }
 
         private static Component cycled(Component name, boolean cycles) {
@@ -870,12 +871,12 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
             for (VariantLayer key : keys) {
                 int place = order.indexOf(key);
                 if (key.equals(worn)) {
-                    lines.add(belly(key, label(key.variant()), place));
+                    lines.add(belly(key, variantName(key), place));
                     continue;
                 }
                 lines.add(
                         new Pattern(
-                                new Caption(label(key.layer()), label(key.variant())),
+                                new Caption(label(key.layer()), variantName(key)),
                                 key,
                                 this.layerPicks,
                                 place,
@@ -894,15 +895,15 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         }
 
         /**
-         * Adds a row for each detail layer that the shown animal draws. The horns have lists of
-         * their own.
+         * Adds a row for each detail layer that the shown animal draws. The horns and
+         * the crest of a Parasaurolophus have lists of their own.
          */
         private void addDetails(
                 List<Line> lines, DinoData genome, Map<String, String> fixed, String variant) {
             Gender sex = genome.genderChoice() == GenderChoice.MALE ? Gender.MALE : Gender.FEMALE;
             boolean first = true;
             for (String name : this.model.sources().base().detailNames(variant, sex)) {
-                if (name.startsWith("horn")) {
+                if (name.startsWith("horn") || CrestLook.isRow(name)) {
                     continue;
                 }
                 if (first) {

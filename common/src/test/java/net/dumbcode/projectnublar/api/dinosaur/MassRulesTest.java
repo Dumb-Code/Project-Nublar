@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.OptionalDouble;
 import org.junit.jupiter.api.Test;
 
-/** The body formulas with the numbers of the six species. */
+/** The body formulas with the numbers of the seven species. */
 class MassRulesTest {
     private static final double TOLERANCE = 1e-6;
     private static final double SPECIES_TOLERANCE = 1e-3;
@@ -121,7 +121,7 @@ class MassRulesTest {
         assertEquals(1.0, MassRules.stepHeight(0.24), TOLERANCE);
     }
 
-    /** The movement boxes of the six adults, with no step of the species. */
+    /** The movement boxes of the seven adults, with no step of the species. */
     @Test
     void theStepHeightOfEachMovementBox() {
         assertEquals(1.0, MassRules.stepHeight(3.81), TOLERANCE, "Tyrannosaurus");
@@ -129,7 +129,8 @@ class MassRulesTest {
         assertEquals(1.0, MassRules.stepHeight(2.43), TOLERANCE, "Dilophosaurus");
         assertEquals(1.0, MassRules.stepHeight(2.39), TOLERANCE, "Gallimimus");
         assertEquals(1.0, MassRules.stepHeight(2.81), TOLERANCE, "Triceratops");
-        assertEquals(1.5, MassRules.stepHeight(5.74), TOLERANCE, "Brachiosaurus");
+        assertEquals(1.5, MassRules.stepHeight(5.96), TOLERANCE, "Brachiosaurus");
+        assertEquals(1.0, MassRules.stepHeight(3.77), TOLERANCE, "Parasaurolophus");
     }
 
     @Test
@@ -166,10 +167,11 @@ class MassRulesTest {
         assertEquals(1.752549, MassRules.runModifier(2.8, 8.6), TOLERANCE, "Gallimimus");
         assertEquals(1.690309, MassRules.runModifier(1.4, 4.0), TOLERANCE, "Triceratops");
         assertEquals(1.493576, MassRules.runModifier(1.3, 2.9), TOLERANCE, "Brachiosaurus");
+        assertEquals(1.825742, MassRules.runModifier(1.8, 6.0), TOLERANCE, "Parasaurolophus");
         assertEquals(1.0, MassRules.runModifier(3, 3), TOLERANCE, "a run as fast as the walk");
     }
 
-    /** The six adults: the middle of the range from the amble to the run, above today's walk. */
+    /** The seven adults: the middle of the range from the amble to the run, above today's walk. */
     @Test
     void theMiddleOfTheRangeIsTheStroll() {
         assertStroll(3.82, 2.25, 6.5, 2.2, "Tyrannosaurus");
@@ -178,6 +180,7 @@ class MassRulesTest {
         assertStroll(3.14, 1.15, 8.6, 2.8, "Gallimimus");
         assertStroll(2.94, 1.15, 7.5, 2.2, "Velociraptor");
         assertStroll(3.51, 1.96, 6.3, 2.3, "Dilophosaurus");
+        assertStroll(3.46, 2.0, 6.0, 1.8, "Parasaurolophus");
     }
 
     private static void assertStroll(
@@ -198,9 +201,10 @@ class MassRulesTest {
         assertEquals(8, MassRules.paceSpeed(0.5, 8, 2), TOLERANCE, "never above the run");
     }
 
-    /** The one of the Tyrannosaurus is below its amble. */
+    /** The ones of the Tyrannosaurus and the Parasaurolophus are below their ambles. */
     @Test
     void theWishOfTodaysWalk() {
+        assertEquals(0, MassRules.paceWish(2.0, 6.0, 1.8), TOLERANCE, "Parasaurolophus");
         assertEquals(0, MassRules.paceWish(2.25, 6.5, 2.2), TOLERANCE, "Tyrannosaurus");
         assertWishOfTheWalk(0.41, 0.67, 4.0, 1.4, "Triceratops");
         assertWishOfTheWalk(0.42, 0.73, 2.9, 1.3, "Brachiosaurus");

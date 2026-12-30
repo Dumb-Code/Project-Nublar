@@ -20,6 +20,7 @@ class GroundSpeedTest {
     private static final double GALLIMIMUS = 0.252111D;
     private static final double TRICERATOPS = 0.178269D;
     private static final double BRACHIOSAURUS = 0.171785D;
+    private static final double PARASAUROLOPHUS = 0.202140D;
 
     @Test
     void groundSpeedIsQuadraticInTheModifier() {
@@ -77,6 +78,7 @@ class GroundSpeedTest {
         assertEquals(0.45D, GroundSpeed.minWalkModifier(GALLIMIMUS), 0.001D);
         assertEquals(0.6311D, GroundSpeed.minWalkModifier(TRICERATOPS), 0.001D);
         assertEquals(0.6549D, GroundSpeed.minWalkModifier(BRACHIOSAURUS), 0.001D);
+        assertEquals(0.5566D, GroundSpeed.minWalkModifier(PARASAUROLOPHUS), 0.001D);
         assertEquals(0.45D, GroundSpeed.minWalkModifier(0.25D), 0.001D);
         assertEquals(0.45D, GroundSpeed.minWalkModifier(0.3D), 0.001D);
         assertEquals(0.8455D, GroundSpeed.minWalkModifier(0.133064D), 0.001D, "a Brachiosaurus hatchling");
@@ -84,7 +86,8 @@ class GroundSpeedTest {
 
     @Test
     void everyFloorMovesAtLeast0Point0278BlocksPerTick() {
-        for (double attribute : new double[] {TYRANNOSAURUS, DILOPHOSAURUS, GALLIMIMUS, TRICERATOPS, BRACHIOSAURUS}) {
+        for (double attribute : new double[] {
+                TYRANNOSAURUS, DILOPHOSAURUS, GALLIMIMUS, TRICERATOPS, BRACHIOSAURUS, PARASAUROLOPHUS}) {
             double floor = GroundSpeed.groundSpeed(GroundSpeed.minWalkModifier(attribute), attribute);
             assertTrue(floor >= 0.0278D, "the attribute " + attribute + " moves " + floor);
         }

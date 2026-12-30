@@ -24,6 +24,15 @@ public class SoundInit {
     public static final DeferredSupplier<SoundEvent> TYRANNOSAUR_BITE = registerSoundEvents("entity.tyrannosaurus_rex.attack.bite");
     public static final DeferredSupplier<SoundEvent> TYRANNOSAUR_HURT = registerSoundEvents("entity.tyrannosaurus_rex.hurt");
     public static final DeferredSupplier<SoundEvent> TYRANNOSAUR_DEATH = registerSoundEvents("entity.tyrannosaurus_rex.death");
+    /** The noises of a Parasaurolophus. The leader of a herd broadcasts when a journey starts. */
+    public static final DeferredSupplier<SoundEvent> PARASAUROLOPHUS_AMBIENT =
+            registerSoundEvents("entity.parasaurolophus.ambient");
+    public static final DeferredSupplier<SoundEvent> PARASAUROLOPHUS_BROADCAST =
+            registerSoundEvents("entity.parasaurolophus.vocals.broadcast");
+    public static final DeferredSupplier<SoundEvent> PARASAUROLOPHUS_HURT =
+            registerSoundEvents("entity.parasaurolophus.hurt");
+    public static final DeferredSupplier<SoundEvent> PARASAUROLOPHUS_DEATH =
+            registerSoundEvents("entity.parasaurolophus.death");
     /** The Basic Generator lights its fuel; the server plays it ({@link GeneratorSounds}). */
     public static final DeferredSupplier<SoundEvent> BASIC_GENERATOR_IGNITE =
             registerSoundEvents(GeneratorSounds.IGNITE_ID.getPath());

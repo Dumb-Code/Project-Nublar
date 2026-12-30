@@ -147,7 +147,7 @@ class PigmentTableTest {
         assertTrue(table.skin("", Gender.MALE).isEmpty());
     }
 
-    /** The skins of the art manifest, {@code docs/art/f2.4-art-manifest.md}: 22 with both sexes. */
+    /** The skins of the art manifest, {@code docs/art/f2.4-art-manifest.md}: 30 with both sexes. */
     @Test
     void theShippedTablesHaveEverySkin() throws IOException {
         Map<String, List<String>> setsOfSpecies =
@@ -157,7 +157,8 @@ class PigmentTableTest {
                         "brachiosaurus", List.of("", "sorna"),
                         "triceratops", List.of("", "sorna"),
                         "velociraptor", List.of("", "sorna"),
-                        "dilophosaurus", List.of("", "jptg"));
+                        "dilophosaurus", List.of("", "jptg"),
+                        "parasaurolophus", List.of("", "jp3", "jw", "tlw"));
 
         for (var entry : setsOfSpecies.entrySet()) {
             Path file =

@@ -65,6 +65,8 @@ public final class SpeciesValidation {
     private static final double MIN_SIZE_BLOCKS = 0.01;
     private static final double MAX_SIZE_BLOCKS = 15;
     private static final String SIZE_WEIGHTS_FIELD = "growth.gender_size_weights";
+    /** The highest value of {@code editing.variation_percent} too. */
+    private static final double MAX_SIZE_VARIATION_PERCENT = 50;
     /** A young animal is not larger than the adult: 8 for 0.08 is a typing error. */
     private static final double MAX_YOUNG_SIZE_RATIO = 1;
     private static final String YOUNG_SIZE_RATIO_RULE =
@@ -154,7 +156,7 @@ public final class SpeciesValidation {
             List.of(Constants.modLoc("velociraptor"), Constants.modLoc("gallimimus"));
     /** The species that may set {@code behaviour.cornered_defence} (D711), as {@link #JUMPERS}. */
     private static final List<Identifier> CORNERED_DEFENDERS =
-            List.of(Constants.modLoc("gallimimus"));
+            List.of(Constants.modLoc("gallimimus"), Constants.modLoc("parasaurolophus"));
 
     private SpeciesValidation() {
         throw new AssertionError("No instances");
@@ -319,12 +321,12 @@ public final class SpeciesValidation {
      * {@code movement.heights} above 0, and {@code duck} below {@code walk}; in
      * {@code movement.gait} and in each of at most 8 entries of {@code movement.gait_by_model}
      * {@code feet_settle_seconds}, both clip speeds and both ways per cycle above 0, 1.1 of
-     * {@code walk_clip_speed} below 0.97 of {@code run_clip_speed}, each shift -1 to 1 and 2 or 4
-     * legs;
+     * {@code walk_clip_speed} below 0.97 of {@code run_clip_speed}, the same for both numbers of
+     * its {@code upright_walk}, each shift -1 to 1 and 2 or 4 legs;
      * {@code behaviour.tracking_range_chunks} 1 to 32; {@code behaviour.idle.calm_ticks} 0 to 600,
      * and {@code behaviour.idle.acts} at most 24 weights that are not 1, each 0 to 100;
      * {@code movement.two_block_jump} true only for the Velociraptor and the Gallimimus, and
-     * {@code behaviour.cornered_defence} only for the Gallimimus; {@code behaviour.hearing} 0 to 2;
+     * {@code behaviour.cornered_defence} only for the Gallimimus and the Parasaurolophus; {@code behaviour.hearing} 0 to 2;
      * {@code behaviour.blind_spot_degrees} not negative, and above 0 only with a view cone and at
      * most 0.6 of half of it; {@code behaviour.lead_snap_distance} 4 to 32; a clade in one of the
      * three prey lists at most; each number of {@code mouth.spit_opening} -16 to 16;
@@ -666,6 +668,8 @@ public final class SpeciesValidation {
         }
         growth.genderSizeWeights().ifPresent(weights ->
                 checkSizeWeights(weights, growth.baseHeightBlocks(), breaks));
+        growth.sizeVariationPercent().ifPresent(percent -> breaks.within(
+                "growth.size_variation_percent", percent, 0, MAX_SIZE_VARIATION_PERCENT));
 
         breaks.notNegative("growth.growth_days", growth.growthDays());
         SpeciesData.YoungSizeRatios young = growth.youngSizeRatios();
@@ -773,6 +777,8 @@ public final class SpeciesValidation {
         body.adultMassKg().ifPresent(mass -> breaks.within("body.adult_mass_kg", mass,
                 WeightClass.MIN_ADULT_MASS_KG, WeightClass.MAX_ADULT_MASS_KG));
         checkBodyValues(body.accelerationTicks(), body.wadeShare(), body.waterline(), breaks);
+        body.wadeMaxBlocks().ifPresent(depth -> breaks.within("body.wade_max_blocks", depth,
+                MIN_SIZE_BLOCKS, MAX_SIZE_BLOCKS));
         body.spine().ifPresent(spine -> checkSpine(spine, breaks));
     }
 
@@ -906,21 +912,17 @@ public final class SpeciesValidation {
     private static void checkGait(String field, SpeciesGait gait, Breaks breaks) {
         gait.feetSettleSeconds().ifPresent(
                 seconds -> breaks.aboveZero(field + ".feet_settle_seconds", seconds));
-        double walk = gait.walkClipSpeed();
-        double run = gait.runClipSpeed();
-        String walkField = field + ".walk_clip_speed";
-        breaks.aboveZero(walkField, walk);
-        breaks.aboveZero(field + ".run_clip_speed", run);
-        // A speed of 0 or less has its own message; the comparison would blame the other one.
-        if (walk > 0 && run > 0 && Double.isFinite(walk) && Double.isFinite(run)
-                && !MassRules.canMixClips(walk, run)) {
-            breaks.add(walkField, walk,
-                    "1.1 of it below 0.97 of " + field + ".run_clip_speed (" + run + ")");
-        }
+        breaks.aboveZero(field + ".run_clip_speed", gait.runClipSpeed());
+        checkWalkClip(field, "walk_clip_speed", gait.walkClipSpeed(), gait.runClipSpeed(), breaks);
         breaks.aboveZero(field + ".walk_cycle_blocks", gait.walkCycleBlocks());
         breaks.aboveZero(field + ".run_cycle_blocks", gait.runCycleBlocks());
         gait.stalkCycleBlocks()
                 .ifPresent(cycle -> breaks.aboveZero(field + ".stalk_cycle_blocks", cycle));
+        gait.uprightWalk().ifPresent(walk -> {
+            breaks.aboveZero(field + ".upright_walk.cycle_blocks", walk.cycleBlocks());
+            checkWalkClip(field, "upright_walk.clip_speed", walk.clipSpeed(), gait.runClipSpeed(),
+                    breaks);
+        });
         checkShift(field + ".run_shift", gait.runShift(), breaks);
 
         SpeciesGait.LegShifts legs = gait.legShifts();
@@ -933,6 +935,19 @@ public final class SpeciesValidation {
                 shift -> checkShift(legsField + ".front_right", shift, breaks));
         if (legs.frontLeft().isPresent() != legs.frontRight().isPresent()) {
             breaks.add(legsField, "3 legs", "2 or 4 legs");
+        }
+    }
+
+    /** The speed of a walk clip is far enough below that of the run clip, so that both mix. */
+    private static void checkWalkClip(String field, String key, double walk, double run,
+                                      Breaks breaks) {
+        String walkField = field + "." + key;
+        breaks.aboveZero(walkField, walk);
+        // A speed of 0 or less has its own message; the comparison would blame the other one.
+        if (walk > 0 && run > 0 && Double.isFinite(walk) && Double.isFinite(run)
+                && !MassRules.canMixClips(walk, run)) {
+            breaks.add(walkField, walk,
+                    "1.1 of it below 0.97 of " + field + ".run_clip_speed (" + run + ")");
         }
     }
 

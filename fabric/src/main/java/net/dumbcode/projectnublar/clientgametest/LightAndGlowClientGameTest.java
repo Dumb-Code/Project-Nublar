@@ -103,7 +103,8 @@ public final class LightAndGlowClientGameTest implements FabricClientGameTest {
                     Body.DILOPHOSAURUS, Set.of("eye_Left", "eye_Right"),
                     Body.GALLIMIMUS, Set.of("head"),
                     Body.TRICERATOPS, Set.of("head"),
-                    Body.BRACHIOSAURUS, Set.of("head1"));
+                    Body.BRACHIOSAURUS, Set.of("head1"),
+                    Body.PARASAUROLOPHUS, Set.of("head"));
 
     private static final String SORNA = "sorna";
 

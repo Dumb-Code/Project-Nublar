@@ -182,7 +182,8 @@ public final class DebugPoseGameTests {
 
     /** A greedy argument would take the ticks into the name. */
     public static void aQuotedNameWithASpaceIsFoundAndTheTicksAreRead(GameTestHelper helper) {
-        Scene scene = Scene.watching(helper, EntityInit.BRACHIOSAURUS.get());
+        Scene scene = Scene.make(helper, EntityInit.BRACHIOSAURUS.get(), "sorna");
+        scene.run("watch " + scene.animal().getUUID());
         scene.run("pose \"" + SPACED_CLIP + "\" 30");
         helper.assertValueEqual(
                 scene.sent(),

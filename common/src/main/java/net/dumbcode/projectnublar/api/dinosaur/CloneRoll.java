@@ -36,10 +36,11 @@ import org.jetbrains.annotations.Nullable;
  *   <li>a stat factor from 1 − v to 1 + v for each number gene but size, with v = {@code
  *       editing.variation_percent} (D725). The factor sits apart from the gene values, so gene
  *       effects, breeding and the hunt-style input read the unvaried genes (BD-4, BD-5);
- *   <li>the size: a factor inside the same percent, times the species' {@code gender_size_weights}
- *       value of the rolled gender (decision 24), held inside the height range of the animal's skin
- *       set ({@link #heightRange}, D795). Only the hatch holds it: a load, growth and a reload keep
- *       the saved factor, and a size edit multiplies it;
+ *   <li>the size: a factor inside the species' {@code size_variation_percent}, or else the same
+ *       percent, times the species' {@code gender_size_weights} value of the rolled gender
+ *       (decision 24) and the weight of its crest, held inside the height range of the animal's
+ *       skin set ({@link #heightRange}, D795). Only the hatch holds it: a load, growth and a
+ *       reload keep the saved factor, and a size edit multiplies it;
  *   <li>the gender, by {@link EditRules#genderOutcome}. Layers that the player picked for the other
  *       sex give way to those of the rolled one ({@link MixedLook#forSex});
  *   <li>the risk behaviour, at the abnormal behaviour chance of {@link GenomeRisk};
@@ -142,6 +143,7 @@ public final class CloneRoll {
         Objects.requireNonNull(species, "species");
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(random, "random");
+        DinoData crested = CrestLook.withShownCrest(genome, input.babyId());
 
         Numbers numbers = rules.numbers();
         EditGates gates = numbers.gates();
@@ -149,14 +151,15 @@ public final class CloneRoll {
         double sizeFactor =
                 heightRange(species, genome)
                         .hold(
-                                rollFactor(gates.variationPercent(), random)
-                                        * genderSizeWeight(species, gender));
+                                rollFactor(sizeVariationPercent(species, gates), random)
+                                        * genderSizeWeight(species, gender)
+                                        * CrestLook.sizeWeight(crested));
         Map<Genes.Gene, Double> statFactors = rollStatFactors(gates.variationPercent(), random);
         RiskBehaviour riskBehaviour = rollRiskBehaviour(genome, numbers.risk(), random);
         Map<Genes.Gene, Double> randomGenes =
                 rollRandomGenes(genome, gates, rules.randomGeneDonor(), random);
         // Both halves of a chimera and the colours read the layers that this sex has.
-        DinoData looked = withLookFor(gender, genome, species, rules.rows());
+        DinoData looked = withLookFor(gender, crested, species, rules.rows());
         HatchColours.Result hatched =
                 HatchColours.roll(
                         species,
@@ -198,7 +201,8 @@ public final class CloneRoll {
      * Rolls the genome of a young that two animals breed, with the values of the loaded server
      * file. The young shows a mix of the looks of its parents ({@link MixedLook}), gets one copy of
      * each pigment gene from each of them, and rolls its own sex, size, natural colours and
-     * patches. Its gene values, its donors and the colours that a player chose are the mother's.
+     * patches. A Parasaurolophus has the crest of one parent ({@link CrestLook#inherited}). Its
+     * gene values, its donors and the colours that a player chose are the mother's.
      *
      * @param mother the genome of the mother; it does not change
      * @param father the genome of the father; it does not change
@@ -240,14 +244,18 @@ public final class CloneRoll {
         PigmentGenes pigment = PigmentGenes.ofParents(mother.pigment(), father.pigment(), random);
 
         LookChoices picks = young.lookChoices();
+        boolean isCrested = CrestLook.isCrested(species.entityType());
         DinoData genome =
                 young.withLookChoices(
                                 new LookChoices(
                                         look,
-                                        picks.hornSet(),
+                                        isCrested ? Optional.empty() : picks.hornSet(),
                                         picks.hornColour(),
                                         picks.specialGenes()))
                         .withPigment(pigment);
+        if (isCrested) {
+            genome = CrestLook.inherited(genome, random.nextBoolean() ? mother : father);
+        }
         HatchInput input = new HatchInput(babyId, EggOrigin.NEST, mother, father, sex);
         return roll(genome, species, input, rules, random);
     }
@@ -255,9 +263,10 @@ public final class CloneRoll {
     /**
      * Returns the genome of an average adult of one sex: no rolled variation, the fixed look of its
      * pigment conditions ({@link PigmentRoll#fixedLook}), the gender gene set, and the size factor
-     * of the species for that sex (1 where it has none). What an earlier hatch rolled is gone, so
-     * the size factor never counts twice. The factor is not held to the height range of the skin
-     * set: the animal's body is ({@link MassRules#adultHeight}).
+     * of the species for that sex (1 where it has none) times that of its crest ({@link
+     * CrestLook#sizeWeight}). What an earlier hatch rolled is gone, so the size factor never counts
+     * twice. The factor is not held to the height range of the skin set: the animal's body is
+     * ({@link MassRules#adultHeight}).
      *
      * @param species the species record of the animal: its gender size weights
      * @param genome the genome; it does not change
@@ -270,7 +279,7 @@ public final class CloneRoll {
         Objects.requireNonNull(genome, "genome");
         Objects.requireNonNull(gender, "gender");
 
-        double sizeFactor = genderSizeWeight(species, gender);
+        double sizeFactor = genderSizeWeight(species, gender) * CrestLook.sizeWeight(genome);
         DinoData average = genome.withVariation(averageVariation(sizeFactor, genome.pigment()));
         average.setGeneValue(GENDER, gender == Gender.MALE ? MALE_GENE_VALUE : FEMALE_GENE_VALUE);
         return average;
@@ -436,6 +445,11 @@ public final class CloneRoll {
     /** A factor from 1 − v to 1 + v, with v the variation percent ÷ 100. */
     private static double rollFactor(double variationPercent, RandomSource random) {
         return NO_CHANGE + variationPercent / PERCENT * (2 * random.nextDouble() - 1);
+    }
+
+    /** How far the size of a clone can differ, in percent: the species' own value goes first. */
+    private static double sizeVariationPercent(SpeciesData species, EditGates gates) {
+        return species.growth().sizeVariationPercent().orElse(gates.variationPercent());
     }
 
     /** The species' size weight of a gender (decision 24); 1 for a species with none. */

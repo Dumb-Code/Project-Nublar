@@ -525,8 +525,8 @@ class CarModelAirTest {
             CarInput keys = WinchRule.dragKeys(car, GAS).withoutPedals();
             CarModel.step(car, keys, jeep, WHEELBASE, 0.0, 1.0, false);
             WinchRule.drag(car.winch, car, GAS, cable, 1.0, 0.0, jeep, 0.1);
-            assertEquals(WinchRule.towSpeed(jeep), car.speed, EXACT, "in tick " + tick);
         }
+        assertEquals(WinchRule.towSpeed(jeep), car.speed, EXACT);
     }
 
     @Test

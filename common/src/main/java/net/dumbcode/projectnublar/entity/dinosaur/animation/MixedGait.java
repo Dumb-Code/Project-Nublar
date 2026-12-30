@@ -103,7 +103,16 @@ final class MixedGait {
         this(CLIP, walk, run, numbers, phase);
     }
 
-    private MixedGait(
+    /**
+     * Makes the mix of one animal with a name of its own, for an animal with more than one.
+     *
+     * @param name the name of the made clip
+     * @param walk the walk clip
+     * @param run the run clip, or null for none
+     * @param numbers the gait numbers of its model in this gait
+     * @param phase the phase of the animal
+     */
+    MixedGait(
             String name,
             Animation walk,
             @Nullable Animation run,

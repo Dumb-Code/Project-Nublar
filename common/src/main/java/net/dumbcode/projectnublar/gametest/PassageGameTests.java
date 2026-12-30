@@ -407,16 +407,18 @@ public final class PassageGameTests {
     public static void twoInOpenGroundStandSideBySideWithNoTrunkInTheOther(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
         List<Meeting> meetings = new ArrayList<>();
+        // Each large species has smaller ones beside it.
         List<EntityType<? extends Dinosaur>> species =
                 List.of(
                         EntityInit.VELOCIRAPTOR.get(),
+                        EntityInit.BRACHIOSAURUS.get(),
                         EntityInit.DILOPHOSAURUS.get(),
+                        EntityInit.TYRANNOSAURUS_REX.get(),
                         EntityInit.GALLIMIMUS.get(),
                         EntityInit.TRICERATOPS.get(),
-                        EntityInit.TYRANNOSAURUS_REX.get(),
-                        EntityInit.BRACHIOSAURUS.get());
+                        EntityInit.PARASAUROLOPHUS.get());
         for (int i = 0; i < species.size(); i++) {
-            int row = 9 + 18 * i;
+            int row = 8 + 16 * i;
             EntityType<? extends Dinosaur> type = species.get(i);
             meetings.add(
                     new Meeting(

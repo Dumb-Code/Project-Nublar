@@ -50,6 +50,9 @@ final class IncubatorArm {
     private float[] rolls = NO_ROLLS;
     private int nextRoll;
 
+    /** How many of the next turns leave the egg where it lies; only a GameTest sets it. */
+    private int turnsInPlace;
+
     /**
      * Makes an arm at rest.
      *
@@ -224,7 +227,12 @@ final class IncubatorArm {
                         bed[place].spin,
                         turnedMask);
         int count = BedEgg.writeSpots(bed, place, others);
-        begin(ArmClearance.withDrawnEnd(turn, spot, others, count, this::draw));
+        if (turnsInPlace > 0) {
+            turnsInPlace--;
+            begin(turn.endingAt(null, 2));
+        } else {
+            begin(ArmClearance.withDrawnEnd(turn, spot, others, count, this::draw));
+        }
         return true;
     }
 
@@ -274,6 +282,11 @@ final class IncubatorArm {
     /** An egg that no click put on the bed has no spot, so the arm cannot reach it. */
     private static boolean isDue(BedEgg egg, int interval) {
         return egg.kind == EggKind.INCUBATING && egg.spot != null && egg.turnWait >= interval;
+    }
+
+    /** Gives the next eggs half a turn in place, for a GameTest. */
+    void turnInPlace(int turns) {
+        turnsInPlace = turns;
     }
 
     /** Supplies the next draws in order. Then the level's random decides again. */

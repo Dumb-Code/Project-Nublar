@@ -34,6 +34,9 @@ import net.minecraft.network.codec.StreamCodec;
  * @param legShifts {@code leg_shifts}: the shift of each leg
  * @param stalkCycleBlocks {@code stalk_cycle_blocks}: the way of one step cycle of the stalk clip,
  *     which a species that ducks shows in its low pose; empty for any other one
+ * @param uprightWalk {@code upright_walk}: the walk on two legs of a species that walks on four too
+ *     and runs on two. On four legs it shows its walk clip alone, and on two the mix of this walk
+ *     and the run. Empty for a species with one walk
  */
 public record SpeciesGait(
         Optional<Double> feetSettleSeconds,
@@ -43,7 +46,8 @@ public record SpeciesGait(
         double runCycleBlocks,
         double runShift,
         LegShifts legShifts,
-        Optional<Double> stalkCycleBlocks) {
+        Optional<Double> stalkCycleBlocks,
+        Optional<UprightWalk> uprightWalk) {
     /** The most entries of {@code movement.gait_by_model}: the clients get them all. */
     public static final int MAX_MODELS = 8;
 
@@ -77,7 +81,10 @@ public record SpeciesGait(
                                             .forGetter(SpeciesGait::legShifts),
                                     Codec.DOUBLE
                                             .optionalFieldOf("stalk_cycle_blocks")
-                                            .forGetter(SpeciesGait::stalkCycleBlocks))
+                                            .forGetter(SpeciesGait::stalkCycleBlocks),
+                                    UprightWalk.CODEC
+                                            .optionalFieldOf("upright_walk")
+                                            .forGetter(SpeciesGait::uprightWalk))
                             .apply(instance, SpeciesGait::new));
 
     /** The {@code gait} object. */
@@ -85,8 +92,8 @@ public record SpeciesGait(
 
     /**
      * The settling time, both speeds, both ways per cycle, the shift of the run clip, the {@link
-     * LegShifts} and the way per cycle of the stalk clip: doubles, so that a client steps exactly
-     * as the server counts. It does not check the numbers.
+     * LegShifts}, the way per cycle of the stalk clip and the {@link UprightWalk}: doubles, so that
+     * a client steps exactly as the server counts. It does not check the numbers.
      */
     static final StreamCodec<ByteBuf, SpeciesGait> STREAM_CODEC =
             StreamCodec.composite(
@@ -106,6 +113,8 @@ public record SpeciesGait(
                     SpeciesGait::legShifts,
                     ByteBufCodecs.optional(ByteBufCodecs.DOUBLE),
                     SpeciesGait::stalkCycleBlocks,
+                    ByteBufCodecs.optional(UprightWalk.STREAM_CODEC),
+                    SpeciesGait::uprightWalk,
                     SpeciesGait::new);
 
     /**
@@ -121,6 +130,38 @@ public record SpeciesGait(
         Objects.requireNonNull(feetSettleSeconds, "feetSettleSeconds");
         Objects.requireNonNull(legShifts, "legShifts");
         Objects.requireNonNull(stalkCycleBlocks, "stalkCycleBlocks");
+        Objects.requireNonNull(uprightWalk, "uprightWalk");
+    }
+
+    /**
+     * The walk clip on two legs, as {@code walk_clip_speed} and {@code walk_cycle_blocks} are those
+     * of the walk on four.
+     *
+     * @param clipSpeed {@code clip_speed}: the ground speed that the clip is made for
+     * @param cycleBlocks {@code cycle_blocks}: the way of one step cycle of the clip
+     */
+    public record UprightWalk(double clipSpeed, double cycleBlocks) {
+        /** The keys of the {@code upright_walk} object, for {@link SpeciesData#NESTED_CODECS}. */
+        static final MapCodec<UprightWalk> MAP_CODEC =
+                RecordCodecBuilder.mapCodec(instance ->
+                        instance.group(
+                                        Codec.DOUBLE
+                                                .fieldOf("clip_speed")
+                                                .forGetter(UprightWalk::clipSpeed),
+                                        Codec.DOUBLE
+                                                .fieldOf("cycle_blocks")
+                                                .forGetter(UprightWalk::cycleBlocks))
+                                .apply(instance, UprightWalk::new));
+
+        private static final Codec<UprightWalk> CODEC = MAP_CODEC.codec();
+
+        private static final StreamCodec<ByteBuf, UprightWalk> STREAM_CODEC =
+                StreamCodec.composite(
+                        ByteBufCodecs.DOUBLE,
+                        UprightWalk::clipSpeed,
+                        ByteBufCodecs.DOUBLE,
+                        UprightWalk::cycleBlocks,
+                        UprightWalk::new);
     }
 
     /**

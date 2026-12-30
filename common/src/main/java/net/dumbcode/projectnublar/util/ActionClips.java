@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.util;
 
+import java.util.Set;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.AnimationChoice;
 import net.minecraft.resources.Identifier;
@@ -30,7 +31,22 @@ public final class ActionClips {
      * closes a package cycle.
      */
     public static Round startMeal(Dinosaur animal, int ticksWithNoClip) {
-        return start(animal, AnimationChoice.EAT, ticksWithNoClip);
+        return startMeal(animal, false, ticksWithNoClip);
+    }
+
+    /**
+     * {@link #startMeal(Dinosaur, int)} for food that can hang high. An animal that walks on four
+     * legs and has the clips to go up on two then eats on two.
+     *
+     * @param isHigh whether the food is out of reach for an animal on four legs
+     */
+    public static Round startMeal(Dinosaur animal, boolean isHigh, int ticksWithNoClip) {
+        Set<String> clips = DinoAnimationLengths.clipNames(animal.drawnModel());
+        int[] available = AnimationChoice.EAT.availableIndices(clips::contains);
+        boolean standsUp = isHigh && clips.contains(AnimationChoice.WALK_UPRIGHT.name(0));
+        int meal =
+                AnimationChoice.pickMeal(available, standsUp, animal.getRandom().nextDouble());
+        return start(animal, AnimationChoice.EAT, meal, ticksWithNoClip);
     }
 
     /** Starts the clip of a drink: {@link #start} for {@link AnimationChoice#DRINK}. */
@@ -48,11 +64,19 @@ public final class ActionClips {
     public static Round start(Dinosaur animal, AnimationChoice choice, int ticksWithNoClip) {
         Identifier model = animal.drawnModel();
         int[] available = choice.availableIndices(DinoAnimationLengths.clipNames(model)::contains);
-        int variant = choice.pick(available, animal.getRandom().nextDouble());
+        return start(
+                animal,
+                choice,
+                choice.pick(available, animal.getRandom().nextDouble()),
+                ticksWithNoClip);
+    }
+
+    private static Round start(
+            Dinosaur animal, AnimationChoice choice, int variant, int ticksWithNoClip) {
         int clipTicks =
                 variant < 0
                         ? AnimationChoice.LENGTH_NOT_DEFINED
-                        : DinoAnimationLengths.lengthTicks(model, choice, variant);
+                        : DinoAnimationLengths.lengthTicks(animal.drawnModel(), choice, variant);
         Round round =
                 clipTicks > 0
                         ? new Round(variant, choice.entryTicks() + clipTicks, clipTicks)

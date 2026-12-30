@@ -420,7 +420,11 @@ final class ColourControl {
         this.usage = GeneGrid.usage(shown);
         VariantLayer layer = this.state.selected();
         // The notes are of the shown dinosaur alone: the server's view can be of another one.
-        this.notes.follow(this.page.candidate().viewOf(candidate), layer, this.locked);
+        this.notes.follow(
+                this.page.candidate().viewOf(candidate),
+                shown.candidate().getBaseDino(),
+                layer,
+                this.locked);
         showRows(shown);
         this.layerTools.follow(shown, layer, selectedColour(), this.notes.lock());
         place(this.slide);
@@ -428,9 +432,9 @@ final class ColourControl {
     }
 
     private void showRows(EditModel shown) {
-        this.layers.show(
-                this.keys, this.colours, this.state.selected(), this.notes, this.font::width);
         var base = shown.candidate().getBaseDino();
+        this.layers.show(
+                base, this.keys, this.colours, this.state.selected(), this.notes, this.font::width);
         List<Map<VariantLayer, LayerColour>> saved =
                 base == null ? List.of() : shown.sources().drive().colourPresets(base);
         List<ColourRows.PresetRow> presetRows = new ArrayList<>(saved.size());
@@ -479,7 +483,8 @@ final class ColourControl {
         // The next frame shows the whole window again.
         this.candidateModel = null;
         // A click on the wheel can come before it, so the tools take the new layer now.
-        this.notes.follow(this.notes.view(), key, this.locked);
+        this.notes.follow(
+                this.notes.view(), this.model.candidate().getBaseDino(), key, this.locked);
         EditModel shown = this.model;
         if (shown != null) {
             this.layerTools.follow(shown, key, selectedColour(), this.notes.lock());

@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.CrestLook;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.EditContext;
@@ -64,8 +65,8 @@ public final class TesterDriveGameTests {
     /**
      * The command's drive opens the edit of each gene, the colours, the Phenotype gene with every
      * pigment condition and the special genes of every dinosaur, and the three horn lists of the
-     * Triceratops only. It has an edit slot for each edit, and the server's check takes a genome
-     * with all of them at once.
+     * Triceratops only, with the crests of the Parasaurolophus in the place of the horn sets. It
+     * has an edit slot for each edit, and the server's check takes a genome with all of them at once.
      */
     public static void theDriveOpensEveryEdit(GameTestHelper helper) {
         Set<EntityType<?>> dinosaurs =
@@ -75,7 +76,8 @@ public final class TesterDriveGameTests {
                         EntityInit.DILOPHOSAURUS.get(),
                         EntityInit.TRICERATOPS.get(),
                         EntityInit.BRACHIOSAURUS.get(),
-                        EntityInit.GALLIMIMUS.get());
+                        EntityInit.GALLIMIMUS.get(),
+                        EntityInit.PARASAUROLOPHUS.get());
         helper.assertValueEqual(
                 SpeciesRegistry.records().keySet(), dinosaurs, "the loaded species records");
         for (EntityType<?> dinosaur : dinosaurs) {
@@ -133,7 +135,8 @@ public final class TesterDriveGameTests {
             boolean open =
                     switch (choice) {
                         case PHENOTYPE, SPECIAL_GENE -> true;
-                        case HORN_SET, HORN_COLOUR, YELLOW_TIPS -> horns;
+                        case HORN_SET -> horns || species.hasCrests();
+                        case HORN_COLOUR, YELLOW_TIPS -> horns;
                     };
             helper.assertValueEqual(
                     EditRules.isOpen(choice, FULL_PERCENT, species, gates),
@@ -181,6 +184,14 @@ public final class TesterDriveGameTests {
 
     private static LookChoices looksOfEverything(BaseSpecies species) {
         Phenotype albino = Phenotype.NONE.withPigment(PigmentCondition.ALBINO);
+        if (species.hasCrests()) {
+            return new LookChoices(
+                    albino,
+                    Optional.of(CrestLook.SHAPES.getFirst()),
+                    Optional.empty(),
+                    Optional.empty(),
+                    List.of());
+        }
         return species.hornLists()
                 ? new LookChoices(
                         albino,

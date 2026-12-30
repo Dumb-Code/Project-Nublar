@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.item;
 
 import net.dumbcode.projectnublar.block.AdvancedGeneratorBlock;
 import net.dumbcode.projectnublar.block.GeneratorBlock;
+import net.dumbcode.projectnublar.machine.AssembledMachineItem;
 import net.dumbcode.projectnublar.machine.MachineBlock;
 import net.dumbcode.projectnublar.machine.MachinePartItem;
 import net.dumbcode.projectnublar.machine.rule.MachineAssembly;
@@ -9,6 +10,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -17,8 +20,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The part of a machine or an Advanced Generator that a click with the held items is about. It
- * reads the world and changes nothing, on either side.
+ * The part of a machine or a generator that a click with the held items is about. It reads the
+ * world and changes nothing, on either side.
  *
  * @param hand the hand that holds the part
  * @param part the index of the part; {@link #FIRST} starts a new build
@@ -27,7 +30,10 @@ import org.jetbrains.annotations.Nullable;
  */
 public record PartToPlace(
         InteractionHand hand, int part, @Nullable BlockPos owner, BlockState stands) {
-    /** The index of the part that starts a build: a Base, a Chassis or a whole generator. */
+    /**
+     * The index of the part that starts a build: a Base, a Chassis, a generator, or a finished
+     * machine in the hand of a creative player.
+     */
     public static final int FIRST = 0;
 
     /**
@@ -44,14 +50,18 @@ public record PartToPlace(
         BlockPos owner = ownerOf(level, pos, aimed);
         BlockState stands = owner == null ? aimed : ownerState(level, owner, aimed);
 
-        int main = partHere(player.getMainHandItem(), stands);
+        int main = partHere(player, player.getMainHandItem(), stands);
         InteractionHand hand = handThatPlaces(main);
         ItemStack held = player.getItemInHand(hand);
-        int part = hand == InteractionHand.MAIN_HAND ? main : partHere(held, stands);
+        int part = hand == InteractionHand.MAIN_HAND ? main : partHere(player, held, stands);
         if (part == MachineAssembly.NO_PART || !mayUseOn(player, held, level, pos)) {
             return null;
         }
-        if (part == FIRST && (hit.getDirection() != Direction.UP || !passesBlock(player, stands))) {
+        if (hand == InteractionHand.OFF_HAND && mainHandEndsClick(player, level, pos, aimed)) {
+            return null;
+        }
+        if (part == FIRST
+                && (!startsOn(held, hit.getDirection()) || !passesBlock(player, stands))) {
             return null;
         }
         return new PartToPlace(hand, part, owner, stands);
@@ -76,8 +86,8 @@ public record PartToPlace(
      * that starts a build, else the part of the very build that stands here, or {@link
      * MachineAssembly#NO_PART}.
      */
-    private static int partHere(ItemStack stack, BlockState stands) {
-        if (AdvancedGeneratorItem.placesGenerator(stack)) {
+    private static int partHere(Player player, ItemStack stack, BlockState stands) {
+        if (startsWholeBuild(player, stack)) {
             return FIRST;
         }
         if (stack.getItem() instanceof GeneratorPartItem item) {
@@ -90,6 +100,34 @@ public record PartToPlace(
             return item.part();
         }
         return MachineAssembly.NO_PART;
+    }
+
+    /** Returns whether a click with a stack places a Chassis or a whole build, on any block. */
+    private static boolean startsWholeBuild(Player player, ItemStack stack) {
+        Item item = stack.getItem();
+        return AdvancedGeneratorItem.placesGenerator(stack)
+                || item instanceof GeneratorBlockItem
+                || item instanceof AssembledMachineItem && AssembledMachineItem.placesFor(player);
+    }
+
+    /** Only a generator of one block goes on any face, as every block does. */
+    private static boolean startsOn(ItemStack held, Direction face) {
+        return face == Direction.UP || held.getItem() instanceof GeneratorBlockItem;
+    }
+
+    /**
+     * Returns true when the main hand uses the click up, so that the off hand gets no turn: it
+     * holds a block, which goes down or is refused, or a dye that the aimed generator takes.
+     */
+    private static boolean mainHandEndsClick(
+            Player player, Level level, BlockPos pos, BlockState aimed) {
+        ItemStack held = player.getMainHandItem();
+        if (held.getItem() instanceof BlockItem && mayUseOn(player, held, level, pos)) {
+            return true;
+        }
+        return !player.isSecondaryUseActive()
+                && aimed.getBlock() instanceof GeneratorBlock generator
+                && generator.takesAsDye(held, level, pos, aimed);
     }
 
     /**

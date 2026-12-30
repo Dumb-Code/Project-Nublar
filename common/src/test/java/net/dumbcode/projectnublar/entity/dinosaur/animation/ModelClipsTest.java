@@ -54,6 +54,7 @@ class ModelClipsTest {
                     "brachiosaurus_sorna",
                     "dilophosaurus",
                     "gallimimus",
+                    "parasaurolophus",
                     "triceratops",
                     "tyrannosaurus_rex",
                     "tyrannosaurus_rex_male",
@@ -77,7 +78,12 @@ class ModelClipsTest {
                             "scratch",
                             "sneeze",
                             "yawn",
-                            "sniffair_2"),
+                            "sniffair_2",
+                            "idle2",
+                            "head_tilt",
+                            "peek_left",
+                            "peek_right",
+                            "claw_tap"),
                     SORNA_RAPTOR,
                     Set.of(
                             "sniffair",
@@ -102,7 +108,8 @@ class ModelClipsTest {
                             "scratch",
                             "scratch_2",
                             "sneeze",
-                            "yawn"));
+                            "yawn",
+                            "snort"));
 
     private static final double DELTA = 1.0E-6;
 
@@ -131,13 +138,18 @@ class ModelClipsTest {
 
     private final RandomSource random = RandomSource.create(11);
 
-    /** Each model has a walk and a run, and every animal has a mix of its own. */
+    /**
+     * Each model has a walk and a run, and every animal has a mix of its own. The Parasaurolophus
+     * runs on two legs (D1238): on four its walk shows alone, and on two its walk on two with the
+     * run.
+     */
     @Test
     void theMixIsMadeOnceOfTheWalkAndTheRunOfTheFile() throws IOException {
         for (String name : MODELS) {
             BakedAnimations file = MissingClipPoseTest.load(name);
             Animation walk = file.getAnimation("move.walk");
             Animation run = file.getAnimation(RUNS.getOrDefault(name, "run"));
+            Animation onTwoLegs = file.getAnimation("move.walk_upright");
             ModelClips clips = ModelClips.of(null, Constants.modLoc(name), new Loaded(file));
             GaitMix.Phase phase = new GaitMix.Phase();
 
@@ -145,10 +157,22 @@ class ModelClipsTest {
 
             assertNotNull(gait, name);
             assertSame(gait, clips.gait(NUMBERS, phase), name + " gets a new one in each frame");
-            MixedGait expected = new MixedGait(walk, run, NUMBERS, phase);
-            for (double share : new double[] {0, 0.5, 1}) {
-                assertEquals(poseOf(expected, share), poseOf(gait, share), name);
+            assertEquals(onTwoLegs != null, clips.hasTwoGaits(), name);
+            if (onTwoLegs == null) {
+                assertMix(new MixedGait(walk, run, NUMBERS, phase), gait, name);
+                assertNull(clips.gaitOnTwoLegs(NUMBERS, phase), name);
+            } else {
+                assertMix(new MixedGait(walk, null, NUMBERS, phase), gait, name);
+                MixedGait upright = clips.gaitOnTwoLegs(NUMBERS, phase);
+                assertSame(upright, clips.gaitOnTwoLegs(NUMBERS, phase), name);
+                assertMix(new MixedGait(onTwoLegs, run, NUMBERS, phase), upright, name);
             }
+        }
+    }
+
+    private static void assertMix(MixedGait expected, MixedGait gait, String name) {
+        for (double share : new double[] {0, 0.5, 1}) {
+            assertEquals(poseOf(expected, share), poseOf(gait, share), name);
         }
     }
 
@@ -481,7 +505,12 @@ class ModelClipsTest {
     /** After the lie-down the same clip goes on, without a new start. */
     @Test
     void aModelWithNoRestClipKeepsItsLieDownClipForTheRest() {
-        for (Identifier model : List.of(SORNA_RAPTOR, SORNA_BRACHIOSAURUS, DILOPHOSAURUS)) {
+        for (Identifier model :
+                List.of(
+                        SORNA_RAPTOR,
+                        SORNA_BRACHIOSAURUS,
+                        Constants.modLoc("brachiosaurus"),
+                        DILOPHOSAURUS)) {
             ModelClips clips = clipsOfFile(model);
             RawAnimation down = clips.lieDown();
             assertNotNull(down, model + " does not lie down");
@@ -540,7 +569,6 @@ class ModelClipsTest {
     void aModelWithTheClipsPlaysItsOwn() {
         for (String name :
                 List.of(
-                        "brachiosaurus",
                         "gallimimus",
                         "tyrannosaurus_rex",
                         "tyrannosaurus_rex_male",

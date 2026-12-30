@@ -450,7 +450,13 @@ final class GeneControl {
         }
         this.usage = GeneGrid.usage(model);
         this.header =
-                fitHeader(bar, this.box.width(), model.editSlots(), this.edits.width(), this.font);
+                fitHeader(
+                        bar,
+                        GeneGrid.name(bar, model),
+                        this.box.width(),
+                        model.editSlots(),
+                        this.edits.width(),
+                        this.font);
         this.pips.setRectangle(
                 this.header.pipCount() * PIP_STEP,
                 10,
@@ -501,8 +507,8 @@ final class GeneControl {
     }
 
     /** The horn lists give the title the whole row up to the close mark. */
-    static Header fitHeader(Bar bar, int panelWidth, int slots, int editsWidth, Font font) {
-        Component name = GeneGrid.name(bar);
+    static Header fitHeader(
+            Bar bar, Component name, int panelWidth, int slots, int editsWidth, Font font) {
         if (bar.look() == LookChoice.HORN_SET
                 || bar.look() == LookChoice.HORN_COLOUR
                 || bar.look() == LookChoice.YELLOW_TIPS) {

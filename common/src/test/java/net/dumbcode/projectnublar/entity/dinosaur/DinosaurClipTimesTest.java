@@ -26,13 +26,13 @@ class DinosaurClipTimesTest {
     }
 
     /**
-     * The blend of 10 ticks and the clip, which lasts 7 seconds for the Brachiosaurus and 3.38 for
-     * the Tyrannosaurus.
+     * The blend of 10 ticks and the clip, which lasts 7 seconds for the Brachiosaurus of Sorna,
+     * 4.54 for that of Nublar and 3.38 for the Tyrannosaurus.
      */
     @Test
     void anAnimalGetsUpInTheTimeOfTheClipOfItsModel() {
         assertEquals(150, getUpTicksOf("brachiosaurus_sorna"));
-        assertEquals(150, getUpTicksOf("brachiosaurus"));
+        assertEquals(101, getUpTicksOf("brachiosaurus"));
         assertEquals(78, getUpTicksOf("tyrannosaurus_rex"));
         assertEquals(WITHOUT_CLIP, getUpTicksOf("velociraptor_sorna"));
         assertEquals(WITHOUT_CLIP, getUpTicksOf("velociraptor"));
@@ -44,12 +44,12 @@ class DinosaurClipTimesTest {
     }
 
     /**
-     * The blend of 10 ticks and the clip. The Brachiosaurus takes 8.25 seconds for it, and the clip
-     * of the Gallimimus is a formula.
+     * The blend of 10 ticks and the clip. The Brachiosaurus of Sorna takes 8.25 seconds for it and
+     * that of Nublar 4.54, and the clip of the Gallimimus is a formula.
      */
     @Test
     void anAnimalLiesDownInTheTimeOfTheClipOfItsModel() {
-        assertEquals(175, animalOf("brachiosaurus").lieDownTicks());
+        assertEquals(101, animalOf("brachiosaurus").lieDownTicks());
         assertEquals(175, animalOf("brachiosaurus_sorna").lieDownTicks());
         assertEquals(90, animalOf("tyrannosaurus_rex").lieDownTicks());
         assertEquals(90, animalOf("tyrannosaurus_rex_male").lieDownTicks());

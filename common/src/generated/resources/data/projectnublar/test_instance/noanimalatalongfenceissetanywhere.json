@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:noanimalatalongfenceissetanywhere",
   "function": "projectnublar:noanimalatalongfenceissetanywhere",
-  "max_ticks": 8000,
+  "max_ticks": 9350,
   "sky_access": true,
   "structure": "projectnublar:herd_arena"
 }

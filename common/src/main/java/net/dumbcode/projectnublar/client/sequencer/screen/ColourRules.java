@@ -148,18 +148,22 @@ final class ColourRules {
 
     /**
      * Returns a layer's name as the Phenotype list shows it ("Base", "Body stripes"), with its
-     * variant's tag for a layer of a named variant ("Stripes · Sorna", D811).
+     * variant's tag for a layer of a named variant ("Stripes · Galtuul", D811).
      *
+     * @param species the species of the genome, or null for none
      * @param key the layer
      */
-    static Component layerName(VariantLayer key) {
+    static Component layerName(@Nullable EntityType<?> species, VariantLayer key) {
         Component name = label(key.layer());
         return key.variant().isEmpty()
                 ? name
-                : Component.translatable(ColourControl.KEY + "tagged", name, label(key.variant()));
+                : Component.translatable(
+                        ColourControl.KEY + "tagged",
+                        name,
+                        VariantNames.of(species, key.variant()));
     }
 
-    /** The name of a layer or variant id: its lang key, else the id with a capital letter. */
+    /** The name of a layer id: its lang key, else the id with a capital letter. */
     private static Component label(String id) {
         return Component.translatableWithFallback(
                 GeneGrid.KEY + "id." + id,
@@ -426,7 +430,7 @@ final class ColourRules {
      */
     static @Nullable Component refusal(EditVerdict verdict, String detail) {
         if (verdict == EditVerdict.COLOUR_LINKED_FOLLOWER && !detail.isEmpty()) {
-            return ColourNotes.linkedTo(VariantLayer.ownSet(detail));
+            return ColourNotes.linkedTo(null, VariantLayer.ownSet(detail));
         }
         if (verdict == EditVerdict.OK) {
             return null;

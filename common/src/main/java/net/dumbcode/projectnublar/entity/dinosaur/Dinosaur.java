@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.api.dinosaur.BodySpine;
 import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
 import net.dumbcode.projectnublar.api.dinosaur.DeathRules;
 import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
+import net.dumbcode.projectnublar.api.dinosaur.CrestLook;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.api.dinosaur.EffectStamp;
@@ -161,6 +162,8 @@ import com.geckolib.cache.animation.Animation;
 import com.geckolib.util.GeckoLibUtil;
 
 import java.util.*;
+import net.dumbcode.projectnublar.api.dinosaur.ScientificNames;
+import net.minecraft.network.chat.Component;
 
 /**
  * Base class of every dinosaur entity: genetics ({@link DinoData}), the species record of its
@@ -389,8 +392,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public static final EntityDataAccessor<Byte> ACTION_VARIANT =
             SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BYTE);
     /**
-     * Where the step of the legs is, and whether the animal walks by itself ({@link GaitMix.Phase#state}). The server
-     * writes it on a change that a client cannot know, never per tick ({@link FootSteps}).
+     * Where the step of the legs is, and whether the animal walks by itself ({@link GaitMix.Phase#state}), and on how
+     * many legs it goes ({@link GaitMix#isOnTwoLegs}). The server writes it on a change that a client cannot know,
+     * never per tick ({@link FootSteps}).
      */
     public static final EntityDataAccessor<Integer> STEP_STATE =
             SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.INT);
@@ -410,7 +414,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private static final double SLOWEST_STROLL = 0.35;
 
     /** The highest wish of a stroll (a guess). */
-    private static final double FASTEST_STROLL = 0.65;
+    static final double FASTEST_STROLL = 0.65;
 
     /** The reach of a bite, in widths of the animal. */
     private static final double BITE_REACH_WIDTHS = 3;
@@ -591,8 +595,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         // The legs from the real ground speed (fix P10; GeckoLib's generic walk controller only walks).
         // Blends instead of snaps between animations (fix P12a), and from rest after a stop (RestartableAnimationController).
         // The main controller restarts an animation that plays again (DinoAnimator.set).
-        // Some clips (Brachiosaurus eatingtall2) have sound keyframes for sounds the mod never registered: no sound
-        // plays, the same as 1.20.1, and the log names each once (reportKeyframes). The legs play a clip with none.
+        // A clip may have sound keyframes for sounds the mod never registered: no sound plays, the same as 1.20.1, and
+        // the log names each once (reportKeyframes). The legs play a clip with none.
         controllers.add(this.animator.newMovementController());
         controllers.add(this.animator.reportKeyframes(new RestartableAnimationController<>("dino_controller",
                 DinoAnimator.MAIN_TRANSITION_TICKS, this.animator::main)));
@@ -1848,6 +1852,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.entityData.get(DINO_DATA);
     }
 
+    /** The name by the look of the animal: a Sorna Velociraptor is a Velociraptor galtuul. */
+    @Override
+    protected Component getTypeName() {
+        return ScientificNames.of(this.getType(), this.getDinoData(), this.getUUID());
+    }
+
     /** Returns the synced species projection, or null before sync or for a missing species. */
     public static @Nullable SpeciesProjection speciesProjection(EntityType<?> type) {
         return SpeciesRegistry.projection(type);
@@ -1969,9 +1979,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.speciesModel();
     }
 
-    /** Returns the measured legs of the species, or null for a species that is not measured. */
+    /**
+     * Returns the measured legs of the model that this animal draws, else those of its species: on four legs for one
+     * that also goes on two. Null for a species that is not measured.
+     */
     public @Nullable WalkLegs walkLegs() {
-        return WalkLegs.of(EntityType.getKey(this.getType()).getPath());
+        return WalkLegs.of(this.drawnModel().getPath(), EntityType.getKey(this.getType()).getPath());
     }
 
     /** Returns the name of the species' own model files, which is the species id unless the sexes have two models. */
@@ -3565,7 +3578,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 Dinosaur father = (Dinosaur) (mother == this ? mate : this);
                 // The baby gets a genome of its own: synced data must not be changed in place (P121).
                 // The rolled values and the gender of the parents are theirs: the baby rolls its own.
-                dinosaur.prepareHatchling(CloneRoll.bredYoung(mother.getDinoData(), father.getDinoData(),
+                dinosaur.prepareHatchling(CloneRoll.bredYoung(
+                        CrestLook.withShownCrest(mother.getDinoData(), mother.getUUID()),
+                        CrestLook.withShownCrest(father.getDinoData(), father.getUUID()),
                         dinosaur.getSpeciesData(), dinosaur.getUUID(), level.getRandom()));
                 dinosaur.setDinoFamilyUuid(this.getFamilyId());
                 dinosaur.snapTo(this.getX(), this.getY(), this.getZ(), 0.0F, 0.0F);
@@ -3781,7 +3796,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         super.applyImplicitComponents(components);
         SpawnEggChoice choice = components.get(DataComponentInit.SPAWN_EGG.get());
         if (choice != null) {
-            this.prepareSpawn(choice.genome(this.getType(), this.getSpeciesData()),
+            this.prepareSpawn(choice.genome(this.getType(), this.getSpeciesData(), this.getUUID()),
                     this.isBaby() ? 0.0D : 1.0D);
         }
     }
@@ -3952,6 +3967,20 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public @Nullable SoundEvent getRoarSound(){
         return null;
     }
+
+    /**
+     * The call of a herd leader that starts a roaming journey, or null for a species with none. Nothing plays it until
+     * the herds are back (F2.10).
+     */
+    public @Nullable SoundEvent getJourneyCallSound() {
+        return null;
+    }
+
+    /** The volume of that call for an adult. Vanilla plays 4 up to 64 blocks away, 16 for each 1. */
+    public float journeyCallVolume() {
+        return 4;
+    }
+
     public @Nullable SoundEvent getAttackGrowlSound(){
         return null;
     }

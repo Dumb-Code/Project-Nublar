@@ -22,6 +22,7 @@ class CalfDistanceTest {
     private static final Adult GALLIMIMUS = new Adult("gallimimus", 0.8);
     private static final Adult TRICERATOPS = new Adult("triceratops", 1.45);
     private static final Adult BRACHIOSAURUS = new Adult("brachiosaurus", 2.37);
+    private static final Adult PARASAUROLOPHUS = new Adult("parasaurolophus", 1.63);
 
     @Test
     void theStopDistanceOfEachSpeciesAsTheCalfGrows() {
@@ -31,7 +32,8 @@ class CalfDistanceTest {
                 () -> assertStops(DILOPHOSAURUS, 1, 3, 3, 3, 3),
                 () -> assertStops(GALLIMIMUS, 1, 3, 3, 3, 3),
                 () -> assertStops(TRICERATOPS, 1, 3, 3, 4, 4),
-                () -> assertStops(BRACHIOSAURUS, 1, 4, 5, 5, 6));
+                () -> assertStops(BRACHIOSAURUS, 1, 4, 5, 5, 6),
+                () -> assertStops(PARASAUROLOPHUS, 1, 3, 4, 4, 4));
     }
 
     @Test

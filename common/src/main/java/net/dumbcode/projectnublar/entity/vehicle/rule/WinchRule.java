@@ -35,6 +35,17 @@ public final class WinchRule {
     private static final double SLOWS_BEFORE = 1.0;
 
     /**
+     * A vehicle that drives off with a slack cable loses at most this much speed per second before
+     * the cable is tight, in blocks per second: a Jeep at its top speed gets slow in half a second.
+     */
+    private static final double TOW_BRAKE = 40.0;
+
+    /**
+     * A dragged vehicle gains this much speed per second: it has the tow speed in half a second.
+     */
+    private static final double TOW_PULL = 17.0;
+
+    /**
      * A cable to a vehicle drags from so far beyond its range on, in blocks. Less is rounding, and
      * a vehicle that it moves would never stand still.
      */
@@ -445,16 +456,22 @@ public final class WinchRule {
     }
 
     /**
-     * Holds a vehicle to the tow speed while its cable to another one is tight.
+     * Holds a vehicle to the tow speed while its cable to another one is tight. One that drives
+     * away from the other gets slower over the last blocks before that, so there is no jerk.
      *
      * @param car the car that drags, after its own step; it is changed
      * @param length the length of the cable, in blocks; NaN = nothing holds the hook
+     * @param drivesAway whether its way makes the cable longer
      * @param puller its values
      */
-    public static void slowThePuller(CarState car, double length, VehicleHandling puller) {
-        if (length > puller.extras().winchRange() - SLOWS_BEFORE) {
+    public static void slowThePuller(
+            CarState car, double length, boolean drivesAway, VehicleHandling puller) {
+        double left = puller.extras().winchRange() - SLOWS_BEFORE - length;
+        if (left < 0.0 || (drivesAway && !Double.isNaN(left))) {
             double before = car.speed;
-            double most = towSpeed(puller);
+            double tow = towSpeed(puller);
+            // The speed from which TOW_BRAKE brings it to the tow speed on the way that is left.
+            double most = Math.sqrt(tow * tow + 2.0 * TOW_BRAKE * Math.max(0.0, left));
             car.speed = Math.clamp(before, -most, most);
             rollWheels(car, before);
         }
@@ -489,10 +506,11 @@ public final class WinchRule {
 
     /**
      * Brings a car after the one that drags it for one tick, after its own step: toward the winch
-     * of that one, with the speed that takes the cable back to its range. Its brakes hold it where
-     * it is, and a cable that is no longer too long only holds it up. At a bank it rises as one on
-     * its own winch does, until its wheels are as high as those of the one that drags. What leads
-     * it away from the other end the caller takes with {@link #slowAtTheEnd}.
+     * of that one, with the speed that takes the cable back to its range. It gets that speed over
+     * half a second, and the cable is some blocks longer until then. Its brakes hold it where it
+     * is, and a cable that is no longer too long only holds it up. At a bank it rises as one on its
+     * own winch does, until its wheels are as high as those of the one that drags. What leads it
+     * away from the other end the caller takes with {@link #slowAtTheEnd}.
      *
      * @param winch the winch state of the dragged car; it is changed
      * @param car the dragged car; it is changed
@@ -517,7 +535,8 @@ public final class WinchRule {
         double flat = Math.hypot(cable.wayX(), cable.wayZ());
         double before = car.speed;
         double back = Math.max(0.0, beyond) / DT;
-        winch.speed = holds || flat < ABOVE ? 0.0 : Math.min(back, towSpeed(puller));
+        double most = holds || flat < ABOVE ? 0.0 : Math.min(back, towSpeed(puller));
+        winch.speed = Math.min(most, Math.max(winch.speed, Math.abs(before)) + TOW_PULL * DT);
         if (winch.lifted) {
             // It has no way of its own then: rolling on, it would make the cable loose and fall.
             car.speed = 0.0;

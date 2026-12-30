@@ -2,7 +2,6 @@
 
 The artist's own files are in the asset repo (ProjectNublar-Assets, assets/machines):
 
-- arm_move: incubator/hydraulic_08.ogg
 - hum_1, hum_2: _common/sounds/magnet/obj_magnet_hum_01.ogg and _02.ogg
 - power_down: _common/sounds/obj_computerpowerdown.ogg
 
@@ -18,6 +17,9 @@ The lead's picks (2026-12-22, by ear from the F1.8 listening page) are in the le
   cold storage door of the film, 60.03 s of youtube.com/watch?v=rkEpI_SVLEc, rebuilt from noise
 - lid_close: incubator picks/pneumatic_valve_503718_cut.wav (page: lid closes, 31), the 0.85 s from
   3.05 s on of pixabay.com's sound 503718, with a fade over its last 0.25 s
+
+The four arm sounds (arm_swing, arm_reach, arm_grip, arm_turn) are the lead's picks of 2026-12-29 for
+F1.15, cut by the scripts in "Sound Files", "f1.15 picks 2026-12-29". The Art list names their sources.
 
 Each file becomes mono at 48 kHz with one gain, as make_printer_sounds.py does: the loudness of its
 class (D349), and less where its true peak would pass -1 dBFS (D350). This script cuts and filters nothing.
@@ -35,7 +37,6 @@ ONE_SHOT_LUFS = printer.TARGET_LUFS
 # The Fossil Processor's run loop measures -23.5 LUFS.
 LOOP_LUFS = -23.5
 FILES = {
-    "arm_move": ("incubator/hydraulic_08.ogg", ONE_SHOT_LUFS),
     "hum_1": ("_common/sounds/magnet/obj_magnet_hum_01.ogg", LOOP_LUFS),
     "hum_2": ("_common/sounds/magnet/obj_magnet_hum_02.ogg", LOOP_LUFS),
     "power_down": ("_common/sounds/obj_computerpowerdown.ogg", ONE_SHOT_LUFS),

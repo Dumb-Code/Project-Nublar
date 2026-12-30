@@ -980,6 +980,8 @@ public final class GameTestInit {
                 () -> MachineAwayGameTests::aClockThatIsRaisedMovesTheArmWithIt);
         TEST_FUNCTIONS.register("asaverightafterafillkeepsthedarkcount",
                 () -> MachineAwayGameTests::aSaveRightAfterAFillKeepsTheDarkCount);
+        TEST_FUNCTIONS.register("asavebeforethestopkeepstheunpaidticks",
+                () -> MachineAwayGameTests::aSaveBeforeTheStopKeepsTheUnpaidTicks);
         // F1.15 L2b: a machine replays the ticks of its wait in silence.
         TEST_FUNCTIONS.register("aneggtakeninthewaitsendsthearmbackfromwhereitstood",
                 () -> MachineAwayGameTests::anEggTakenInTheWaitSendsTheArmBackFromWhereItStood);
@@ -1012,6 +1014,8 @@ public final class GameTestInit {
                 () -> MachineAwayGameTests::theWaitStopsTheBarOfTheClient);
         TEST_FUNCTIONS.register("aslotchangeinthewaitstillshows",
                 () -> MachineAwayGameTests::aSlotChangeInTheWaitStillShows);
+        TEST_FUNCTIONS.register("aloadedmachineshowsitsjobinthewait",
+                () -> MachineAwayGameTests::aLoadedMachineShowsItsJobInTheWait);
         TEST_FUNCTIONS.register("aheldincubatorholdsitsarmandlid",
                 () -> MachineAwayGameTests::aHeldIncubatorHoldsItsArmAndLid);
         TEST_FUNCTIONS.register("anopenscreengetsnoburstafterareplay",
@@ -3224,6 +3228,8 @@ public final class GameTestInit {
                 () -> FailedGoalGameTests::meatBehindAFenceDoesNotStopTheHunt);
         TEST_FUNCTIONS.register("twofeedersonbothsidesofafence",
                 () -> FailedGoalGameTests::twoFeedersOnBothSidesOfAFence);
+        TEST_FUNCTIONS.register("waterunderthegrounddoesnotholdathirstyanimal",
+                () -> FailedGoalGameTests::waterUnderTheGroundDoesNotHoldAThirstyAnimal);
         TEST_FUNCTIONS.register("thenextwaterisfound",
                 () -> FailedGoalGameTests::theNextWaterIsFound);
         TEST_FUNCTIONS.register("twopondsonbothsidesofafence",
@@ -3245,6 +3251,8 @@ public final class GameTestInit {
                 () -> GrazeGameTests::aBrachiosaurusOnBareGrassEatsGrassAfterFiveScans);
         TEST_FUNCTIONS.register("abrachiosaurusinapenbesideaforesteatsitsgrass",
                 () -> GrazeGameTests::aBrachiosaurusInAPenBesideAForestEatsItsGrass);
+        TEST_FUNCTIONS.register("amealofoneplantendswithitsround",
+                () -> GrazeGameTests::aMealOfOnePlantEndsWithItsRound);
         TEST_FUNCTIONS.register("agallimimuseatswithnoclip",
                 () -> GrazeGameTests::aGallimimusEatsWithNoClip);
         TEST_FUNCTIONS.register("atyrannosaurusnevereatsaplant",

@@ -23,9 +23,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * What the own step of an animal does to its body, tick by tick (F2.2, rule 6): the body goes and
- * turns as its planner asks, and nothing else turns it. Six adults do the same side by side on the
- * open field. In most scenes the test drives their controls itself: with no path and no place to go
- * to a planner asks for nothing.
+ * turns as its planner asks, and nothing else turns it. Seven adults do the same side by side on
+ * the open field. In most scenes the test drives their controls itself: with no path and no place
+ * to go to a planner asks for nothing.
  */
 public final class OwnStepGameTests {
     private static final int FLOOR_Y = LandPathGameTests.FLOOR_Y;
@@ -33,7 +33,7 @@ public final class OwnStepGameTests {
     /** The first animal, and how far the next one is to the east or to the south, in blocks. */
     private static final int FIRST_X = 14;
 
-    private static final int FIRST_Z = 28;
+    private static final int FIRST_Z = 20;
     private static final int NEXT_BLOCKS = 37;
     private static final int COLUMNS = 3;
 
@@ -274,7 +274,7 @@ public final class OwnStepGameTests {
                 .thenSucceed();
     }
 
-    /** Puts the six adults on the field. They face to the east and have no behaviours. */
+    /** Puts the seven adults on the field. They face to the east and have no behaviours. */
     static List<Driven> herd(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
         ChunkLoadWatch.guard(helper);
@@ -282,6 +282,7 @@ public final class OwnStepGameTests {
         species.add(EntityInit.GALLIMIMUS.get());
         species.add(EntityInit.TRICERATOPS.get());
         species.add(EntityInit.BRACHIOSAURUS.get());
+        species.add(EntityInit.PARASAUROLOPHUS.get());
         List<Driven> herd = new ArrayList<>();
         for (EntityType<? extends Dinosaur> type : species) {
             int number = herd.size();

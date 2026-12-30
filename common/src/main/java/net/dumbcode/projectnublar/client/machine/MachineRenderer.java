@@ -202,7 +202,7 @@ public abstract class MachineRenderer<T extends MachineBlockEntity>
     protected static final int GLINT_ORDER = GLASS_ORDER + 1;
     private static final int CRACK_ORDER = GLINT_ORDER + 1;
     /** Over every pass of the machine that stands. */
-    private static final int GHOST_ORDER = CRACK_ORDER + 1;
+    static final int GHOST_ORDER = CRACK_ORDER + 1;
     /** No bone to hide. */
     private static final String[] NO_BONES = new String[0];
     /**

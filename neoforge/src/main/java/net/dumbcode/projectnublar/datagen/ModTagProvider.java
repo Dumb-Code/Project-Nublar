@@ -210,7 +210,7 @@ public class ModTagProvider {
          * change.
          */
         private void addPlantDiets() {
-            for (String species : List.of("triceratops", "gallimimus")) {
+            for (String species : List.of("triceratops", "gallimimus", "parasaurolophus")) {
                 TagKey<Block> diet = dietOf(species);
                 addBlocks(diet, Blocks.SHORT_GRASS, Blocks.FERN, Blocks.TALL_GRASS,
                         Blocks.LARGE_FERN);

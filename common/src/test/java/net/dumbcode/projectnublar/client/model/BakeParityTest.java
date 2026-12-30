@@ -20,6 +20,7 @@ import java.util.UUID;
 import javax.imageio.ImageIO;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
+import net.dumbcode.projectnublar.api.dinosaur.CrestLook;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
@@ -66,6 +67,9 @@ class BakeParityTest {
     private static final int MIN_ALPHA = 26;
 
     private static final int OPAQUE = 255;
+
+    /** The animal of the comparison. A Parasaurolophus with no pick has its crest from it. */
+    private static final UUID ANIMAL = new UUID(1, 2);
 
     /** The rounding of a channel may differ by one level. */
     private static final int TOLERANCE = 1;
@@ -119,6 +123,11 @@ class BakeParityTest {
     }
 
     @Test
+    void theParasaurolophusBakesAsItsLayersDrewWithOneOfItsCrests() throws IOException {
+        checkBothSexes("parasaurolophus");
+    }
+
+    @Test
     void theTriceratopsBakesAsItsLayersDrewWithEachOfItsTwelveHornLooks() throws IOException {
         List<Horns> looks = new ArrayList<>();
         for (int set = 1; set <= 4; set++) {
@@ -150,7 +159,7 @@ class BakeParityTest {
         lay(read(species, animal.sex(), "base", files), true, coloured, painted);
         for (DinoLayer layer : inDrawingOrder(species, animal.sex())) {
             String name = layer.getLayerName();
-            if (name.equals(EYELIDS)) {
+            if (name.equals(EYELIDS) || isAnotherCrest(name)) {
                 continue;
             }
             Texture texture = read(species, animal.sex(), name, files);
@@ -177,6 +186,11 @@ class BakeParityTest {
             int hornPasses = hornLooks.isEmpty() ? 0 : 1;
             assertEquals(animal.passes(), coloured.passes + hornPasses, species + " passes");
         }
+    }
+
+    private static boolean isAnotherCrest(String layer) {
+        return CrestLook.isRow(layer)
+                && !CrestLook.isRowOf(layer, CrestLook.shape(new DinoData(), ANIMAL));
     }
 
     private static void lay(Texture texture, boolean isBasePass, Layered... drawings) {
@@ -219,7 +233,7 @@ class BakeParityTest {
                         .set(
                                 id(species),
                                 genome(drawing, horns),
-                                new UUID(1, 2),
+                                ANIMAL,
                                 SkinSets.of(projection.skins()).getFirst(),
                                 id(species),
                                 projection,
@@ -472,7 +486,8 @@ class BakeParityTest {
                 "dilophosaurus", dilophosaurus(),
                 "gallimimus", gallimimus(),
                 "triceratops", triceratops(),
-                "brachiosaurus", brachiosaurus());
+                "brachiosaurus", brachiosaurus(),
+                "parasaurolophus", parasaurolophus());
     }
 
     private static List<Animal> tyrannosaurus() {
@@ -611,6 +626,31 @@ class BakeParityTest {
                                 "belly", solid(0xFFE14D),
                                 "blue", untinted(0xD84315)),
                         10));
+    }
+
+    private static List<Animal> parasaurolophus() {
+        return List.of(
+                new Animal(
+                        Gender.FEMALE,
+                        Map.of(
+                                "base", solid(0x00897B),
+                                "greenback", halfClear(0xC62828),
+                                "purpleback", solid(0x5E35B1),
+                                "red", halfClear(0x00ACC1),
+                                "yellow", halfClear(0x7CB342),
+                                "stripes", solid(0x263238),
+                                "feet", solid(0xFFB300),
+                                "belly", untinted(0xD81B60)),
+                        17),
+                new Animal(
+                        Gender.MALE,
+                        Map.of(
+                                "base", solid(0x3949AB),
+                                "greenback", halfClear(0xF57C00),
+                                "blackback", solid(0x6D4C41),
+                                "stripes", solid(0xFDD835),
+                                "belly", untinted(0xD81B60)),
+                        13));
     }
 
     private static LayerColour solid(int rgb) {

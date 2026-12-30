@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:apaththatendsatthefootofaledgeendsonthegroundthere",
   "function": "projectnublar:apaththatendsatthefootofaledgeendsonthegroundthere",
-  "max_ticks": 1600,
+  "max_ticks": 1900,
   "sky_access": true,
   "structure": "projectnublar:herd_arena"
 }

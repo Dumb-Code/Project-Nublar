@@ -266,6 +266,7 @@ public final class PathTurnGameTests {
     private static List<EntityType<? extends Dinosaur>> allSpecies() {
         List<EntityType<? extends Dinosaur>> species = new ArrayList<>(LandPathGameTests.hunters());
         species.add(EntityInit.GALLIMIMUS.get());
+        species.add(EntityInit.PARASAUROLOPHUS.get());
         species.add(EntityInit.TRICERATOPS.get());
         species.add(EntityInit.BRACHIOSAURUS.get());
         return species;
@@ -367,12 +368,14 @@ public final class PathTurnGameTests {
 
         /**
          * As {@link #PLACE_TICKS}, for the species that need longer to come round the end of a
-         * wall: 93, 126, 186 and 196 ticks. The Brachiosaurus goes backward once before it.
+         * wall: 93, 126, 186 and 196 ticks. The Brachiosaurus goes backward once before it. The
+         * number of the Parasaurolophus is a guess: that way at its own speed.
          */
         private static final Map<EntityType<?>, Integer> LONG_PLACE_TICKS =
                 Map.of(
                         EntityInit.DILOPHOSAURUS.get(), 105,
                         EntityInit.TYRANNOSAURUS_REX.get(), 140,
+                        EntityInit.PARASAUROLOPHUS.get(), 160,
                         EntityInit.TRICERATOPS.get(), 205,
                         EntityInit.BRACHIOSAURUS.get(), 215);
 

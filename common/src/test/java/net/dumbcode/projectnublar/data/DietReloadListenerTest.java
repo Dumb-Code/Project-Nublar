@@ -70,6 +70,7 @@ class DietReloadListenerTest {
     void eachPlantEaterEatsItsPlantsAndNoMeatEaterEatsAny() throws IOException {
         InclusiveRange<Double> low = new InclusiveRange<>(0.0, 1.5);
         InclusiveRange<Double> high = new InclusiveRange<>(2.0, 11.0);
+        InclusiveRange<Double> browse = new InclusiveRange<>(3.0, 5.5);
         Map<String, List<PlantFood>> expected =
                 Map.of(
                         "triceratops",
@@ -80,6 +81,10 @@ class DietReloadListenerTest {
                         List.of(
                                 new PlantFood(plants("brachiosaurus"), 6, high, 0),
                                 new PlantFood(plants("triceratops"), 3, low, 5)),
+                        "parasaurolophus",
+                        List.of(
+                                new PlantFood(plants("parasaurolophus"), 3.5F, low, 0),
+                                new PlantFood(plants("brachiosaurus"), 3.5F, browse, 0)),
                         "velociraptor",
                         List.of(),
                         "dilophosaurus",

@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:itdoesnotgobackward",
   "function": "projectnublar:itdoesnotgobackward",
-  "max_ticks": 5000,
+  "max_ticks": 5850,
   "sky_access": true,
   "structure": "projectnublar:herd_arena"
 }

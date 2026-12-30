@@ -2,7 +2,7 @@
 
 Run python tools/item-sprites/import_meat_sprites.py from the repository root.
 It needs the GitHub CLI (gh) with read access to Dumb-Code/ProjectNublar-Assets.
-It writes no file when one of the 12 sprites is not a 16 x 16 PNG.
+It writes no file when one of the 14 sprites is not a 16 x 16 PNG.
 """
 
 import base64
@@ -18,11 +18,15 @@ TARGET = Path("common/src/main/resources/assets/projectnublar/textures/item/meat
 SIZE = 16
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
+# The one species whose cooked sprite has a capital letter.
+CAPITAL_COOKED = "parasaurolophus"
+
 # Folder in the asset repository to species id in the mod.
 SPECIES = {
     "brachiosaurus": "brachiosaurus",
     "dilophosaurus": "dilophosaurus",
     "gallimimus": "gallimimus",
+    "parasaurolophus": "parasaurolophus",
     "triceratops": "triceratops",
     "tyrannosaurus": "tyrannosaurus_rex",
     "velociraptor": "velociraptor",
@@ -54,7 +58,10 @@ def main():
     for folder, species in SPECIES.items():
         for name, state in (
             (f"{folder.capitalize()}_Raw.png", "raw"),
-            (f"{folder}_cooked.png", "cooked"),
+            (
+                f"{folder.capitalize() if folder == CAPITAL_COOKED else folder}_cooked.png",
+                "cooked",
+            ),
         ):
             path = f"{SOURCE}/{folder}/{name}"
             data = fetch(path)

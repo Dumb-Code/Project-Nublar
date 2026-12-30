@@ -93,6 +93,51 @@
     ]
   },
 
+  "entity.parasaurolophus.ambient":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.entity.parasaurolophus.ambient",
+    "sounds": [
+      "projectnublar:entity/parasaurolophus/ambient/breath_1",
+      "projectnublar:entity/parasaurolophus/ambient/breath_2",
+      "projectnublar:entity/parasaurolophus/ambient/breath_3"
+    ]
+  },
+
+  "entity.parasaurolophus.vocals.broadcast":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.entity.parasaurolophus.vocals.broadcast",
+    "sounds": [
+      "projectnublar:entity/parasaurolophus/vocals/broadcast/broadcast_1",
+      "projectnublar:entity/parasaurolophus/vocals/broadcast/broadcast_2",
+      "projectnublar:entity/parasaurolophus/vocals/broadcast/broadcast_3",
+      "projectnublar:entity/parasaurolophus/vocals/broadcast/broadcast_4"
+    ]
+  },
+
+  "entity.parasaurolophus.hurt":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.entity.parasaurolophus.hurt",
+    "sounds": [
+      "projectnublar:entity/parasaurolophus/hurt/hurt_1",
+      "projectnublar:entity/parasaurolophus/hurt/hurt_2",
+      "projectnublar:entity/parasaurolophus/hurt/hurt_3"
+    ]
+  },
+
+  "entity.parasaurolophus.death":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.entity.parasaurolophus.death",
+    "sounds": [
+      "projectnublar:entity/parasaurolophus/death/death_1",
+      "projectnublar:entity/parasaurolophus/death/death_2",
+      "projectnublar:entity/parasaurolophus/death/death_3"
+    ]
+  },
+
   "block.basic_generator.ignite":
   {
     "category": "block",
@@ -331,28 +376,28 @@
   {
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.incubator.arm_swing",
-    "sounds": ["projectnublar:block/incubator/arm_move"]
+    "sounds": ["projectnublar:block/incubator/arm_swing"]
   },
 
   "block.incubator.arm_reach":
   {
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.incubator.arm_reach",
-    "sounds": []
+    "sounds": ["projectnublar:block/incubator/arm_reach"]
   },
 
   "block.incubator.arm_grip":
   {
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.incubator.arm_grip",
-    "sounds": []
+    "sounds": ["projectnublar:block/incubator/arm_grip"]
   },
 
   "block.incubator.arm_turn":
   {
     "category": "block",
     "subtitle": "subtitles.projectnublar.block.incubator.arm_turn",
-    "sounds": []
+    "sounds": ["projectnublar:block/incubator/arm_turn"]
   },
 
   "block.incubator.lid_open":
@@ -450,14 +495,14 @@
   {
     "category": "neutral",
     "subtitle": "subtitles.projectnublar.vehicle.jeep_horn.loop",
-    "sounds": ["projectnublar:vehicle/jeep_horn_play"]
+    "sounds": ["projectnublar:vehicle/jeep_horn_loop"]
   },
 
   "vehicle.truck_horn.loop":
   {
     "category": "neutral",
     "subtitle": "subtitles.projectnublar.vehicle.truck_horn.loop",
-    "sounds": ["projectnublar:vehicle/truck_horn_play"]
+    "sounds": ["projectnublar:vehicle/truck_horn_loop"]
   },
 
   "vehicle.jeep_door.open":
@@ -520,21 +565,21 @@
   {
     "category": "neutral",
     "subtitle": "subtitles.projectnublar.vehicle.drift_and_drive_on_grass.grass",
-    "sounds": ["projectnublar:vehicle/drift_and_drive_on_dirt_dirt"]
+    "sounds": ["projectnublar:vehicle/drift_and_drive_on_grass_grass"]
   },
 
   "vehicle.drift_and_drive_on_sand.sand":
   {
     "category": "neutral",
     "subtitle": "subtitles.projectnublar.vehicle.drift_and_drive_on_sand.sand",
-    "sounds": ["projectnublar:vehicle/drift_and_drive_on_dirt_dirt"]
+    "sounds": ["projectnublar:vehicle/drift_and_drive_on_sand_sand"]
   },
 
   "vehicle.drift_and_drive_on_mud.mud":
   {
     "category": "neutral",
     "subtitle": "subtitles.projectnublar.vehicle.drift_and_drive_on_mud.mud",
-    "sounds": ["projectnublar:vehicle/drift_and_drive_on_dirt_dirt"]
+    "sounds": ["projectnublar:vehicle/drift_and_drive_on_mud_mud"]
   },
 
   "vehicle.boost.play":
@@ -562,7 +607,7 @@
   {
     "category": "neutral",
     "subtitle": "subtitles.projectnublar.vehicle.landing.heavy",
-    "sounds": ["projectnublar:vehicle/landing_play"]
+    "sounds": ["projectnublar:vehicle/landing_heavy"]
   },
 
   "vehicle.building_the_car.body":

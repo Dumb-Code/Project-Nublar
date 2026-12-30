@@ -39,6 +39,7 @@ class SpeciesNameTranslationsTest {
                     "brachiosaurus", "Brachiosaurus Altithorax",
                     "dilophosaurus", "Dilophosaurus Wetherilli",
                     "gallimimus", "Gallimimus Bullatus",
+                    "parasaurolophus", "Parasaurolophus Walkeri",
                     "triceratops", "Triceratops Horridus",
                     "velociraptor", "Velociraptor Mongoliensis");
 
@@ -102,6 +103,27 @@ class SpeciesNameTranslationsTest {
             assertEquals(fullName.substring(0, fullName.indexOf(' ')), genus.get(key), key);
             assertEquals(fullName, full.get(key), key);
         }
+    }
+
+    /** The looks with a name of their own (D1241). */
+    @Test
+    void theLooksWithTheirOwnNameHaveTheGenusAndTheFullName() throws IOException {
+        Map<String, String> genus = shippedTranslations();
+        Map<String, String> full = shippedTranslations();
+        SpeciesNameTranslations.useFullNames(full);
+        Map<String, String> looks =
+                Map.of(
+                        "velociraptor.sorna", "Velociraptor Galtuul",
+                        "brachiosaurus.sorna", "Brachiosaurus Brancai",
+                        "triceratops.prorsus", "Triceratops Prorsus",
+                        "parasaurolophus.tubicen", "Parasaurolophus Tubicen",
+                        "parasaurolophus.cyrtocristatus", "Parasaurolophus Cyrtocristatus");
+
+        looks.forEach((look, fullName) -> {
+            String key = "entity.projectnublar." + look;
+            assertEquals(fullName.substring(0, fullName.indexOf(' ')), genus.get(key), key);
+            assertEquals(fullName, full.get(key), key);
+        });
     }
 
     @Test

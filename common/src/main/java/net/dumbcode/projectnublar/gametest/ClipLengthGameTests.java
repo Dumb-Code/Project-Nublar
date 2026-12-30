@@ -27,7 +27,7 @@ public final class ClipLengthGameTests {
 
     /** The blend of 10 ticks and the clip of 8.25 seconds. */
     public static void theLieDownLastsAsLongAsItsClip(GameTestHelper helper) {
-        checkLieDown(helper, EntityInit.BRACHIOSAURUS.get(), 175);
+        checkLieDown(helper, EntityInit.BRACHIOSAURUS.get(), 101);
     }
 
     /** The lie-down of the Gallimimus is a formula. */

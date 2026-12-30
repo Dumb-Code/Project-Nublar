@@ -199,8 +199,9 @@ public final class VehicleWaterGameTests {
                     helper.assertTrue(
                             fastestSinking[0] > 0.09 && fastestSinking[0] < 0.11,
                             "it sank by " + fastestSinking[0] + " in one tick");
+                    String text = kind == VehicleKind.TRUCK ? STALLED + ".no_winch" : STALLED;
                     helper.assertValueEqual(
-                            VehicleHookGameTests.texts(driver, Component.translatable(STALLED)),
+                            VehicleHookGameTests.texts(driver, Component.translatable(text)),
                             1,
                             "the texts of the stall");
                 })

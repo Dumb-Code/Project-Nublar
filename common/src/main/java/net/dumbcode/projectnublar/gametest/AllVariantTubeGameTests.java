@@ -213,7 +213,8 @@ public final class AllVariantTubeGameTests {
                         EntityInit.DILOPHOSAURUS.get(),
                         EntityInit.TRICERATOPS.get(),
                         EntityInit.BRACHIOSAURUS.get(),
-                        EntityInit.GALLIMIMUS.get()));
+                        EntityInit.GALLIMIMUS.get(),
+                        EntityInit.PARASAUROLOPHUS.get()));
     }
 
     /** Returns the tube of every variant of the species, as the creative tab gives it. */

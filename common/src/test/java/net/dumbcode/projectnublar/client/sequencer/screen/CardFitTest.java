@@ -64,7 +64,7 @@ class CardFitTest {
     /** The six model bounds and the vanilla fallback sizes. Task 37 has the live renderers. */
     private static List<CardFit.Size> cardSizes() {
         List<CardFit.Size> sizes = new ArrayList<>();
-        sizes.add(new CardFit.Size(2 * 4.666F, 7.723F, 0)); // Brachiosaurus
+        sizes.add(new CardFit.Size(2 * 5.176F, 8.219F, 0)); // Brachiosaurus
         sizes.add(new CardFit.Size(2 * 4.915F, 4.248F, 0)); // Dilophosaurus
         sizes.add(new CardFit.Size(2 * 2.950F, 3.301F, 0)); // Gallimimus
         sizes.add(new CardFit.Size(2 * 2.945F, 2.267F, 0)); // Triceratops

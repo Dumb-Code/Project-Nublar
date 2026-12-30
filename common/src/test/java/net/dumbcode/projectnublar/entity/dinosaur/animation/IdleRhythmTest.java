@@ -59,7 +59,10 @@ class IdleRhythmTest {
     private static final int LEAST_CALM = 120;
     private static final int MOST_CALM = 240;
 
-    /** The species of each model of the mod. */
+    /**
+     * The species of each model of the mod, but the Parasaurolophus: it goes up on two legs for an
+     * act and down after it, so an act follows on an act ({@link ParasaurolophusClipsTest}).
+     */
     private static final Map<String, String> MODELS =
             Map.of(
                     "tyrannosaurus_rex", "tyrannosaurus_rex",
@@ -232,15 +235,15 @@ class IdleRhythmTest {
     /** The head of a Velociraptor turns in half a second, and then it stays there for a while. */
     @Test
     void aShortHoldLastsFortyTicks() throws IOException {
-        IdleHabits looksLeft = onlyActs("velociraptor", "lookleft");
-        for (Act act : actsOf("velociraptor", looksLeft, 5_000, this.random)) {
+        IdleHabits looksLeft = onlyActs("dilophosaurus", "lookleft");
+        for (Act act : actsOf("dilophosaurus", looksLeft, 5_000, this.random)) {
             assertEquals("lookleft", act.clip());
             assertEquals(BLEND_TICKS + 40, act.end() - act.start());
         }
-        IdleHabits looksRight = onlyActs("velociraptor", "lookright");
-        for (Act act : actsOf("velociraptor", looksRight, 5_000, this.random)) {
+        IdleHabits looksRight = onlyActs("tyrannosaurus_rex", "lookright");
+        for (Act act : actsOf("tyrannosaurus_rex", looksRight, 5_000, this.random)) {
             assertEquals("lookright", act.clip());
-            assertEquals(BLEND_TICKS + 87, act.end() - act.start(), "4.33 seconds are enough");
+            assertEquals(BLEND_TICKS + 50, act.end() - act.start(), "2.5 seconds are enough");
         }
     }
 
@@ -280,7 +283,8 @@ class IdleRhythmTest {
                         "dilophosaurus",
                         "triceratops",
                         "brachiosaurus",
-                        "gallimimus")) {
+                        "gallimimus",
+                        "parasaurolophus")) {
             Set<String> named = habitsOf(model).actWeights().keySet();
             assertTrue(named.size() >= 2, model);
             assertTrue(actNames(model).containsAll(named), model + ": " + named);
@@ -422,7 +426,7 @@ class IdleRhythmTest {
 
     /** The habits that the species file of a model gives. */
     private static IdleHabits habitsOf(String model) throws IOException {
-        String path = "/data/projectnublar/species/" + MODELS.get(model) + ".json";
+        String path = "/data/projectnublar/species/" + MODELS.getOrDefault(model, model) + ".json";
         try (InputStream stream = IdleRhythmTest.class.getResourceAsStream(path)) {
             assertNotNull(stream, path);
             Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8);

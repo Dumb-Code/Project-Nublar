@@ -75,20 +75,21 @@ import org.jetbrains.annotations.Nullable;
  * one random member (a conductor or an endpoint) against the world and looks at its open ends
  * again; a member whose loaded chunk no longer holds it, or an open end whose chunk has loaded,
  * marks it invalid. This finds a member that left with no hook (a world editor) and a neighbour
- * that loaded with no hook.
+ * that loaded with no hook. A network that feeds a fence also computes its sums again, so that the
+ * record of its line knows a wire that was strung or cut.
  *
  * <p><b>Energy.</b> After the membership pass, the tick runs each network once ({@link
  * PowerNetwork#run}): the generators' offer goes to the endpoints by the split of plan decision 7.
  * The tick runs at the end of the level's tick, after every block entity ticked: a generator has
  * burned and a machine has paid its draw, so the fill lands in the room that the draw left, and the
  * machine sees it as energy that came in at its next tick. A network computes its demand and supply
- * sums only after a membership change or a {@link #demandChanged}, never on a quiet tick, and then
- * applies the overload rule: too much demand trips every generator on it. Each network shows its
- * cached load to its generators every {@value PowerNetwork#LOAD_REFRESH_TICKS} ticks, for their
- * hover box. After every network fed, each network whose flag or members changed tells its
- * consumers the combined state ({@link #lineAt}). A consumer on two networks has power while either
- * does. A consumer on no network keeps its last state until every cell and its neighbours are
- * loaded.
+ * sums only after a membership change or a {@link #demandChanged}, or at the heartbeat of one that
+ * feeds a fence, never on a quiet tick, and then applies the overload rule: too much demand trips
+ * every generator on it. Each network shows its cached load to its generators every {@value
+ * PowerNetwork#LOAD_REFRESH_TICKS} ticks, for their hover box. After every network fed, each
+ * network whose flag or members changed tells its consumers the combined state ({@link #lineAt}). A
+ * consumer on two networks has power while either does. A consumer on no network keeps its last
+ * state until every cell and its neighbours are loaded.
  *
  * <p><b>Grid memory.</b> Before its sums and its feed, each network checks its generators ({@link
  * PowerNetwork#holdsGridMemory}): a network that is open or has a generator that is away (its chunk
@@ -316,7 +317,8 @@ public final class PowerNetworkManager extends SavedData {
         }
     }
 
-    private static long chunkKey(long pos) {
+    /** Returns the packed position of the chunk that holds the packed block position. */
+    static long chunkKey(long pos) {
         return ChunkPos.pack(
                 SectionPos.blockToSectionCoord(BlockPos.getX(pos)),
                 SectionPos.blockToSectionCoord(BlockPos.getZ(pos)));
@@ -480,8 +482,13 @@ public final class PowerNetworkManager extends SavedData {
         }
         for (int i = 0; i < this.networks.size(); i++) {
             PowerNetwork network = this.networks.get(i);
-            if (Math.floorMod(gameTime + network.id(), HEARTBEAT_TICKS) == 0
-                    && !this.invalid.contains(network)
+            if (Math.floorMod(gameTime + network.id(), HEARTBEAT_TICKS) != 0) {
+                continue;
+            }
+            if (network.feedsKeeper()) {
+                network.markSumsDirty();
+            }
+            if (!this.invalid.contains(network)
                     && (isRandomMemberGone(level, network) || hasLoadedOpenEnd(level, network))) {
                 this.invalid.add(network);
             }
@@ -959,10 +966,12 @@ public final class PowerNetworkManager extends SavedData {
      * @param generator the generator's position
      * @param drawFePerTick the load's rated draw
      * @param lossTenThousandths the loss of its line
+     * @param surplus true for a pole of a fence, which takes only what is left
      * @throws IllegalStateException if no record knows the generator
      */
-    public void addRestLoadForTests(BlockPos generator, int drawFePerTick, int lossTenThousandths) {
-        this.lines.addRestLoadForTests(generator, drawFePerTick, lossTenThousandths);
+    public void addRestLoadForTests(
+            BlockPos generator, int drawFePerTick, int lossTenThousandths, boolean surplus) {
+        this.lines.addRestLoadForTests(generator, drawFePerTick, lossTenThousandths, surplus);
     }
 
     private ServerLevel ownLevel() {

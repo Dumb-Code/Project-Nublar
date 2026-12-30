@@ -71,6 +71,17 @@ class MixedGaitTest {
                     -0.180,
                     0.140);
 
+    private static final Model BRACHIOSAURUS =
+            new Model(
+                    "brachiosaurus",
+                    "run",
+                    new Gait(1.17, 2.30, 4.83, 5.74),
+                    0.250,
+                    -0.228,
+                    -0.222,
+                    0.228,
+                    0.223);
+
     private static final Model GALLIMIMUS =
             new Model("gallimimus", "run", new Gait(1.44, 7.59, 2.70, 6.01), 0.050, 0.013, -0.016);
 
@@ -97,8 +108,16 @@ class MixedGaitTest {
                     REX,
                     MALE_REX,
                     TRICERATOPS,
-                    brachiosaurus("brachiosaurus"),
-                    brachiosaurus("brachiosaurus_sorna"),
+                    BRACHIOSAURUS,
+                    new Model(
+                            "brachiosaurus_sorna",
+                            "run",
+                            new Gait(0.95, 1.60, 3.84, 4.48),
+                            0.960,
+                            0.000,
+                            0.036,
+                            0.007,
+                            -0.039),
                     GALLIMIMUS,
                     velociraptor("velociraptor"),
                     velociraptor("velociraptor_sorna"),
@@ -108,12 +127,16 @@ class MixedGaitTest {
                             new Gait(2.45, 5.04, 3.27, 5.04),
                             0.565,
                             0.002,
-                            0.002));
-
-    private static Model brachiosaurus(String name) {
-        Gait gait = new Gait(0.92, 1.62, 3.70, 4.51);
-        return new Model(name, "run", gait, 0.960, 0.000, 0.036, 0.007, -0.039);
-    }
+                            0.002),
+                    // On four legs it never shows its run: here it is on two.
+                    new Model(
+                            "parasaurolophus",
+                            "move.walk_upright",
+                            "run",
+                            new Gait(3.86, 8.59, 6.40, 10.73),
+                            0.000,
+                            -0.002,
+                            -0.003));
 
     private static Model velociraptor(String name) {
         return new Model(name, "run", new Gait(1.44, 4.64, 1.92, 3.48), 0.000, 0.003, 0.002);
@@ -230,7 +253,8 @@ class MixedGaitTest {
      * holds for the drawn turn, with the one of the model in it, and for each of its angles, which
      * GeckoLib adds and blends one by one. The right front foot of the Triceratops may turn by 5:
      * the shift of its leg is ten times that of a biped, and where it moves the sample the walk
-     * swings that foot by 42 degrees in a twelfth of a second.
+     * swings that foot by 42 degrees in a twelfth of a second. The hind feet of the Brachiosaurus
+     * may turn by 4: its walk and its run are two gaits, so the shifts of its legs are the largest.
      */
     @Test
     void aShareThatChangesGivesNoJump() {
@@ -245,13 +269,20 @@ class MixedGaitTest {
                     String when = model.name + " at " + point + ", share " + share + ", ";
                     for (BoneSnapshot bone : now.values()) {
                         String name = bone.getBone().name();
-                        boolean isQuick = model == TRICERATOPS && name.equals("footRightFront");
-                        assertNoJump(last.get(name), bone, isQuick ? 5 : 3, when + name);
+                        assertNoJump(last.get(name), bone, mostDegrees(model, name), when + name);
                     }
                     last = now;
                 }
             }
         }
+    }
+
+    private static double mostDegrees(Model model, String bone) {
+        if (model == TRICERATOPS && bone.equals("footRightFront")) {
+            return 5;
+        }
+        boolean isHindFoot = bone.equals("footLeftRear") || bone.equals("footRightRear");
+        return model == BRACHIOSAURUS && isHindFoot ? 4 : 3;
     }
 
     private static void assertNoJump(
@@ -501,13 +532,18 @@ class MixedGaitTest {
         return value - Math.floor(value);
     }
 
-    /** The bones as GeckoLib draws them on a frame. A bone that the clip lacks is at rest. */
+    /**
+     * The bones as GeckoLib draws them on a frame. A bone that the clip lacks is at rest, and one
+     * that the model lacks is not drawn.
+     */
     private static Map<String, BoneSnapshot> drawn(Model model, ControllerState frame) {
         Map<String, BoneSnapshot> pose = new HashMap<>();
         for (Animation clip : List.of(model.walk(), model.run())) {
             for (BoneAnimation bone : clip.boneAnimations()) {
-                String name = bone.boneName();
-                pose.put(name, BoneSnapshot.create(model.bones.get(name)));
+                GeoBone drawn = model.bones.get(bone.boneName());
+                if (drawn != null) {
+                    pose.put(drawn.name(), BoneSnapshot.create(drawn));
+                }
             }
         }
         AnimationProcessor.createBoneSnapshots(frame, name -> Optional.ofNullable(pose.get(name)));
@@ -533,9 +569,11 @@ class MixedGaitTest {
                 point,
                 share,
                 (name, transform, x, y, z) -> {
-                    BoneSnapshot bone =
-                            pose.computeIfAbsent(
-                                    name, _ -> BoneSnapshot.create(model.bones.get(name)));
+                    GeoBone drawn = model.bones.get(name);
+                    if (drawn == null) {
+                        return;
+                    }
+                    BoneSnapshot bone = pose.computeIfAbsent(name, _ -> BoneSnapshot.create(drawn));
                     switch (transform) {
                         case ROTATION -> bone.setRotation(x, y, z);
                         case TRANSLATION -> bone.setTranslation(x, y, z);
@@ -677,6 +715,7 @@ class MixedGaitTest {
     /** The files of one model, and its gait numbers. */
     private static final class Model {
         private final String name;
+        private final String walkName;
         private final String runName;
         private final Gait gait;
         private final double runShift;
@@ -688,7 +727,18 @@ class MixedGaitTest {
         private final Map<String, Animation> clips;
 
         Model(String name, String runName, Gait gait, double runShift, double... legShifts) {
+            this(name, "move.walk", runName, gait, runShift, legShifts);
+        }
+
+        Model(
+                String name,
+                String walkName,
+                String runName,
+                Gait gait,
+                double runShift,
+                double... legShifts) {
             this.name = name;
+            this.walkName = walkName;
             this.runName = runName;
             this.gait = gait;
             this.runShift = runShift;
@@ -727,7 +777,7 @@ class MixedGaitTest {
         }
 
         Animation walk() {
-            return this.clips.get("move.walk");
+            return this.clips.get(this.walkName);
         }
 
         Animation run() {

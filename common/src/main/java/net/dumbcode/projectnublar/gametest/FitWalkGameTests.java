@@ -142,12 +142,13 @@ public final class FitWalkGameTests {
                 new Adult(EntityInit.GALLIMIMUS.get(), 1, 0.8, 2.39, 4, 2.8),
                 new Adult(EntityInit.DILOPHOSAURUS.get(), 1, 0.94, 2.43, 3, 2.3),
                 new Adult(EntityInit.TRICERATOPS.get(), 1, 1.45, 2.81, 4, 1.4),
+                new Adult(EntityInit.PARASAUROLOPHUS.get(), 1, 1.63, 3.77, 4, 1.8),
                 new Adult(EntityInit.TYRANNOSAURUS_REX.get(), 1, 1.56, 3.81, 4, 2.2),
                 brachiosaurus());
     }
 
     private static Adult brachiosaurus() {
-        return new Adult(EntityInit.BRACHIOSAURUS.get(), 1, 2.37, 5.74, 13, 1.3);
+        return new Adult(EntityInit.BRACHIOSAURUS.get(), 1, 2.37, 5.96, 13, 1.3);
     }
 
     // The scenes.
@@ -249,7 +250,7 @@ public final class FitWalkGameTests {
     }
 
     /**
-     * Its body of 5.74 blocks would fit into that doorway, and its neck would be in the wall.
+     * Its body of 5.96 blocks would fit into that doorway, and its neck would be in the wall.
      *
      * <p>Its path ends before the middle of the doorway, 6 blocks ahead. From row 8.5 that is a
      * shift of 5 blocks, which takes 9.7 on its circle. From row 11.5 the shift takes 4.8.

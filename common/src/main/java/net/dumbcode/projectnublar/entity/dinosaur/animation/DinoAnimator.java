@@ -34,10 +34,11 @@ import java.util.function.Function;
  *   <li>{@link #movement}: the legs while the body moves. They show the mix of the walk clip and the run clip
  *       ({@link MixedGait}) for the step of the animal ({@link GaitMix.Phase}), which each client tick moves on by the
  *       way of the body ({@link #followStep}): forward, or backward while the server walks the animal backward
- *       ({@link Dinosaur#REVERSING}). So no foot slides at any pace, and no clip changes between a walk and a run. It
- *       stops for a dead animal, so a corpse that knockback slides does not walk. In the low pose
- *       ({@code LowPose}) it shows the stalk clip in place of the mix, also while the animal stands ({@link #stalk});
- *       the other two then play no idle and hold no feet. An action that moves the legs takes them from it.</li>
+ *       ({@link Dinosaur#REVERSING}). So no foot slides at any pace, and no clip changes between a walk and a run. An
+ *       animal with two gaits ({@link TwoLegs}) shows its walk alone on four legs, and such a mix on two. It stops
+ *       for a dead animal, so a corpse that knockback slides does not walk. In the low pose ({@code LowPose}) it shows
+ *       the stalk clip in place of the mix, also while the animal stands ({@link #stalk}); the other two then play no
+ *       idle and hold no feet. An action that moves the legs takes them from it.</li>
  *   <li>{@link #main}, in priority order: dead, flinch, roar, attack, the server's one-shot action
  *       ({@link OneShotAction}: startled), sit down, get up, rest, drink, eat, swim, standing idle.
  *       Eat, drink and get up play the idle choice when the model has none of their names; dead plays
@@ -143,6 +144,8 @@ public final class DinoAnimator {
     private static final double SWIM_SMOOTHING = 0.3D;
     /** What the movement controller plays. */
     private static final RawAnimation GAIT = RawAnimation.begin().thenLoop(MixedGait.CLIP);
+    private static final RawAnimation GAIT_ON_TWO_LEGS =
+            RawAnimation.begin().thenLoop(ModelClips.GAIT_ON_TWO_LEGS);
     private static final RawAnimation STALK = RawAnimation.begin().thenLoop(ModelClips.STALK);
 
     private final Dinosaur dinosaur;
@@ -158,6 +161,14 @@ public final class DinoAnimator {
     private double swimSpeed;
     /** Where the feet of the animal stand; another one for another model file ({@link #followModel}). */
     private Stance stance = new Stance(null);
+    /** Whether the server says that the animal goes on two legs, and else on four ({@link GaitMix#isOnTwoLegs}). */
+    private boolean serverOnTwoLegs;
+    /** Whether the last walk began while the animal stood on two legs to look around: it goes on on two. */
+    private boolean staysUp;
+    /** Whether an animal with two gaits ({@link TwoLegs}) walks on two legs, or did in its last walk. */
+    private boolean walksUpright;
+    /** Whether the last clip that moved the legs of such an animal had it on two legs. */
+    private boolean isUpright;
 
     // Action starts belong to both the client tick and the frame.
     private final Actions actions = new Actions(this::pickAction);
@@ -222,7 +233,10 @@ public final class DinoAnimator {
         if (now != this.clips) {
             this.clips = now;
             this.actions.forgetPicks();
-            // Every model of a species has the leg bones and the walk of the species.
+            this.staysUp = false;
+            this.walksUpright = false;
+            this.isUpright = false;
+            // A model can have a walk of its own.
             this.stance = new Stance(this.dinosaur.walkLegs());
             endPreview();
         }
@@ -325,9 +339,29 @@ public final class DinoAnimator {
                 && this.dinosaur.tickCount - this.previewSince >= this.previewTicks) {
             endPreview();
         }
+        followPosture();
         followStep();
         observeActions();
         followHeldState();
+    }
+
+    /**
+     * Decides on how many legs an animal with two gaits walks ({@link TwoLegs}): as the server says, which counts the
+     * landings of its feet. But each client picks the idles by itself, so the server does not know that the animal
+     * stands on two legs to look around: a walk that begins then goes on on two.
+     */
+    private void followPosture() {
+        if (isReversing()) {
+            this.staysUp = false;
+        } else if (!this.phase.isWalking()) {
+            this.staysUp = this.clips.standsUp();
+        }
+        this.walksUpright = this.clips.hasTwoGaits() && !floats() && (this.serverOnTwoLegs || this.staysUp);
+    }
+
+    /** The gait numbers of the animal, on as many legs as it walks on now. */
+    private GaitMix.Numbers gaitNow() {
+        return this.gaitNumbers.of(this.dinosaur, this.walksUpright);
     }
 
     /**
@@ -345,13 +379,14 @@ public final class DinoAnimator {
         double moved = Math.sqrt(dx * dx + dz * dz) + crawl;
         double ahead = ahead(dx, dz) + crawl;
 
-        GaitMix.Numbers numbers = this.gaitNumbers.of(this.dinosaur);
+        GaitMix.Numbers numbers = gaitNow();
         if (isReversing() || (ahead >= 0D ? this.phase.stepsItself() : this.phase.stepsBack())) {
             this.phase.tick(ahead, moved * AnimationChoice.TICKS_PER_SECOND, numbers);
         } else {
             this.phase.drift(moved, numbers);
         }
-        if (this.dinosaur.hasLegsOutOfStep()) {
+        // From two legs it comes down on four when it stops, and stands in no step then.
+        if (this.walksUpright || this.dinosaur.hasLegsOutOfStep()) {
             this.phase.dropPoint();
         }
         if (showsStalk()) {
@@ -378,7 +413,8 @@ public final class DinoAnimator {
         Vec3 left = this.dinosaur.getInterpolation().position().subtract(this.dinosaur.position());
         double ahead = ahead(left.x, left.z);
         double wayLeft = isReversing() || this.phase.stepsBack() ? ahead : Math.abs(ahead);
-        this.phase.take(state, wayLeft, this.gaitNumbers.of(this.dinosaur));
+        this.serverOnTwoLegs = GaitMix.isOnTwoLegs(state);
+        this.phase.take(state, wayLeft, this.gaitNumbers.of(this.dinosaur, this.serverOnTwoLegs));
     }
 
     /** A frame can see a synced flag before the next tick. Both take the same start. */
@@ -548,18 +584,28 @@ public final class DinoAnimator {
                 : this.phase.isWalking();
     }
 
-    /** The mix that the legs show; {@code null} when the file of the model has no walk. */
+    /**
+     * The mix that the legs show; {@code null} when the file of the model has no walk. With two gaits it is the one on
+     * four legs, in which the animal also stands.
+     */
     private @Nullable MixedGait mixedGait() {
         return followModel().gait(this.gaitNumbers.of(this.dinosaur), this.phase);
     }
 
+    /** The mix that the legs show on two legs; {@code null} for an animal with one gait ({@link TwoLegs}). */
+    private @Nullable MixedGait gaitOnTwoLegs() {
+        return followModel().gaitOnTwoLegs(this.gaitNumbers.of(this.dinosaur, true), this.phase);
+    }
+
     /**
      * Returns a clip that the mod makes for this animal from the file of its model, or {@code null} for the name of any
-     * other clip: {@link MixedGait#CLIP} and {@link ModelClips#STALK}. The model asks for it at each start of a clip.
+     * other clip: {@link MixedGait#CLIP}, {@link ModelClips#GAIT_ON_TWO_LEGS} and {@link ModelClips#STALK}. The model
+     * asks for it at each start of a clip.
      */
     public @Nullable Animation madeClip(String name) {
         MixedGait gait = switch (name) {
             case MixedGait.CLIP -> mixedGait();
+            case ModelClips.GAIT_ON_TWO_LEGS -> gaitOnTwoLegs();
             case ModelClips.STALK -> stalkGait();
             default -> null;
         };
@@ -604,11 +650,23 @@ public final class DinoAnimator {
         boolean walks = legsMove() && !this.dinosaur.isDeadOrDying() && mixedGait() != null;
         if (this.preview != null || !walks) {
             this.stance.stops(point, this.phase.shareAt(partialTick), controller.easedInShare());
+            if (this.isUpright) {
+                this.stance.forget();
+            }
             return this.preview != null ? stopController(state) : blendToRest(state);
         }
         this.stance.walks(point);
-        controller.setTransitionTicks(controller.isAtRest() ? this.stance.blendTicks() : MOVEMENT_TRANSITION_TICKS);
-        return playGait(state, GAIT, this.mainController);
+        boolean isStart = controller.isAtRest();
+        // From four legs to two, or back, in the middle of a way: the whole body turns.
+        boolean changesLegs = !isStart && this.walksUpright != this.isUpright;
+        this.isUpright = this.walksUpright;
+        if (this.isUpright) {
+            // It has no stance on two legs: it comes down when it stops.
+            this.stance.forget();
+        }
+        int blendTicks = changesLegs ? FAR_TRANSITION_TICKS : MOVEMENT_TRANSITION_TICKS;
+        controller.setTransitionTicks(isStart ? this.stance.blendTicks() : blendTicks);
+        return playGait(state, this.isUpright ? GAIT_ON_TWO_LEGS : GAIT, this.mainController);
     }
 
     /**
@@ -735,12 +793,19 @@ public final class DinoAnimator {
         this.clips.play(action.clip);
         int fromTicks = this.lastEntryTicks;
         this.lastEntryTicks = action.choice.entryTicks();
+        if (!legsMove()) {
+            this.isUpright = this.clips.isHighMeal(action.clip);
+        }
         return action.play(state, this.movementController, legsMove(), fromTicks);
     }
 
-    /** Whether a hit shows. A model with no flinch clip goes on with what it does, as the Triceratops. */
+    /**
+     * Whether a hit shows. A model with no flinch clip goes on with what it does, as the Triceratops. So does an animal
+     * that runs or walks on two legs: its flinch has it on four, and it would drop and rise again on the way.
+     */
     private boolean showsFlinch() {
-        return this.dinosaur.isFlinching() && this.clips.first(AnimationChoice.FLINCH) != null;
+        return this.dinosaur.isFlinching() && this.clips.first(AnimationChoice.FLINCH) != null
+                && !(this.isUpright && legsMove());
     }
 
     /** Whether the animal is in deep water. The server's flag, not {@code isInWater}: an animal that wades walks. */
@@ -751,6 +816,7 @@ public final class DinoAnimator {
     /** Plays {@code animation} for {@code choice}, or the choice's fallback when the model has none. */
     private PlayState play(AnimationTest<Dinosaur> state, AnimationChoice choice, @Nullable RawAnimation animation) {
         if (animation != null) {
+            this.isUpright = false;
             blendInto(state, choice);
             return show(state, this.clips, animation, this.movementController, handOverTo(choice));
         }
@@ -801,7 +867,13 @@ public final class DinoAnimator {
                 != null) {
             this.clips.comeBackIntoView(this.dinosaur.tickCount);
         }
-        RawAnimation idle = mainOnly || this.dinosaur.drawnSkin().screenRoom() != null
+        long now = this.dinosaur.tickCount;
+        if (this.isUpright) {
+            this.isUpright = false;
+            this.clips.comeDown(now, blendTicks);
+        }
+        boolean onlyMain = mainOnly || this.dinosaur.drawnSkin().screenRoom() != null;
+        RawAnimation idle = onlyMain && !this.clips.isComingDown(now)
                 ? this.clips.mainIdle()
                 : this.clips.idle(this.dinosaur.tickCount, blendTicks, this.dinosaur.idleHabits(),
                         this.dinosaur.getRandom());

@@ -19,7 +19,7 @@ class BodySpineTest {
     @Test
     void theClearWidthIsTwiceTheFarthestTrunkEdge() {
         assertEquals(4.01, shipped("tyrannosaurus_rex").clearWidth(), DELTA);
-        assertEquals(6.15, shipped("brachiosaurus").clearWidth(), DELTA);
+        assertEquals(5.91, shipped("brachiosaurus").clearWidth(), DELTA);
 
         // The rear box reaches farther than the front one: 2 × (3 + 1).
         BodySpine longRear =
@@ -39,10 +39,10 @@ class BodySpineTest {
         BodySpine gallimimus = shipped("gallimimus");
         assertEquals(4.18, gallimimus.chestRulePitch(gallimimus), DELTA);
 
-        // A Gallimimus behind a Brachiosaurus, and the other way round: 7.51 + 1.23, 2.95 + 3.08.
+        // A Gallimimus behind a Brachiosaurus, and the other way round: 7.81 + 1.23, 2.95 + 2.95.
         BodySpine brachiosaurus = shipped("brachiosaurus");
-        assertEquals(8.74, gallimimus.chestRulePitch(brachiosaurus), DELTA);
-        assertEquals(6.03, brachiosaurus.chestRulePitch(gallimimus), DELTA);
+        assertEquals(9.04, gallimimus.chestRulePitch(brachiosaurus), DELTA);
+        assertEquals(5.90, brachiosaurus.chestRulePitch(gallimimus), DELTA);
     }
 
     @Test

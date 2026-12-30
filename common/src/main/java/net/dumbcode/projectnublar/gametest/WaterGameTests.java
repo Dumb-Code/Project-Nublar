@@ -73,7 +73,8 @@ import org.jetbrains.annotations.Nullable;
  * Triceratops 3.0 and Brachiosaurus 12.43; a hatchling has 8 % of it. An animal wades in water up
  * to its wade share of this height and floats with its waterline share of it under water:
  * Tyrannosaurus 0.55 and 0.77, Velociraptor 0.55 and 0.61, Dilophosaurus 0.55 and 0.68, Gallimimus
- * 0.52 and 0.64, Triceratops 0.55 and 0.45, Brachiosaurus 0.55 and 0.42.
+ * 0.52 and 0.64, Triceratops 0.55 and 0.45, Brachiosaurus 0.55 and 0.43, Parasaurolophus 0.55 and
+ * 0.65.
  */
 public final class WaterGameTests {
     private static final int FLOOR_Y = LandPathGameTests.FLOOR_Y;
@@ -86,9 +87,10 @@ public final class WaterGameTests {
     private static final double TYRANNOSAURUS_LINE = 3.08;
     private static final double DILOPHOSAURUS_LINE = 2.0468;
     private static final double GALLIMIMUS_LINE = 2.112;
+    private static final double PARASAUROLOPHUS_LINE = 2.7625;
     private static final double TRICERATOPS_LINE = 1.35;
     private static final double VELOCIRAPTOR_LINE = 1.281;
-    private static final double BRACHIOSAURUS_LINE = 5.2206;
+    private static final double BRACHIOSAURUS_LINE = 5.3449;
     private static final double HATCHLING_LINE = 0.108;
 
     private static final double LINE_TOLERANCE = 0.05;
@@ -840,7 +842,7 @@ public final class WaterGameTests {
     }
 
     /**
-     * The six adults float at their lines in both size modes, for 400 ticks: with their eyes dry,
+     * The seven adults float at their lines in both size modes, for 400 ticks: with their eyes dry,
      * with all their air and with no damage. Then the test holds them down at the floor, and they
      * lose air. The Brachiosaurus reaches out of the water there too.
      */
@@ -855,8 +857,8 @@ public final class WaterGameTests {
                 animal.setNoAi(false);
                 animal.removeFreeWill();
                 int place = swimmers.size();
-                double x = 4.5 + 5 * (place % 4);
-                double z = 6 + 5.5 * (place / 4);
+                double x = 3.7 + 4 * (place % 5);
+                double z = 5.5 + 6 * (place / 5);
                 face(helper, animal, x, tank.surface() - entry.getValue(), z);
                 swimmers.add(animal);
             }
@@ -898,6 +900,7 @@ public final class WaterGameTests {
         lines.put(EntityInit.GALLIMIMUS.get(), GALLIMIMUS_LINE);
         lines.put(EntityInit.TRICERATOPS.get(), TRICERATOPS_LINE);
         lines.put(EntityInit.BRACHIOSAURUS.get(), BRACHIOSAURUS_LINE);
+        lines.put(EntityInit.PARASAUROLOPHUS.get(), PARASAUROLOPHUS_LINE);
         return lines;
     }
 
@@ -911,12 +914,12 @@ public final class WaterGameTests {
 
     /**
      * The eyes are at 0.85 of the height of the species in both size modes, of an adult and of a
-     * hatchling. Those of a Brachiosaurus are far above the box by which it walks, which is 5.74
+     * hatchling. Those of a Brachiosaurus are far above the box by which it walks, which is 5.96
      * blocks high: a roof over this box, also one at its eyes, is no wall for the animal; a block
      * in the box is one.
      */
     public static void theEyesAreAtOneHeightInBothSizeModes(GameTestHelper helper) {
-        double[] eyes = {3.4, 1.785, 2.5585, 2.21, 2.55, 10.5655};
+        double[] eyes = {3.4, 1.785, 2.5585, 2.21, 2.55, 10.5655, 3.6125};
         int species = 0;
         for (EntityType<? extends Dinosaur> type : lines().keySet()) {
             for (boolean isScaleModeOn : new boolean[] {true, false}) {
@@ -929,7 +932,7 @@ public final class WaterGameTests {
         Dinosaur low =
                 GrowthGameTests.spawnWithScaleMode(
                         helper, EntityInit.BRACHIOSAURUS.get(), 1, false);
-        BlockPos inTheBox = GrowthGameTests.MIDDLE.above(4);
+        BlockPos inTheBox = GrowthGameTests.MIDDLE.above(5);
         BlockPos overTheBox = GrowthGameTests.MIDDLE.above(6);
         BlockPos atTheEyes = GrowthGameTests.MIDDLE.above(10);
         BlockState stone = Blocks.STONE.defaultBlockState();
@@ -957,7 +960,7 @@ public final class WaterGameTests {
     }
 
     /**
-     * An adult Brachiosaurus walks by a box of 5.74 blocks and has its eyes at 10.57, here with the
+     * An adult Brachiosaurus walks by a box of 5.96 blocks and has its eyes at 10.57, here with the
      * size mode off. It walks under a ceiling that is 6 blocks high, and its eyes are in the lake
      * on that ceiling. A second one walks under the open sky, at 1.3 blocks per second.
      */
@@ -1256,7 +1259,7 @@ public final class WaterGameTests {
     }
 
     /**
-     * The pads lie 6 blocks above the floor: over the box by which it wades, 5.74 blocks high, and
+     * The pads lie 6 blocks above the floor: over the box by which it wades, 5.96 blocks high, and
      * at its neck. From x 12 on the floor is a block higher. It can step up there only when the
      * pads over its back are gone.
      */
