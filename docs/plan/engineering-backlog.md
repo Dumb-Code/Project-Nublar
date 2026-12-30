@@ -5207,7 +5207,7 @@ Each set is complete with every layer for both genders. A layer shared by both g
   - Brachiosaurus: Nublar model (JP1) and Sorna model (JP3).
   - Velociraptor: Nublar model (JP/TLW) and Sorna model (JP3).
   - Tyrannosaurus: none. Its models are versions of one animal.
-- Parasaurolophus: R02. Stegosaurus: Unassigned backlog.
+- Parasaurolophus: F2.27. Stegosaurus: Unassigned backlog.
 
 ##### Mixed looks of two skin sets (D810)
 
@@ -8914,6 +8914,67 @@ The swim clip moves the legs and tail. Code tips the whole body on top of it. It
 - The water acceptance lines of F2.1 still pass.
 - In-game playtest: watch each species cross a lake, turn and climb out.
 
+### F2.27: Parasaurolophus
+
+F2.27 brings the seventh species into the Beta (D1236).
+
+- **Size:** XL
+- **Depends on:** nothing that is open. It goes in now, like the other species (D1236). It does not wait for the new F2.2 (walking and pathfinding), and F2.2 then takes it along as the seventh species.
+- **Takes from them:** the species core (F2.1), appearance (F2.4) and paces (F2.2).
+- **Moved here from:** R02. R02 keeps the Compsognathus and the Microceratus.
+
+**In game:** you find a Parasaurolophus skull, clone the animal and hatch it. It grazes on four legs, stands up on two to look around or to reach leaves, and runs from hunters on two. Its crest and its skin follow the biome of its fossils.
+
+#### Art in ProjectNublar-Assets (checked 2026-12-29, `d0593bc`)
+
+- Model `models/parasaurolophus_adult.bbmodel`: 81 bones, 80 cubes, three crest shapes (Walkeri, Tubicen, Cyrtocristatus) as bones of their own. Height 2.5 blocks and length 5.8 blocks at scale 1.
+- 34 clips. Walk on four legs, walk on two legs, run, two idles, the change from four legs to two and back, eat low, eat high, drink, lie down, sleep, get up, two attacks, death, two calls, flinch, sneeze, yawn, looks, sniffs, head and body shake, swim. The snout reaches the ground in `eat` and `drink`.
+- Four skin sets with layers for both sexes: JP, JP3, JW and TLW. The JW set has glow masks for each crest.
+- 31 sounds, raw and cooked meat, a skull in four qualities, a paddock sign.
+- Missing: hatchling sounds, a DNA species icon, a ground nest clip, a limp clip, a startled clip. The egg is the normal egg model with its own tint (D1239).
+- The JP male showcase picture for the Walkeri crest lacks its crest. The skin comes from the layer files, which are whole.
+- A second model, `models/parasaurolophus_adult_jwd.bbmodel`, has 20 clips and other head bones.
+
+#### Scope
+
+- [ ] Export the model and the clips with the GeckoLib plugin. Clip names follow `AnimationChoice`. Measure the strides, the step table, the body box, the spine, the waterline and the preview size on the model.
+- [ ] Species file, diet, fossil set, digsite entries, spawn eggs, meat, loot, tags, recipes, advancement and language lines, as for each Beta species.
+- [ ] Two gaits: it walks on four legs or on two. No other species does this. The rule is D1238.
+- [ ] The four skin sets, with eyelids, pigment tables and palettes (F2.4 tools). Mixed looks and Sequencer picks follow D809 to D811. One crest shape shows at a time (D1238).
+- [ ] The cheek skin (D1235) fits its head. Its cheeks are boxes (`cheek1`, `cheek2`), not `cheekLeft` and `cheekRight`. The cheek skin package adds support for that, for `parasaurolophus_adult` only.
+- [ ] Every place that says six species says seven: the tests, the spawn and group limits, the fossil weights per period and the pages of the plan.
+
+#### Its values (D1239)
+
+| What | Value |
+| --- | --- |
+| Height of an adult on four legs, crest included | 4.0 blocks (tune) |
+| Health, and the time from almost dead to full | 100, 30 minutes (tune) |
+| Walk and run | 1.8 and 6.0 blocks per second (tune) |
+| Damage of a hit | 6 |
+| Wild herd | 5 to 10 animals, 7 to 10 blocks apart when they graze |
+| Growth | 46 Minecraft days |
+| Fossils | Late Cretaceous, about y 50 to 73. Desert 75 %, badlands 75 %, plains 35 %, forest 60 %, taiga 60 %, hills 15 %, swamp 30 %, river 15 %, caves 15 % (tune) |
+| Skins by fossil biome | TLW: plains, desert. JP3: forest, swamp, taiga. JW: badlands, caves. JP: hills, river and a tie (tune) |
+
+#### Its behaviour (D1238)
+
+- **Four legs:** it stands, grazes and walks on four.
+- **Two legs:** it goes up on two to run or flee, to look around, to reach high leaves, and on some of its calm walks.
+- **Crest:** the fossil biome that gave most of the DNA decides it. At 100 % DNA the player picks it in the Sequencer. An egg laid by an animal takes the crest of a parent.
+- **Danger:** the first one that sees a hunter calls. The others look up, then the herd runs. One with no way out hits back. With young in danger the nearest adult stands up and hits the hunter, then runs after the herd. The call also puts Gallimimus and Triceratops nearby on alert.
+- The warning call, the adults that stand up for young and the alert of other species are built with the herds and packs of all species, not here. Until then it flees and fights when cornered, as the Gallimimus does.
+
+#### Open
+
+- Which fossil biome gives which crest.
+- Whether the second model (JWD) is in the Beta. The cheek skin leaves it out.
+
+#### Art and acceptance
+
+- **Art:** its rows move from "Release 1" to a section of their own in the Art list with the build. The Art list counts change then.
+- **Acceptance (both loaders):** the acceptance lists of the M2 packages that are done pass for the seventh species. A test runs one animal from fossil to adult.
+
 ### F2.28: Brachiosaurus V2, Nublar
 
 F2.28 gives the Nublar Brachiosaurus its new model (D1237). The Sorna Brachiosaurus keeps its model until its own V2 has clips.
@@ -11322,7 +11383,7 @@ R01 adds five plants, four wood sets and the petrified tree.
 
 ### R02: Land species and fossils
 
-R02 adds three land species and the fossils to find them.
+R02 adds two land species and the fossils to find them.
 
 - **Size:** XL
 - **Depends on:** Beta released, R01
@@ -11330,26 +11391,25 @@ R02 adds three land species and the fossils to find them.
 - **Specs:** section 7.3 (Release Plan), 8.5
 - **Research designs:** `BD-<n>` is design D<n> in `reports/Book of Dragons and FAUNA Engine designs.md`. The task plan takes the detail from there.
 
-**In game:** a Compsognathus, a Microceratus and a Parasaurolophus hatch, live and behave like the Beta species. The world holds their fossils and digsites.
+**In game:** a Compsognathus and a Microceratus hatch, live and behave like the Beta species. The world holds their fossils and digsites.
 
 #### Scope
 
-- Species: Compsognathus, Microceratus, Parasaurolophus.
+- Species: Compsognathus, Microceratus. The Parasaurolophus is in the Beta (F2.27).
 - Each species needs:
   - A stat card from the lead, or interim values with a basis.
   - A species JSON. Its fossil set and digsite entries are in this package.
   - A model and its full clip list (F2.10 rule).
   - Complete skin sets per gender, and its own sounds.
   - Diet, prey preferences and AI particulars.
-- Parasaurolophus: its four skin sets (JP, JP3, JW, TLW) draw on both its models (`parasaurolophus_adult`, `parasaurolophus_adult_jwd`) with the F2.4 tool (D809). Its mixed looks and Sequencer Phenotype picks follow D810 and D811.
-- A fossil set and digsite entries for each of the three species (F1.1 and F4.1 data only).
+- A fossil set and digsite entries for each of the two species (F1.1 and F4.1 data only).
 - Gene data for any vanilla animal that Minecraft adds after 26.2.
 
 #### Art and acceptance
 
 - **Art:** see Art list (Release 1 rows). Not done until those rows are Done (no Placeholder, no To check).
 - **Acceptance per species:** the M2 acceptance lists of F2.1 to F2.25 pass for the new species.
-- **Acceptance (both loaders):** each of the three species has fossil ore in its listed biomes and depth band, and a map finds a digsite with its fossils.
+- **Acceptance (both loaders):** each of the two species has fossil ore in its listed biomes and depth band, and a map finds a digsite with its fossils.
 
 ### R03: Taming
 
@@ -13693,7 +13753,10 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1233 | F1.15 | What does a truck say that stalls in deep water? It has no winch. | Answered 2026-12-29 (lead): "Engine stalled: too deep. Tow it out with a Jeep." | Answered |
 | D1234 | F1.15 | F1 hides the ghosts of machine parts and not those of vehicle parts. Change it? | Answered 2026-12-29 (lead): leave it | Answered |
 | D1235 | All species | How are the cheeks of the dinosaurs made? | Answered 2026-12-29 (lead): code stretches a skin from the upper lip to the lower lip, as with the wing skin (D1218), in place of the flat cheek panels. The shape follows the film animals. The lead set the points of each of the nine models. "I want this applied across all the entities, current and future" | Answered |
+| D1236 | F2.27, R02 | When does the Parasaurolophus come? | Answered 2026-12-29 (lead): in the Beta. "pull up parasaurolophus into beta, all its anims are done and it's ready to go in", and on its place in the build order "just throw it in like the other dinos" | Answered |
 | D1237 | F2.28 | The Nublar Brachiosaurus gets the V2 model (lead, 2026-12-29: "ready to replace the one in-game"). V2 has no drinking clip and no get-up clip. Swap now or wait for the two clips? | Answered 2026-12-29 (lead): swap now, with the ground sniff as the drink and `rest` played backwards as the get-up, until the artist pushes the two clips | Answered |
+| D1238 | F2.27 | How does the Parasaurolophus walk, which crest does it have, and what does it do in danger? | Answered 2026-12-29 (lead): on two legs when it runs or flees, to look around, to reach high leaves and on some calm walks, else on four. The crest is set by the fossil biome, picked by the player at 100 % DNA, and inherited by laid eggs. In danger it calls a warning, then the herd runs; a cornered one fights, adults stand up for young, and the call warns other species | Answered |
+| D1239 | F2.27 | The numbers of the Parasaurolophus | Answered 2026-12-29 (lead): 4.0 blocks high, 100 health and 30 minutes to heal, walk 1.8 and run 6.0, herds of 5 to 10 at 7 to 10 blocks, 6 damage, 46 days to grow, fossils in all nine biome groups, the normal egg model. Height, health, speeds, fossils and skins by biome are start values for the playtest | Answered |
 
 ## Change log
 
