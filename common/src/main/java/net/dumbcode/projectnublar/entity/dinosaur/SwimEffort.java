@@ -96,10 +96,9 @@ public final class SwimEffort {
                 && hasShare(animal, LOW_SHARE);
     }
 
-    /** Whether the last step of an animal went backward, or another body behind it stopped that. */
+    /** Whether the last step of an animal went backward. */
     private static boolean goesBackward(Dinosaur animal) {
-        DinoMoveControl control = animal.ownMoveControl();
-        return control.ownMove() < 0 || control.isHeldBackward();
+        return animal.ownMoveControl().ownMove() < 0;
     }
 
     /**

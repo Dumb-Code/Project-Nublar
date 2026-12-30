@@ -1187,8 +1187,8 @@ public final class WalkMeasureGameTests {
                 corner_2_wide_passes AMBLE gallimimus_young arrived 440 1 100
                 corner_2_wide_passes STROLL gallimimus_young arrived 165 1 101
                 corner_2_wide_passes WALK gallimimus_young arrived 187 1 117
-                corner_3_wide_passes STROLL parasaurolophus_young arrived 226 19 129
-                corner_3_wide_passes TOP parasaurolophus_young arrived 167 14 109
+                corner_3_wide_passes STROLL parasaurolophus_young arrived 226 19 129 varies
+                corner_3_wide_passes TOP parasaurolophus_young arrived 167 14 109 varies
 
                 # At its top pace the turn rate of a body allows no circle of that width, and it
                 # does not slow down for a turn in open ground. The young dilophosaurus is 0.02

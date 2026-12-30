@@ -305,33 +305,6 @@ public final class OwnStepGameTests {
                 .thenSucceed();
     }
 
-    /** Two swim in one line, and the one ahead goes straight back to the other. */
-    public static void aSwimmerGoesBackIntoNobody(GameTestHelper helper) {
-        SwimLake lake = SwimLake.tank(helper, 2, 21, 2, 21);
-        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
-        Dinosaur behind = lake.swimmer(type, 1, 8, 11);
-        Dinosaur swimmer = lake.swimmer(type, 1, 13, 11);
-        WalkScenes.face(behind, EAST);
-        WalkScenes.face(swimmer, EAST);
-        DinoMoveControl control = swimmer.ownMoveControl();
-        boolean[] wasHeld = {false};
-        helper.startSequence()
-                .thenIdle(SETTLE_TICKS)
-                .thenExecuteFor(
-                        CURVE_TICKS,
-                        () -> {
-                            lake.assertMode(swimmer, Mode.SWIM);
-                            assertIsInNobody(helper, swimmer);
-                            wasHeld[0] |= control.isHeldBackward();
-                            control.drive(-control.backPace(), 0, false);
-                        })
-                .thenExecute(() -> {
-                    helper.assertTrue(wasHeld[0], "nobody held it");
-                    lake.end(behind, swimmer);
-                })
-                .thenSucceed();
-    }
-
     /** It lies in no other animal, but for a light touch. */
     private static void assertIsInNobody(GameTestHelper helper, Dinosaur animal) {
         helper.assertTrue(

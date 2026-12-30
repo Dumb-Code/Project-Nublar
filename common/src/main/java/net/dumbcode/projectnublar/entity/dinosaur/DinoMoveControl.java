@@ -219,7 +219,10 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
         this.walk.takeBend(bend);
     }
 
-    /** Returns whether another body behind it stopped its step backward in the last tick. */
+    /**
+     * Returns whether another body behind it stopped its step backward in the last tick. That is
+     * for land only.
+     */
     public boolean isHeldBackward() {
         return this.isHeldBackward;
     }
@@ -800,7 +803,10 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
         Pose planned = CurveStep.next(pose, speed, bend, this.limits(), this.isSprint);
         if (planned.speed() < 0) {
             boolean mayGo = this.swims() || this.mayGoBackward();
-            this.isHeldBackward = mayGo && SweptBody.meetsBody(this.mob, pose, planned);
+            // Swimmers push each other aside: one that waited here would close the way out of the
+            // water for all of them.
+            this.isHeldBackward =
+                    mayGo && !this.swims() && SweptBody.meetsBody(this.mob, pose, planned);
             if (!mayGo || this.isHeldBackward) {
                 this.stand();
                 return;

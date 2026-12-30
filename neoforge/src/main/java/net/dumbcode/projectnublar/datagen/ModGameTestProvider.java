@@ -2345,7 +2345,6 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             walkTest("apushandateleportofawalkergivenoyawofitsown", 150),
             walkTest("abodythatnothingleadsrollsintonobody", 150),
             walkTest("astepbackwardisnosprint", 150),
-            ownGrowthTest("aswimmergoesbackintonobody", 300),
             walkTest("adirectrequestiswalkedbytheplannerwithnopath", 800),
             ownGrowthTest("aswimmerturnsonitscircle", 300),
             ownGrowthTest("inasmallpoolitkeepsitsfacing", 200),

@@ -2248,8 +2248,6 @@ public final class GameTestInit {
                 () -> OwnStepGameTests::aBodyThatNothingLeadsRollsIntoNobody);
         TEST_FUNCTIONS.register("astepbackwardisnosprint",
                 () -> OwnStepGameTests::aStepBackwardIsNoSprint);
-        TEST_FUNCTIONS.register("aswimmergoesbackintonobody",
-                () -> OwnStepGameTests::aSwimmerGoesBackIntoNobody);
         TEST_FUNCTIONS.register("adirectrequestiswalkedbytheplannerwithnopath",
                 () -> OwnStepGameTests::aDirectRequestIsWalkedByThePlannerWithNoPath);
         TEST_FUNCTIONS.register("aswimmerturnsonitscircle",
