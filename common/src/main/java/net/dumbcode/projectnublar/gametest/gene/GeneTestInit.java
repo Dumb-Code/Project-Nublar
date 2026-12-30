@@ -185,6 +185,9 @@ public final class GeneTestInit {
         TEST_FUNCTIONS.register(
                 "aparasaurolophusgrowsupwiththecrestofitsfossils",
                 () -> CrestLookGameTests::aParasaurolophusGrowsUpWithTheCrestOfItsFossils);
+        TEST_FUNCTIONS.register(
+                "asummonedparasaurolophushasthesizeandtheyoungofitscrest",
+                () -> CrestLookGameTests::aSummonedParasaurolophusHasTheSizeAndTheYoungOfItsCrest);
         // The tint that a donor gives by itself (F1.5b Task 9, D878).
         TEST_FUNCTIONS.register(
                 "ahalfdonorshiftsmorethanatenthandaplayercolourstays",

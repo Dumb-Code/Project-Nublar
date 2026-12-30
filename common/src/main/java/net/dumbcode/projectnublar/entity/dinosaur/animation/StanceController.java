@@ -109,7 +109,7 @@ final class StanceController<T extends GeoAnimatable> extends RestartableAnimati
     /** The length of the blend of the clip that plays, in seconds. */
     private double blendSeconds;
 
-    /** The length of the blend in which the walk faded when the stance began. */
+    /** The length of the blend in which the walk fades from the start of the stance on. */
     private double walkFadeSeconds;
 
     /**
@@ -179,6 +179,14 @@ final class StanceController<T extends GeoAnimatable> extends RestartableAnimati
         // Nothing of the bend is left to blend out.
         reset();
         return PlayState.STOP;
+    }
+
+    /**
+     * The movement controller has ended its blend at once, as in the first frame back in view
+     * ({@link RestartableAnimationController#BACK_IN_VIEW}): nothing of the walk shows any more.
+     */
+    void endWalkFade() {
+        this.walkFadeSeconds = Double.MIN_VALUE;
     }
 
     /** Returns whether all legs of a standing animal are back in their default pose. */

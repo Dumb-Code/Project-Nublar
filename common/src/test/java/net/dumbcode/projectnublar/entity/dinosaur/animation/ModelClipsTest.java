@@ -170,6 +170,34 @@ class ModelClipsTest {
         }
     }
 
+    /** A reload of the species files can give the same animal other shifts. */
+    @Test
+    void theMixGoesOnWithNewShifts() throws IOException {
+        GaitMix.Numbers tuned =
+                new GaitMix.Numbers(1, 3, 2, 4, 40, 27, 0.4, new double[] {0.3, 0.1}, 0, 0, 0);
+        GaitMix.Phase phase = new GaitMix.Phase();
+        BakedAnimations raptorFile = MissingClipPoseTest.load("velociraptor");
+        ModelClips raptor = ModelClips.of(null, RAPTOR, new Loaded(raptorFile));
+        MixedGait gait = raptor.gait(NUMBERS, phase);
+        Animation clip = gait.clip();
+        poseOf(gait, 0.5);
+
+        assertSame(gait, raptor.gait(tuned, phase));
+
+        assertSame(clip, gait.clip(), "the clip that plays");
+        Animation walk = raptorFile.getAnimation("move.walk");
+        assertMix(new MixedGait(walk, raptorFile.getAnimation("run"), tuned, phase), gait, "one");
+
+        BakedAnimations file = MissingClipPoseTest.load("parasaurolophus");
+        ModelClips clips =
+                ModelClips.of(null, Constants.modLoc("parasaurolophus"), new Loaded(file));
+        MixedGait upright = clips.gaitOnTwoLegs(NUMBERS, phase);
+        poseOf(upright, 0.5);
+        assertSame(upright, clips.gaitOnTwoLegs(tuned, phase));
+        Animation onTwoLegs = file.getAnimation("move.walk_upright");
+        assertMix(new MixedGait(onTwoLegs, file.getAnimation("run"), tuned, phase), upright, "two");
+    }
+
     private static void assertMix(MixedGait expected, MixedGait gait, String name) {
         for (double share : new double[] {0, 0.5, 1}) {
             assertEquals(poseOf(expected, share), poseOf(gait, share), name);

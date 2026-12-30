@@ -51,7 +51,8 @@ class ShippedFossilSetsTest {
     @Test
     void totalWeights() throws IOException {
         var totals = Map.of("tyrannosaurus_rex", 345, "velociraptor", 260, "gallimimus", 260,
-                "dilophosaurus", 260, "triceratops", 220, "brachiosaurus", 220);
+                "dilophosaurus", 260, "triceratops", 220, "brachiosaurus", 220,
+                "parasaurolophus", 220);
         for (var total : totals.entrySet()) {
             assertEquals(total.getValue(), set(Constants.modLoc(total.getKey())).totalWeight());
         }

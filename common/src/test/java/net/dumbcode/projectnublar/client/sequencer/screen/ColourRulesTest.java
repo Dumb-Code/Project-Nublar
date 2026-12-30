@@ -12,11 +12,14 @@ import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
+import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
 import net.dumbcode.projectnublar.api.dinosaur.LayerPicks;
 import net.dumbcode.projectnublar.api.dinosaur.LookChoices;
 import net.dumbcode.projectnublar.api.dinosaur.LookRowsTest;
 import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
+import net.dumbcode.projectnublar.api.dinosaur.SkinData;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.VariantLayer;
 import net.dumbcode.projectnublar.api.gene.GeneData;
@@ -25,6 +28,7 @@ import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.gui.widget.ColourSwatch;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -93,6 +97,49 @@ class ColourRulesTest {
         assertNear(mixed(ARGB.red(PAINTED), ARGB.red(swatch)), ARGB.red(shown));
         assertNear(mixed(ARGB.green(PAINTED), ARGB.green(swatch)), ARGB.green(shown));
         assertNear(mixed(ARGB.blue(PAINTED), ARGB.blue(swatch)), ARGB.blue(shown));
+    }
+
+    /** Each pattern has the tag of its variant, also one of the base set (D811). */
+    @Test
+    void aPatternOfTheBaseSetHasItsTagWhenTheSpeciesHasMoreThanOneVariant() {
+        VariantLayer stripes = VariantLayer.ownSet("stripes");
+        SpeciesData.Look look = SpeciesData.Look.NONE.withVariants(List.of(LookRowsTest.SORNA));
+        SpeciesRegistry.acceptProjections(
+                List.of(
+                        projection(EntityTypes.HORSE, look),
+                        projection(EntityTypes.COW, SpeciesData.Look.NONE)));
+
+        assertEquals(
+                Component.translatable(
+                        ColourControl.KEY + "tagged",
+                        ColourRules.layerName(EntityTypes.COW, stripes),
+                        VariantNames.of(EntityTypes.HORSE, VariantLayer.OWN_SET)),
+                ColourRules.layerName(EntityTypes.HORSE, stripes));
+        for (VariantLayer plain : List.of(BASE, BELLY)) {
+            assertEquals(
+                    ColourRules.layerName(null, plain),
+                    ColourRules.layerName(EntityTypes.HORSE, plain));
+        }
+        assertEquals(
+                ColourRules.layerName(null, stripes),
+                ColourRules.layerName(EntityTypes.COW, stripes),
+                "a species with one look");
+    }
+
+    private static SpeciesProjection projection(EntityType<?> type, SpeciesData.Look look) {
+        return new SpeciesProjection(
+                EntityType.getKey(type),
+                1,
+                "",
+                List.of(),
+                Optional.empty(),
+                LayerColour.MAX_RGB,
+                1,
+                1,
+                1,
+                1,
+                1,
+                SkinData.of(SpeciesData.FALLBACK.withLook(look)));
     }
 
     private static double mixed(int painted, int swatch) {

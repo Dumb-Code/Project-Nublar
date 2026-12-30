@@ -170,8 +170,9 @@ final class Meetings {
                 || this.animal.ownMoveControl().ownMove() <= 0) {
             return false;
         }
+        this.noteWhoPassed();
         double blocks = CurveLook.sight(this.animal.ownMoveControl().limits(), pace);
-        if (this.animal.sweptBody().bodiesWithin(blocks).isEmpty()) {
+        if (!SweptBody.isBodyIn(this.animal, this.animal.getBoundingBox().inflate(blocks))) {
             return false;
         }
         Ahead ahead = new Ahead(this.animal.ownMoveControl().pose(), path.getNextNodeIndex(), 0);
@@ -199,6 +200,25 @@ final class Meetings {
             this.goRound(other, ticks + PASS_TICKS, blocks);
         }
         return false;
+    }
+
+    /** Tells each meeting with one that is past this animal and apart from it. */
+    private void noteWhoPassed() {
+        for (Meeting meeting : this.passage.meetings()) {
+            int otherId = meeting.otherThan(this.animal.getId());
+            if (this.animal.level().getEntity(otherId) instanceof Dinosaur other
+                    && this.isPast(other)) {
+                meeting.notePassed(this.now());
+            }
+        }
+    }
+
+    /** Whether the two look away from each other, with room between them for a turn. */
+    private boolean isPast(Dinosaur other) {
+        double apart = this.turnBlocks() + Trunk.reach(other);
+        return !other.position().closerThan(this.animal.position(), apart)
+                && cosTo(this.animal, other) < 0
+                && cosTo(other, this.animal) < 0;
     }
 
     /** Whether so long went by since the last such curve that the animal got on on this one. */
@@ -529,11 +549,15 @@ final class Meetings {
 
     /**
      * Begins the wait of an animal that stands and looks for its way past a body that stands too:
-     * the look can take long, and nobody gets on meanwhile.
+     * the look can take long, and nobody gets on meanwhile. The wait for a body that does not close
+     * the way any more ends first.
      *
      * @param met what is on the next stretch of the path ({@link #nextInWay}), or null for nothing
      */
     void beginWait(@Nullable Obstacle met) {
+        if (this.waited != null && (met == null || met.entity() != this.waitedFor)) {
+            this.end();
+        }
         if (this.waited == null && met != null && met.isStanding() && this.waitsFor(met.entity())) {
             this.nextLook = this.now();
         }

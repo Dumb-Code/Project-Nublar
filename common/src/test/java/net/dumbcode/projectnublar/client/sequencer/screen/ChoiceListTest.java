@@ -380,6 +380,32 @@ class ChoiceListTest {
     }
 
     /**
+     * The stripes of both raptors are two rows. A click on one never turns the other off, and the
+     * server takes the look with both (D811).
+     */
+    @Test
+    void theStripesOfBothRaptorsCanBeOnTogether() {
+        BaseSpecies facts = LookRowsTest.shippedFacts("velociraptor");
+        DriveData drive = hatchedDrive(facts);
+        DinoData whole = wearing("", GenderChoice.MALE);
+        VariantLayer own = VariantLayer.ownSet("stripes");
+        VariantLayer sorna = new VariantLayer("sorna", "stripes");
+        List<VariantLayer> before = ChoiceList.order(modelOf(whole, drive, facts));
+        assertTrue(before.contains(own), before.toString());
+
+        DinoData both = ChoiceList.toggle(modelOf(whole, drive, facts), sorna);
+
+        List<VariantLayer> expected = new ArrayList<>(before);
+        expected.add(sorna);
+        EditModel after = modelOf(both, drive, facts);
+        assertEquals(expected, ChoiceList.order(after));
+        assertEquals(EditVerdict.OK, after.verdictAgainst(whole));
+        expected.remove(own);
+        DinoData one = ChoiceList.toggle(after, own);
+        assertEquals(expected, ChoiceList.order(modelOf(one, drive, facts)));
+    }
+
+    /**
      * The Base row goes to another variant only when that one has a base for the shown model: it
      * stands still for the raptor, whose sets have a model each, and moves where all sets share
      * one.

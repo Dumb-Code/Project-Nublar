@@ -4,6 +4,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.HerdYoung;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.FailedGoals;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -34,6 +35,9 @@ public final class LabHatchlingGameTests {
     private static final double HOME_BLOCKS = 8.0;
 
     private static final String HATCH_POS_KEY = "hatch_pos";
+
+    /** The middle of a pen 12 blocks from the home at x 4.5. */
+    private static final BlockPos PEN_MIDDLE = new BlockPos(16, BabyGameTests.FLOOR_Y, 12);
 
     private LabHatchlingGameTests() {
         throw new AssertionError("No LabHatchlingGameTests instances");
@@ -308,6 +312,42 @@ public final class LabHatchlingGameTests {
                         })
                 .thenWaitUntil(() -> BabyGameTests.assertDrank(helper, hatchling))
                 .thenSucceed();
+    }
+
+    /** In a closed pen outside its home it gives the way home up, and tries it again later. */
+    public static void aLabHatchlingWithNoWayHomeTriesAgainLater(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        PlacedBlocks pen = new PlacedBlocks(helper).fencePen(PEN_MIDDLE, 3);
+        Dinosaur hatchling =
+                labHatchling(helper, EntityInit.VELOCIRAPTOR.get(), 0, BabyGameTests.at(4.5, 12.5));
+        BabyGameTests.stopStrolls(hatchling);
+        BlockPos home = hatchling.blockPosition();
+        pen.startSequence()
+                .thenExecuteAfter(
+                        BabyGameTests.SETTLE_TICKS,
+                        () ->
+                                hatchling.setPos(
+                                        helper.absoluteVec(Vec3.atBottomCenterOf(PEN_MIDDLE))))
+                .thenWaitUntil(
+                        () -> helper.assertTrue(walksTo(hatchling, home), "it does not go home"))
+                .thenWaitUntil(() ->
+                        helper.assertValueEqual(
+                                hatchling.orderProgress().answer(),
+                                OrderProgress.Answer.NO_WAY,
+                                "the answer to its way home"))
+                .thenExecuteFor(
+                        FailedGoals.KEEP_TICKS - 10,
+                        () ->
+                                helper.assertFalse(
+                                        walksTo(hatchling, home), "it tries the way again"))
+                .thenWaitUntil(
+                        () -> helper.assertTrue(walksTo(hatchling, home), "it does not try again"))
+                .thenSucceed();
+    }
+
+    private static boolean walksTo(Dinosaur animal, BlockPos place) {
+        WalkTarget walk = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
+        return walk != null && walk.getTarget().currentBlockPosition().equals(place);
     }
 
     /** The wall is open to the east only; the middle is at x 16.5. */

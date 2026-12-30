@@ -75,7 +75,7 @@ class WalkPlanTest {
     @Test
     void aShortWayBackBesideTheBodyIsNotTaken() {
         Curve back = CurveStep.curveTo(this.start, 0, -1, Double.NaN, -SPEED, 0, LIMITS, false);
-        Curve on = curve(WalkPlan.endOf(back, WALK), GOAL.placeX(), GOAL.placeZ());
+        Curve on = curve(CurveStep.endOf(back, LIMITS), GOAL.placeX(), GOAL.placeZ());
         for (double yaw : new double[] {0, 0.4}) {
             Pose now = new Pose(0, 0, yaw, 0, 0);
             boolean isTaken =
@@ -180,7 +180,7 @@ class WalkPlanTest {
 
     private void takeTheWay() {
         Curve runUp = curve(this.start, 0, 4);
-        Curve on = curve(WalkPlan.endOf(runUp, WALK), GOAL.placeX(), GOAL.placeZ());
+        Curve on = curve(CurveStep.endOf(runUp, LIMITS), GOAL.placeX(), GOAL.placeZ());
         assertTrue(
                 this.plan.replace(
                         new WalkPlan.Leg(runUp, GOAL, 0, 0, true),

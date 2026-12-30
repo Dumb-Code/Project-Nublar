@@ -13,7 +13,8 @@ import org.jetbrains.annotations.Nullable;
  * <p>Each animal has one of these for its own order. It keeps the {@link Meeting meetings} that
  * were settled in it, and both animals hold the same meeting: so they never disagree, however their
  * needs change on the way and wherever in the passage they touch again. A new order of either one
- * settles anew, and so do the same two after the passage was clear ({@link Meeting#noteClear}).
+ * settles anew, and so do the same two after the passage was clear ({@link Meeting#noteClear}). Two
+ * that got past each other settle anew at each other passage ({@link Meeting#notePassed}).
  *
  * <p>Plain logic, for the game thread only.
  */
@@ -67,8 +68,8 @@ final class Passage {
 
     /**
      * Settles who goes first at a place, or returns what was settled before: the meeting with this
-     * other animal that still lasts, at whatever place. A place where a meeting of this order came
-     * to its end is never settled again, whoever stands there now.
+     * other animal that still lasts, at whatever place. Where a meeting of the same two in the same
+     * orders came to its end, or where they got past each other, it is never settled again.
      *
      * @param place the cell in which the two meet
      * @param self the animal of this object, which has an order
@@ -98,9 +99,14 @@ final class Passage {
         this.forgetOld(self);
         Meeting known = this.find(place, other, now);
         if (known != null && !known.isOver(now)) {
-            known.place = place.immutable();
+            known.goOnAt(place, now);
         }
         return known;
+    }
+
+    /** Returns the meetings of this animal, also those of its last order. */
+    List<Meeting> meetings() {
+        return this.meetings;
     }
 
     /**
@@ -120,7 +126,8 @@ final class Passage {
 
     private @Nullable Meeting find(BlockPos place, Side other, long now) {
         for (Meeting meeting : this.meetings) {
-            if (meeting.isOver(now) ? meeting.isAt(place) : meeting.isInOrderOf(other)) {
+            boolean lasts = !meeting.isPassed && !meeting.isOver(now);
+            if (meeting.isInOrderOf(other) && (lasts || meeting.isAt(place))) {
                 return meeting;
             }
         }
@@ -139,6 +146,7 @@ final class Passage {
         private long lastWayTime;
 
         private boolean isClear;
+        private boolean isPassed;
 
         private Meeting(BlockPos place, Side one, Side other, long now) {
             this.place = place;
@@ -193,13 +201,37 @@ final class Passage {
         }
 
         /**
+         * Tells that the two are past each other and apart, with or without a way back: what they
+         * settled counts at this place only. A meeting that is over stays over.
+         *
+         * @param now the game time
+         */
+        void notePassed(long now) {
+            this.isPassed |= !this.isOver(now);
+        }
+
+        /** The two meet here, maybe once more: then their time begins again. */
+        private void goOnAt(BlockPos cell, long now) {
+            this.place = cell.immutable();
+            if (this.isPassed) {
+                this.isPassed = false;
+                this.lastWayTime = now;
+            }
+        }
+
+        /** Returns the entity id of the other one of the two. */
+        int otherThan(int id) {
+            return this.first.id == id ? this.second.id : this.first.id;
+        }
+
+        /**
          * Returns whether neither of the two got on for {@value #END_TICKS} ticks, one after the
-         * other. A meeting that is over stays over.
+         * other. A meeting that is over stays over. For two that are past each other no time runs.
          *
          * @param now the game time
          */
         boolean isOver(long now) {
-            return now - this.lastWayTime >= END_TICKS;
+            return !this.isPassed && now - this.lastWayTime >= END_TICKS;
         }
 
         /** Whether a cell is the one of this meeting, or one of those that a new way avoids. */

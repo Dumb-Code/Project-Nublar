@@ -1257,6 +1257,9 @@ public final class VehicleTestInit {
                 "aHeavyAnimalWalksRoundAParkedJeep",
                 VehiclePathGameTests::aHeavyAnimalWalksRoundAParkedJeep);
         test(
+                "aParasaurolophusWalksRoundAParkedJeep",
+                VehiclePathGameTests::aParasaurolophusWalksRoundAParkedJeep);
+        test(
                 "aJeepPutInTheWayStopsItAndItFindsAnotherWayOrRefuses",
                 VehiclePathGameTests::aJeepPutInTheWayStopsItAndItFindsAnotherWayOrRefuses);
         test(
@@ -1310,6 +1313,9 @@ public final class VehicleTestInit {
         test(
                 "aChickenWalksOverAParkedVehicleUpToAPlayer",
                 VehiclePathGameTests::aChickenWalksOverAParkedVehicleUpToAPlayer);
+        test(
+                "aGallimimusWalksOverAParkedVehicleUpToAPlayer",
+                VehiclePathGameTests::aGallimimusWalksOverAParkedVehicleUpToAPlayer);
         test(
                 "aPathFromTheDeckDoesNotLeadDownThroughTheCab",
                 VehiclePathGameTests::aPathFromTheDeckDoesNotLeadDownThroughTheCab);

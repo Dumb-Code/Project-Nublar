@@ -156,6 +156,11 @@ public final class DrinkGameTests {
         doesNotDrinkWhereWaterTurnedToLava(helper, EntityInit.GALLIMIMUS.get());
     }
 
+    /** {@link #doesNotDrinkWhereWaterTurnedToLava} for the Parasaurolophus. */
+    public static void aParasaurolophusDoesNotDrinkWhereWaterTurnedToLava(GameTestHelper helper) {
+        doesNotDrinkWhereWaterTurnedToLava(helper, EntityInit.PARASAUROLOPHUS.get());
+    }
+
     /** {@link #doesNotDrinkWhereWaterTurnedToLava} for the Triceratops. */
     public static void aTriceratopsDoesNotDrinkWhereWaterTurnedToLava(GameTestHelper helper) {
         doesNotDrinkWhereWaterTurnedToLava(helper, EntityInit.TRICERATOPS.get());
@@ -186,6 +191,11 @@ public final class DrinkGameTests {
         neverPicksLavaAsADrinkSpot(helper, EntityInit.GALLIMIMUS.get());
     }
 
+    /** {@link #neverPicksLavaAsADrinkSpot} for the Parasaurolophus. */
+    public static void aParasaurolophusNeverPicksLavaAsADrinkSpot(GameTestHelper helper) {
+        neverPicksLavaAsADrinkSpot(helper, EntityInit.PARASAUROLOPHUS.get());
+    }
+
     /** {@link #neverPicksLavaAsADrinkSpot} for the Triceratops. */
     public static void aTriceratopsNeverPicksLavaAsADrinkSpot(GameTestHelper helper) {
         neverPicksLavaAsADrinkSpot(helper, EntityInit.TRICERATOPS.get());
@@ -214,6 +224,11 @@ public final class DrinkGameTests {
     /** {@link #stopsItsDrinkWhenTheWaterTurnsToLava} for the Gallimimus. */
     public static void aGallimimusStopsItsDrinkWhenTheWaterTurnsToLava(GameTestHelper helper) {
         stopsItsDrinkWhenTheWaterTurnsToLava(helper, EntityInit.GALLIMIMUS.get());
+    }
+
+    /** {@link #stopsItsDrinkWhenTheWaterTurnsToLava} for the Parasaurolophus. */
+    public static void aParasaurolophusStopsItsDrinkWhenTheWaterTurnsToLava(GameTestHelper helper) {
+        stopsItsDrinkWhenTheWaterTurnsToLava(helper, EntityInit.PARASAUROLOPHUS.get());
     }
 
     /** {@link #stopsItsDrinkWhenTheWaterTurnsToLava} for the Triceratops. */
@@ -280,8 +295,24 @@ public final class DrinkGameTests {
                                         drinker.assertDrankRounds(drinker.numbers.roundsToFull)));
     }
 
-    /** The water goes when half of the clip has played. */
+    /**
+     * A hit stops the drink when half of the clip has played. The water goes only after that, so
+     * the animal does not begin a new drink.
+     */
     public static void aStoppedDrinkKeepsWhatItDrank(GameTestHelper helper) {
+        eachSpecies(
+                helper,
+                (steps, drinker) ->
+                        steps.thenExecute(() -> drinker.standsAtThePool(VERY_THIRSTY_PERCENT))
+                                .thenWaitUntil(drinker::assertIsInMidRound)
+                                .thenExecute(drinker::isHit)
+                                .thenIdle(SETTLE_TICKS)
+                                .thenExecute(() -> helper.setBlock(POOL, Blocks.STONE))
+                                .thenExecuteFor(2 * SCAN_TICKS, drinker::assertKeepsHalfASip));
+    }
+
+    /** The water goes when half of the clip has played. The half round gives nothing. */
+    public static void aDrinkWhoseWaterGoesPaysNothing(GameTestHelper helper) {
         eachSpecies(
                 helper,
                 (steps, drinker) ->
@@ -289,7 +320,7 @@ public final class DrinkGameTests {
                                 .thenWaitUntil(drinker::assertIsInMidRound)
                                 .thenExecute(() -> helper.setBlock(POOL, Blocks.STONE))
                                 .thenIdle(SETTLE_TICKS)
-                                .thenExecuteFor(2 * SCAN_TICKS, drinker::assertKeepsHalfASip));
+                                .thenExecuteFor(2 * SCAN_TICKS, drinker::assertDrankNothing));
     }
 
     /**
@@ -506,9 +537,9 @@ public final class DrinkGameTests {
     }
 
     /**
-     * Water that turns to lava during a drink ends the drink: the animal stops at once. It keeps
-     * what it drank, and its thirst bar does not rise any more. It stays thirsty, so it drinks
-     * again when the water is back.
+     * Water that turns to lava during a drink ends the drink: the animal stops at once, and its
+     * thirst bar does not rise any more, also not for the round that it did not end. It stays
+     * thirsty, so it drinks again when the water is back.
      */
     private static void stopsItsDrinkWhenTheWaterTurnsToLava(
             GameTestHelper helper, EntityType<? extends Dinosaur> type) {
@@ -519,9 +550,11 @@ public final class DrinkGameTests {
                         .thenWaitUntil(() -> checkDrinks(helper, animal))
                         .thenIdle(HALF_DRINK_TICKS)
                         .thenExecute(() -> checkDrinks(helper, animal))
-                        .thenExecute(() -> helper.setBlock(POOL, Blocks.LAVA))
+                        .thenExecute(() -> {
+                            helper.setBlock(POOL, Blocks.LAVA);
+                            bar[0] = DinoNeedsUtils.getCurrentThirst(animal);
+                        })
                         .thenIdle(SETTLE_TICKS)
-                        .thenExecute(() -> bar[0] = DinoNeedsUtils.getCurrentThirst(animal))
                         .thenExecuteFor(
                                 DRINK_TICKS, () -> checkIgnoresLava(helper, animal, POOL, bar[0]));
         endWithADrinkOfWater(helper, sequence, animal);
@@ -828,12 +861,19 @@ public final class DrinkGameTests {
             assertStoppedWith(pointsOf(this.clipTicks / 2), 1.5 * pointsOf(1), "half a sip");
         }
 
+        /** It flinches, and a flinch ends the drink. */
+        void isHit() {
+            this.animal.hurtServer(
+                    this.helper.getLevel(), this.animal.damageSources().generic(), 1);
+            this.helper.assertTrue(this.animal.isInterrupted(), name() + " does not flinch");
+        }
+
         void turnsAway() {
             WalkScenes.turnTo(this.animal, Direction.WEST.toYRot());
         }
 
         void assertDrankNothing() {
-            assertStoppedWith(0, 0.01, "the sip of an animal that is not at its water");
+            assertStoppedWith(0, 0.01, "the sip of an animal that has no water in its reach");
         }
 
         private void assertStoppedWith(double points, double tolerance, String what) {

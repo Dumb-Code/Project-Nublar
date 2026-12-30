@@ -1,9 +1,15 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.minecraft.SharedConstants;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.AABB;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The steps of one animal on the server (F2.2, rule 6): each foot that lands makes one sound, and
@@ -20,6 +26,12 @@ import net.minecraft.world.phys.AABB;
  * hear it with the step.
  */
 final class FootSteps {
+    /**
+     * The mod's logger, by its name: a read of {@code Constants.LOG} would close a new package
+     * cycle.
+     */
+    private static final Logger LOG = LoggerFactory.getLogger(Constants.MOD_NAME);
+
     /**
      * A body that goes farther or less far than its own way by this much in a tick is pushed, in
      * blocks: vanilla takes less for no motion.
@@ -43,6 +55,9 @@ final class FootSteps {
      * stroll: the margin that a run had before F2.2.
      */
     private static final double RUN_MARGIN = 1.05;
+
+    /** The models with {@link #warnOfMissingShifts}, one line in the log for each. */
+    private static final Set<String> WARNED_MODELS = ConcurrentHashMap.newKeySet();
 
     private final Dinosaur animal;
     private final GaitNumbers numbers = new GaitNumbers();
@@ -73,10 +88,8 @@ final class FootSteps {
         double way = this.ownWay();
         boolean walked = this.phase.isWalking();
         this.chooseLegs(way, walked);
-        this.phase.tick(
-                way,
-                Math.abs(way) * SharedConstants.TICKS_PER_SECOND,
-                this.numbers.of(this.animal, this.isOnTwoLegs));
+        GaitMix.Numbers gait = this.numbers.of(this.animal, this.isOnTwoLegs);
+        this.phase.tick(way, Math.abs(way) * SharedConstants.TICKS_PER_SECOND, gait);
         if (walked && !this.phase.isWalking() && this.numbers.hasTwoGaits(this.animal)) {
             this.isNextOnTwoLegs = this.animal.getRandom().nextDouble() < UPRIGHT_WALK_CHANCE;
         }
@@ -85,6 +98,9 @@ final class FootSteps {
             this.phase.dropPoint();
         }
         double[] landsAt = this.numbers.landings(this.animal, this.isOnTwoLegs);
+        if (landsAt.length > gait.legShifts().length) {
+            this.warnOfMissingShifts();
+        }
         for (int leg = 0; leg < landsAt.length; leg++) {
             for (int foot = this.phase.landings(leg, landsAt[leg]); foot > 0; foot--) {
                 // The block whose step sound vanilla plays.
@@ -93,6 +109,21 @@ final class FootSteps {
             }
         }
         this.tellClients(way);
+    }
+
+    /**
+     * The species file gives two leg shifts to a model that walks on four legs. The check of the
+     * file does not know the legs of the model. The front legs step with a shift of 0.
+     */
+    private void warnOfMissingShifts() {
+        String model = this.animal.drawnModel().getPath();
+        if (WARNED_MODELS.add(model)) {
+            LOG.warn(
+                    "The model {} walks on four legs, but the leg_shifts of its gait in the species"
+                            + " file of {} have no front_left and no front_right. Both count as 0.",
+                    model,
+                    EntityType.getKey(this.animal.getType()));
+        }
     }
 
     /**
@@ -117,7 +148,7 @@ final class FootSteps {
     }
 
     private double runBlocksPerTick() {
-        double modifier = RUN_MARGIN * this.animal.paceModifier(Dinosaur.FASTEST_STROLL);
+        double modifier = RUN_MARGIN * this.animal.fastestStrollModifier();
         double attribute = this.animal.getAttributeValue(Attributes.MOVEMENT_SPEED);
         return GroundSpeed.groundSpeed(modifier, attribute);
     }

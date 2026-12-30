@@ -73,9 +73,13 @@ public final class ColourUnits {
      * without it, a member or a follower is a layer like any other, and an offset layer is in no
      * unit and keeps the artist's colour.
      *
+     * <p>Two sets can have a layer of one name, such as the stripes of both raptors (D811). The
+     * first in the file is the one that a link or an offset means. Each other one is a unit of its
+     * own at the end of its group, and a member of the family of that name.
+     *
      * @param look the species' look; it breaks no rule of {@link SpeciesValidation}
-     * @param drawn the layers that the animal draws, no two of one name; one that the file does not
-     *     list has no colour and is in no unit
+     * @param drawn the layers that the animal draws; one that the file does not list has no colour
+     *     and is in no unit
      * @param sex the animal's sex
      * @return the units, unmodifiable
      * @throws NullPointerException if an argument is null
@@ -84,13 +88,16 @@ public final class ColourUnits {
         Objects.requireNonNull(drawn, "drawn");
         Objects.requireNonNull(sex, "sex");
         Map<String, Palette.Layer> leads = new LinkedHashMap<>();
+        List<Palette.Layer> twins = new ArrayList<>();
         List<Palette.Layer> offsets = new ArrayList<>();
         for (Palette.Layer layer : look.palettes()) {
             if (!drawn.contains(layer.key()) || !layer.isFor(sex)) {
                 continue;
             }
             if (!layer.palettes().isEmpty()) {
-                leads.put(layer.key().layer(), layer);
+                if (leads.putIfAbsent(layer.key().layer(), layer) != null) {
+                    twins.add(layer);
+                }
             } else if (layer.offset().isPresent()) {
                 offsets.add(layer);
             }
@@ -112,7 +119,11 @@ public final class ColourUnits {
                             family != null && family.lead().equals(name),
                             look));
         }
-        // The sort is stable, so each group keeps the order of the file.
+        for (Palette.Layer twin : twins) {
+            ColourFamily family = familyOf(twin.key().layer(), families);
+            units.add(new Unit(twin, null, List.of(), family, false, look));
+        }
+        // The sort is stable, so each group keeps the order of the file, with its twins last.
         units.sort(Comparator.comparingInt(ColourUnits::rollGroup));
         return List.copyOf(units);
     }

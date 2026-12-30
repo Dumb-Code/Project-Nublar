@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 import net.dumbcode.projectnublar.api.dinosaur.MassRules;
+import net.dumbcode.projectnublar.api.dinosaur.SkinNumbers;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesGait;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
@@ -17,6 +18,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.util.SweptBody;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.profiling.Profiler;
@@ -116,6 +118,9 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
 
     /** Whether the order lets the animal sprint; a roll-out keeps the last answer. */
     private boolean isSprint;
+
+    /** Whether the step of the last tick went backward, which is never a sprint. */
+    private boolean isBackStep;
 
     /** Whether the step of the last tick was one toward a goal, or beside prey. */
     private boolean isWalking;
@@ -233,6 +238,7 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
      */
     public void noteOrder(double speedModifier) {
         this.isSprint = this.isSprintOrder();
+        this.isBackStep = false;
     }
 
     /** Returns whether a walk that begins now is a sprint ({@link #noteOrder}). */
@@ -258,10 +264,12 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
 
     /**
      * Returns whether the animal sprints: the one answer for the planner, the stamina and the
-     * leaves. An animal that rolls out keeps the last one, so it brakes as in its sprint.
+     * leaves. An animal that rolls out keeps the last one, so it brakes as in its sprint. One that
+     * goes backward on its way does not sprint in that step. The planner asks after {@link
+     * #noteOrder}, which begins a new tick.
      */
     public boolean isSprint() {
-        return this.isSprint;
+        return this.isSprint && !this.isBackStep;
     }
 
     /**
@@ -353,13 +361,17 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
         double run = this.runSpeed();
         double speedUp = run / BodyMass.accelerationTicks(this.mob);
         double brake = run / BodyMass.brakingTicks(this.mob);
+        double calmSpeedUp = speedUp;
+        double calmBrake = brake;
         SpeciesData.Pace pace = movement.pace().orElse(null);
         if (pace != null) {
             double adultDegrees = this.mob.skinSet().numbers().turnRateDegrees();
             calmRate = calmRate(pace.calmHalfTurnSeconds(), topDegrees / adultDegrees);
+            calmSpeedUp = perTick(pace.speedUpPerSecond(), size);
+            calmBrake = perTick(pace.brakePerSecond(), size);
             if (!this.isSprint) {
-                speedUp = perTick(pace.speedUpPerSecond(), size);
-                brake = perTick(pace.brakePerSecond(), size);
+                speedUp = calmSpeedUp;
+                brake = calmBrake;
             }
         }
         double slowest = SLOWEST_SHARE * this.walkSpeed();
@@ -369,7 +381,9 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
                 topRate,
                 this.isExempt ? ANY_CHANGE : speedUp,
                 this.isExempt ? ANY_CHANGE : brake,
-                this.swims() ? slowest : Math.max(slowest, GroundSpeed.MIN_WALK_BLOCKS_PER_TICK));
+                this.swims() ? slowest : Math.max(slowest, GroundSpeed.MIN_WALK_BLOCKS_PER_TICK),
+                this.isExempt ? ANY_CHANGE : calmSpeedUp,
+                this.isExempt ? ANY_CHANGE : calmBrake);
     }
 
     /**
@@ -401,7 +415,9 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
                 && isSame(one.topRate(), other.topRate())
                 && isSame(one.speedUp(), other.speedUp())
                 && isSame(one.brake(), other.brake())
-                && isSame(one.slowestPace(), other.slowestPace());
+                && isSame(one.slowestPace(), other.slowestPace())
+                && isSame(one.backSpeedUp(), other.backSpeedUp())
+                && isSame(one.backBrake(), other.backBrake());
     }
 
     private static boolean isSame(double one, double other) {
@@ -421,23 +437,44 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
 
     /**
      * Returns the pace at which the body may go backward now for the room of its turn, in blocks
-     * per tick; 0 when it may not. A swimmer goes at its calm pace, and on land it is that of
-     * {@link MassRules#backSpeed}, in the low pose at most the amble, as much slower as the body is
-     * slower than its species now.
+     * per tick; 0 when it may not. A swimmer goes at its calm pace, and on land {@link
+     * #landBackPace} counts.
      */
     public double backPace() {
         if (this.swims()) {
             return this.walkSpeed();
         }
-        SpeciesData.Movement movement = this.mob.skinProfile().movement();
-        SpeciesGait gait = movement.gait().orElse(null);
-        double walk = movement.walkSpeed().orElse(0.0);
-        if (gait == null || walk == 0 || !this.mob.onGround() || !this.mayGoBackward()) {
+        if (!this.mob.onGround() || !this.mayGoBackward()) {
             return 0;
         }
-        double back = MassRules.backSpeed(gait.walkClipSpeed());
-        double pace = this.mob.isCrouching() ? Math.min(back, movement.ambleSpeed()) : back;
-        return this.walkSpeed() * pace / walk;
+        SkinNumbers numbers = this.mob.skinSet().numbers();
+        boolean isLow = this.mob.isCrouching();
+        return landBackPace(numbers, this.mob.drawnModel(), isLow, this.walkSpeed());
+    }
+
+    /**
+     * Returns the pace of an animal backward on land, in blocks per tick: that of {@link
+     * MassRules#backSpeed} for the walk clip that it draws, in the low pose at most the amble, as
+     * much slower or faster as the body is than its species now. No body is faster than {@link
+     * MassRules#MAX_BACK_SPEED}. A species with no gait shows its walk clip as it walks. One that
+     * names no walk speed does not go backward.
+     *
+     * @param numbers how the species moves
+     * @param model the name of the model that the animal draws
+     * @param isLow whether it is in the low pose
+     * @param ownWalk the walk of the animal now, in blocks per tick
+     */
+    static double landBackPace(
+            SkinNumbers numbers, Identifier model, boolean isLow, double ownWalk) {
+        double walk = numbers.walkSpeed();
+        if (walk == 0) {
+            return 0;
+        }
+        SpeciesGait gait = GaitNumbers.gaitOf(numbers, model);
+        double back = MassRules.backSpeed(gait == null ? walk : gait.walkClipSpeed());
+        double pace = isLow ? Math.min(back, numbers.ambleSpeed()) : back;
+        return Math.min(
+                ownWalk * pace / walk, MassRules.MAX_BACK_SPEED / SharedConstants.TICKS_PER_SECOND);
     }
 
     /**
@@ -602,14 +639,7 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
         this.wantedModifier = modifier > 0 ? modifier : this.wantedModifier;
     }
 
-    /** Returns the last speed modifier above 0 that a walk asked for. */
-    double wantedModifier() {
-        return this.wantedModifier;
-    }
-
-    /**
-     * Returns the ground speed that {@link #wantedModifier} gives this animal, in blocks per tick.
-     */
+    /** Returns the ground speed that a walk asked for last, in blocks per tick. */
     public double wantedPace() {
         return GroundSpeed.groundSpeed(this.wantedModifier, this.speedAttribute());
     }
@@ -750,6 +780,7 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
         Pose pose = this.pose();
         this.isWalking = false;
         this.isHeldBackward = false;
+        this.isBackStep = false;
         if (this.lyingDown() || this.mob.isPassenger() || (isDriven && this.isHalted)) {
             this.stand();
             return;
@@ -767,22 +798,35 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
             this.isSprint = speed > 0 ? this.maySprint : this.isSprint && pose.speed() > 0;
         }
         Pose planned = CurveStep.next(pose, speed, bend, this.limits(), this.isSprint);
-        if (planned.speed() < 0 && !this.swims()) {
-            boolean mayGo = this.mayGoBackward();
+        if (planned.speed() < 0) {
+            boolean mayGo = this.swims() || this.mayGoBackward();
             this.isHeldBackward = mayGo && SweptBody.meetsBody(this.mob, pose, planned);
             if (!mayGo || this.isHeldBackward) {
                 this.stand();
                 return;
             }
-            this.showReverse(true);
+            this.isBackStep = true;
+            if (!this.swims()) {
+                this.showReverse(true);
+            }
         }
         boolean isTested = isDriven && speed != 0;
         if (!isTested && planned.speed() != 0 && !this.mayRollOn(pose, planned)) {
             this.stand();
             return;
         }
+        // A planner tests the steps of its braking too. With none nobody has looked at this one.
+        if (!isDriven && planned.speed() != 0 && !this.isFree(pose, planned)) {
+            this.stand();
+            return;
+        }
         this.isWalking = speed != 0;
         this.plan(pose, planned, false);
+    }
+
+    /** Whether the swept body has room for a step, as {@link SweptBody} tests a planned one. */
+    private boolean isFree(Pose pose, Pose planned) {
+        return SweptBody.isFree(this.mob, pose, planned, 0, this.mob.isCrouching());
     }
 
     private void plan(Pose pose, Pose planned, boolean isInAir) {
@@ -810,6 +854,7 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
     private void stand() {
         this.walk.stand();
         this.showReverse(false);
+        this.isBackStep = false;
         this.isWalking = false;
         this.mob.setSpeed(0);
     }
@@ -1130,17 +1175,21 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
          *     the air gives no turn
          */
         Pose settle(Vec3 outside, Vec3 made, double x, double z, Limits limits) {
-            double way = ownWay(this.step(), outside, made);
+            double most = Math.abs(this.planned.speed());
+            double way = Math.min(ownWay(this.step(), outside, made), most);
+            // Down a step backward it still goes backward.
+            double speed = Math.copySign(way, this.planned.speed());
             Pose after;
             if (this.isInAir) {
-                // Down a step backward it still goes backward.
-                double speed = Math.copySign(way, this.planned.speed());
                 after = new Pose(x, z, this.before.yaw(), speed, this.before.bend());
             } else {
-                after = CurveStep.after(this.before, this.planned, way, x, z, limits);
-                this.ownMove = Math.copySign(way, this.planned.speed());
+                // A push or a current can take the step away again: the legs go, and the body gets
+                // no farther. It keeps its speed, or it would never get on against that.
+                double moved = Math.min(way, made.horizontalDistance());
+                after = CurveStep.after(this.before, this.planned, moved, x, z, limits);
+                this.ownMove = Math.copySign(moved, speed);
             }
-            this.speed = after.speed();
+            this.speed = speed;
             this.bend = after.bend();
             this.planned = null;
             return after;

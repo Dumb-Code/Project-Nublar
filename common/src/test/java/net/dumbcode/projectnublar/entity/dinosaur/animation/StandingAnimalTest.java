@@ -2,6 +2,8 @@ package net.dumbcode.projectnublar.entity.dinosaur.animation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.geckolib.animatable.manager.AnimatableManager;
@@ -181,6 +183,51 @@ class StandingAnimalTest {
             scene.walkActAndWalk(act);
             assertEquals(scene.numbers.startPhase(), scene.step.pointAt(0), "act " + act.id());
         }
+    }
+
+    /**
+     * The player looks away from a standing animal and back: soon after its stop, while the walk
+     * still fades, and later. Its feet are where they are for a player who looks on.
+     */
+    @ParameterizedTest
+    @MethodSource("species")
+    void aLookAwayDoesNotMoveTheFeetOfAStandingAnimal(String species) {
+        double mostPixels = species.equals("brachiosaurus") ? 4 : 1;
+        for (int stoodTicks : new int[] {4, 20}) {
+            for (int unseenTicks : new int[] {2, 30}) {
+                Scene seen = new Scene(species);
+                Scene unseen = new Scene(species);
+                for (Scene scene : List.of(seen, unseen)) {
+                    scene.play(3, 0);
+                    scene.play(47, scene.blocksAt(0));
+                    scene.play(stoodTicks, 0);
+                }
+                seen.play(unseenTicks, 0);
+                unseen.tickUnseen(unseenTicks, 0);
+                unseen.comeBackIntoView();
+                List<Vector3f> places = seen.feet();
+                List<Vector3f> feet = unseen.feet();
+                for (int foot = 0; foot < places.size(); foot++) {
+                    double pixels = 16 * feet.get(foot).distance(places.get(foot));
+                    String when = "%s, %d and %d ticks".formatted(species, stoodTicks, unseenTicks);
+                    assertTrue(pixels < mostPixels, when + ": " + pixels + " pixels off");
+                }
+            }
+        }
+    }
+
+    /** It stood when the player looked away, and it stands elsewhere when he looks back. */
+    @ParameterizedTest
+    @MethodSource("species")
+    void aWalkOutOfViewEndsTheStance(String species) {
+        Scene scene = new Scene(species);
+        scene.play(47, scene.blocksAt(0));
+        scene.play(8, 0);
+        assertNotNull(scene.controllers.get(2).getCurrentRawAnimation(), "it has no stance");
+        scene.tickUnseen(20, scene.blocksAt(0));
+        scene.tickUnseen(8, 0);
+        scene.comeBackIntoView();
+        assertNull(scene.controllers.get(2).getCurrentRawAnimation(), "the old stance is back");
     }
 
     /** The server does not know which clip of a bite plays, and most leave the legs. */
@@ -458,14 +505,29 @@ class StandingAnimalTest {
         /** Plays some ticks in which the body goes ahead. */
         void play(int ticks, double blocks) {
             for (int tick = 0; tick < ticks; tick++) {
-                this.animal.standAt(0, 64, this.animal.getZ() + blocks);
-                this.animator.clientTick();
-                this.animal.tickCount++;
+                tickUnseen(1, blocks);
                 for (int frame = 0; frame < this.framesPerTick; frame++) {
                     this.partialTick = (float) frame / this.framesPerTick;
                     draw();
                 }
             }
+        }
+
+        /** Plays some ticks in which the body goes ahead and no frame draws it. */
+        void tickUnseen(int ticks, double blocks) {
+            for (int tick = 0; tick < ticks; tick++) {
+                this.animal.standAt(0, 64, this.animal.getZ() + blocks);
+                this.animator.clientTick();
+                this.animal.tickCount++;
+            }
+        }
+
+        /** Draws the first frame after some ticks out of view. */
+        void comeBackIntoView() {
+            this.partialTick = 0;
+            this.frame.addGeckolibData(RestartableAnimationController.BACK_IN_VIEW, true);
+            draw();
+            this.frame.getDataMap().clear();
         }
 
         /**

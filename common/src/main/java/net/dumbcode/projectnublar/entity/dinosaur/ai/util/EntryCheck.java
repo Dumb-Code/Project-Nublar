@@ -9,8 +9,9 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Tells whether an animal can leave a place again before it goes there (F2.2). Out of a dead end it
  * backs by the way that it came ({@link BackOut}), but not up over an edge that is higher than its
- * step. So a path down over one is looked at: behind the last edge the animal needs one place with
- * room to turn round. The place where the path ends comes first, and in the open that is all.
+ * step, and not back over a jump. So a path down over such an edge is looked at, and one that ends
+ * between walls behind a jump: behind the last edge or jump the animal needs one place with room to
+ * turn round. The place where the path ends comes first, and in the open that is all.
  *
  * <p>It plays the curves of {@link BackOut} at the places of the path. The work of one tick is that
  * of any other look, and meanwhile the animal waits. One per animal, for the game thread only.
@@ -59,7 +60,7 @@ final class EntryCheck {
     /**
      * Begins with a path.
      *
-     * @param landing the first place below the last edge
+     * @param landing the first place below the last edge, or that of the last jump
      */
     void begin(Path path, int landing) {
         this.path = path;

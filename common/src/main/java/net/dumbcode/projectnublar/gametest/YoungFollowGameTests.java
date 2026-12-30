@@ -3,7 +3,11 @@ package net.dumbcode.projectnublar.gametest;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
+import net.dumbcode.projectnublar.entity.dinosaur.YoungGuard;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.FailedGoals;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.ChaseWalk;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.MoveOperation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress.Answer;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -40,6 +44,9 @@ public final class YoungFollowGameTests {
 
     /** The east side of the pen from which a parent jumps. */
     private static final int FENCE_X = 12;
+
+    /** A fence of so many blocks is higher than any animal jumps. */
+    private static final int HIGH_FENCE = 5;
 
     /** The first column of the ridge over which a parent steps. */
     private static final int RIDGE_X = 22;
@@ -345,6 +352,50 @@ public final class YoungFollowGameTests {
     }
 
     /**
+     * The fence of the pen grows while the adult drinks outside of it, so there is no way back to
+     * its young. It gives the way up, may stroll, and tries again when a failed goal counts again.
+     */
+    public static void anAdultWithNoWayBackToItsYoungTriesAgainLater(GameTestHelper helper) {
+        LandPathGameTests.setMorning(helper);
+        placeFenceRing(helper, 2, FENCE_X, 6, 18);
+        SwimLake pool = SwimLake.pit(helper, 30, 30, MIDDLE_ROW, MIDDLE_ROW, 1);
+        Family family =
+                new Family(
+                        helper,
+                        EntityInit.GALLIMIMUS.get(),
+                        BabyGameTests.at(10.5, 12.5),
+                        BabyGameTests.at(6.5, 12.5));
+        YoungGuard guard = family.adult.youngGuard();
+        helper.startSequence()
+                .thenWaitUntil(family::assertTogether)
+                .thenExecute(() -> BabyGameTests.makeThirsty(family.adult))
+                .thenWaitUntil(() -> helper.assertTrue(family.drinks(), "it does not drink"))
+                .thenExecute(() -> {
+                    for (int up = 1; up < HIGH_FENCE; up++) {
+                        placeFenceRing(helper, up, 2, FENCE_X, 6, 18);
+                    }
+                })
+                .thenWaitUntil(() -> helper.assertTrue(family.goesBack(), "it does not go back"))
+                .thenWaitUntil(() ->
+                        helper.assertValueEqual(
+                                family.adult.orderProgress().answer(),
+                                Answer.NO_WAY,
+                                "the answer to its way back"))
+                .thenIdle(2)
+                .thenExecuteFor(
+                        FailedGoals.KEEP_TICKS - 10,
+                        () -> {
+                            helper.assertFalse(family.goesBack(), "it tries the way again");
+                            helper.assertTrue(
+                                    guard.mayStroll(helper.getLevel().getGameTime()),
+                                    "it may not stroll");
+                        })
+                .thenWaitUntil(() -> helper.assertTrue(family.goesBack(), "it left its young"))
+                .thenExecute(() -> pool.end(family.adult, family.young))
+                .thenSucceed();
+    }
+
+    /**
      * A ridge of 2 blocks lies across a closed lane, with the water behind it. The adult steps over
      * it, and its young cannot. The young stands at the foot of the ridge, so there is no room for
      * the wide adult over its block: its parent comes to a place beside it, and does not stop on
@@ -387,10 +438,16 @@ public final class YoungFollowGameTests {
     /** Sets a closed ring of oak fence on the floor. */
     private static void placeFenceRing(
             GameTestHelper helper, int firstX, int lastX, int firstZ, int lastZ) {
+        placeFenceRing(helper, 0, firstX, lastX, firstZ, lastZ);
+    }
+
+    /** Sets the ring so many blocks above the floor. */
+    private static void placeFenceRing(
+            GameTestHelper helper, int up, int firstX, int lastX, int firstZ, int lastZ) {
         for (int x = firstX; x <= lastX; x++) {
             for (int z = firstZ; z <= lastZ; z++) {
                 if (x == firstX || x == lastX || z == firstZ || z == lastZ) {
-                    helper.setBlock(new BlockPos(x, FLOOR_Y, z), Blocks.OAK_FENCE);
+                    helper.setBlock(new BlockPos(x, FLOOR_Y + up, z), Blocks.OAK_FENCE);
                 }
             }
         }
@@ -459,6 +516,11 @@ public final class YoungFollowGameTests {
             this.helper.assertTrue(
                     place.x < x && place.y < FLOOR_Y + 1 && away <= mostBlocks,
                     "it is at " + place + ", " + away + " blocks from its young");
+        }
+
+        /** Whether the adult is on its way back to its young. */
+        boolean goesBack() {
+            return ChaseWalk.follows(this.adult, this.young);
         }
 
         boolean jumps() {

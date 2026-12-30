@@ -161,7 +161,8 @@ public final class RoundTripCases {
                         NeedState::setIntelligence,
                         NeedState::getIntelligence),
                 need("dino_immunity", 32F, NeedState::setImmunity, NeedState::getImmunity),
-                withNoAccessor("day_count", Codec.INT, 7, 0),
+                // No day yet: the load is that of a new animal.
+                withNoAccessor("day_count", Codec.INT, 7, -1),
                 withNoAccessor(
                         "hunger_times", Codec.LONG.listOf(), List.of(6000L, 9000L), List.of()),
                 withNoAccessor("thirst_times", Codec.LONG.listOf(), List.of(7000L), List.of()));

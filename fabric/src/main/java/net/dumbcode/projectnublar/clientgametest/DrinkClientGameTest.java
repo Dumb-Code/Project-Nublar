@@ -5,6 +5,7 @@ import static net.dumbcode.projectnublar.clientgametest.AnimalScene.FROM_NORTH;
 import static net.dumbcode.projectnublar.clientgametest.AnimalScene.GROUND_Y;
 import static net.dumbcode.projectnublar.clientgametest.MachineAssemblyClientGameTest.require;
 
+import java.util.List;
 import java.util.UUID;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
@@ -27,15 +28,16 @@ import org.jetbrains.annotations.Nullable;
  * the last frame, on the variant that the server sent, and only then does it stand idle.
  *
  * <ul>
- *   <li>{@code f115_drink_half}: half of the clip has played, with the head at the water.
- *   <li>{@code f115_drink_after}: the drink is over, and the animal stands.
+ *   <li>{@code f115_drink_half} and {@code f115_drink_sorna_half} show the head at the water
+ *       halfway through the chosen clip.
+ *   <li>The corresponding {@code _after} pictures show the animal standing after the drink.
  * </ul>
  */
 public final class DrinkClientGameTest implements FabricClientGameTest {
-    /** The clips of a drink, by the variant. This species has no clip with the second name. */
-    private static final String[] CLIPS = {"drink", "drink2", "Drinking2"};
-
-    private static final int[] CLIP_TICKS = {415, 0, 436};
+    private static final int NUBLAR_TICKS = 251;
+    private static final List<String> CLIPS = List.of("drink", "Drinking2");
+    private static final int SORNA_TICKS = 415;
+    private static final int SECOND_SORNA_TICKS = 436;
     private static final int BLEND_TICKS = 10;
 
     /** One round of the clip fills the rest of its thirst bar. */
@@ -57,18 +59,30 @@ public final class DrinkClientGameTest implements FabricClientGameTest {
                         .create()) {
             AnimalScene scene = new AnimalScene(context, world);
             try (Restore _ = scene.narrowView()) {
-                drinkOneRound(scene);
+                drinkOneRound(scene, false);
+                drinkOneRound(scene, true);
+                scene.saveNotes("f115_drink_notes");
             } finally {
                 context.runOnClient(_ -> ClientTickWatch.set(null));
             }
         }
     }
 
-    private static void drinkOneRound(AnimalScene scene) {
+    private static void drinkOneRound(AnimalScene scene, boolean sorna) {
+        String name = sorna ? "f115_drink_sorna" : "f115_drink";
         Vec3 feet = new Vec3(0.5, GROUND_Y, POOL.getZ() + 0.5);
         // The client knows an animal only near the camera.
         scene.lookFrom(feet.add(0, 5, -20), feet.add(0, 5, 0));
         UUID id = scene.spawn(EntityInit.BRACHIOSAURUS.get(), 1, feet, EAST);
+        if (sorna) {
+            scene.runOnServer(
+                    id,
+                    animal -> animal.setDinoData(TestSpecies.ofSet(animal.getDinoData(), "sorna")));
+        }
+        String model = sorna ? "brachiosaurus_sorna" : "brachiosaurus";
+        scene.waitForClient(
+                id, animal -> animal.drawnModel().getPath().equals(model), WAIT_TICKS, model);
+        BakedSkins.await(scene.context, id);
         AABB body = scene.onClient(id, AnimalScene::modelBox);
         scene.look(body, FROM_NORTH);
         Clips clips = new Clips(scene, id);
@@ -77,19 +91,20 @@ public final class DrinkClientGameTest implements FabricClientGameTest {
         scene.runOnServer(id, DrinkClientGameTest::makeThirsty);
         scene.waitForClient(id, Dinosaur::isDrinking, WAIT_TICKS, "it drinks");
         int variant = scene.onServer(id, Dinosaur::actionVariant);
-        require(variant == 0 || variant == 2, "The server picked the variant " + variant);
-        int length = CLIP_TICKS[variant];
+        require(variant == 0 || sorna && variant == 2, model + " picked variant " + variant);
+        int length = sorna ? (variant == 0 ? SORNA_TICKS : SECOND_SORNA_TICKS) : NUBLAR_TICKS;
 
         scene.context.waitTicks(BLEND_TICKS + length / 2);
-        scene.capture("f115_drink_half", id);
+        scene.capture(name + "_half", id);
         scene.waitForClient(id, animal -> !animal.isDrinking(), length, "the drink ends");
         scene.context.waitTicks(SETTLE_TICKS);
-        scene.capture("f115_drink_after", id);
+        scene.capture(name + "_after", id);
 
-        clips.judge(variant);
+        clips.judge(variant == 0 ? "drink" : "Drinking2", length);
         require(scene.onServer(id, DinoNeedsUtils::isThirstFull), "One round did not fill the bar");
-        scene.saveNotes("f115_drink_notes");
+        scene.context.runOnClient(_ -> ClientTickWatch.set(null));
         scene.discard(id);
+        scene.fill(POOL, POOL, Blocks.GRASS_BLOCK);
     }
 
     private static void makeThirsty(Dinosaur animal) {
@@ -145,15 +160,15 @@ public final class DrinkClientGameTest implements FabricClientGameTest {
         }
 
         /** Checks the whole drink: which clip played, and for how long. */
-        void judge(int variant) {
+        void judge(String name, int length) {
             this.scene.context.runOnClient(_ -> {
-                int expected = BLEND_TICKS + CLIP_TICKS[variant];
+                int expected = BLEND_TICKS + length;
                 this.scene.note(
                         "  %s shows in %d ticks, up to %.2f seconds of its blend and its clip"
                                 .formatted(this.clip, this.drinkTicks, this.lastSeconds));
                 require(
-                        CLIPS[variant].equals(this.clip) && this.otherClipTicks == 0,
-                        "The server sent " + CLIPS[variant] + ", but " + this.clip + " plays");
+                        name.equals(this.clip) && this.otherClipTicks == 0,
+                        "The server sent " + name + ", but " + this.clip + " plays");
                 // A count at the end of a tick misses the ticks before the first frame of the clip,
                 // and the end of the drink can be one tick late.
                 require(

@@ -149,6 +149,45 @@ class CurveLookTest {
         }
     }
 
+    /** The straight way through its gap is 40 blocks long, so that alone takes more than a tick. */
+    @Test
+    void theWayThroughAPassPointCountsToo() {
+        WalkPlannerTest.Species species = WalkPlannerTest.Species.VELOCIRAPTOR;
+        WalkPlannerTest.Scene scene = new WalkPlannerTest.Scene(species, species.stroll);
+        scene.planner.recordLooks(true);
+        scene.body.interval = 0.5;
+        scene.route.passPoint = new BlockPos(0, 0, 10);
+        scene.route.lineYaw = 0;
+        scene.route.blocksThrough = 40;
+        scene.planner.adopt(WalkPlannerTest.straight(12), 0);
+        int ticks = 0;
+        while (scene.planner.curve() == null) {
+            WalkCount.begin(null);
+            scene.planner.tick();
+            WalkCount.end(0);
+            int tests = WalkCount.takeWork().intervals();
+            assertTrue(tests <= WalkPlanner.TESTS_PER_TICK, "it made " + tests);
+            assertTrue(++ticks < 10, "it found no way");
+        }
+        assertTrue(ticks > 1, "it did not look through the gap");
+    }
+
+    /** It takes its path up at a later place: the look for that and the next one share a tick. */
+    @Test
+    void theLookForAShortcutCountsToo() {
+        WalkPlannerTest.Species species = WalkPlannerTest.Species.VELOCIRAPTOR;
+        WalkPlannerTest.Scene scene = new WalkPlannerTest.Scene(species, species.stroll);
+        scene.planner.recordLooks(true);
+        scene.body.interval = 0.5;
+        WalkCount.begin(null);
+        assertTrue(scene.planner.adopt(WalkPlannerTest.straight(60), 20));
+        scene.planner.tick();
+        WalkCount.end(0);
+        int tests = WalkCount.takeWork().intervals();
+        assertTrue(tests > WalkPlanner.TESTS_PER_TICK / 2, "it made only " + tests);
+        assertTrue(tests <= WalkPlanner.TESTS_PER_TICK, "it made " + tests);
+    }
+
     /** The end of the free way back before a wall is searched in half steps, in a lane. */
     @Test
     void aWayBackTakesNoMoreThanTheTestsOfATick() {

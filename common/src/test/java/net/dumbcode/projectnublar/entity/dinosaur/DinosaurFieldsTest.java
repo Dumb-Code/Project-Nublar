@@ -61,8 +61,8 @@ class DinosaurFieldsTest {
     private static final String NO_WRITER = "no code sets it: it is always the default";
     private static final String NO_USE = "no code uses the field";
     private static final String FAILED_GOAL =
-            "after a load the animal tries a food or a water that it could not get to once more, and"
-                    + " finds out again";
+            "after a load the animal tries food, water or prey that it could not get to once more,"
+                    + " and finds out again";
     private static final String TEST_COUNT = "a count for tests";
     private static final String CLIENT_ONLY = "a client makes it again for what it draws";
 
@@ -134,10 +134,11 @@ class DinosaurFieldsTest {
     /** The values that a restart drops, each with the reason. */
     private static final List<Row> NOT_SAVED =
             List.of(
-                    // The food and the water that it could not get to, and the plants at its feet.
+                    // The goals that it could not get to, and the plants at its feet.
                     notSaved("FailedGoals.feeders", FAILED_GOAL),
                     notSaved("FailedGoals.items", FAILED_GOAL),
                     notSaved("FailedGoals.plants", FAILED_GOAL),
+                    notSaved("FailedGoals.prey", FAILED_GOAL),
                     notSaved("FailedGoals.waters", FAILED_GOAL),
                     notSaved(
                             "StandingGraze.isDue",

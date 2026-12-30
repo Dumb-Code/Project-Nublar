@@ -19,7 +19,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>It has the body from its start to the end of the curve out, on land and in deep water. From
  * land it goes into water in which it would swim only where it came through it. A body that
- * something holds or pushes gets no farther, and then there is no way out ({@link Headway}). Plain
+ * something holds or pushes gets no farther, and then there is no way out ({@link Headway}). The
+ * way out is a calm walk, also in an order that lets the animal sprint ({@link Limits#calm}). Plain
  * logic: it sees the animal through {@link Body}. One per animal, for the game thread only.
  */
 final class BackOut {
@@ -247,7 +248,7 @@ final class BackOut {
         back.begin(this.way.trail, this.way.last, this.way.lead);
         CurveOut curve = this.curveOut.copy();
         Paces now = Paces.of(this.body);
-        Limits limits = this.body.limits();
+        Limits limits = this.body.limits().calm();
         Pose at = this.body.pose();
         double way = 0;
         double seen = 0;
@@ -339,7 +340,7 @@ final class BackOut {
                 return this.end(Answer.NO_WAY);
             }
             boolean waits = this.state == State.LOOKS && !this.look.isThrough;
-            double brakingWay = this.body.limits().brakingWay(pose.speed());
+            double brakingWay = this.body.limits().calm().brakingWay(pose.speed());
             if (this.look.isClosed || waits || free <= brakingWay + this.body.interval()) {
                 this.brake(pose);
                 return Answer.GOES_ON;
@@ -348,7 +349,7 @@ final class BackOut {
 
         this.look.isWhole = false;
         this.state = State.BACK;
-        Pose next = this.way.step(pose, this.paces.back(), this.body.limits());
+        Pose next = this.way.step(pose, this.paces.back(), this.body.limits().calm());
         if (this.makesStep(pose, next)) {
             return this.waitedTicks > WAIT_TICKS ? this.end(Answer.HELD) : Answer.GOES_ON;
         }
@@ -366,7 +367,7 @@ final class BackOut {
         if (this.curveOut.isOver(pose)) {
             return this.end(Answer.IS_OUT);
         }
-        Pose next = this.curveOut.step(pose, this.paces, this.body.limits());
+        Pose next = this.curveOut.step(pose, this.paces, this.body.limits().calm());
         if (this.makesStep(pose, next)) {
             return this.waitedTicks > WAIT_TICKS ? this.end(Answer.HELD) : Answer.GOES_ON;
         }
@@ -425,7 +426,7 @@ final class BackOut {
 
     /** Brakes on the present bend. A step that is not free is not made. */
     private void brake(Pose pose) {
-        Pose next = CurveStep.next(pose, 0, pose.bend(), this.body.limits(), false);
+        Pose next = CurveStep.next(pose, 0, pose.bend(), this.body.limits().calm(), false);
         if (next.speed() == 0 || isFree(this.body, pose, next)) {
             this.body.drive(0, pose.bend(), false);
         } else {
@@ -837,11 +838,12 @@ final class BackOut {
                 double backTurn = this.turnsRoundFirst ? 0 : BACK_TURN;
                 this.curveOut.begin(this.at, this.aim.turn(this.refused), backTurn);
             }
+            Limits limits = this.body.limits().calm();
             Pose from = this.onCurve;
             Pose to = from;
             double way = 0;
             do {
-                Pose next = this.curveOut.step(to, this.paces, this.body.limits());
+                Pose next = this.curveOut.step(to, this.paces, limits);
                 if (way > 0 && next.speed() * to.speed() < 0) {
                     // An interval ends where the body changes its direction.
                     break;
@@ -867,10 +869,11 @@ final class BackOut {
 
         /** Tests one interval of the way back. */
         private void testWay() {
+            Limits limits = this.body.limits().calm();
             Pose to = this.at;
             double way = 0;
             do {
-                to = this.way.step(to, this.paces.back(), this.body.limits());
+                to = this.way.step(to, this.paces.back(), limits);
                 way += Math.abs(to.speed());
             } while (way < this.body.interval());
             if ((this.isWhole && this.body.meetsBody(this.at, to))

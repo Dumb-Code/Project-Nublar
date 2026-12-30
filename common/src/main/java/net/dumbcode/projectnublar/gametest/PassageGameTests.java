@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.function.Function;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Trunk;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.FenceAwareNavigation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress.Answer;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -260,6 +261,38 @@ public final class PassageGameTests {
     }
 
     /**
+     * The player for whom it waits goes after 3 seconds, and another one stands there at once. It
+     * waits for that one as long as for the first one, and uses no try before.
+     */
+    public static void aWaitForAnotherOneHasItsOwnTime(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        layClosedLane(helper, 11, 2);
+        Vec3 place = helper.absoluteVec(new Vec3(12.5, FLOOR_Y, 12));
+        Player first = helper.makeMockPlayer(GameType.SURVIVAL);
+        Player second = helper.makeMockPlayer(GameType.SURVIVAL);
+        first.setPos(place);
+        second.setPos(place);
+        helper.getLevel().addFreshEntity(first);
+        helper.runBeforeTestEnd(first::discard);
+        helper.runBeforeTestEnd(second::discard);
+        Walker walker = gallimimusTo(helper, 5, new BlockPos(18, FLOOR_Y, 11));
+        Meeting meeting = new Meeting(helper, walker);
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, meeting::begin)
+                .thenWaitUntil(walker::assertWaitsNow)
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    first.discard();
+                    helper.getLevel().addFreshEntity(second);
+                })
+                .thenExecuteFor(
+                        WAIT_TICKS - 2 * LOOK_TICKS,
+                        () -> helper.assertFalse(walker.hasUsedATry(), walker.text("used a try")))
+                .thenWaitUntil(() -> helper.assertTrue(walker.hasUsedATry(), "it used no try yet"))
+                .thenSucceed();
+    }
+
+    /**
      * A wall comes into the lane inside its braking distance, with no word of a changed block. It
      * brakes in its next tick, and it stops before the wall.
      */
@@ -510,6 +543,48 @@ public final class PassageGameTests {
                 })
                 .thenWaitUntil(meeting::assertAllEnded)
                 .thenExecute(pair::assertSecondWentBackOnce)
+                .thenSucceed();
+    }
+
+    /**
+     * On its way back for the first one it gets another order, to a place a few blocks before it,
+     * and a wall comes behind it. That way back fails, but the new order has nothing to do with it:
+     * it keeps its tries.
+     */
+    public static void aWayBackThatFailsUsesNoTryOfTheNextOrder(GameTestHelper helper) {
+        HeadOn pair = farInALane(helper);
+        Walker walker = pair.second;
+        Dinosaur animal = walker.animal;
+        FenceAwareNavigation navigation = (FenceAwareNavigation) animal.getNavigation();
+        Meeting meeting = new Meeting(helper, pair.first, walker);
+        int[] oldOrder = new int[1];
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, meeting::begin)
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                walker.back.isOn && walker.back.ticks > WAIT_TICKS / 2,
+                                "it is not on its way back"))
+                .thenExecute(() -> {
+                    oldOrder[0] = animal.orderProgress().order();
+                    double x = helper.relativeVec(animal.position()).x;
+                    int wall = Mth.floor(x - Trunk.reach(animal)) - 2;
+                    int lastRow = LANE_ROW + rowsOf(EntityInit.TRICERATOPS.get()) - 1;
+                    layWall(helper, wall, wall, LANE_ROW, lastRow);
+                    BlockPos goal = new BlockPos(Mth.floor(x) + 1, FLOOR_Y, LANE_ROW);
+                    BlockPos place = helper.absolutePos(goal);
+                    BrainUtil.setMemory(
+                            animal, MemoryModuleType.WALK_TARGET, new WalkTarget(place, 1, 0));
+                    navigation.moveTo(navigation.createPath(place, 0), 1);
+                })
+                .thenWaitUntil(
+                        () -> helper.assertFalse(navigation.isBackingOut(), "it still goes back"))
+                .thenExecuteFor(
+                        LOOK_TICKS,
+                        () -> {
+                            OrderProgress order = animal.orderProgress();
+                            helper.assertTrue(order.order() != oldOrder[0], "no new order");
+                            helper.assertValueEqual(order.triesLeft(), ALL_TRIES, "its tries");
+                        })
                 .thenSucceed();
     }
 

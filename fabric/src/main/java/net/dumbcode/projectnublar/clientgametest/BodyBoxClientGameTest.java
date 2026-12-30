@@ -34,21 +34,19 @@ import org.lwjgl.glfw.GLFW;
  * (F2.2).
  *
  * <ul>
- *   <li>{@code f22_box_gap}: an adult Brachiosaurus walks through a gap 3 blocks wide and 6 high.
- *       Its neck and head are above the stone beam of the gap. The white outline round its legs and
- *       trunk is the box with which it walks: it ends below the beam. The red square in the air is
- *       the height of its eyes.
+ *   <li>{@code f22_box_gap} shows an adult Brachiosaurus in a gap 3 blocks wide and 13 high. Its
+ *       neck clears the beam. The white outline ends at the trunk, below the red eye marker.
  *   <li>{@code f22_box_shadow}: an adult Gallimimus on the grass has its round shadow under it.
  * </ul>
  */
 public final class BodyBoxClientGameTest implements FabricClientGameTest {
     private static final double ROW = 12.5;
     private static final int WALL_X = 20;
-    private static final int BEAM_Y = GROUND_Y + 6;
+    private static final int BEAM_Y = GROUND_Y + 13;
+    private static final int LOW_BEAM_Y = GROUND_Y + 6;
     private static final int GAP_FIRST_Z = 11;
     private static final int GAP_LAST_Z = 13;
     private static final int WALK_TICKS = 900;
-    private static final double AHEAD_BLOCKS = 5;
 
     private static final double PICK_ROW = 100.5;
     private static final double REACH_BLOCKS = 2;
@@ -71,7 +69,7 @@ public final class BodyBoxClientGameTest implements FabricClientGameTest {
                         .create()) {
             AnimalScene scene = new AnimalScene(context, world);
             try (Restore _ = scene.narrowView()) {
-                aBrachiosaurusWalksThroughALowGap(scene);
+                aBrachiosaurusNeedsRoomForItsNeck(scene);
                 eachAnimalHasItsShadow(scene);
                 aClickAndAHitReachTheWholeBody(scene, EntityInit.BRACHIOSAURUS.get(), 1);
                 aClickAndAHitReachTheWholeBody(scene, EntityInit.BRACHIOSAURUS.get(), 0.5);
@@ -84,28 +82,62 @@ public final class BodyBoxClientGameTest implements FabricClientGameTest {
 
     // The gap.
 
-    private static void aBrachiosaurusWalksThroughALowGap(AnimalScene scene) {
+    private static void aBrachiosaurusNeedsRoomForItsNeck(AnimalScene scene) {
         scene.look(
                 new AABB(WALL_X - 5, GROUND_Y, ROW - 3, WALL_X + 5, GROUND_Y + 13, ROW + 3),
                 new Vec3(0.9, 0.25, -1));
         scene.fill(
-                new BlockPos(WALL_X, GROUND_Y, 4), new BlockPos(WALL_X, BEAM_Y, 20), Blocks.STONE);
+                new BlockPos(WALL_X, GROUND_Y, -40),
+                new BlockPos(WALL_X, BEAM_Y, 64),
+                Blocks.STONE);
         scene.fill(
                 new BlockPos(WALL_X, GROUND_Y, GAP_FIRST_Z),
-                new BlockPos(WALL_X, BEAM_Y - 1, GAP_LAST_Z),
+                new BlockPos(WALL_X, LOW_BEAM_Y - 1, GAP_LAST_Z),
                 Blocks.AIR);
         UUID id =
                 scene.spawnWithNoWill(
                         EntityInit.BRACHIOSAURUS.get(), 1, new Vec3(8.5, GROUND_Y, ROW), EAST);
         scene.context.waitTicks(SETTLE_TICKS);
+        // Both detours lie beyond the path search. Require an actual partial path.
+        BlockPos goal = new BlockPos(WALL_X + 10, GROUND_Y, (int) ROW);
+        scene.runOnServer(
+                id,
+                animal -> {
+                    var path = animal.getNavigation().createPath(goal, 0);
+                    require(
+                            path != null && !path.canReach(),
+                            "Six-block doorway gave path " + path);
+                    animal.getNavigation().moveTo(path, 1);
+                });
+        scene.waitForClient(id, animal -> animal.getX() > 10, WALK_TICKS, "approaches low gap");
+        scene.waitForClient(
+                id,
+                animal ->
+                        animal.getX() < WALL_X
+                                && Math.abs(animal.getX() - animal.xo) < 0.0001
+                                && !GaitMixClientGameTest.phase(animal).isWalking(),
+                WALK_TICKS,
+                "stops before the low gap");
+        scene.context.waitTicks(SETTLE_TICKS);
+        scene.runOnServer(
+                id,
+                animal -> {
+                    require(animal.getX() < WALL_X, "Walked under the low beam");
+                    animal.getNavigation().stop();
+                });
+        scene.fill(
+                new BlockPos(WALL_X, LOW_BEAM_Y, GAP_FIRST_Z),
+                new BlockPos(WALL_X, BEAM_Y - 1, GAP_LAST_Z),
+                Blocks.AIR);
+        scene.context.waitTicks(SETTLE_TICKS);
         showBoxes(scene, true);
         try {
-            int ticks = 0;
-            while (scene.onClient(id, Dinosaur::getX) < WALL_X + 0.5) {
-                require(ticks++ < WALK_TICKS, "It does not come into the gap");
-                goEast(scene, id);
-                scene.context.waitTick();
-            }
+            TurnRoundClientGameTest.walkTo(scene, id, goal);
+            scene.waitForClient(
+                    id,
+                    animal -> animal.getX() >= WALL_X + 0.5,
+                    WALK_TICKS,
+                    "enters the thirteen-block opening");
             scene.context.runOnClient(StillAnimalScene::showHitboxes);
             scene.capture("f22_box_gap", id);
         } finally {
@@ -118,14 +150,12 @@ public final class BodyBoxClientGameTest implements FabricClientGameTest {
         scene.note(
                 "  in the gap its box is %.2f high and its drawn body %.2f"
                         .formatted(box.getYsize(), drawnTop));
-        require(box.maxY < BEAM_Y, "Its box reaches into the beam: " + box);
-        require(GROUND_Y + drawnTop > BEAM_Y + 1, "Its neck is not above the beam: " + drawnTop);
-        int ticks = 0;
-        while (scene.onClient(id, Dinosaur::getX) < WALL_X + 5) {
-            require(ticks++ < WALK_TICKS, "It does not come out of the gap");
-            goEast(scene, id);
-            scene.context.waitTick();
-        }
+        require(
+                Math.abs(box.getYsize() - StillAnimalScene.Body.BRACHIOSAURUS.boxHeight) < 0.01,
+                "Wrong trunk box " + box);
+        require(drawnTop > box.getYsize() + 1, "Missing neck above the trunk " + drawnTop);
+        scene.waitForClient(
+                id, animal -> animal.getX() >= WALL_X + 5, WALK_TICKS, "comes out of the opening");
         scene.discard(id);
     }
 
@@ -135,15 +165,6 @@ public final class BodyBoxClientGameTest implements FabricClientGameTest {
                         DebugScreenEntries.ENTITY_HITBOXES,
                         isShown ? DebugScreenEntryStatus.ALWAYS_ON : DebugScreenEntryStatus.NEVER));
         scene.context.waitTicks(2);
-    }
-
-    private static void goEast(AnimalScene scene, UUID id) {
-        scene.runOnServer(
-                id,
-                animal ->
-                        animal.getMoveControl()
-                                .setWantedPosition(
-                                        animal.getX() + AHEAD_BLOCKS, animal.getY(), ROW, 1));
     }
 
     // The shadow.

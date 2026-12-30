@@ -26,7 +26,7 @@ public final class MassRules {
     private static final double BACK_PER_WALK_CLIP = 1.8;
 
     /** No animal goes backward faster than this, in blocks per second (F2.2 design). */
-    private static final double MAX_BACK_SPEED = 2.6;
+    public static final double MAX_BACK_SPEED = 2.6;
 
     /** The limits of vanilla's {@code SCALE} attribute. */
     private static final double MIN_SCALE_ATTRIBUTE = 0.0625;

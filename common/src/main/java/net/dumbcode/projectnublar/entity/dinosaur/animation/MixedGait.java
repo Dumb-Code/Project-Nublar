@@ -57,13 +57,20 @@ final class MixedGait {
     /** The names of the bones of either clip. A pose has nine values for each, in this order. */
     private final List<String> bones;
 
-    private final Part[] walkParts;
+    private final Animation walk;
+    private final @Nullable Animation run;
 
-    /** Empty for a model with no run clip. */
-    private final Part[] runParts;
+    /** The bones of the walk clip by their shifts ({@link #takeShifts}). */
+    private Part[] walkParts;
 
-    private final double runShift;
-    private final double[] legShifts;
+    /** The same for the run clip. Empty for a model with none. */
+    private Part[] runParts;
+
+    /** Where the shifts come from ({@link #follow}). */
+    private GaitMix.Numbers numbers;
+
+    private double runShift;
+    private double[] legShifts;
     private final GaitMix.Phase phase;
     private final Animation clip;
 
@@ -94,8 +101,7 @@ final class MixedGait {
      *
      * @param walk the walk clip of its model
      * @param run the run clip of its model, or null for a model with none, which shows its walk
-     * @param numbers the gait numbers of its model. Only the shifts count here, and they do not
-     *     change when the animal grows
+     * @param numbers the gait numbers of its model. Only the shifts count here ({@link #follow})
      * @param phase the phase of the animal, which its owner moves on in each tick
      */
     MixedGait(
@@ -128,10 +134,9 @@ final class MixedGait {
         this.runPose = restPose();
         this.mixedPose = restPose();
         this.pose = this.walkPose;
-        this.legShifts = numbers.legShifts();
-        this.walkParts = partsOf(walk, this.walkPose);
-        this.runParts = run == null ? new Part[0] : partsOf(run, this.runPose);
-        this.runShift = numbers.runShift();
+        this.walk = walk;
+        this.run = run;
+        takeShifts(numbers);
         this.phase = phase;
         this.clip = makeClip(name, walk.length());
     }
@@ -146,6 +151,33 @@ final class MixedGait {
      */
     static MixedGait of(String name, Animation step, GaitMix.Numbers numbers, GaitMix.Phase phase) {
         return new MixedGait(name, step, null, numbers, phase);
+    }
+
+    /**
+     * Takes the gait numbers of the animal in this frame. A reload of the species files can change
+     * the shifts, and the made clip then goes on with the new ones. Growth changes the numbers but
+     * no shift. Cheap when no shift changed, so frame code may call it.
+     */
+    void follow(GaitMix.Numbers now) {
+        if (now == this.numbers) {
+            return;
+        }
+        if (now.runShift() == this.runShift && Arrays.equals(now.legShifts(), this.legShifts)) {
+            this.numbers = now;
+            return;
+        }
+        takeShifts(now);
+        // The pose was worked out with the old shifts.
+        this.point = Double.NaN;
+        this.frame = null;
+    }
+
+    private void takeShifts(GaitMix.Numbers now) {
+        this.numbers = now;
+        this.runShift = now.runShift();
+        this.legShifts = now.legShifts();
+        this.walkParts = partsOf(this.walk, this.walkPose);
+        this.runParts = this.run == null ? new Part[0] : partsOf(this.run, this.runPose);
     }
 
     private static void addNames(Animation clip, Set<String> names) {

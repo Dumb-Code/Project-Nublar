@@ -109,7 +109,7 @@ public final class BodyFit {
     private static final byte FIT_NO = 1;
     private static final byte FIT_YES = 2;
 
-    /** What water is for the question where an animal can stand. */
+    /** What water, and a block that hurts, are for the question where an animal can stand. */
     enum Footing {
         /**
          * No water: for a place where the animal grazes or rests, because it does not lie down in
@@ -122,7 +122,12 @@ public final class BodyFit {
          */
         WADE,
         /** Water in which it swims is a way too. */
-        SWIM
+        SWIM,
+        /**
+         * As {@link #DRY}, but a block that hurts ({@link BlockReads#hurts}) is left to the caller:
+         * for an animal that stands in such a patch and has to get out through it.
+         */
+        ESCAPE
     }
 
     /** The stand results, for each answer to the question about the water. */
@@ -464,10 +469,15 @@ public final class BodyFit {
 
     /**
      * Whether a block is a hazard for the test that runs. With {@link Footing#DRY} each fluid is
-     * one. Else water is none, but what lies in it can be, such as a fence under water.
+     * one, and with {@link Footing#ESCAPE} each one that does not hurt. Else water is none, but
+     * what lies in it can be, such as a fence under water.
      */
     private boolean isHazard(BlockState state) {
-        if (this.scanFooting == Footing.DRY || !WaterSpots.isWater(state)) {
+        boolean isEscape = this.scanFooting == Footing.ESCAPE;
+        if (isEscape && BlockReads.hurts(state)) {
+            return false;
+        }
+        if (isEscape || this.scanFooting == Footing.DRY || !WaterSpots.isWater(state)) {
             return BlockReads.isHazard(state);
         }
         this.scanMetWater = true;

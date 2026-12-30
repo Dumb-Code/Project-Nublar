@@ -15,17 +15,18 @@ import net.tslat.smartbrainlib.util.BrainUtil;
  * The home of an animal that hatched from a placed egg (F2.1): it has no parent, so while it is
  * young and no adult of its species is near, it is <em>alone</em> ({@link Dinosaur#isAlone}). An
  * alone animal stays within {@value #HOME_BLOCKS} blocks of the place where it hatched, and looks
- * for food and water only there.
+ * for food and water only there. One that something took out walks home; with no way there it tries
+ * again after a while ({@link WayBack}).
  *
  * <p>The place, a block with its dimension, is in the animal's save ({@link NublarSaveContainer}),
  * and goes when the animal is more than half grown. After the hatch and after a load the animal
  * counts as alone until a check finds an adult. In another dimension the animal has no home: it is
  * not alone there, and the place stays in its save.
  *
- * <p>Cost: a growth pass of any animal has one or two map look-ups more. A young lab hatchling has
- * one entity query per {@value #CHECK_TICKS} ticks, so 100 of them have 2.5 per tick on average;
- * all 100 fall in one tick only when their ids are equal modulo {@value #CHECK_TICKS}. An alone one
- * has two compares of distances per tick in which it walks, and one for each feeder, water block or
+ * <p>Cost: a growth pass of any animal has up to 3 map look-ups more. A young lab hatchling has one
+ * entity query per {@value #CHECK_TICKS} ticks, so 100 of them have 2.5 per tick on average; all
+ * 100 fall in one tick only when their ids are equal modulo {@value #CHECK_TICKS}. An alone one has
+ * two compares of distances per tick in which it walks, and one for each feeder, water block or
  * food that its searches find.
  *
  * <p>Game-thread only.
@@ -62,6 +63,9 @@ public final class LabHatchling {
      * animal.
      */
     private static final Map<Dinosaur, GlobalPos> HOMES = new WeakHashMap<>();
+
+    /** The walk home of each lab hatchling that was outside its home. The keys are weak too. */
+    private static final Map<Dinosaur, WayBack> WAYS_HOME = new WeakHashMap<>();
 
     private LabHatchling() {
         throw new AssertionError("No LabHatchling instances");
@@ -112,6 +116,10 @@ public final class LabHatchling {
         if (isFirstPass) {
             // It keeps its adult until a check finds no adult.
             animal.setAlone(true);
+        }
+        WayBack wayHome = WAYS_HOME.get(animal);
+        if (wayHome != null) {
+            wayHome.note(animal, level.getGameTime());
         }
         if ((animal.tickCount + animal.getId()) % CHECK_TICKS == 0) {
             lookForAdult(level, animal, home);
@@ -191,10 +199,10 @@ public final class LabHatchling {
         HerdYoung.forget(animal);
         if (distanceSqr(home, animal.getX(), animal.getZ()) > HOME_BLOCKS * HOME_BLOCKS
                 && !BrainUtil.hasMemory(animal, MemoryModuleType.WALK_TARGET)) {
-            BrainUtil.setMemory(
-                    animal,
-                    MemoryModuleType.WALK_TARGET,
-                    new WalkTarget(home.pos(), WALK_SPEED, 0));
+            WayBack wayHome = WAYS_HOME.computeIfAbsent(animal, key -> new WayBack());
+            if (!wayHome.isWaiting(level.getGameTime())) {
+                wayHome.walk(animal, new WalkTarget(home.pos(), WALK_SPEED, 0));
+            }
         }
     }
 
@@ -205,6 +213,7 @@ public final class LabHatchling {
     private static void leaveHome(Dinosaur animal) {
         animal.saveContainer().put(HATCH_POS_KEY, GlobalPos.CODEC, null);
         HOMES.remove(animal);
+        WAYS_HOME.remove(animal);
         animal.setAlone(false);
     }
 

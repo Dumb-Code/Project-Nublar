@@ -329,16 +329,16 @@ class WinchRuleTest {
     void aTightCableToAVehicleSlowsTheJeepToTheTowSpeed() {
         assertEquals(8.4, WinchRule.towSpeed(JEEP), EXACT);
         car.speed = 28.0;
-        WinchRule.slowThePuller(car, 13.0, true, JEEP);
+        WinchRule.slowThePuller(car, 13.0, 1.0, 0.0, JEEP);
         assertEquals(28.0, car.speed, EXACT, "with a loose cable");
-        WinchRule.slowThePuller(car, 22.9, false, JEEP);
+        WinchRule.slowThePuller(car, 22.9, -1.0, 0.0, JEEP);
         assertEquals(28.0, car.speed, EXACT, "on its way back to the other one");
-        WinchRule.slowThePuller(car, Double.NaN, true, JEEP);
+        WinchRule.slowThePuller(car, Double.NaN, 1.0, 0.0, JEEP);
         assertEquals(28.0, car.speed, EXACT, "with no hook");
-        WinchRule.slowThePuller(car, 23.1, false, JEEP);
+        WinchRule.slowThePuller(car, 23.1, -1.0, 0.0, JEEP);
         assertEquals(8.4, car.speed, EXACT);
         car.speed = -14.0;
-        WinchRule.slowThePuller(car, 23.1, true, JEEP);
+        WinchRule.slowThePuller(car, 23.1, 1.0, 0.0, JEEP);
         assertEquals(-8.4, car.speed, EXACT, "in reverse");
     }
 
@@ -351,12 +351,38 @@ class WinchRuleTest {
         while (length < 23.0) {
             double before = car.speed;
             car.speed = 28.0;
-            WinchRule.slowThePuller(car, length, true, JEEP);
+            WinchRule.slowThePuller(car, length, 1.0, 0.0, JEEP);
             assertTrue(before - car.speed < 2.8, "it loses " + (before - car.speed) + " at once");
             ticks += car.speed < 28.0 ? 1 : 0;
             length += car.speed * 0.05;
         }
         assertTrue(ticks >= 8 && ticks <= 13, "it gets slow in " + ticks + " ticks");
+    }
+
+    /** The other one drives ahead of it at 20 blocks per second, and the Jeep follows at 16. */
+    @Test
+    void aFasterVehicleAheadSlowsTheJeepBeforeTheCableIsTight() {
+        double length = 15.0;
+        double before = 16.0;
+        int ticks = 0;
+        while (before > 8.4) {
+            car.speed = 16.0;
+            WinchRule.slowThePuller(car, length, -1.0, 20.0, JEEP);
+            assertTrue(before - car.speed < 2.1, "it loses " + (before - car.speed) + " at once");
+            ticks += car.speed < 16.0 ? 1 : 0;
+            before = car.speed;
+            length += (20.0 - car.speed) * 0.05;
+            assertTrue(length < 24.0, "it is still at " + before + " on a tight cable");
+        }
+        assertTrue(ticks >= 4, "it gets slow in " + ticks + " ticks");
+    }
+
+    /** The other one is slower than the tow speed, so the cable gets shorter all the time. */
+    @Test
+    void aSlowerVehicleAheadDoesNotSlowTheJeep() {
+        car.speed = 16.0;
+        WinchRule.slowThePuller(car, 22.9, -1.0, 8.0, JEEP);
+        assertEquals(16.0, car.speed, EXACT);
     }
 
     /** The cable is tight at once, with a Jeep at the tow speed at its other end. */

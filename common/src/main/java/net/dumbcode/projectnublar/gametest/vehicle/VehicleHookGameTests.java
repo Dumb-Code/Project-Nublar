@@ -19,6 +19,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.server.level.ServerLevel;
@@ -696,7 +697,7 @@ public final class VehicleHookGameTests {
 
     // ---- It comes loose ----
 
-    /** Another block in its place holds it as well. Whoever is far away reads nothing. */
+    /** Another block in its place holds it as well. Whoever is far away reads and hears nothing. */
     public static void aBrokenBlockLetsTheHookComeLoose(GameTestHelper helper) {
         VehicleEntity jeep = jeep(helper, PLACE);
         helper.setBlock(AHEAD, Blocks.OAK_LOG);
@@ -712,6 +713,7 @@ public final class VehicleHookGameTests {
                         () -> {
                             assertHookedOn(helper, jeep, AHEAD);
                             helper.assertValueEqual(texts(near, loose), 0, "texts too early");
+                            helper.assertValueEqual(looseSounds(near), 0, "sounds too early");
                             helper.setBlock(AHEAD, Blocks.AIR);
                         })
                 .thenExecuteAfter(
@@ -720,6 +722,8 @@ public final class VehicleHookGameTests {
                             assertOnBumper(helper, jeep, "after the block has gone");
                             helper.assertValueEqual(texts(near, loose), 1, "texts");
                             helper.assertValueEqual(texts(far, loose), 0, "texts far away");
+                            helper.assertValueEqual(looseSounds(near), 1, "sounds");
+                            helper.assertValueEqual(looseSounds(far), 0, "sounds far away");
                         })
                 .thenSucceed();
     }
@@ -1071,6 +1075,18 @@ public final class VehicleHookGameTests {
             range.set(before);
             VehicleKind.JEEP.dropHandlingCache();
         }
+    }
+
+    /** Returns how often a player has heard that a hook came loose. */
+    private static int looseSounds(VehicleTestRig.Connected player) {
+        int count = 0;
+        for (Packet<?> packet : player.sent()) {
+            if (packet instanceof ClientboundSoundPacket sound
+                    && sound.getSound().value() == VehicleInit.WINCH_HOOK_LOOSE.get()) {
+                count++;
+            }
+        }
+        return count;
     }
 
     /** Returns how often a player has read a text above his hotbar. */

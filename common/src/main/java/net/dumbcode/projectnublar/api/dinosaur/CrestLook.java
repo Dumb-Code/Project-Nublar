@@ -57,11 +57,11 @@ public final class CrestLook {
     }
 
     /**
-     * Whether the animals of a species have one of these crests.
+     * Returns whether the animals of a species have one of these crests.
      *
      * @param species the entity type id of the species
      */
-    static boolean isCrested(Identifier species) {
+    public static boolean isCrested(Identifier species) {
         return EntityInit.PARASAUROLOPHUS.getId().equals(species);
     }
 

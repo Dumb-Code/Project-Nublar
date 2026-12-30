@@ -19,12 +19,17 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.TypedEntityData;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * GameTests of the natural heal (F1.5b Task 15, D922): a hurt animal that is left alone heals 1
@@ -125,10 +130,9 @@ public final class HealingGameTests {
     private static final double VELOCIRAPTOR_MAX_HEALTH = 35D;
 
     /**
-     * A filled bar is at least this share of its maximum when the test checks it, in any world. In
-     * a world past its first day the first tick runs a new day, which takes one hunger and one
-     * thirst tick; a forced new day takes one more, and a time that falls due in the test's few
-     * ticks one more. A bar that was not filled stays at 0.
+     * A filled bar is at least this share of its maximum when the test checks it, in any world. A
+     * forced new day takes one hunger and one thirst tick, and a time that falls due in the test's
+     * few ticks one more. A bar that was not filled stays at 0.
      */
     static final float FILLED_FRACTION = 0.3F;
 
@@ -712,6 +716,40 @@ public final class HealingGameTests {
                 HEALTH_TOLERANCE,
                 "the max health without a record");
         SpeciesRegistry.replace(loaded);
+    }
+
+    /**
+     * Wheat is in the diet of a Triceratops, but it has no food value: the owner keeps it, and the
+     * hurt animal stays as it is. An apple heals the animal and is used up.
+     */
+    public static void wheatDoesNothingForAHurtTameAnimal(GameTestHelper helper) {
+        Dinosaur animal =
+                GrowthGameTests.spawn(helper, EntityInit.TRICERATOPS.get(), SPECIES_POS, 1);
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        animal.tame(owner);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SPECIES_SETTLE_TICKS,
+                        () -> {
+                            float hurt = animal.getMaxHealth() - HURT_POINTS;
+                            animal.setHealth(hurt);
+                            helper.assertValueEqual(
+                                    fedWith(owner, animal, Items.WHEAT), 0, "the wheat used");
+                            helper.assertValueEqual(
+                                    animal.getHealth(), hurt, "the health after wheat");
+                            helper.assertValueEqual(
+                                    fedWith(owner, animal, Items.APPLE), 1, "the apples used");
+                            helper.assertTrue(animal.getHealth() > hurt, "the apple heals nothing");
+                        })
+                .thenSucceed();
+    }
+
+    /** Uses an item on an animal, and returns how many of the item that took. */
+    private static int fedWith(Player player, Dinosaur animal, Item item) {
+        ItemStack stack = new ItemStack(item, 2);
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        player.interactOn(animal, InteractionHand.MAIN_HAND, Vec3.ZERO);
+        return 2 - stack.getCount();
     }
 
     /** {@code data} with its {@code stats.max_health} set to {@code maxHealth}. */

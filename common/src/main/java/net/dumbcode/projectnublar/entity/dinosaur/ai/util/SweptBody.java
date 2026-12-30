@@ -74,10 +74,11 @@ public final class SweptBody {
 
     /**
      * Each side of the movement box is so much narrower in a test of its room. A body as wide as
-     * its gap is never quite in line with it: it goes on, touches the wall and slides into line. In
-     * blocks.
+     * its gap is never quite in line with it: it goes on, touches the wall and slides into line.
+     * One that touches the end of a wall by less than this slides past it, wherever its lane is
+     * ({@code WalkPlanner.slidePastEdge}). In blocks.
      */
-    private static final double SIDE_ROOM = 0.005;
+    static final double SIDE_ROOM = 0.005;
 
     /**
      * With no margin the trunk may go so deep into a block, or a body beside a wall could not turn
@@ -552,7 +553,7 @@ public final class SweptBody {
         AABB before = this.roomAt(x, feet, z);
         AABB after = this.roomAt(nextX, feet, nextZ);
         AABB way = before.minmax(after);
-        if (this.hasRoomOnWay(x, z, nextX, nextZ, feet) || this.isNoDeeper(before, after)) {
+        if (this.hasRoomOnWay(way, x, z, nextX, nextZ, feet) || this.isNoDeeper(before, after)) {
             return feet;
         }
         AABB body = this.bodyAt(x, feet, z).minmax(this.bodyAt(nextX, feet, nextZ));
@@ -583,9 +584,12 @@ public final class SweptBody {
      * also holds two corners to which the body never comes. So where that box is not free, each
      * half of the way is tested by itself: a body that just clears the end of a wall gets the same
      * answer wherever its interval begins.
+     *
+     * @param way the box round both ends
      */
-    private boolean hasRoomOnWay(double x, double z, double nextX, double nextZ, double feet) {
-        if (this.hasRoom(this.roomAt(x, feet, z).minmax(this.roomAt(nextX, feet, nextZ)))) {
+    private boolean hasRoomOnWay(
+            AABB way, double x, double z, double nextX, double nextZ, double feet) {
+        if (this.hasRoom(way)) {
             return true;
         }
         if (Math.min(Math.abs(nextX - x), Math.abs(nextZ - z)) <= CORNER) {
@@ -593,15 +597,23 @@ public final class SweptBody {
         }
         double middleX = (x + nextX) / 2;
         double middleZ = (z + nextZ) / 2;
-        return this.hasRoomOnWay(x, z, middleX, middleZ, feet)
-                && this.hasRoomOnWay(middleX, middleZ, nextX, nextZ, feet);
+        AABB middle = this.roomAt(middleX, feet, middleZ);
+        AABB first = this.roomAt(x, feet, z).minmax(middle);
+        AABB second = middle.minmax(this.roomAt(nextX, feet, nextZ));
+        return this.hasRoomOnWay(first, x, z, middleX, middleZ, feet)
+                && this.hasRoomOnWay(second, middleX, middleZ, nextX, nextZ, feet);
     }
 
     private boolean hasRoom(AABB box) {
         this.boxTests++;
         this.note(box);
         return BlockReads.isFreeOfBlocks(
-                        this.body.level(), this.body.entity(), box, this.body.covers(), this.filter)
+                        this.body.level(),
+                        this.body.entity(),
+                        box,
+                        this.body.covers(),
+                        this.filter,
+                        this.context)
                 && !this.isInSolid(box);
     }
 

@@ -63,7 +63,10 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.animation.IdleHabits;
 import net.dumbcode.projectnublar.api.dinosaur.MassRules;
+import net.dumbcode.projectnublar.api.dinosaur.SkinNumbers;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesGait;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeCache;
 import net.dumbcode.projectnublar.client.renderer.bake.BakerRig;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
@@ -1448,6 +1451,96 @@ class DinoAnimatorTest {
         scene.assertWalks();
         scene.stand(60);
         assertEquals("misc.idle", nameOfClip(scene.body));
+    }
+
+    /**
+     * Each client picks the idles by itself, so the server does not know that the animal stands on
+     * two legs to look around. The walk that the server begins then is on four: the animal comes
+     * down in the blend into it.
+     */
+    @Test
+    void aWalkThatBeginsWhileItLooksAroundOnTwoLegsShowsOnFour() throws IOException {
+        DinoAnimatorTest scene = walker("parasaurolophus");
+        scene.stand(1);
+        for (int tick = 0; !nameOfClip(scene.body).equals("stood_idle"); tick++) {
+            assertTrue(tick < 50_000, "it never looks around");
+            scene.stand(1);
+        }
+        scene.stand(20);
+        assertEquals("stood_idle", nameOfClip(scene.body));
+        Map<String, BoneSnapshot> looks = scene.shown();
+
+        scene.firstFrameOfATick(0.1);
+
+        scene.assertWalks();
+        assertSamePose(looks, scene.shown(), "the walk begins in the pose that shows");
+        double blendTicks = 20 * scene.legs.getTimeline().stages()[0].endTime();
+        assertEquals(DinoAnimator.WALK_START_TICKS, blendTicks, DELTA);
+        scene.play(40, 0.1);
+        scene.assertWalks();
+    }
+
+    /** The lead tunes a shift in the species file and reloads while the animal runs. */
+    @Test
+    void aReloadOfTheSpeciesFilesGivesARunItsNewShift() throws IOException {
+        DinoAnimatorTest scene = walker("parasaurolophus");
+        scene.animal.putOnClient(null);
+        scene.animator.takeStepState(1 << 17 | 1);
+        double blocks = 0.5;
+        scene.play(40, blocks);
+        AnimationTimeline run = scene.legs.getTimeline();
+        assertEquals("move.gait_on_two_legs", nameOfClip(scene.legs));
+
+        scene.animal.skins = withRunShift(scene.animal.skins, 0.25);
+        scene.play(1, blocks);
+
+        assertSame(run, scene.legs.getTimeline(), "the run starts again");
+        GaitMix.Numbers numbers = new GaitNumbers().of(scene.animal, true);
+        assertEquals(0.25, numbers.runShift(), "the control");
+        BakedAnimations file = scene.files.get(scene.animal.model);
+        MixedGait tuned =
+                new MixedGait(
+                        file.getAnimation("move.walk_upright"),
+                        file.getAnimation("run"),
+                        numbers,
+                        new GaitMix.Phase());
+        double point = scene.step().pointAt(0.5F);
+        double share = scene.step().shareAt(0.5F);
+        assertTrue(share > 0.5, "it does not run: " + share);
+        assertTrue(scene.assertLegs(new ExpectedLegs(numbers, tuned), point, share, "tuned"));
+    }
+
+    private static SkinSet withRunShift(SkinSet set, double runShift) {
+        SkinNumbers skin = set.numbers();
+        SpeciesGait gait = skin.gait().orElseThrow();
+        SpeciesGait tuned =
+                new SpeciesGait(
+                        gait.feetSettleSeconds(),
+                        gait.walkClipSpeed(),
+                        gait.runClipSpeed(),
+                        gait.walkCycleBlocks(),
+                        gait.runCycleBlocks(),
+                        runShift,
+                        gait.legShifts(),
+                        gait.stalkCycleBlocks(),
+                        gait.uprightWalk());
+        SkinNumbers numbers =
+                new SkinNumbers(
+                        skin.adultHeightBlocks(),
+                        skin.walkSpeed(),
+                        skin.runSpeed(),
+                        skin.ambleSpeed(),
+                        skin.turnRateDegrees(),
+                        skin.hatchlingTurnRateDegrees(),
+                        Optional.of(tuned),
+                        skin.gaitByModel());
+        return new SkinSet(
+                set.id(),
+                set.textureSet(),
+                set.biomeGroups(),
+                set.model(),
+                numbers,
+                set.maleColourStrength());
     }
 
     /** The gait numbers of a model in the low pose, and its stalk clip for them. */

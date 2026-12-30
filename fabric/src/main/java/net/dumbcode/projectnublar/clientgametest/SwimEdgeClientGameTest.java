@@ -59,7 +59,7 @@ import net.minecraft.world.phys.Vec3;
  * </ul>
  */
 public final class SwimEdgeClientGameTest implements FabricClientGameTest {
-    /** Deep enough for a Brachiosaurus, which floats with its feet 5.2 blocks under water. */
+    /** Deep enough for a Brachiosaurus, which floats with its feet 5.34 blocks under water. */
     private static final AABB TANK = new AABB(0, GROUND_Y, 8, 40, GROUND_Y + 9, 22);
 
     private static final double SURFACE = GROUND_Y + 8 + SURFACE_IN_BLOCK;
@@ -253,7 +253,11 @@ public final class SwimEdgeClientGameTest implements FabricClientGameTest {
     private void pictureAdult(AnimalScene scene, Swimmer swimmer) {
         String species = swimmer.fileName();
         Vec3 start = floating(swimmer).subtract(0, START_BELOW, 0);
-        UUID id = scene.spawnWithNoWill(swimmer.type.get(), 1, start, EAST);
+        // Fix the crest before the first size calculation.
+        UUID id =
+                swimmer == Swimmer.PARASAUROLOPHUS
+                        ? GaitMixClientGameTest.Model.PARA.add(scene, start, EAST)
+                        : scene.spawnWithNoWill(swimmer.type.get(), 1, start, EAST);
         floatStill(scene, id, species);
         checkLine(scene, id, swimmer.line, species);
         scene.look(aboveSurface(scene.onClient(id, AnimalScene::modelBox)), FROM_NORTH);
@@ -428,7 +432,9 @@ public final class SwimEdgeClientGameTest implements FabricClientGameTest {
         DILOPHOSAURUS(EntityInit.DILOPHOSAURUS::get, 2.0468, 0.031, 0.046),
         GALLIMIMUS(EntityInit.GALLIMIMUS::get, 2.112, 0.015, 0.024),
         TRICERATOPS(EntityInit.TRICERATOPS::get, 1.35, 0.134, 0.19),
-        BRACHIOSAURUS(EntityInit.BRACHIOSAURUS::get, 5.2206, 0.0165, 0.022);
+        BRACHIOSAURUS(EntityInit.BRACHIOSAURUS::get, 12.43 * 0.43, 0.0165, 0.022),
+        // Provisional picture limits until the first shared round measures the dry silhouette.
+        PARASAUROLOPHUS(EntityInit.PARASAUROLOPHUS::get, 4.25 * 0.65, 0.01, 0.15);
 
         private final Supplier<EntityType<? extends Dinosaur>> type;
         private final double line;

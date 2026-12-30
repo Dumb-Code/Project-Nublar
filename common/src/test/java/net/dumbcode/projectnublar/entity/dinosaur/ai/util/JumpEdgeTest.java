@@ -579,11 +579,37 @@ class JumpEdgeTest {
             assertEquals(List.of(), this.kinds(velociraptor(1)), "a cobweb at " + pos);
             this.blocks.set(pos, Blocks.POWDER_SNOW);
             assertEquals(List.of(), this.kinds(velociraptor(1)), "powder snow at " + pos);
-            // A bush does not slow a dinosaur.
-            this.blocks.set(pos, Blocks.SWEET_BERRY_BUSH);
-            assertEquals(List.of(Kind.LEDGE), this.kinds(velociraptor(1)), "a bush at " + pos);
             this.blocks.set(pos, Blocks.AIR);
         }
+    }
+
+    /**
+     * Lava on the top of a fence, which the body would fly through, and a bush where it lands: what
+     * no walk enters (F2.2, rule 11). None of them stops a body or slows a dinosaur.
+     */
+    @Test
+    void aFlightDoesNotGoThroughABlockThatHurts() {
+        this.setFence(FRONT, FEET, Blocks.OAK_FENCE);
+        assertTrue(this.kinds(velociraptor(1)).contains(Kind.OVER));
+        BlockPos onFence = new BlockPos(FRONT, FEET + 1, 0);
+        this.blocks.set(onFence, Blocks.LAVA);
+        assertEquals(List.of(), this.kinds(velociraptor(1)), "lava on the fence");
+        this.blocks.set(onFence, Blocks.AIR);
+        this.blocks.set(new BlockPos(FRONT + 1, FEET, 0), Blocks.SWEET_BERRY_BUSH);
+        assertFalse(this.kinds(velociraptor(1)).contains(Kind.OVER), "a bush behind it");
+    }
+
+    /** It stands in a bush and jumps out of it, also through the next bush of the same patch. */
+    @Test
+    void aFlightLeavesThePatchInWhichTheBodyStands() {
+        this.setLedge(FRONT, 2);
+        BlockPos landing = new BlockPos(FRONT, FEET + 2, 0);
+        this.blocks.set(FROM, Blocks.SWEET_BERRY_BUSH);
+        assertEquals(List.of(Kind.LEDGE), this.kinds(velociraptor(1)));
+        this.blocks.set(landing, Blocks.SWEET_BERRY_BUSH);
+        assertEquals(List.of(), this.kinds(velociraptor(1)), "another patch on the ledge");
+        this.blocks.set(FROM.above(), Blocks.SWEET_BERRY_BUSH);
+        assertEquals(List.of(Kind.LEDGE), this.kinds(velociraptor(1)), "one patch");
     }
 
     // The cost.

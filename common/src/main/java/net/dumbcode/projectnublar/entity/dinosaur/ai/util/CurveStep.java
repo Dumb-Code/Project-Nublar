@@ -51,6 +51,12 @@ public final class CurveStep {
      */
     private static final double ROUNDING_TURN = 1.0E-5;
 
+    /**
+     * An error that is surely smaller than {@link #ROUNDING_TURN}: with this one a play needs no
+     * exact angle. The tenth between them is far more than the rounding of a yaw.
+     */
+    private static final double SURELY_STRAIGHT = 0.9 * ROUNDING_TURN;
+
     /** Below this heading error, in radians, the way left is the straight one (a guess). */
     private static final double STRAIGHT_ERROR = 0.1;
 
@@ -65,16 +71,19 @@ public final class CurveStep {
     }
 
     /**
-     * What a body can do, as it is now.
+     * What a body can do, as it is now. Backward it never sprints, whatever its order is: there it
+     * turns at the calm rate, and it speeds up and brakes as in a calm walk.
      *
      * @param radius the radius of the smallest circle, in blocks, above 0
      * @param calmRate the most turn in a tick of a calm walk, in radians, above 0
      * @param topRate the most turn in a tick of a sprint, in radians, above 0
-     * @param speedUp the most that the speed rises in a tick, in blocks per tick, above 0
-     * @param brake the most that the speed falls in a tick, in blocks per tick, above 0
+     * @param speedUp the most that the speed forward rises in a tick, in blocks per tick, above 0
+     * @param brake the most that the speed forward falls in a tick, in blocks per tick, above 0
      * @param slowestPace the slowest wanted speed that the planner may ask for, in blocks per tick,
      *     above 0. Starting and braking go below it, but no curve is played longer than its way
      *     takes at this pace
+     * @param backSpeedUp the most that the speed backward rises in a tick, as {@code speedUp}
+     * @param backBrake the most that the speed backward falls in a tick, as {@code brake}
      */
     public record Limits(
             double radius,
@@ -82,7 +91,9 @@ public final class CurveStep {
             double topRate,
             double speedUp,
             double brake,
-            double slowestPace) {
+            double slowestPace,
+            double backSpeedUp,
+            double backBrake) {
 
         /**
          * Checks the limits.
@@ -91,30 +102,73 @@ public final class CurveStep {
          */
         public Limits {
             boolean isMobile = speedUp > 0 && brake > 0 && slowestPace > 0;
-            if (!(radius > 0 && calmRate > 0 && topRate > 0 && isMobile)) {
+            boolean isMobileBackward = backSpeedUp > 0 && backBrake > 0;
+            if (!(radius > 0 && calmRate > 0 && topRate > 0 && isMobile && isMobileBackward)) {
                 throw new IllegalArgumentException(
-                        "Limits must be above 0: radius %s, rates %s, %s, speeds %s, %s, %s"
-                                .formatted(radius, calmRate, topRate, speedUp, brake, slowestPace));
+                        "Limits must be above 0: radius %s, rates %s, %s, speeds %s, %s, %s, %s, %s"
+                                .formatted(
+                                        radius,
+                                        calmRate,
+                                        topRate,
+                                        speedUp,
+                                        brake,
+                                        slowestPace,
+                                        backSpeedUp,
+                                        backBrake));
             }
+        }
+
+        /** The limits of a calm body: backward it speeds up and brakes as forward. */
+        public Limits(
+                double radius,
+                double calmRate,
+                double topRate,
+                double speedUp,
+                double brake,
+                double slowestPace) {
+            this(radius, calmRate, topRate, speedUp, brake, slowestPace, speedUp, brake);
+        }
+
+        /**
+         * Returns the limits of this body in a calm walk, whatever its order is: it speeds up and
+         * brakes forward as backward.
+         */
+        Limits calm() {
+            return this.speedUp == this.backSpeedUp && this.brake == this.backBrake
+                    ? this
+                    : new Limits(
+                            this.radius,
+                            this.calmRate,
+                            this.topRate,
+                            this.backSpeedUp,
+                            this.backBrake,
+                            this.slowestPace);
         }
 
         /**
          * Returns the way to a stand from a speed, with one tick more in which the body does not
          * brake yet, in blocks.
          *
-         * @param speed the speed, in blocks per tick
+         * @param speed the speed, in blocks per tick; below 0 is backward
          */
         public double brakingWay(double speed) {
-            return speed * speed / (2 * this.brake) + Math.abs(speed);
+            return speed * speed / (2 * this.brakeAt(speed)) + Math.abs(speed);
         }
 
-        private double rate(boolean isSprint) {
-            return isSprint ? this.topRate : this.calmRate;
+        /** Returns the most that the speed rises in a tick in the direction of a speed. */
+        private double speedUpAt(double speed) {
+            return speed < 0 ? this.backSpeedUp : this.speedUp;
+        }
+
+        /** Returns the most that a speed falls in a tick. */
+        private double brakeAt(double speed) {
+            return speed < 0 ? this.backBrake : this.brake;
         }
 
         /** Returns the fullest bend at a speed: the smallest circle, or the rate's wider one. */
         private double fullBend(double speed, boolean isSprint) {
-            return Math.min(1 / this.radius, this.rate(isSprint) / Math.abs(speed));
+            double rate = isSprint && speed >= 0 ? this.topRate : this.calmRate;
+            return Math.min(1 / this.radius, rate / Math.abs(speed));
         }
 
         /** Returns the change of the bend for each block of way. */
@@ -319,10 +373,44 @@ public final class CurveStep {
      * @param limits what the body can do
      */
     public static Pose along(Curve curve, Pose now, Limits limits) {
-        LineTurn turn = LineTurn.of(curve, limits);
-        double speed = curveSpeed(curve, turn, now.x, now.z, now.yaw, now.speed, limits);
-        double bend = curveBend(curve, turn, now.x, now.z, now.yaw, speed, now.bend, limits);
+        return along(curve, LineTurn.of(curve, limits), now, limits);
+    }
+
+    private static Pose along(Curve curve, @Nullable LineTurn onto, Pose now, Limits limits) {
+        double speed = curveSpeed(curve, onto, now.x, now.z, now.yaw, now.speed, limits);
+        double bend = curveBend(curve, onto, now.x, now.z, now.yaw, speed, now.bend, limits);
         return moved(now, speed, bend);
+    }
+
+    /**
+     * Plays curves step by step with the answers of {@link #along} and {@link #isAtEnd}. It keeps
+     * the turn onto the line of the last curve, which holds on its whole way: to work it out again
+     * takes longer than a step. For one thread.
+     */
+    static final class Player {
+        private @Nullable Curve curve;
+        private @Nullable Limits limits;
+        private @Nullable LineTurn onto;
+
+        /** Returns the next pose of a curve ({@link CurveStep#along}). */
+        Pose along(Curve curve, Pose now, Limits limits) {
+            this.take(curve, limits);
+            return CurveStep.along(curve, this.onto, now, limits);
+        }
+
+        /** Returns whether a body is at the end of a curve ({@link CurveStep#isAtEnd}). */
+        boolean isAtEnd(Curve curve, Pose now, Limits limits) {
+            this.take(curve, limits);
+            return CurveStep.isAtEnd(curve, this.onto == null ? null : this.onto.line, now);
+        }
+
+        private void take(Curve curve, Limits limits) {
+            if (curve != this.curve || limits != this.limits) {
+                this.curve = curve;
+                this.limits = limits;
+                this.onto = LineTurn.of(curve, limits);
+            }
+        }
     }
 
     /**
@@ -454,6 +542,10 @@ public final class CurveStep {
      * Returns the ticks of a curve, as {@link #arrivalTicks(Curve, Limits)}, and shows each pose on
      * the way.
      *
+     * <p>Most ticks of a play are on the straight way behind the turn. There the bend stays 0 and
+     * the yaw stays the same, so such a tick needs no angle. It gives the very numbers that {@link
+     * #along} gives.
+     *
      * @param steps gets the poses; null for none
      * @return the ticks to the end, or up to where the play was ended
      */
@@ -467,20 +559,37 @@ public final class CurveStep {
         Line line = onto == null ? null : onto.line;
 
         // The straight way, two whole circles, and to brake and come back: no curve is longer.
+        double brake = Math.min(limits.brakeAt(speed), limits.brakeAt(curve.wantedSpeed));
         double wayLeft =
-                curve.distance(x, z)
-                        + 2 * FULL / fullBend(curve, limits)
-                        + speed * speed / limits.brake;
+                curve.distance(x, z) + 2 * FULL / fullBend(curve, limits) + speed * speed / brake;
         double turnLeft = MOST_TURN;
         // That way at the slowest pace, and the time to stop, to speed up and to stop again.
         double mostTicks =
                 wayLeft / limits.slowestPace
-                        + (Math.abs(speed) + Math.abs(curve.wantedSpeed)) / limits.brake
-                        + Math.abs(curve.wantedSpeed) / limits.speedUp;
+                        + (Math.abs(speed) + Math.abs(curve.wantedSpeed)) / brake
+                        + Math.abs(curve.wantedSpeed) / limits.speedUpAt(curve.wantedSpeed);
         int ticks = 0;
-        while (!isAtEnd(curve, line, x, z, yaw, speed)) {
-            speed = curveSpeed(curve, onto, x, z, yaw, speed, limits);
-            bend = curveBend(curve, onto, x, z, yaw, speed, bend, limits);
+        double headYaw = Double.NaN;
+        double headX = 0;
+        double headZ = 0;
+        double distance = curve.distance(x, z);
+        while (!isAtEnd(curve, line, distance, x, z, yaw, speed)) {
+            boolean isStraight = false;
+            if (line == null && bend == 0 && speed * curve.wantedSpeed > 0) {
+                if (yaw != headYaw) {
+                    headYaw = yaw;
+                    headX = alongX(yaw);
+                    headZ = alongZ(yaw);
+                }
+                isStraight = isHeadedToPlace(curve, x, z, distance, headX, headZ);
+            }
+            if (isStraight) {
+                speed = speedWithin(curve, distance, speed, limits);
+                bend = 0;
+            } else {
+                speed = curveSpeed(curve, onto, x, z, yaw, speed, limits);
+                bend = curveBend(curve, onto, x, z, yaw, speed, bend, limits);
+            }
             double turn = Math.abs(speed) * bend;
             wayLeft -= Math.abs(speed);
             turnLeft -= Math.abs(turn);
@@ -488,15 +597,66 @@ public final class CurveStep {
                 return Integer.MAX_VALUE;
             }
 
-            x += speed * alongX(yaw + turn / 2);
-            z += speed * alongZ(yaw + turn / 2);
+            x += speed * (isStraight ? headX : alongX(yaw + turn / 2));
+            z += speed * (isStraight ? headZ : alongZ(yaw + turn / 2));
             yaw += turn;
             ticks++;
             if (steps != null && !steps.goesOn(x, z, yaw, speed, bend)) {
                 return ticks;
             }
+            distance = line == null ? curve.distance(x, z) : distance;
         }
         return ticks;
+    }
+
+    /**
+     * Whether the way of a body leads so straight to the place of a curve with no line that {@link
+     * #bendToWay} surely gives no bend.
+     *
+     * @param headX the heading of the body along x, of length 1
+     * @param headZ the heading of the body along z
+     */
+    private static boolean isHeadedToPlace(
+            Curve curve, double x, double z, double distance, double headX, double headZ) {
+        double toX = curve.placeX - x;
+        double toZ = curve.placeZ - z;
+        double ahead = toX * headX + toZ * headZ;
+        return ahead * curve.wantedSpeed > 0
+                && Math.abs(toX * headZ - toZ * headX) <= SURELY_STRAIGHT * distance;
+    }
+
+    /** Returns the pose at the end of a curve that gets there ({@link #arrivalTicks}). */
+    static Pose endOf(Curve curve, Limits limits) {
+        LastPose last = new LastPose(curve.from);
+        arrivalTicks(curve, limits, last);
+        return last.pose();
+    }
+
+    /** Keeps the last pose of a play. */
+    private static final class LastPose implements Steps {
+        private double x;
+        private double z;
+        private double yaw;
+        private double speed;
+        private double bend;
+
+        private LastPose(Pose from) {
+            this.goesOn(from.x, from.z, from.yaw, from.speed, from.bend);
+        }
+
+        @Override
+        public boolean goesOn(double x, double z, double yaw, double speed, double bend) {
+            this.x = x;
+            this.z = z;
+            this.yaw = yaw;
+            this.speed = speed;
+            this.bend = bend;
+            return true;
+        }
+
+        private Pose pose() {
+            return new Pose(this.x, this.z, this.yaw, this.speed, this.bend);
+        }
     }
 
     /**
@@ -529,14 +689,29 @@ public final class CurveStep {
      * @param now the pose of the body
      */
     public static boolean isAtEnd(Curve curve, Pose now) {
-        return isAtEnd(curve, Line.of(curve), now.x, now.z, now.yaw, now.speed);
+        return isAtEnd(curve, Line.of(curve), now);
     }
 
+    private static boolean isAtEnd(Curve curve, @Nullable Line line, Pose now) {
+        double distance = line == null ? curve.distance(now.x, now.z) : 0;
+        return isAtEnd(curve, line, distance, now.x, now.z, now.yaw, now.speed);
+    }
+
+    /**
+     * The same for the numbers of a pose.
+     *
+     * @param distance how far the place is from there, in blocks; with a line it does not count
+     */
     private static boolean isAtEnd(
-            Curve curve, @Nullable Line line, double x, double z, double yaw, double speed) {
+            Curve curve,
+            @Nullable Line line,
+            double distance,
+            double x,
+            double z,
+            double yaw,
+            double speed) {
         double step = Math.abs(speed);
         if (line == null) {
-            double distance = curve.distance(x, z);
             return distance <= step / 2
                     || (distance <= NEAR_BLOCKS
                             && curve.ahead(x, z, curve.course(yaw)) <= step / 2);
@@ -578,18 +753,19 @@ public final class CurveStep {
     }
 
     private static double nextSpeed(double speed, double wanted, Limits limits) {
+        double brake = limits.brakeAt(speed);
         if (speed * wanted < 0) {
             // The body changes its direction: it brakes to the change speed, then steps over 0.
             return Math.abs(speed) <= CHANGE_SPEED
                     ? Math.copySign(Math.min(CHANGE_SPEED, Math.abs(wanted)), wanted)
-                    : Math.copySign(Math.max(CHANGE_SPEED, Math.abs(speed) - limits.brake), speed);
+                    : Math.copySign(Math.max(CHANGE_SPEED, Math.abs(speed) - brake), speed);
         }
 
         double size =
                 Math.clamp(
                         Math.abs(wanted),
-                        Math.max(0, Math.abs(speed) - limits.brake),
-                        Math.abs(speed) + limits.speedUp);
+                        Math.max(0, Math.abs(speed) - brake),
+                        Math.abs(speed) + limits.speedUpAt(speed == 0 ? wanted : speed));
         return Math.copySign(size, wanted == 0 ? speed : wanted);
     }
 
@@ -613,18 +789,27 @@ public final class CurveStep {
             double yaw,
             double speed,
             Limits limits) {
+        double way = 0;
+        if (Math.abs(curve.arriveSpeed) < Math.abs(curve.wantedSpeed)) {
+            // The way on the circle of the turn says nothing of a place inside that circle. No way
+            // left is shorter than the straight line to where the body may stop. So it never
+            // creeps to a stand before that.
+            double straight = curve.distance(x, z) - NEAR_BLOCKS;
+            way = Math.max(curveWay(curve, onto, x, z, yaw, limits), straight);
+        }
+        return speedWithin(curve, way, speed, limits);
+    }
+
+    /** Returns the speed of the next tick of a curve of which so much way is left, in blocks. */
+    private static double speedWithin(Curve curve, double way, double speed, Limits limits) {
         double wanted = Math.abs(curve.wantedSpeed);
         double arrive = Math.abs(curve.arriveSpeed);
         if (arrive < wanted) {
             // The fastest first step of a row that falls by the brake to the arrive speed and is
             // as long as the way left.
-            double half = limits.brake / 2;
-            // The way on the circle of the turn says nothing of a place inside that circle. No way
-            // left is shorter than the straight line to where the body may stop. So it never
-            // creeps to a stand before that.
-            double straight = curve.distance(x, z) - NEAR_BLOCKS;
-            double way = Math.max(curveWay(curve, onto, x, z, yaw, limits), straight);
-            double root = half * half + arrive * (arrive - limits.brake) + 2 * limits.brake * way;
+            double brake = limits.brakeAt(curve.wantedSpeed);
+            double half = brake / 2;
+            double root = half * half + arrive * (arrive - brake) + 2 * brake * way;
             wanted = Math.min(wanted, Math.max(arrive, Math.sqrt(Math.max(0, root)) - half));
         }
         return nextSpeed(speed, Math.copySign(wanted, curve.wantedSpeed), limits);
@@ -876,8 +1061,8 @@ public final class CurveStep {
         return turn < -QUARTER ? turn + FULL : turn;
     }
 
-    /** Returns an angle as -π to π. */
-    private static double wrap(double angle) {
-        return Math.IEEEremainder(angle, FULL);
+    /** Returns an angle as -π to π. The remainder of one that is that already is the angle. */
+    static double wrap(double angle) {
+        return Math.abs(angle) <= Math.PI ? angle : Math.IEEEremainder(angle, FULL);
     }
 }

@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.BlockReads;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyFit;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
+import net.dumbcode.projectnublar.entity.dinosaur.HazardPatch;
 import net.dumbcode.projectnublar.entity.dinosaur.JumpFlight;
 import net.dumbcode.projectnublar.entity.dinosaur.JumpRules;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
@@ -593,11 +594,12 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
     }
 
     /**
-     * Returns whether a body can fly a plan: no block is in its way or slows it, also not at the
-     * launch, and no wire gives it a shock. For blocks it tests all the space between two boxes, so
-     * also a thin block that lies between them. A live wire shocks a body that came into its block
-     * in a tick and is within {@value #SHOCK_REACH} blocks of it after that tick, so the plan is
-     * tested box by box. It does not look at entities.
+     * Returns whether a body can fly a plan: no block is in its way, slows it or hurts it, also not
+     * at the launch, and no wire gives it a shock. For blocks it tests all the space between two
+     * boxes, so also a thin block that lies between them. A block that hurts is no hindrance in the
+     * patch in which the body stands at the launch ({@link HazardPatch}). A live wire shocks a body
+     * that came into its block in a tick and is within {@value #SHOCK_REACH} blocks of it after
+     * that tick, so the plan is tested box by box. It does not look at entities.
      *
      * @param level the blocks, all in loaded chunks
      * @param fences the fences among them
@@ -625,12 +627,23 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
         // From one row down: a fence there reaches half a block up.
         BlockPos first = BlockPos.containing(near.minX, near.minY - 1, near.minZ);
         BlockPos last = BlockPos.containing(near.maxX, near.maxY, near.maxZ);
+        HazardPatch patch = null;
         for (BlockPos pos : BlockPos.betweenClosed(first, last)) {
             BlockState state = level.getBlockState(pos);
-            if (!state.isAir()
-                    && (hits(level, pos, state, ways, filter)
-                            || shocks(level, fences, pos, state, plan, ways, filter))) {
+            if (state.isAir()) {
+                continue;
+            }
+            if (hits(level, pos, state, ways, filter)
+                    || shocks(level, fences, pos, state, plan, ways, filter)) {
                 return false;
+            }
+            if (BlockReads.hurts(state) && touches(pos, 1, ways)) {
+                if (patch == null) {
+                    patch = BlockReads.harmAt(level, plan.getFirst(), filter);
+                }
+                if (!patch.holds(pos)) {
+                    return false;
+                }
             }
         }
         return true;
@@ -763,6 +776,9 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
         /** So long after a jump that failed the animal does not jump from the same place. */
         private static final int REFUSED_JUMP_TICKS = 100;
 
+        /** A body that lands so deep in another one only touches it, in blocks, as on a walk. */
+        private static final double TOUCH_BLOCKS = 0.1;
+
         /** What became of a take-off in one tick. */
         enum Answer {
             /** The animal is not there yet, or waits there: it walks on to the middle. */
@@ -776,6 +792,10 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
         private final Dinosaur animal;
         private final Level level;
         private final FenceAwareNodeEvaluator evaluator;
+        private final Surroundings around;
+
+        /** Whether another body was where the last jump would have landed. */
+        private boolean isLandingTaken;
 
         /** For how many ticks in a row the animal has been at a take-off and could not jump. */
         private int ticks;
@@ -794,6 +814,7 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
             this.animal = animal;
             this.level = level;
             this.evaluator = evaluator;
+            this.around = new Surroundings(animal);
         }
 
         /** Begins with another place of the path. */
@@ -805,7 +826,8 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
          * Starts the jump as soon as the flight from where the body stands is free, and not before
          * {@code movement.jump_gap_ticks} after the last start. The body must be lined up. A flight
          * that is still not free in the middle of the place, or after {@value #TAKE_OFF_TICKS}
-         * ticks, is refused.
+         * ticks, is refused. Another body on the landing can go on at any time, so for that one the
+         * animal waits all those ticks.
          *
          * @param path the path; its next place is the take-off
          * @param line the way from the line-up to the take-off
@@ -827,7 +849,9 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
             boolean isInTheMiddle =
                     line.along(this.animal.getX(), this.animal.getZ())
                             > line.blocks() - MIDDLE_BLOCKS;
-            return this.ticks >= TAKE_OFF_TICKS || isInTheMiddle ? Answer.REFUSED : Answer.NOT_YET;
+            return this.ticks >= TAKE_OFF_TICKS || (isInTheMiddle && !this.isLandingTaken)
+                    ? Answer.REFUSED
+                    : Answer.NOT_YET;
         }
 
         /** Whether the last jump was so short a time ago that the next one may not start yet. */
@@ -854,7 +878,9 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
         private boolean jump(Path path) {
             List<AABB> plan =
                     this.planFlight(path, path.getNextNodeIndex(), this.animal.getBoundingBox());
+            this.isLandingTaken = plan != null && this.isTaken(plan.getLast());
             if (plan == null
+                    || this.isLandingTaken
                     || !this.animal
                             .ownMoveControl()
                             .request(MoveOperation.JUMP, new JumpFlight(plan))) {
@@ -865,7 +891,23 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
         }
 
         /**
-         * Whether the flight from a pose at a take-off is free now.
+         * Whether a body lies in the box of a landing now: one round which the animal walks, or one
+         * at which the game stops it. Like a walk, a jump may push the prey of a hunter and a small
+         * animal away.
+         */
+        private boolean isTaken(AABB landing) {
+            for (Obstacle other : this.around.in(landing)) {
+                if (other.kind() != Obstacle.Kind.PUSHED
+                        && other.depthOf(landing, 0) > TOUCH_BLOCKS) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /**
+         * Whether the blocks leave the flight from a pose at a take-off free now. Who stands on the
+         * landing can be gone when the animal comes to the take-off: the launch asks that.
          *
          * @param feet the height of the feet there
          */
@@ -897,7 +939,11 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
                 return null;
             }
             List<AABB> plan = edge.plan(body, box);
-            return isWayFree(this.level, FenceJump.IN_WORLD, plan, body.filter()) ? plan : null;
+            BlockFilter filter = body.filter();
+            return isWayFree(this.level, FenceJump.IN_WORLD, plan, filter)
+                            && !BlockReads.entersHarm(this.level, box, plan.getLast(), filter)
+                    ? plan
+                    : null;
         }
 
         /** Leaves the jumps from a place of a path out of the next searches. */

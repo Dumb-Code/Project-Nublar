@@ -126,6 +126,12 @@ final class StuckLadder {
     /** Where its goal was at the last look. */
     private BlockPos goal = BlockPos.ZERO;
 
+    /**
+     * How often its walk was stopped, at the last look and with the stops of the tries ({@link
+     * FenceAwareNavigation#stops}). When it is more now, somebody else stopped it.
+     */
+    private int stops;
+
     /** How far the goal went away from the animal while it had a way to it, in blocks. */
     private double goalMoved;
 
@@ -143,6 +149,12 @@ final class StuckLadder {
 
     private int place;
     private double blocksBehindPlace;
+
+    /** The path that a try brought and looked at ({@link OrderProgress#mayWalk}), or null. */
+    private @Nullable Path judged;
+
+    /** The goal of the last path that ended short of it. */
+    private BlockPos shortGoal = BlockPos.ZERO;
 
     /** A new path is asked for, and no search has run for it yet. */
     private boolean asksPath;
@@ -218,7 +230,7 @@ final class StuckLadder {
             return;
         }
         double way = this.wayMade(ownMove);
-        BlockPos goal = this.goal();
+        BlockPos goal = this.goal(order);
         if (goal == null || this.isThere(goal)) {
             this.rest(order, goal == null ? Answer.NONE : Answer.ARRIVED);
             return;
@@ -260,13 +272,32 @@ final class StuckLadder {
     }
 
     /** Where the animal wants to go now, or null when it wants to go nowhere. */
-    private @Nullable BlockPos goal() {
+    private @Nullable BlockPos goal(OrderProgress order) {
         WalkTarget walk = this.walkTarget();
         if (walk != null) {
             return walk.getTarget().currentBlockPosition();
         }
         Path path = this.navigation().getPath();
-        return path != null && !path.isDone() ? path.getTarget() : null;
+        if (path != null && !path.isDone()) {
+            return path.getTarget();
+        }
+        return this.isBetweenPaths(order) ? this.goal : null;
+    }
+
+    /**
+     * Whether a try took the path of a walk away that has no walk target. The order goes on over
+     * the free run and the search after it, as with a walk target, until somebody stops the walk.
+     */
+    private boolean isBetweenPaths(OrderProgress order) {
+        return (this.runEnd != null || this.asksPath || this.hasTryFailed)
+                && order.owner() instanceof Path
+                && this.navigation().stops() == this.stops;
+    }
+
+    /** Takes the path away for a try. The walk goes on. */
+    private void leavePath() {
+        this.navigation().stop();
+        this.stops = this.navigation().stops();
     }
 
     private @Nullable WalkTarget walkTarget() {
@@ -303,8 +334,13 @@ final class StuckLadder {
 
     /** Begins the order of a goal, or goes on with the one that runs. */
     private void follow(OrderProgress order, BlockPos goal, long now) {
-        WalkTarget walk = this.walkTarget();
-        order.begin(walk == null ? this.navigation().getPath() : walk, null, goal, now);
+        Object owner = this.walkTarget();
+        if (owner == null) {
+            Path path = this.navigation().getPath();
+            owner = path == null ? order.owner() : path;
+        }
+        order.begin(owner, null, goal, now);
+        this.stops = this.navigation().stops();
         if (order.order() != this.order) {
             this.order = order.order();
             this.goalMoved = 0;
@@ -312,6 +348,7 @@ final class StuckLadder {
             this.isLastAsk = false;
             this.hasTryFailed = false;
             this.path = null;
+            this.judged = null;
             this.dropAsk();
             // Its behaviour can have set it on its way to the new goal already.
             this.endRun(this.navigation().isDone());
@@ -391,7 +428,7 @@ final class StuckLadder {
         double pace = Math.max(this.control.wantedPace(), GroundSpeed.MIN_WALK_BLOCKS_PER_TICK);
         order.grantDetour(blocks, DETOUR_TIME / pace, now);
         if (!this.path.canReach()) {
-            order.mayWalk(false, this.endBlocks(this.path));
+            this.noteShortPath(order);
             return;
         }
         if (this.walkTarget() == null || !leadsTo(this.path, this.goal)) {
@@ -402,6 +439,20 @@ final class StuckLadder {
             this.isWayUseless = false;
         } else if (!this.isWayUseless) {
             BrainUtil.clearMemory(this.dinosaur, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
+        }
+    }
+
+    /**
+     * A new path that ends short uses the next try when its end is no nearer to the goal than the
+     * last such end, whoever asked for it: a try, its behaviour, or a block that changed. The ends
+     * of two ways to a goal that moved meanwhile tell nothing, and the clock bounds that walk.
+     */
+    private void noteShortPath(OrderProgress order) {
+        BlockPos target = this.path.getTarget();
+        boolean isSameGoal = target.distChessboard(this.shortGoal) <= 1;
+        this.shortGoal = target;
+        if (this.path != this.judged && !order.mayWalk(false, this.endBlocks(this.path))) {
+            this.hasTryFailed |= isSameGoal;
         }
     }
 
@@ -515,7 +566,7 @@ final class StuckLadder {
         }
         Path path = this.navigation().getPath();
         this.isLastForAny = path != null && path.canReach() && this.navigation().hasPathFailed();
-        this.navigation().stop();
+        this.leavePath();
         this.isLastAsk = true;
         this.asksPath = true;
         this.askPath(level);
@@ -554,8 +605,9 @@ final class StuckLadder {
             return;
         }
         WalkTarget walk = this.walkTarget();
-        double speed = walk == null ? this.control.wantedModifier() : walk.getSpeedModifier();
-        search.moveTo(path, speed);
+        // The run was a calm walk, so with no walk target it is the pace of the last path.
+        search.moveTo(path, walk == null ? search.speedModifier() : walk.getSpeedModifier());
+        this.judged = search.getPath();
     }
 
     /**
@@ -618,7 +670,7 @@ final class StuckLadder {
             this.hasTryFailed = true;
             return;
         }
-        this.navigation().stop();
+        this.leavePath();
         this.runBlocks = 0;
         this.runEnd = run.end();
         this.runLimit = level.getGameTime() + RUN_TICKS;
@@ -629,7 +681,17 @@ final class StuckLadder {
     private Ground ground(ServerLevel level) {
         BodyFit fit = BodyFit.of(this.dinosaur);
         SnapRung.Body body = SnapRung.Body.of(level, this.dinosaur);
-        return (from, x, z) -> this.nextFeet(level, fit, body, from, x, z);
+        // The runs to all 8 sides begin at this place.
+        Vec3 start = this.dinosaur.position();
+        double startRoom = this.headRoomAt(start);
+        return (from, x, z) -> {
+            double headRoom = from.equals(start) ? startRoom : this.headRoomAt(from);
+            return this.nextFeet(level, fit, body, from, headRoom, x, z);
+        };
+    }
+
+    private double headRoomAt(Vec3 feet) {
+        return BodyRoom.headRoom(this.dinosaur, feet.x, feet.y, feet.z);
     }
 
     /**
@@ -691,15 +753,25 @@ final class StuckLadder {
      * Returns the height of the feet one step farther on, or NaN when a run ends before that place:
      * the body has no room, no head room or no ground there, it would come to a new hazard there or
      * on the way, or a fence lies between.
+     *
+     * @param headRoom the head room that the body needs from the place before on, in blocks
      */
     private double nextFeet(
-            ServerLevel level, BodyFit fit, SnapRung.Body body, Vec3 from, double x, double z) {
-        double feet = fit.standY(level, this.dinosaur, x, from.y, z);
+            ServerLevel level,
+            BodyFit fit,
+            SnapRung.Body body,
+            Vec3 from,
+            double headRoom,
+            double x,
+            double z) {
+        // Out of the patch in which it stands it may go. The test of the step keeps it in that one.
+        boolean isInPatch = !BlockReads.harmAt(level, body.boxAt(from), body.filter()).isEmpty();
+        BodyFit.Footing footing = isInPatch ? BodyFit.Footing.ESCAPE : BodyFit.Footing.DRY;
+        double feet = fit.standY(level, this.dinosaur, x, from.y, z, footing);
         if (Double.isNaN(feet) || LabHatchling.blocksMove(this.dinosaur, x, z)) {
             return Double.NaN;
         }
         AABB box = BodyFit.boxAt(this.dinosaur, x, z, feet, feet + this.dinosaur.getBbHeight());
-        double headRoom = BodyRoom.headRoom(this.dinosaur, from.x, from.y, from.z);
         Vec3 to = new Vec3(x, feet, z);
         boolean isSafe =
                 fit.isFreeAt(level, this.dinosaur, x, feet, z, headRoom)
@@ -877,7 +949,7 @@ final class StuckLadder {
             this.hasTryFailed = true;
             return;
         }
-        this.navigation().stop();
+        this.leavePath();
         this.control.setDown(spot);
         this.askPathRound(level, this.heldAt);
     }

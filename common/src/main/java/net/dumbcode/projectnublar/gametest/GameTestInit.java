@@ -462,6 +462,8 @@ public final class GameTestInit {
                 () -> DrinkGameTests::aTyrannosaurusDoesNotDrinkWhereWaterTurnedToLava);
         TEST_FUNCTIONS.register("avelociraptordoesnotdrinkwherewaterturnedtolava",
                 () -> DrinkGameTests::aVelociraptorDoesNotDrinkWhereWaterTurnedToLava);
+        TEST_FUNCTIONS.register("aparasaurolophusdoesnotdrinkwherewaterturnedtolava",
+                () -> DrinkGameTests::aParasaurolophusDoesNotDrinkWhereWaterTurnedToLava);
         TEST_FUNCTIONS.register("abrachiosaurusneverpickslavaasadrinkspot",
                 () -> DrinkGameTests::aBrachiosaurusNeverPicksLavaAsADrinkSpot);
         TEST_FUNCTIONS.register("adilophosaurusneverpickslavaasadrinkspot",
@@ -474,6 +476,8 @@ public final class GameTestInit {
                 () -> DrinkGameTests::aTyrannosaurusNeverPicksLavaAsADrinkSpot);
         TEST_FUNCTIONS.register("avelociraptorneverpickslavaasadrinkspot",
                 () -> DrinkGameTests::aVelociraptorNeverPicksLavaAsADrinkSpot);
+        TEST_FUNCTIONS.register("aparasaurolophusneverpickslavaasadrinkspot",
+                () -> DrinkGameTests::aParasaurolophusNeverPicksLavaAsADrinkSpot);
         TEST_FUNCTIONS.register("abrachiosaurusstopsitsdrinkwhenthewaterturnstolava",
                 () -> DrinkGameTests::aBrachiosaurusStopsItsDrinkWhenTheWaterTurnsToLava);
         TEST_FUNCTIONS.register("adilophosaurusstopsitsdrinkwhenthewaterturnstolava",
@@ -486,6 +490,8 @@ public final class GameTestInit {
                 () -> DrinkGameTests::aTyrannosaurusStopsItsDrinkWhenTheWaterTurnsToLava);
         TEST_FUNCTIONS.register("avelociraptorstopsitsdrinkwhenthewaterturnstolava",
                 () -> DrinkGameTests::aVelociraptorStopsItsDrinkWhenTheWaterTurnsToLava);
+        TEST_FUNCTIONS.register("aparasaurolophusstopsitsdrinkwhenthewaterturnstolava",
+                () -> DrinkGameTests::aParasaurolophusStopsItsDrinkWhenTheWaterTurnsToLava);
         TEST_FUNCTIONS.register("everybiomegroupholdsabiome",
                 () -> FossilGameTests::everyBiomeGroupHoldsABiome);
         TEST_FUNCTIONS.register("vanillabiomesresolvetothespecgroups",
@@ -1271,6 +1277,8 @@ public final class GameTestInit {
                 () -> HealingGameTests::aRegenGeneHealsSooner);
         TEST_FUNCTIONS.register("ananimalwithnoaistillheals",
                 () -> HealingGameTests::anAnimalWithNoAiStillHeals);
+        TEST_FUNCTIONS.register("wheatdoesnothingforahurttameanimal",
+                () -> HealingGameTests::wheatDoesNothingForAHurtTameAnimal);
         // The hatch roll (F1.5 Task 8).
         TEST_FUNCTIONS.register("twoeggsofonegenomehatchanimalswithdifferentvalues",
                 () -> GenomeHatchGameTests::twoEggsOfOneGenomeHatchAnimalsWithDifferentValues);
@@ -2234,6 +2242,12 @@ public final class GameTestInit {
                 () -> OwnStepGameTests::nothingFromOutsideTurnsABodyThatStands);
         TEST_FUNCTIONS.register("apushandateleportofawalkergivenoyawofitsown",
                 () -> OwnStepGameTests::aPushAndATeleportOfAWalkerGiveNoYawOfItsOwn);
+        TEST_FUNCTIONS.register("abodythatnothingleadsrollsintonobody",
+                () -> OwnStepGameTests::aBodyThatNothingLeadsRollsIntoNobody);
+        TEST_FUNCTIONS.register("astepbackwardisnosprint",
+                () -> OwnStepGameTests::aStepBackwardIsNoSprint);
+        TEST_FUNCTIONS.register("aswimmergoesbackintonobody",
+                () -> OwnStepGameTests::aSwimmerGoesBackIntoNobody);
         TEST_FUNCTIONS.register("adirectrequestiswalkedbytheplannerwithnopath",
                 () -> OwnStepGameTests::aDirectRequestIsWalkedByThePlannerWithNoPath);
         TEST_FUNCTIONS.register("aswimmerturnsonitscircle",
@@ -2404,6 +2418,8 @@ public final class GameTestInit {
                 () -> LabHatchlingGameTests::aLabHatchlingPushedTwelveBlocksOutWalksBackInside);
         TEST_FUNCTIONS.register("alabhatchlingbehindawallwalksroundittoitshome",
                 () -> LabHatchlingGameTests::aLabHatchlingBehindAWallWalksRoundItToItsHome);
+        TEST_FUNCTIONS.register("alabhatchlingwithnowayhometriesagainlater",
+                () -> LabHatchlingGameTests::aLabHatchlingWithNoWayHomeTriesAgainLater);
         TEST_FUNCTIONS.register("athirstylabhatchlingbehindawallwalksroundittothewater",
                 () -> LabHatchlingGameTests::aThirstyLabHatchlingBehindAWallWalksRoundItToTheWater);
         TEST_FUNCTIONS.register("thefirstpassofalabhatchlingkeepsitsadult",
@@ -2433,6 +2449,8 @@ public final class GameTestInit {
                 () -> YoungFollowGameTests::aLoneGallimimusWithAYoungWandersRoundAnOakFenceAndNotOverIt);
         TEST_FUNCTIONS.register("agallimimusjumpsafencetodrinkandgoesbacktoitsyoung",
                 () -> YoungFollowGameTests::aGallimimusJumpsAFenceToDrinkAndGoesBackToItsYoung);
+        TEST_FUNCTIONS.register("anadultwithnowaybacktoitsyoungtriesagainlater",
+                () -> YoungFollowGameTests::anAdultWithNoWayBackToItsYoungTriesAgainLater);
         TEST_FUNCTIONS.register("aloneparentthatjumpedafencetodrinkcomesbacktoayoungthatleansonit",
                 () -> YoungFollowGameTests::aLoneParentThatJumpedAFenceToDrinkComesBackToAYoungThatLeansOnIt);
         TEST_FUNCTIONS.register("alonebrachiosaurusthatsteppedoverabanktodrinkcomesbacktoitsyoungbelowit",
@@ -3097,6 +3115,8 @@ public final class GameTestInit {
                 () -> DrinkGameTests::aVeryThirstyAnimalDrinksASecondRound);
         TEST_FUNCTIONS.register("astoppeddrinkkeepswhatitdrank",
                 () -> DrinkGameTests::aStoppedDrinkKeepsWhatItDrank);
+        TEST_FUNCTIONS.register("adrinkwhosewatergoespaysnothing",
+                () -> DrinkGameTests::aDrinkWhoseWaterGoesPaysNothing);
         TEST_FUNCTIONS.register("itstaysatthewater",
                 () -> DrinkGameTests::itStaysAtTheWater);
         TEST_FUNCTIONS.register("itdoesnotgobackward",
@@ -3209,6 +3229,10 @@ public final class GameTestInit {
                 () -> FailedGoalGameTests::aHungryRaptorEatsAtItsFeederAfterItsSleep);
         TEST_FUNCTIONS.register("athirstyhuntergivesuppreythatitcannotgetto",
                 () -> FailedGoalGameTests::aThirstyHunterGivesUpPreyThatItCannotGetTo);
+        TEST_FUNCTIONS.register("ahuntertakesotherpreythantheonewithnoway",
+                () -> FailedGoalGameTests::aHunterTakesOtherPreyThanTheOneWithNoWay);
+        TEST_FUNCTIONS.register("preywithnowaythathitsitshunterisfought",
+                () -> FailedGoalGameTests::preyWithNoWayThatHitsItsHunterIsFought);
         TEST_FUNCTIONS.register("athirstyanimalwithpennedmeatdrinksatthefreepond",
                 () -> FailedGoalGameTests::aThirstyAnimalWithPennedMeatDrinksAtTheFreePond);
         // F1.15 D11: food and water that an animal cannot reach.
@@ -3236,6 +3260,8 @@ public final class GameTestInit {
                 () -> FailedGoalGameTests::twoPondsOnBothSidesOfAFence);
         TEST_FUNCTIONS.register("afailedgoalistriedagainlater",
                 () -> FailedGoalGameTests::aFailedGoalIsTriedAgainLater);
+        TEST_FUNCTIONS.register("alongwalkfailsnogoal",
+                () -> FailedGoalGameTests::aLongWalkFailsNoGoal);
         TEST_FUNCTIONS.register("arefusedsearchfailsnogoal",
                 () -> FailedGoalGameTests::aRefusedSearchFailsNoGoal);
         // F1.15 D12: plant eaters eat plants.
@@ -3412,6 +3438,10 @@ public final class GameTestInit {
                 () -> LivingSwimmerGameTests::aHungryAnimalWithHalfItsStaminaRestsOnUntilItMaySwim);
         TEST_FUNCTIONS.register("anadultvelociraptorreachesfoodonatwoblockledgewithnoramp",
                 () -> JumpGameTests::anAdultVelociraptorReachesFoodOnATwoBlockLedgeWithNoRamp);
+        TEST_FUNCTIONS.register("ajumpwaitsuntilitslandingisfree",
+                () -> JumpGameTests::aJumpWaitsUntilItsLandingIsFree);
+        TEST_FUNCTIONS.register("nobodyjumpsintoadeadendthatitcannotleave",
+                () -> JumpGameTests::nobodyJumpsIntoADeadEndThatItCannotLeave);
         TEST_FUNCTIONS.register("aledgeunderalowroofgivesnolaunch",
                 () -> JumpGameTests::aLedgeUnderALowRoofGivesNoLaunch);
         TEST_FUNCTIONS.register("theflightfollowstheplanboxeswithinahundredthofablock",
@@ -3855,6 +3885,8 @@ public final class GameTestInit {
                 () -> PassPointGameTests::aPathTakenUpAgainDoesNotSkipTheGate);
         TEST_FUNCTIONS.register("inthetickofthelaunchitfacesitsflightandnotickoftheflightturnsit",
                 () -> PassPointGameTests::inTheTickOfTheLaunchItFacesItsFlightAndNoTickOfTheFlightTurnsIt);
+        TEST_FUNCTIONS.register("atakeoffthatitcannotlineupwithstaysopenfromthefront",
+                () -> PassPointGameTests::aTakeOffThatItCannotLineUpWithStaysOpenFromTheFront);
         TEST_FUNCTIONS.register("twofailedtakeoffseachopenaftertheirown100ticks",
                 () -> PassPointGameTests::twoFailedTakeOffsEachOpenAfterTheirOwn100Ticks);
         TEST_FUNCTIONS.register("aninthfailedtakeoffdoesnotreopenthefirst",
@@ -4128,6 +4160,12 @@ public final class GameTestInit {
                 () -> StuckGameTests::anAnimalOnALeadIsNotStuck);
         TEST_FUNCTIONS.register("ananimalwithariderisnotstuck",
                 () -> StuckGameTests::anAnimalWithARiderIsNotStuck);
+        TEST_FUNCTIONS.register("awalkwithnowalktargetgoesonafteritsfreerun",
+                () -> StuckGameTests::aWalkWithNoWalkTargetGoesOnAfterItsFreeRun);
+        TEST_FUNCTIONS.register("astopendstherunofawalkwithnowalktarget",
+                () -> StuckGameTests::aStopEndsTheRunOfAWalkWithNoWalkTarget);
+        TEST_FUNCTIONS.register("anewpaththatendsnonearerusesatryatonce",
+                () -> StuckGameTests::aNewPathThatEndsNoNearerUsesATryAtOnce);
         TEST_FUNCTIONS.register("anewgoalendstherunofastuckanimal",
                 () -> StuckGameTests::aNewGoalEndsTheRunOfAStuckAnimal);
         // W12: each order ends (F2.2).
@@ -4177,6 +4215,8 @@ public final class GameTestInit {
                 () -> StuckGameTests::aRunStraightBackStopsBeforeTheLavaBesideAndBehindItsLane);
         TEST_FUNCTIONS.register("aduckedtyrannosaurusrunsstraightbackunderitslowroof",
                 () -> StuckGameTests::aDuckedTyrannosaurusRunsStraightBackUnderItsLowRoof);
+        TEST_FUNCTIONS.register("arunleadsoutoftheberrypatchinwhichitstands",
+                () -> StuckGameTests::aRunLeadsOutOfTheBerryPatchInWhichItStands);
         TEST_FUNCTIONS.register("awayoutthatnevermovedleavesitsrunstraightback",
                 () -> StuckGameTests::aWayOutThatNeverMovedLeavesItsRunStraightBack);
         TEST_FUNCTIONS.register("afterawayoutbackwardthereisnorunstraightback",
@@ -4279,6 +4319,10 @@ public final class GameTestInit {
                 () -> DuckGameTests::aHunterTurnsOutOfAWidePassageIntoTheOpeningBesideIt);
         TEST_FUNCTIONS.register("ahunterroundsalongwallandgoesontoitsgoal",
                 () -> DuckGameTests::aHunterRoundsALongWallAndGoesOnToItsGoal);
+        TEST_FUNCTIONS.register("acalmonelooksforanuprightwaybehindeachroof",
+                () -> DuckGameTests::aCalmOneLooksForAnUprightWayBehindEachRoof);
+        TEST_FUNCTIONS.register("acalmonefindsitswaylowandthroughajeep",
+                () -> DuckGameTests::aCalmOneFindsItsWayLowAndThroughAJeep);
         TEST_FUNCTIONS.register("acalmonegivesitslowpathupbehindtheroof",
                 () -> DuckGameTests::aCalmOneGivesItsLowPathUpBehindTheRoof);
         TEST_FUNCTIONS.register("ahunterdoesnotduckbesideawall",
@@ -4433,6 +4477,10 @@ public final class GameTestInit {
                 () -> PassageGameTests::aMateBesideItsWayMakesNoWait);
         TEST_FUNCTIONS.register("itwaitsaslongastheonebeforeitgoesoutbackward",
                 () -> PassageGameTests::itWaitsAsLongAsTheOneBeforeItGoesOutBackward);
+        TEST_FUNCTIONS.register("awaitforanotheronehasitsowntime",
+                () -> PassageGameTests::aWaitForAnotherOneHasItsOwnTime);
+        TEST_FUNCTIONS.register("awaybackthatfailsusesnotryofthenextorder",
+                () -> PassageGameTests::aWayBackThatFailsUsesNoTryOfTheNextOrder);
         TEST_FUNCTIONS.register("aplayerwhostandsinthelaneendsthewaitintimetoo",
                 () -> PassageGameTests::aPlayerWhoStandsInTheLaneEndsTheWaitInTimeToo);
         TEST_FUNCTIONS.register("awallsetbeforeitslowsitinitsnexttick",

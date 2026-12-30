@@ -162,8 +162,22 @@ final class CurveSums {
      * @param limits what the body can do
      */
     static double straightTicks(double way, double from, double wanted, double to, Limits limits) {
-        double up = limits.speedUp();
-        double brake = limits.brake();
+        return straightTicks(way, from, wanted, to, limits.speedUp(), limits.brake());
+    }
+
+    /**
+     * Returns the ticks for a way straight back, from a stand to a stand.
+     *
+     * @param way the way, in blocks, above 0
+     * @param wanted the most speed on it, in blocks per tick, above 0
+     * @param limits what the body can do
+     */
+    static double straightBackTicks(double way, double wanted, Limits limits) {
+        return straightTicks(way, 0, wanted, 0, limits.backSpeedUp(), limits.backBrake());
+    }
+
+    private static double straightTicks(
+            double way, double from, double wanted, double to, double up, double brake) {
         double reached = Math.sqrt(from * from + 2 * up * way);
         if (reached <= to) {
             return (reached - from) / up;

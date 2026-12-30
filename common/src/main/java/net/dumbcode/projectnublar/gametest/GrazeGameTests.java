@@ -78,6 +78,9 @@ public final class GrazeGameTests {
     /** Five looks for leaves, one each 40 ticks, and the next one. */
     private static final int FIVE_LOOKS_TICKS = 200;
 
+    /** One minute: so long at most goes a hungry animal after leaves that it cannot get to. */
+    private static final int LEAVES_BEHIND_FENCE_TICKS = 1_200;
+
     /** In the middle of a pen, 9 blocks from the leaves behind the fence. */
     private static final BlockPos IN_THE_PEN = new BlockPos(7, FLOOR_Y, ROW);
 
@@ -311,8 +314,8 @@ public final class GrazeGameTests {
 
     /**
      * A fence goes from wall to wall, and behind it leaves hang over more than a tenth of the
-     * columns that the animal looks at. It gives five of them up, and then it eats the grass at its
-     * feet.
+     * columns that the animal looks at. It tries to get to them for the time of five looks at
+     * least, and then it eats the grass at its feet.
      */
     public static void aBrachiosaurusInAPenBesideAForestEatsItsGrass(GameTestHelper helper) {
         BlockPos fence = new BlockPos(11, FLOOR_Y, FIRST);
@@ -330,6 +333,7 @@ public final class GrazeGameTests {
                     helper.assertTrue(
                             helper.getTick() >= FIVE_LOOKS_TICKS,
                             "it took the grass after " + helper.getTick() + " ticks");
+                    assertInTime(helper, LEAVES_BEHIND_FENCE_TICKS);
                     helper.assertValueEqual(countLeaves(helper, from, to), leaves, "the leaves");
                 })
                 .thenSucceed();

@@ -120,24 +120,87 @@ public final class LookRows {
     }
 
     /**
-     * Returns an order with one more layer on top. When the order has a layer of the same name, the
-     * new one takes its place instead, such as the crest of another set.
+     * Returns the name of the part of the body that a layer is, of which an animal has one at most:
+     * its belly, its crest or its head quills. Two layers of one part shut each other out, whatever
+     * their skin sets. Any number of the other layers can be on together (D811).
      *
-     * @param order the layers that are on, each name once; not changed
+     * @param species the facts of the species; facts with no rows know only a belly
+     * @param layer the layer, with the id of its set
+     * @return the name of the part, or null for a pattern layer
+     * @throws NullPointerException if an argument is null
+     */
+    public static @Nullable String partOf(BaseSpecies species, VariantLayer layer) {
+        Fitted rows = species.rows();
+        if (rows == null) {
+            return isBelly(species, layer) ? BELLY : null;
+        }
+        // A crest can have a row for the models of the other sets alone.
+        return species.sets().stream()
+                .filter(set -> set.id().equals(layer.variant()))
+                .flatMap(set -> rowsOnEveryModel(rows, set, species.sets()))
+                .filter(row -> row.name().equals(layer.layer()) && partOf(row) != null)
+                .map(LookRows::partOf)
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * Returns the name of the part of the body that the layer of a row is, as {@link
+     * #partOf(BaseSpecies, VariantLayer)}, or null for none.
+     */
+    static @Nullable String partOf(SpeciesLayers.Layer row) {
+        return row.kind() == SpeciesLayers.Kind.BELLY ? BELLY : row.trait();
+    }
+
+    private static Stream<SpeciesLayers.Layer> rowsOnEveryModel(
+            Fitted rows, SkinSet set, List<SkinSet> sets) {
+        return sets.stream()
+                .flatMap(drawn ->
+                        Stream.of(Gender.values())
+                                .flatMap(sex -> rows.rows(set, modelOf(drawn), sex).stream()));
+    }
+
+    /**
+     * Returns an order with one more layer on top. When the order has a layer of the same part of
+     * the body ({@link #partOf}), the new one takes its place instead, such as the crest of another
+     * set. A pattern takes the place of none, also not of one with its name.
+     *
+     * @param species the facts of the species
+     * @param order the layers that are on; not changed
      * @param pick the new layer
      * @return the new order; unmodifiable
      * @throws NullPointerException if an argument is null
      */
-    public static List<VariantLayer> withPick(List<VariantLayer> order, VariantLayer pick) {
-        Objects.requireNonNull(pick, "pick");
-        List<VariantLayer> next = new ArrayList<>(order);
-        for (int i = 0; i < next.size(); i++) {
-            if (next.get(i).layer().equals(pick.layer())) {
-                next.set(i, pick);
-                return List.copyOf(next);
+    public static List<VariantLayer> withPick(
+            BaseSpecies species, List<VariantLayer> order, VariantLayer pick) {
+        String part = partOf(species, pick);
+        if (part != null) {
+            for (int i = 0; i < order.size(); i++) {
+                if (part.equals(partOf(species, order.get(i)))) {
+                    List<VariantLayer> next = new ArrayList<>(order);
+                    next.set(i, pick);
+                    return List.copyOf(next);
+                }
             }
         }
-        next.add(pick);
+        return withPick(order, pick);
+    }
+
+    /**
+     * Returns an order with one more layer on top, for a caller that knows that the order has no
+     * layer of the same part of the body.
+     *
+     * @param order the layers that are on; not changed
+     * @param pick the new layer; one that is in the order keeps its place
+     * @return the new order; unmodifiable
+     * @throws NullPointerException if an argument is null
+     */
+    static List<VariantLayer> withPick(List<VariantLayer> order, VariantLayer pick) {
+        Objects.requireNonNull(pick, "pick");
+        List<VariantLayer> next = new ArrayList<>(order);
+        if (!next.contains(pick)) {
+            next.add(pick);
+        }
         return List.copyOf(next);
     }
 

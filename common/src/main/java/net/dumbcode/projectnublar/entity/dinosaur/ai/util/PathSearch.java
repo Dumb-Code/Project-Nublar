@@ -151,8 +151,8 @@ final class PathSearch {
 
     /**
      * The paths for the low pose, by identity, each with whether a calm order may keep it: it found
-     * no upright way before, or it has asked for one since ({@link #askUprightWay}). A path that
-     * nobody has any more leaves.
+     * no upright way before, or it has asked for one since ({@link #askUprightWay}). Under a roof
+     * it may not, for behind that it asks again. A path that nobody has any more leaves.
      */
     private final Map<Path, Boolean> lowPaths = new MapMaker().weakKeys().makeMap();
 
@@ -981,17 +981,22 @@ final class PathSearch {
     }
 
     /**
-     * Asks for a new path once when a calm animal with a low path is out from under the roof: the
-     * path began under it, or in a hunt, so nothing looked for an upright way.
+     * Asks for a new path once when a calm animal with a low path is out from under the roof. The
+     * path began under it, or in a hunt, so nothing looked for an upright way; or it had to go
+     * under that roof, and behind it an upright way can lead on.
      */
     private void askUprightWay() {
         Path inUse = this.navigation.getPath();
-        if (inUse != null
-                && Boolean.FALSE.equals(this.lowPaths.get(inUse))
-                && !this.isSprintOrder()
-                && !LowPose.isUnderLowRoof((Dinosaur) this.mob)) {
-            this.lowPaths.put(inUse, true);
-            this.navigation.recomputePath();
+        Boolean mayKeep = inUse == null ? null : this.lowPaths.get(inUse);
+        if (mayKeep == null || this.isSprintOrder()) {
+            return;
+        }
+        boolean isUnderRoof = LowPose.isUnderLowRoof((Dinosaur) this.mob);
+        if (isUnderRoof == mayKeep) {
+            this.lowPaths.put(inUse, !isUnderRoof);
+            if (!isUnderRoof) {
+                this.navigation.recomputePath();
+            }
         }
     }
 
@@ -1033,6 +1038,22 @@ final class PathSearch {
         this.keptRetry = null;
         this.evaluator.setDucked(true);
         Path low = this.run(now.goal, region, targets, maxPathLength, reachRange, visitedShare);
+        if ((low == null || !low.canReach()) && this.evaluator.metOneThatGivesWay()) {
+            // Low too, it pushes a vehicle away only where no way leads round that.
+            if (!this.admit(now)) {
+                this.keptRetry = new KeptRetry(now.goal, upright, null, this.level.getGameTime());
+                return null;
+            }
+            this.evaluator.setShoving(true);
+            try {
+                low = this.run(now.goal, region, targets, maxPathLength, reachRange, visitedShare);
+            } finally {
+                this.evaluator.setShoving(false);
+            }
+            if (low != null) {
+                this.shovingPaths.add(low);
+            }
+        }
         if (low != null) {
             this.lowPaths.put(low, true);
         }

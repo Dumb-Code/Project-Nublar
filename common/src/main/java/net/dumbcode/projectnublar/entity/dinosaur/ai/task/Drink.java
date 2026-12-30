@@ -28,7 +28,8 @@ import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
  * A thirsty animal drinks from the water in its reach: it stands still for a moment, and then it
  * plays whole rounds of its drink clip until its thirst bar is full. Each round fills a part of the
  * bar at its end. A drink that something stops pays for the ticks that its clip played, but not in
- * a tick in which the animal cannot drink from where it is ({@link #canDrink}).
+ * a tick in which the water is gone or the animal cannot drink from where it is ({@link
+ * #canDrink}).
  *
  * <p>An animal that drank enough stays at the water for a while ({@link Dinosaur#linger}).
  */
@@ -203,12 +204,19 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
                             now,
                             entity.getSpeciesData().stats().stayAfterDrinkTicks(),
                             entity.getRandom());
-        } else if (canDrink(entity, this.aim)) {
+        } else if (this.canStillDrink(entity)) {
             this.sip(entity, now);
         }
         DinoAnimationUtils.setAnimationState(entity, "drink", false);
         entity.getEntityData().set(Dinosaur.ACTION_VARIANT, (byte) 0);
         this.forgetWater(entity);
+    }
+
+    /** Whether the animal can drink from the spot of its drink, or from the water around it. */
+    private boolean canStillDrink(E entity) {
+        return waterAround(entity) != null
+                || (WaterSpots.isWater(entity.level(), this.drinkSpot)
+                        && ActReach.canAct(entity, this.aim));
     }
 
     /** Ends the walk to the water and the look at it. A look that another behaviour set stays. */

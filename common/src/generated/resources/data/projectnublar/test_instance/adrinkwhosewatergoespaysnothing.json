@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:adrinkwhosewatergoespaysnothing",
+  "function": "projectnublar:adrinkwhosewatergoespaysnothing",
+  "max_ticks": 2350,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

@@ -187,13 +187,13 @@ public final class DinosaurNeedGameTests {
      * of that time of day, not the day's earlier ticks at once (Task 9, finding 2). The clock is
      * set to the evening of day 3 ({@link #DAY_THREE_EVENING}). Two Velociraptors appear:
      * <ul>
-     * <li>{@code summoned}, as {@code /summon} makes one: its day count starts at 0;</li>
+     * <li>{@code summoned}, as {@code /summon} makes one: its first day takes no tick, so after
+     * {@link #LATE_CHECK_TICKS} ticks its bars are full;</li>
      * <li>{@code loadedLate}, loaded from data saved the day before, as a chunk loads an animal
-     * that was unloaded over the dawn.</li>
+     * that was unloaded over the dawn: its first tick runs a new day, which takes one hunger and
+     * one thirst tick.</li>
      * </ul>
-     * Each runs a new day on its first tick, which takes one hunger and one thirst tick. After
-     * {@link #LATE_CHECK_TICKS} ticks each lives, and its hunger and thirst are within one need
-     * tick of full. Before the fix each took 11 thirst ticks in its first 4 ticks.
+     * Before the fix each took 11 thirst ticks in its first 4 ticks.
      */
     public static void lateDinosaurGetsNoEarlierNeedTicks(GameTestHelper helper) {
         WalkScenes.requireClockChangeAllowed(helper);
@@ -201,7 +201,6 @@ public final class DinosaurNeedGameTests {
         int yesterday = (int) (helper.getLevel().getOverworldClockTime() / DAY_LENGTH_TICKS)
                 - ONE_DAY;
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
-        SpeciesData.CarriedOver needs = SpeciesRegistry.get(type).carriedOver();
         Dinosaur summoned = WalkScenes.summon(helper, type, SUMMONED_LATE_POS);
         CompoundTag savedYesterday = new CompoundTag();
         savedYesterday.putInt(DAY_COUNT_KEY, yesterday);
@@ -210,41 +209,21 @@ public final class DinosaurNeedGameTests {
 
         helper.startSequence()
                 .thenExecuteAfter(LATE_CHECK_TICKS, () -> {
-                    checkWithinOneTickOfFull(helper, loadedLate, needs,
+                    helper.assertTrue(loadedLate.isAlive(), "the loaded Velociraptor died");
+                    checkTicksTaken(helper, loadedLate, new NeedTicks(1, 1),
                             "the Velociraptor loaded in the evening");
-                    checkWithinOneTickOfFull(helper, summoned, needs,
+                    helper.assertTrue(summoned.isAlive(), "the summoned Velociraptor died");
+                    checkTicksTaken(helper, summoned, new NeedTicks(0, 0),
                             "the Velociraptor summoned in the evening");
                 })
                 .thenSucceed();
     }
 
     /**
-     * lateDinosaurGetsNoEarlierNeedTicks: {@code animal} lives, and its hunger and thirst are
-     * each at most one need tick below the bar's maximum.
-     */
-    private static void checkWithinOneTickOfFull(GameTestHelper helper, Dinosaur animal,
-                                                 SpeciesData.CarriedOver needs, String who) {
-        helper.assertTrue(animal.isAlive(), who + " died");
-        float thirst = DinoNeedsUtils.getCurrentThirst(animal);
-        float maxThirst = DinoNeedsUtils.getMaxThirst(animal);
-        float thirstTick =
-                needTick(maxThirst, needs.thirstDrainDays(), needs.drinkRatePerDay());
-        helper.assertTrue(thirst >= maxThirst - thirstTick - BAR_TOLERANCE,
-                who + "'s thirst is " + thirst + " of " + maxThirst
-                        + ": more than one thirst tick of " + thirstTick + " lost");
-        float hunger = DinoNeedsUtils.getCurrentHunger(animal);
-        float maxHunger = DinoNeedsUtils.getMaxHunger(animal);
-        float hungerTick = needTick(maxHunger, needs.hungerDrainDays(), needs.eatRatePerDay());
-        helper.assertTrue(hunger >= maxHunger - hungerTick - BAR_TOLERANCE,
-                who + "'s hunger is " + hunger + " of " + maxHunger
-                        + ": more than one hunger tick of " + hungerTick + " lost");
-    }
-
-    /**
      * A dinosaur that lives through a dawn gets every hunger and thirst tick of the new day: the
      * new day drops only the times already past, and at dawn the time of day is 0. A Velociraptor
      * is summoned {@link #SUMMON_BEFORE_DAWN_TICKS} ticks before the dawn of day 3; its first
-     * tick runs day 2's new day so late that no time of that day is left. The test reads its
+     * day, day 2, starts so late that no time of that day is left. The test reads its
      * hunger and thirst {@link #READ_BEFORE_DAWN_TICKS} ticks before dawn, and again
      * {@link #READ_AFTER_DAWN_TICKS} ticks after dawn, when it also saves the animal. For hunger
      * and for thirst, the ticks the animal took between the readings (the dawn's own tick, and
@@ -389,12 +368,13 @@ public final class DinosaurNeedGameTests {
      * {@code Dinosaur.prepareSpawn}, from a placed egg and from {@code /summon} without data. Its
      * bars are the {@code stats.hunger} and {@code stats.thirst} of its species, before its first
      * tick and after it. A Velociraptor has a smaller bar than the old 100, and a Brachiosaurus a
-     * larger one. It is the morning of world day 0, so the first tick runs no new day.
+     * larger one. It is the evening of world day 3, later than each hunger and thirst time: the
+     * first day of a new animal takes no step.
      */
     public static void everyWayOfSpawningStartsFull(GameTestHelper helper) {
         WalkScenes.requireClockChangeAllowed(helper);
         WalkScenes.removeLeftoverDinosaurs(helper);
-        helper.setTime(MORNING_DAY_TIME);
+        helper.setTime(DAY_THREE_EVENING);
         GameTestSequence sequence = helper.startSequence();
         for (FullBars full : FULL_BARS) {
             for (WayToSpawn way : WayToSpawn.values()) {
@@ -908,8 +888,8 @@ public final class DinosaurNeedGameTests {
      * <p>A second Velociraptor comes from {@code /summon} with data, {@code {hunger_bar: 50f}}
      * ({@link WalkScenes#loadDinosaur}): it keeps the hunger it was given and starts with a full
      * thirst bar, which the data does not name. The hunger is half of its bar, as the data names no
-     * maximum. The checks allow the need ticks that a world past its first day runs on the animal's
-     * first ticks ({@link HealingGameTests#FILLED_FRACTION}).
+     * maximum. The checks allow the need ticks that can fall due on the animal's first ticks
+     * ({@link HealingGameTests#FILLED_FRACTION}).
      *
      * <p>The test sets the clock to {@link #MORNING_DAY_TIME} of world day 0, because an earlier
      * test can leave any time of any day.
@@ -921,12 +901,11 @@ public final class DinosaurNeedGameTests {
     /**
      * {@link #summonedDinosaurLivesPastDawn} on the evening of world day 3 ({@link #LATE_CLOCK}),
      * a clock that an earlier test can leave: the GameTest server does not reset the clock
-     * between tests, and the clock also runs while a test waits for its chunks. On a later day
-     * the summoned animal also runs a new day on its first tick, as its day count starts at 0.
-     * Each new day takes one thirst tick and drops the day's thirst times that are already past
-     * (Task 11). Before that, every time of both new days was due at once, and the need schedule
-     * ticked each due time on every tick until it removed it, one a tick: in 4 ticks thirst fell
-     * by 16 ticks of 100 / 3 / 5, more than the full bar (Task 9).
+     * between tests, and the clock also runs while a test waits for its chunks. A new day takes
+     * one thirst tick and drops the day's thirst times that are already past (Task 11). Before
+     * that, every time of the day was due at once, and the need schedule ticked each due time on
+     * every tick until it removed it, one a tick: in 4 ticks thirst fell by 16 ticks of 100 / 3 /
+     * 5, more than the full bar (Task 9).
      */
     public static void summonedDinosaurLivesPastDawnAfterALateClock(GameTestHelper helper) {
         summonedDinosaurLivesPastDawnAt(helper, LATE_CLOCK);

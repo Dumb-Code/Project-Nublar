@@ -55,6 +55,7 @@ class MassRulesTest {
         assertEquals(0.6514, resistance(425), SPECIES_TOLERANCE, "Velociraptor");
         assertEquals(0.6408, resistance(400), SPECIES_TOLERANCE, "Dilophosaurus");
         assertEquals(0.7113, resistance(600), SPECIES_TOLERANCE, "Gallimimus");
+        assertEquals(0.9909, resistance(3_000), SPECIES_TOLERANCE, "Parasaurolophus");
         assertEquals(1.0, resistance(3_820), SPECIES_TOLERANCE, "Tyrannosaurus");
         assertEquals(1.0, resistance(6_940), SPECIES_TOLERANCE, "Triceratops");
         assertEquals(1.0, resistance(56_400), SPECIES_TOLERANCE, "Brachiosaurus");
@@ -254,6 +255,8 @@ class MassRulesTest {
         assertMixedBetween(1.6, 7.4, 1.44, 7.59, "Gallimimus");
         assertMixedBetween(1.6, 4.5, 1.44, 4.64, "Velociraptor");
         assertMixedBetween(2.7, 4.9, 2.45, 5.04, "Dilophosaurus");
+        // It runs on two legs, so its run comes out of its walk on two.
+        assertMixedBetween(4.25, 8.33, 3.86, 8.59, "Parasaurolophus");
     }
 
     /** The mix begins at one speed and ends at the other, each within 0.05 blocks per second. */

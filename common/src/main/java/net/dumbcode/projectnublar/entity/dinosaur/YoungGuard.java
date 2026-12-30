@@ -24,7 +24,8 @@ import org.jetbrains.annotations.Nullable;
  * <p>The stroll of a parent takes no jump and no step that its young cannot make ({@link
  * #mayStrollTo}). On a hunt and on its way to food or water it jumps, and steps as high as it can.
  * When that walk is over and a young stands on the other side, it goes back before it strolls again
- * ({@link #tickAlone}). A step down holds nobody.
+ * ({@link #tickAlone}). With no way back it strolls, and tries the way again later ({@link
+ * WayBack}). A step down holds nobody.
  *
  * <p>Which young follow an adult says {@link HerdYoung}. That bond stays when the two are far
  * apart, and it ends when the young takes another adult, so a way back ends then too.
@@ -67,6 +68,8 @@ public final class YoungGuard {
     /** Whether the navigation has the limits of a stroll. */
     private boolean hasLimits;
 
+    private final WayBack wayBack = new WayBack();
+
     /** Makes the memory of one animal. */
     public YoungGuard() {}
 
@@ -78,13 +81,6 @@ public final class YoungGuard {
 
     private static boolean isNear(Dinosaur adult, Dinosaur young) {
         return adult.distanceToSqr(young) <= NEAR_BLOCKS * NEAR_BLOCKS;
-    }
-
-    private static void walkTo(Dinosaur adult, Dinosaur young, int closeEnough) {
-        BrainUtil.setMemory(
-                adult,
-                MemoryModuleType.WALK_TARGET,
-                new WalkTarget(new YoungTracker(adult, young), SPEED, closeEnough));
     }
 
     /** The young as the goal of a walk, which ends at the {@link #blockOf} it or beside that. */
@@ -241,14 +237,20 @@ public final class YoungGuard {
         }
     }
 
-    /** Whether the animal is on no way back to its young, so that it may stroll. */
-    public boolean mayStroll() {
-        return this.jumpMiddle == null;
+    /**
+     * Returns whether the animal may stroll: it need not go back to a young, or it found no way
+     * there a short time ago.
+     *
+     * @param now the game time
+     */
+    public boolean mayStroll(long now) {
+        return this.jumpMiddle == null || this.wayBack.isWaiting(now);
     }
 
     /** One server tick of an animal, before its brain ticks. */
     public void tickAlone(ServerLevel level, Dinosaur adult) {
         this.followJump(adult);
+        this.wayBack.note(adult, level.getGameTime());
         if ((this.jumpMiddle != null || this.hasLimits) && isLookDue(level, adult)) {
             this.look(adult);
         }
@@ -362,8 +364,13 @@ public final class YoungGuard {
             this.jumpMiddle = null;
             return;
         }
-        if (walk == null && adult.isIdle() && !Rest.isDown(adult) && adult.getTarget() == null) {
-            walkTo(adult, young, isBack ? CLOSE_ENOUGH : 0);
+        if (walk == null
+                && adult.isIdle()
+                && !Rest.isDown(adult)
+                && adult.getTarget() == null
+                && !this.wayBack.isWaiting(adult.level().getGameTime())) {
+            YoungTracker goal = new YoungTracker(adult, young);
+            this.wayBack.walk(adult, new WalkTarget(goal, SPEED, isBack ? CLOSE_ENOUGH : 0));
         }
     }
 

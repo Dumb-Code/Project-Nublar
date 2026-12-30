@@ -24,7 +24,8 @@ import org.jetbrains.annotations.Nullable;
  * its head reaches, and walks to it ({@link GrazePlant} eats it). It looks in a few random columns
  * each {@value #SCAN_TICKS} ticks ({@link GrazeScan}), so it does not find each plant at once. A
  * plant that it cannot get to is no goal for a while ({@link
- * net.dumbcode.projectnublar.entity.dinosaur.ai.FailedGoals}).
+ * net.dumbcode.projectnublar.entity.dinosaur.ai.FailedGoals}). After a look or a walk for nothing
+ * it takes the nearest plant of its look.
  *
  * <p>No animal claims a plant: two can walk to the same one, and the second finds it gone and looks
  * again.
@@ -64,6 +65,9 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
     private @Nullable BlockPos plant;
     private @Nullable WalkTarget walk;
     private int walks;
+
+    /** The game time at which it took the plant as its goal. */
+    private long startedAt;
 
     /** The ticks in a row in which its walk has had no path. */
     private int idleTicks;
@@ -112,7 +116,8 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
     /**
      * Takes the first plant in the columns of any kind that counts now. In one column its first
      * choice comes first. So an animal that got nothing for a while eats low plants, however many
-     * leaves it sees behind a fence.
+     * leaves it sees behind a fence, and then the nearest column comes first: low plants stand
+     * behind that fence too.
      */
     private boolean look(ServerLevel level, E animal, GrazeReads reads) {
         long now = level.getGameTime();
@@ -126,7 +131,12 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
                                         && LabHatchling.mayGoTo(
                                                 animal, place.getX() + 0.5, place.getZ() + 0.5));
         List<PlantFood> foods = GrazeScan.foodsOf(animal);
-        for (long column : GrazeScan.randomColumns(animal.blockPosition(), animal.getRandom())) {
+        BlockPos feet = animal.blockPosition();
+        long[] columns = GrazeScan.randomColumns(feet, animal.getRandom());
+        if (this.meal.emptyScans() > 0) {
+            GrazeScan.sortNearestFirst(columns, feet);
+        }
+        for (long column : columns) {
             for (PlantFood food : foods) {
                 if (food.afterEmptyScans() <= this.meal.emptyScans()) {
                     this.plant = findPlant(level, animal, scan, food, column);
@@ -137,7 +147,7 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
                 }
             }
         }
-        this.meal.countEmptyScan();
+        this.meal.countEmptyScans(1);
         return false;
     }
 
@@ -153,6 +163,7 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
     @Override
     protected void start(E animal) {
         this.walks = 0;
+        this.startedAt = animal.level().getGameTime();
         if (!this.meal.canBegin(animal)) {
             this.walk(animal);
         }
@@ -223,8 +234,10 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
         }
         if (!this.meal.canBegin(animal)) {
             if (now == null && this.meal.isFoodThere(animal) && this.hasTriedEnough(animal)) {
-                animal.failedGoals().addPlant(this.plant, animal.level().getGameTime());
-                this.meal.countEmptyScan();
+                long time = animal.level().getGameTime();
+                animal.failedGoals().addPlant(this.plant, time);
+                int looks = (int) (time - this.startedAt) / SCAN_TICKS;
+                this.meal.countEmptyScans(Math.max(1, looks));
             }
             this.meal.forgetPlant(animal);
         }

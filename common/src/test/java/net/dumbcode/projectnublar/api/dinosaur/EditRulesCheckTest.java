@@ -988,6 +988,23 @@ class EditRulesCheckTest {
         }
     }
 
+    /** The stripes of both raptors can be on together, each of them once (D811). */
+    @Test
+    void theSameNamedPatternsOfTwoVariantsPassTogether() {
+        BaseSpecies facts = LookRowsTest.shippedFacts("velociraptor");
+        DriveData hatched = drive(100).withHatch(base).withHatch(base, SORNA);
+        VariantLayer own = VariantLayer.ownSet("stripes");
+        VariantLayer sorna = new VariantLayer(SORNA, "stripes");
+        for (String worn : List.of(VariantLayer.OWN_SET, SORNA)) {
+            Phenotype both = orderOn(worn, BELLY, own, sorna);
+            assertEquals(EditVerdict.OK, check(male(both), hatched, facts), worn);
+            assertEquals(
+                    EditVerdict.PHENOTYPE_LAYER_INVALID,
+                    check(male(orderOn(worn, own, sorna, own)), hatched, facts),
+                    worn);
+        }
+    }
+
     /** The look of an animal that wears a set, with these layers from the bottom to the top. */
     private static Phenotype orderOn(String wornSet, VariantLayer... order) {
         LayerPicks picks = new LayerPicks(Map.of(), List.of(order));

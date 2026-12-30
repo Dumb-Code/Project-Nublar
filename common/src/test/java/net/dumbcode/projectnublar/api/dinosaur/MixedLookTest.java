@@ -346,6 +346,25 @@ class MixedLookTest {
                 raptor(mother, sorna, Gender.MALE, draws(false, false, false, true, false, false)));
     }
 
+    /** A father with the stripes of both sets passes on both with his pattern. */
+    @Test
+    void theStripesOfTwoSetsStayTogetherInAYoung() {
+        var rows = new SpeciesLayers.OfSpecies(Constants.modLoc("velociraptor"));
+        List<VariantLayer> both = List.of(nublar("belly"), nublar("stripes"), sorna("stripes"));
+        DinoData father = animal(pick("").withLayers(new LayerPicks(Map.of(), both)), Gender.MALE);
+        DinoData mother = whole("", Gender.FEMALE);
+        Set<List<VariantLayer>> orders = new HashSet<>();
+        for (int seed = 0; seed < YOUNG; seed++) {
+            Phenotype young =
+                    MixedLook.ofParents(rows, twoSets, mother, father, Gender.MALE, randomOf(seed));
+            orders.add(young.layers().map(LayerPicks::order).orElse(List.of()));
+        }
+        assertEquals(
+                Set.of(List.<VariantLayer>of(), both),
+                orders,
+                "a young is a whole animal, or has the pattern of the father");
+    }
+
     // A parent of the other sex
 
     /**
@@ -421,7 +440,58 @@ class MixedLookTest {
         assertEquals(pick(""), son);
     }
 
+    /**
+     * A father with the stripes of both sets gives his daughter both, with the back and the feet
+     * that only the females of the two sets have.
+     */
+    @Test
+    void aDaughterGetsTheStripesOfBothSetsFromHerFather() {
+        var rows = new SpeciesLayers.OfSpecies(Constants.modLoc("velociraptor"));
+        LayerPicks both =
+                new LayerPicks(
+                        Map.of(), List.of(nublar("belly"), nublar("stripes"), sorna("stripes")));
+        DinoData father = animal(pick("").withLayers(both), Gender.MALE);
+        DinoData mother = whole("", Gender.FEMALE);
+        Set<List<VariantLayer>> orders = new HashSet<>();
+        for (int seed = 0; seed < YOUNG; seed++) {
+            Phenotype young =
+                    MixedLook.ofParents(
+                            rows, twoSets, mother, father, Gender.FEMALE, randomOf(seed));
+            orders.add(young.layers().map(LayerPicks::order).orElse(List.of()));
+        }
+        assertEquals(
+                Set.of(
+                        List.<VariantLayer>of(),
+                        List.of(
+                                nublar("belly"),
+                                nublar("back"),
+                                nublar("stripes"),
+                                sorna("stripes"),
+                                sorna("feet"))),
+                orders,
+                "a young is a whole animal, or has the pattern of the father");
+    }
+
     // A clone of the sex that the player did not pick
+
+    /**
+     * The player put the Nublar feet on a male with Sorna stripes. Only the Sorna female has feet
+     * in her set, so the female clone gets hers too: two layers with one name.
+     */
+    @Test
+    void aCloneOfTheOtherSexKeepsTwoLayersOfOneName() {
+        var rows = new SpeciesLayers.OfSpecies(Constants.modLoc("velociraptor"));
+        List<VariantLayer> male = List.of(nublar("belly"), nublar("feet"), sorna("stripes"));
+
+        assertEquals(
+                List.of(
+                        nublar("belly"),
+                        nublar("back"),
+                        nublar("feet"),
+                        sorna("stripes"),
+                        sorna("feet")),
+                order(MixedLook.forSex(rows, twoSets, picked(male), Gender.FEMALE)));
+    }
 
     /** The yellow of the Nublar male gives way to the back of the female, at the place of hers. */
     @Test

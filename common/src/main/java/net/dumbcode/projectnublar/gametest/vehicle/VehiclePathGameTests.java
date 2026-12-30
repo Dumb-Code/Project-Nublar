@@ -178,9 +178,19 @@ public final class VehiclePathGameTests {
 
     /** The way through its Jeep is dearer for each of them, and none moves its Jeep in passing. */
     public static void aHeavyAnimalWalksRoundAParkedJeep(GameTestHelper helper) {
+        walkRoundAParkedJeep(helper, heavySpecies());
+    }
+
+    /** A test of its own: the track has room for three of these ways. */
+    public static void aParasaurolophusWalksRoundAParkedJeep(GameTestHelper helper) {
+        walkRoundAParkedJeep(helper, List.of(EntityInit.PARASAUROLOPHUS.get()));
+    }
+
+    private static void walkRoundAParkedJeep(
+            GameTestHelper helper, List<EntityType<? extends Dinosaur>> species) {
         VehicleDriveGameTests.layRoad(helper, TRACK_LENGTH);
         List<Walker> walkers = new ArrayList<>();
-        for (EntityType<? extends Dinosaur> type : heavySpecies()) {
+        for (EntityType<? extends Dinosaur> type : species) {
             double start = 21.0 * walkers.size() + 2.5;
             VehicleEntity jeep = VehicleContactGameTests.jeep(helper, start + 9.5, LANE, NORTH);
             Vec3 parked = jeep.position();
@@ -612,16 +622,19 @@ public final class VehiclePathGameTests {
     // ---- Over a vehicle ----
 
     public static void aCowFindsItsWayOverAParkedVehicle(GameTestHelper helper) {
-        walkOver(helper, EntityTypes.COW);
+        walkOver(helper, top -> helper.spawnWithNoFreeWill(EntityTypes.COW, top.start()));
     }
 
     public static void aChickenFindsItsWayOverAParkedVehicle(GameTestHelper helper) {
-        walkOver(helper, EntityTypes.CHICKEN);
+        walkOver(helper, top -> helper.spawnWithNoFreeWill(EntityTypes.CHICKEN, top.start()));
     }
 
-    private static void walkOver(GameTestHelper helper, EntityType<? extends Mob> type) {
-        List<Crossing> crossings =
-                Crossing.all(helper, top -> helper.spawnWithNoFreeWill(type, top.start()));
+    public static void aGallimimusFindsItsWayOverAParkedVehicle(GameTestHelper helper) {
+        walkOver(helper, top -> dinosaur(helper, EntityInit.GALLIMIMUS.get(), top.start()));
+    }
+
+    private static void walkOver(GameTestHelper helper, Function<Top, Mob> spawner) {
+        List<Crossing> crossings = Crossing.all(helper, spawner);
         helper.startSequence()
                 .thenExecuteAfter(
                         STAND_TICKS,
@@ -631,16 +644,20 @@ public final class VehiclePathGameTests {
     }
 
     public static void aCowWalksOverAParkedVehicleUpToAPlayer(GameTestHelper helper) {
-        walkUpToAPlayer(helper, EntityTypes.COW);
+        walkUpToAPlayer(helper, top -> helper.spawnWithNoFreeWill(EntityTypes.COW, top.start()));
     }
 
     public static void aChickenWalksOverAParkedVehicleUpToAPlayer(GameTestHelper helper) {
-        walkUpToAPlayer(helper, EntityTypes.CHICKEN);
+        walkUpToAPlayer(
+                helper, top -> helper.spawnWithNoFreeWill(EntityTypes.CHICKEN, top.start()));
     }
 
-    private static void walkUpToAPlayer(GameTestHelper helper, EntityType<? extends Mob> type) {
-        List<Crossing> crossings =
-                Crossing.all(helper, top -> helper.spawnWithNoFreeWill(type, top.start()));
+    public static void aGallimimusWalksOverAParkedVehicleUpToAPlayer(GameTestHelper helper) {
+        walkUpToAPlayer(helper, top -> dinosaur(helper, EntityInit.GALLIMIMUS.get(), top.start()));
+    }
+
+    private static void walkUpToAPlayer(GameTestHelper helper, Function<Top, Mob> spawner) {
+        List<Crossing> crossings = Crossing.all(helper, spawner);
         helper.startSequence()
                 .thenExecuteAfter(
                         STAND_TICKS,
@@ -648,23 +665,6 @@ public final class VehiclePathGameTests {
                                 crossings.forEach(
                                         crossing -> crossing.walk(Crossing::pathToThePlayer)))
                 .thenWaitUntil(() -> crossings.forEach(Crossing::assertIsAtThePlayer))
-                .thenSucceed();
-    }
-
-    /** Only what its search finds: behind the vehicle, and up to a player at its far side. */
-    public static void aGallimimusFindsItsWayOverAParkedVehicle(GameTestHelper helper) {
-        List<Crossing> crossings =
-                Crossing.all(
-                        helper, top -> dinosaur(helper, EntityInit.GALLIMIMUS.get(), top.start()));
-        helper.startSequence()
-                .thenExecuteAfter(
-                        STAND_TICKS,
-                        () -> crossings.forEach(crossing -> crossing.findWay(Crossing::pathBehind)))
-                .thenExecuteAfter(
-                        1,
-                        () ->
-                                crossings.forEach(
-                                        crossing -> crossing.findWay(Crossing::pathToThePlayer)))
                 .thenSucceed();
     }
 

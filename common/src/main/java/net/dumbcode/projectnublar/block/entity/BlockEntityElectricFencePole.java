@@ -30,6 +30,7 @@ import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.util.GeckoLibUtil;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import org.jetbrains.annotations.Nullable;
 
@@ -233,13 +234,21 @@ public class BlockEntityElectricFencePole extends BlockEntityElectricFence imple
     /**
      * {@inheritDoc} A post is found as its lowest block, which holds the charge of the column. The
      * walk ends at the poles that the shares of this one can pay for: a longer fence takes no more.
+     * It goes on through the poles that another cable has counted, to those behind them.
      */
     @Override
     public LongList findFed(LongSet counted) {
         LongList found = new LongArrayList();
+        LongSet walked = new LongOpenHashSet();
         this.walkFence(pole -> {
             long pos = pole.getBlockPos().asLong();
-            return found.size() < MOST_POLES_FED && counted.add(pos) && found.add(pos);
+            if (found.size() >= MOST_POLES_FED || !walked.add(pos)) {
+                return false;
+            }
+            if (counted.add(pos)) {
+                found.add(pos);
+            }
+            return true;
         });
         return found;
     }

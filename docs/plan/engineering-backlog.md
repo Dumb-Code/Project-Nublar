@@ -4109,7 +4109,7 @@ Dinosaurs:
 - [x] PT18: animations have proper transitions, and calm stands between two idle acts.
 - [x] PT19: a meal and a drink last as long as their clip.
 - [x] PT20: no dinosaur slides. After a drink it stays a while and turns away in a curve; it steps back only on moving legs.
-- [x] PT22: dinosaurs do not starve beside food: they eat items and plants, go back to the feeder, and a pack hunts one prey. An empty bar costs health slowly.
+- [x] PT22: dinosaurs do not starve beside food: they eat items and plants, and go back to the feeder. An empty bar costs health slowly. A pack that hunts one prey is F2.10.
 - [x] PT23: a thirsty dinosaur drinks from water near it and does not walk away from it.
 - [x] PT27: the eyes of every species shine in the dark, not only those of the carnivores.
 - [x] PT29: a female Dilophosaurus is larger than a male, as its species file says.
@@ -4490,9 +4490,8 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death and bab
 
 - `needs.carcass_ticks`: 24,000.
 - `body.knockback_mass_zero_kg`: 10. `body.knockback_mass_full_kg`: 3,162 (full must be above zero, else both take their defaults). `body.knockback_max_resistance`: 1.0 (D741).
-- `water.omega_cap`: 1.0 (D742). `water.exit_gap_share`: 0.2. `water.exit_gap_min_blocks`: 0.25 (BD-15, row I6). Species data `body.waterline`: Tyrannosaurus 0.77, Velociraptor 0.61, Dilophosaurus 0.68, Gallimimus 0.64, Triceratops 0.45, Brachiosaurus 0.42 (D1096, D1099); a species file with no value uses the weight-class value 0.5 (D758).
+- `water.omega_cap`: 1.0 (D742). `water.exit_gap_share`: 0.2. `water.exit_gap_min_blocks`: 0.25 (BD-15, row I6). Species data `body.waterline`: Tyrannosaurus 0.77, Velociraptor 0.61, Dilophosaurus 0.68, Gallimimus 0.64, Triceratops 0.45, Brachiosaurus 0.43 and 0.42 on the Sorna model (D1096, D1099); a species file with no value uses the weight-class value 0.5 (D758).
 - `water.bank_toll`: 4, 0 turns it off (D743). `water.swim_sprint_factor`: 1.5, at most 1.5. `water.calm_swim_drain_share`: 0.5. `water.bank_search_radius`: 32. `water.bank_retry_ticks`: 200. `water.bank_resume_share`: 0.67 (D755).
-- `movement.reverse.max_blocks`: 3, 0 turns it off. `movement.reverse.max_ticks`: 60. `movement.reverse.cooldown_ticks`: 100. `movement.reverse.departure_clear_blocks`: 2 (D753, D1093).
 - `movement.jump_gap_ticks`: 10. Species data `movement.two_block_jump`: true for the Velociraptor and the Gallimimus only (D754).
 - Species data `young_size_ratios`: hatchling 0.08, infant 0.32 (M0.B00).
 - Species data `growth_days` and adult mass `body.adult_mass_kg` (M0.B00). The adult mass is the franchise mass scaled to the in-game body height. The Dilophosaurus uses its confirmed 400 kg directly (D741):
@@ -4756,7 +4755,7 @@ Built by 2026-12-24, with herd code around it. Check each line again when that c
   - Vanilla fences and walls hold dinosaurs with normal collision, and dinosaurs cannot break them. The Velociraptor and the Gallimimus jump over any fence or wall whose top is within their jump rise, with or without power (F2.1, D754). Beta has no decorative fences.
 - [x] Corner clearance as a soft path cost.
   - GameTest with a species whose spine reach is above 2 blocks. Case 1: two routes to one goal, and the shorter one has the tighter turn; the animal takes the roomier turn. Case 2: one route only, with a legal tight turn; the animal takes it and arrives.
-- [x] An adult Brachiosaurus (movement box 2.37 × 5.74) passes a gap 3 wide. Trunks stop it. Built for a gap 6 high; with head room it needs 13 until F2.8 (design, section 4).
+- [x] An adult Brachiosaurus (movement box 2.37 × 5.96) passes a gap 3 wide. Trunks stop it. Built for a gap 6 high; with head room it needs 13 until F2.8 (design, section 4).
   - Its footprint is 3 × 6 × 3 = 54 positions for each uncached node classification.
 - [x] The reachable area of an animal is measured by a bounded fill of at most 16,384 blocks of ground.
   - One fill runner per level (D774, BD-25 parts B to D): first in, first out, at most `room.fill_cells_per_tick` (1,024) cells per tick, cap 16,384 cells. The result is closed, open or unknown. A fill loads no chunk.
@@ -4806,7 +4805,7 @@ Built by 2026-12-24, with herd code around it. Check each line again when that c
 - [x] A server stop loses no drops and leaves no half-fallen fence. Work that would freeze a tick, such as the drops of many broken leaves, waits in one queue per level that runs 8 units per tick. When the server stops, the queue runs to its end before the last save. The fence cascade of F3.2 uses the same queue. A carcass does not need it: it saves what it still has to drop (F2.1) (audit 283, 711).
 - [x] A dinosaur notices when a fence falls or rises. Each fence block reports its own changes: a wire strung or cut, a post placed or removed, power on or off. F3.1, F3.2 and F3.3 keep these reports for their new blocks. The reports are collected, and once per tick only animals with a route or a measured pen there replan or measure again. Vanilla sends no such signal for our fences. (audit 286)
 - [x] Animals that may push through leaves do so on every server. The leaf rule sits in the collision shape that a leaf block gives to an entity, not in an `Entity.collide` mixin, because Lithium replaces that step. The rule asks first if the block is a leaf, and only then which animal asks, so explosions stay cheap. (audit 288)
-- [x] No dinosaur appears or grows with its head in the roof. When the movement box gets lower than the animal, one room test for the whole standing body stays in use for growth and the spawn command. The cage door (F4.5) and the call of a tame (R04) use the same test. An adult Brachiosaurus needs 12.43 blocks, its movement box only 5.74. (audit 305)
+- [x] No dinosaur appears or grows with its head in the roof. When the movement box gets lower than the animal, one room test for the whole standing body stays in use for growth and the spawn command. The cage door (F4.5) and the call of a tame (R04) use the same test. An adult Brachiosaurus needs 12.43 blocks, its movement box only 5.96. (audit 305)
 - [x] A stuck raptor is never freed outside its fence. The last stuck step refuses a spot when a fence, a wall or a closed gate lies between the animal and that spot. (audit 344)
 - [x] Leaves that a running dinosaur breaks drop saplings, sticks and apples as normal. Equal items are merged up to a full stack. The breaks and their drops wait in the one work queue per level of F2.2 (audit 283), at most 8 leaves per tick. Each animal gives at most one break sound with its chips per tick, and one game event per move. (audit 445)
 - [x] No hitch at the edge of the loaded land. A test helper listens for chunks that load during a GameTest and names the line of our code that asked for one. The tests of travel, search and sight use it from F2.2 on. If the call does not show in the stack, the helper only counts the loads, and the test finds the line by hand (audit 683).
@@ -4823,7 +4822,7 @@ Built by 2026-12-24, with herd code around it. Check each line again when that c
 | Key | Default |
 | --- | --- |
 | `ai.path.invalidate_range_blocks` | 8.0 |
-| `ai.path.gate_lookahead_nodes`, `.gate_align_blocks`, `.gate_lateral_blocks` | 4, 3.0, 1.0 |
+| `ai.path.gate_lookahead_nodes`, `.gate_align_blocks` | 4, 3.0 |
 | `ai.stuck.snap_reach_blocks` (never more than 1.5 blocks up) | 1.5 |
 | `ai.path_budget_per_tick` | 4 |
 | `room.fill_cells_per_tick`, `.refill_gap_ticks`, `.share_per_adult`, `.herd_cap_factor` (D774) | 1,024, 200, 0.25, 4.0 |
@@ -6464,6 +6463,7 @@ These rules come from the old F2.2 and from other packages. A D number marks an 
   - The roam radius is a config value in the task plan.
 - A walk that ends because the animal rests is not an arrival.
 - Until F2.19, hunters with a group mate hunt each for itself (D1110).
+- A starving hunter does not hunt an animal of its own group, also when it would hunt its own species. The rule went out with the old herd code in F2.2, so F2.10 brings it back (F1.15, D10c).
 
 ##### Young
 
@@ -6907,7 +6907,7 @@ See Art list → each species (every clip and sound row), and Dinosaur effects. 
 - A Tyrannosaurus roars, drinks and lies down with no gap between throat, chest and belly. With the marker `drawn_off: throat` in `roar`, the artist's boxes show in that clip only, and nothing jumps at its start and end. (D1242)
 - The performance round with 20 dinosaurs in view is no slower than before, within the spread of the runs. (D1242)
 - Unit test: every footstep key in every walk and run clip names a foot of that species (D409).
-- With a test pack `"call": "roar"`, a Brachiosaurus call plays `roar` for its 190 ticks on the server and the client. A reload that removes the alias during that call keeps it on `roar` to its end, and the next call plays `call` (81 ticks). An alias to a clip that no model of the species has fails the file (D744).
+- With a test pack `"call": "roar"`, a Brachiosaurus call plays `roar` for its 234 ticks on the server and the client. A reload that removes the alias during that call keeps it on `roar` to its end, and the next call plays `call` (96 ticks). An alias to a clip that no model of the species has fails the file (D744).
 - Unit test through the F2.6 client event route: a loop clip's marker fires once per loop, also when one frame covers 15 ticks. A tick-0 event fires on a new start, but not for a player who starts tracking later. The same pose state applied twice fires nothing more. A walk frame that lasts 3 ticks across a footstep key plays one footstep and one dust burst (C5; BD-36, row B117b).
 - A test on the real GeckoLib controller: the blend into walk, run and idle reaches its full weight in its last tick, and with 4 ticks it does not. The attack and flinch blend takes 3 ticks. (audit 19)
 - Unit test: the clock runs backward through tick 0 three times, and turns round between two keys. Each pass of a key gives one step, and no key gives two. (audit 22)

@@ -1358,6 +1358,9 @@ public final class PowerTestInit {
                 "alongfencecountsthethirtypoststhatitscablepostcanpay",
                 () -> LineRecordGameTests::aLongFenceCountsTheThirtyPostsThatItsCablePostCanPay);
         TEST_FUNCTIONS.register(
+                "twopostsatthecablecountallpostsofalongfence",
+                () -> LineRecordGameTests::twoPostsAtTheCableCountAllPostsOfALongFence);
+        TEST_FUNCTIONS.register(
                 "themanagersavesitsrecords", () -> LineRecordGameTests::theManagerSavesItsRecords);
         TEST_FUNCTIONS.register(
                 "anunfinishedgeneratorisinnorecord",

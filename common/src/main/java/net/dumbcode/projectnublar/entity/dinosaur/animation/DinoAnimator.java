@@ -163,12 +163,12 @@ public final class DinoAnimator {
     private Stance stance = new Stance(null);
     /** Whether the server says that the animal goes on two legs, and else on four ({@link GaitMix#isOnTwoLegs}). */
     private boolean serverOnTwoLegs;
-    /** Whether the last walk began while the animal stood on two legs to look around: it goes on on two. */
-    private boolean staysUp;
     /** Whether an animal with two gaits ({@link TwoLegs}) walks on two legs, or did in its last walk. */
     private boolean walksUpright;
     /** Whether the last clip that moved the legs of such an animal had it on two legs. */
     private boolean isUpright;
+    /** Whether the legs moved in the last frame or since. */
+    private boolean legsMoved;
 
     // Action starts belong to both the client tick and the frame.
     private final Actions actions = new Actions(this::pickAction);
@@ -233,7 +233,6 @@ public final class DinoAnimator {
         if (now != this.clips) {
             this.clips = now;
             this.actions.forgetPicks();
-            this.staysUp = false;
             this.walksUpright = false;
             this.isUpright = false;
             // A model can have a walk of its own.
@@ -341,22 +340,18 @@ public final class DinoAnimator {
         }
         followPosture();
         followStep();
+        this.legsMoved |= areLegsBusy();
         observeActions();
         followHeldState();
     }
 
     /**
-     * Decides on how many legs an animal with two gaits walks ({@link TwoLegs}): as the server says, which counts the
-     * landings of its feet. But each client picks the idles by itself, so the server does not know that the animal
-     * stands on two legs to look around: a walk that begins then goes on on two.
+     * Decides on how many legs an animal with two gaits walks ({@link TwoLegs}): as the server
+     * says, which counts the landings of its feet. One that stands on two legs to look around when
+     * a walk on four begins comes down in the blend into that walk.
      */
     private void followPosture() {
-        if (isReversing()) {
-            this.staysUp = false;
-        } else if (!this.phase.isWalking()) {
-            this.staysUp = this.clips.standsUp();
-        }
-        this.walksUpright = this.clips.hasTwoGaits() && !floats() && (this.serverOnTwoLegs || this.staysUp);
+        this.walksUpright = this.clips.hasTwoGaits() && !floats() && this.serverOnTwoLegs;
     }
 
     /** The gait numbers of the animal, on as many legs as it walks on now. */
@@ -584,6 +579,11 @@ public final class DinoAnimator {
                 : this.phase.isWalking();
     }
 
+    /** Whether the legs step, or a rest, a drink or a swim has them. */
+    private boolean areLegsBusy() {
+        return legsMove() || this.dinosaur.hasLegsOutOfStep();
+    }
+
     /**
      * The mix that the legs show; {@code null} when the file of the model has no walk. With two gaits it is the one on
      * four legs, in which the animal also stands.
@@ -647,7 +647,8 @@ public final class DinoAnimator {
         if (this.preview == null && showsStalk()) {
             return stalk(state, point, controller);
         }
-        boolean walks = legsMove() && !this.dinosaur.isDeadOrDying() && mixedGait() != null;
+        boolean walks = legsMove() && !this.dinosaur.isDeadOrDying()
+                && (this.walksUpright ? gaitOnTwoLegs() : mixedGait()) != null;
         if (this.preview != null || !walks) {
             this.stance.stops(point, this.phase.shareAt(partialTick), controller.easedInShare());
             if (this.isUpright) {
@@ -696,13 +697,20 @@ public final class DinoAnimator {
      */
     PlayState stance(AnimationTest<Dinosaur> state) {
         boolean isOnFeet = !legsMove() && !floats() && !this.dinosaur.isDeadOrDying();
-        if (this.preview != null
-                || state.renderState().getGeckolibData(RestartableAnimationController.BACK_IN_VIEW)
-                        != null) {
+        boolean isBack = state.renderState()
+                        .getGeckolibData(RestartableAnimationController.BACK_IN_VIEW)
+                != null;
+        boolean movedUnseen = isBack && this.legsMoved;
+        this.legsMoved = areLegsBusy();
+        if (this.preview != null || movedUnseen) {
             // The walk did not blend out in view, and a walk that began out of view does not blend in.
             // The legs of a previewed clip do not stand as the last walk left them.
             this.stance.forget();
             return stopController(state);
+        }
+        if (isBack) {
+            // It stood all the time, so its feet are where the player saw them last.
+            ((StanceController<?>) state.controller()).endWalkFade();
         }
         int settleTicks = this.gaitNumbers.of(this.dinosaur).settleTicks();
         return this.stance.play((StanceController<?>) state.controller(), mixedGait(), settleTicks, isOnFeet,

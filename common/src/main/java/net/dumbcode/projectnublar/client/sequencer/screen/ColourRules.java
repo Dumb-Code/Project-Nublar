@@ -59,6 +59,7 @@ final class ColourRules {
     static final Component EMPTY_PRESET =
             Component.translatable(refusalKey(EditVerdict.PRESET_EMPTY));
 
+    private static final String BELLY = "belly";
     private static final int BYTE = 255;
 
     private ColourRules() {
@@ -147,20 +148,32 @@ final class ColourRules {
     }
 
     /**
-     * Returns a layer's name as the Phenotype list shows it ("Base", "Body stripes"), with its
-     * variant's tag for a layer of a named variant ("Stripes · Galtuul", D811).
+     * Returns a layer's name as the Phenotype list shows it ("Base", "Body stripes"), with the tag
+     * of its variant for each layer of a variant with an id ("Stripes · Galtuul", D811). A pattern
+     * of the base set has its tag too ("Stripes · Mongoliensis") when the species has more than one
+     * variant.
      *
      * @param species the species of the genome, or null for none
      * @param key the layer
      */
     static Component layerName(@Nullable EntityType<?> species, VariantLayer key) {
         Component name = label(key.layer());
-        return key.variant().isEmpty()
-                ? name
-                : Component.translatable(
-                        ColourControl.KEY + "tagged",
-                        name,
-                        VariantNames.of(species, key.variant()));
+        boolean isTagged = !key.variant().isEmpty() || isPattern(key) && hasVariants(species);
+        return isTagged
+                ? Component.translatable(
+                        ColourControl.KEY + "tagged", name, VariantNames.of(species, key.variant()))
+                : name;
+    }
+
+    /** Whether a layer of the base set is a pattern: its belly has that name in each species. */
+    private static boolean isPattern(VariantLayer key) {
+        return !BaseSpecies.BASE_LAYER.equals(key.layer()) && !BELLY.equals(key.layer());
+    }
+
+    /** Whether the server sent more than one variant of a species. */
+    private static boolean hasVariants(@Nullable EntityType<?> species) {
+        SpeciesProjection projection = species == null ? null : SpeciesRegistry.projection(species);
+        return projection != null && projection.skins().sets().size() > 1;
     }
 
     /** The name of a layer id: its lang key, else the id with a capital letter. */

@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.entity.vehicle.rule.WinchRule;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -750,12 +751,23 @@ public final class VehicleWinch {
 
     /**
      * Brings back a hook that nothing holds any more. Its holder reads it, or for a hook in no hand
-     * everyone near the vehicle or near the hook.
+     * everyone near the vehicle or near the hook. Everyone near the hook hears it.
      *
      * @param jeep the vehicle with the winch
-     * @param hook where the hook was; null = not known
+     * @param hook where the hook was; null = not known, then the sound comes from the vehicle
      */
     private static void comeLoose(VehicleEntity jeep, @Nullable Vec3 hook) {
+        Vec3 place = hook == null ? jeep.position() : hook;
+        jeep.level()
+                .playSound(
+                        null,
+                        place.x,
+                        place.y,
+                        place.z,
+                        VehicleInit.WINCH_HOOK_LOOSE.get(),
+                        SoundSource.NEUTRAL,
+                        1.0F,
+                        1.0F);
         Component text = Component.translatable(CAME_LOOSE);
         Player holder = holder(jeep);
         if (holder != null) {

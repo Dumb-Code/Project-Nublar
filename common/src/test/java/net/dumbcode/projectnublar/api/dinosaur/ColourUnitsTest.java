@@ -268,6 +268,29 @@ class ColourUnitsTest {
                 "with no crest the tip stands alone");
     }
 
+    /** An animal with the stripes of both sets has a colour for each, in the family of the base. */
+    @Test
+    void twoLayersOfOneNameAreTwoUnits() {
+        SpeciesData.Look look =
+                look(
+                        List.of(
+                                layer("base"),
+                                layer("stripes"),
+                                layer(sorna("base")),
+                                layer(sorna("stripes"))),
+                        List.of(family("base", "stripes")),
+                        List.of());
+
+        List<Unit> units =
+                ColourUnits.of(
+                        look, List.of(key("base"), key("stripes"), sorna("stripes")), Gender.MALE);
+
+        assertEquals(
+                List.of(key("base"), key("stripes"), sorna("stripes")),
+                units.stream().map(unit -> unit.lead().key()).toList());
+        assertEquals(units.get(0).family(), units.get(2).family());
+    }
+
     /** The own source of the outline is off, so it follows the drawn layer of that name. */
     @Test
     void anOffsetLayerFollowsTheDrawnLayerWithTheNameOfItsSource() {

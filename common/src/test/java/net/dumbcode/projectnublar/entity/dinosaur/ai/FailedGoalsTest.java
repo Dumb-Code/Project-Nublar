@@ -80,16 +80,19 @@ class FailedGoalsTest {
         this.goals.addFeeder(PLACE, NOW);
         this.goals.addItem(item, NOW);
         this.goals.addPlant(PLACE, NOW);
+        this.goals.addPrey(item, NOW);
         this.goals.addWater(this.ponds, PLACE, NOW);
         for (long tick : new long[] {NOW, NOW + 600}) {
             assertTrue(this.goals.isFailedFeeder(PLACE, tick));
             assertTrue(this.goals.isFailedItem(item, tick));
             assertTrue(this.goals.isFailedPlant(PLACE, tick));
+            assertTrue(this.goals.isFailedPrey(item, tick));
             assertTrue(this.goals.isFailedWater(PLACE, tick));
         }
         assertFalse(this.goals.isFailedFeeder(PLACE, NOW + 601));
         assertFalse(this.goals.isFailedItem(item, NOW + 601));
         assertFalse(this.goals.isFailedPlant(PLACE, NOW + 601));
+        assertFalse(this.goals.isFailedPrey(item, NOW + 601));
         assertFalse(this.goals.isFailedWater(PLACE, NOW + 601));
     }
 
@@ -128,6 +131,15 @@ class FailedGoalsTest {
     void anItemCountsByItsId() {
         this.goals.addItem(entity(3), NOW);
         assertTrue(this.goals.isFailedItem(entity(3), NOW));
+        assertFalse(this.goals.isFailedItem(entity(4), NOW));
+    }
+
+    @Test
+    void preyCountsByItsIdAndApartFromItems() {
+        this.goals.addItem(entity(3), NOW);
+        this.goals.addPrey(entity(4), NOW);
+        assertTrue(this.goals.isFailedPrey(entity(4), NOW));
+        assertFalse(this.goals.isFailedPrey(entity(3), NOW));
         assertFalse(this.goals.isFailedItem(entity(4), NOW));
     }
 

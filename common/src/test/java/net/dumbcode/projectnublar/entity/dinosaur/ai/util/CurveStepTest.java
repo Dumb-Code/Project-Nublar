@@ -84,7 +84,8 @@ class CurveStepTest {
                 double z = random.nextDouble() * 30 - 15;
                 double line = i % 2 == 0 ? NO_LINE : random.nextDouble() * 6;
                 int side = i % 3 == 0 ? 1 : -1;
-                Curve curve = new Curve(from, x, z, line, species.run, 0, side, false);
+                double speed = i % 5 == 0 ? -species.run / 2 : species.run;
+                Curve curve = new Curve(from, x, z, line, speed, 0, side, false);
                 Pose[] now = {from};
                 int[] steps = {0};
                 int most = random.nextInt(1, 200);
@@ -92,15 +93,54 @@ class CurveStepTest {
                         CurveStep.arrivalTicks(
                                 curve,
                                 species.limits,
-                                (atX, atZ, atYaw, speed, bend) -> {
+                                (atX, atZ, atYaw, atSpeed, bend) -> {
                                     now[0] = CurveStep.along(curve, now[0], species.limits);
-                                    assertEquals(now[0], new Pose(atX, atZ, atYaw, speed, bend));
+                                    assertEquals(now[0], new Pose(atX, atZ, atYaw, atSpeed, bend));
                                     steps[0]++;
                                     return steps[0] < most;
                                 });
                 assertTrue(ticks == steps[0] || ticks == Integer.MAX_VALUE, "after " + ticks);
                 assertTrue(steps[0] <= most, "it goes on for " + steps[0]);
+                if (CurveStep.arrivalTicks(curve, species.limits) == steps[0]) {
+                    assertEquals(now[0], CurveStep.endOf(curve, species.limits));
+                }
             }
+        }
+    }
+
+    /** Its order is a sprint: the top rate, the fast start and the hard braking are for forward. */
+    @Test
+    void backwardNoOrderIsASprint() {
+        for (Species species : Species.values()) {
+            Limits calm = species.limits;
+            Limits sprint =
+                    new Limits(
+                            calm.radius(),
+                            calm.calmRate(),
+                            calm.topRate(),
+                            3 * calm.speedUp(),
+                            4 * calm.brake(),
+                            calm.slowestPace(),
+                            calm.speedUp(),
+                            calm.brake());
+            Pose from = new Pose(0, 0, 0, 0, 0);
+            double speed = -species.run / 2;
+            Curve inCalm =
+                    CurveStep.onItsSide(new Curve(from, 4, -20, NO_LINE, speed, 0, 1, false), calm);
+            Curve inSprint = new Curve(from, 4, -20, NO_LINE, speed, 0, inCalm.side(), true);
+            Pose now = from;
+            for (int tick = 0; !CurveStep.isAtEnd(inCalm, now); tick++) {
+                assertTrue(tick < TOO_LONG, species + " is at " + now);
+                Pose next = CurveStep.along(inCalm, now, calm);
+                assertEquals(next, CurveStep.along(inSprint, now, sprint), species.name());
+                now = next;
+            }
+            assertEquals(
+                    CurveStep.arrivalTicks(inCalm, calm),
+                    CurveStep.arrivalTicks(inSprint, sprint),
+                    species.name());
+            assertEquals(calm.brakingWay(speed), sprint.brakingWay(speed), species.name());
+            assertTrue(sprint.brakingWay(-speed) < calm.brakingWay(-speed), species.name());
         }
     }
 

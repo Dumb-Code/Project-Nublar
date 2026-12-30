@@ -117,7 +117,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileDeflection;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
-import net.minecraft.world.item.Item;
+import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -300,9 +300,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /**
      * Save key of {@link #cachedDayTime}, the world day of the animal's last new-day check, so a
      * load runs a new day only when a dawn passed since the save. Written always. An animal loaded
-     * without it (saved before this key, or from {@code /summon}) reads day 0, as before the key.
+     * without it, as from {@code /summon}, reads {@link #NO_DAY}.
      */
     private static final String DAY_COUNT_KEY = "day_count";
+    /** {@link #cachedDayTime} of a new animal before its first tick ({@link #startFirstDay}). */
+    private static final int NO_DAY = -1;
     /**
      * Save keys of {@link #hungerSchedule} and {@link #thirstSchedule}: the times of day, in
      * ticks, of the hunger and thirst ticks left today, so after a load on the same day the animal
@@ -413,8 +415,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /** The lowest wish of a stroll, for a species whose walk before F2.2 was not faster (a guess). */
     private static final double SLOWEST_STROLL = 0.35;
 
-    /** The highest wish of a stroll (a guess). */
-    static final double FASTEST_STROLL = 0.65;
+    /** The highest wish of a stroll (a guess), for a species with no faster walk before F2.2. */
+    private static final double FASTEST_STROLL = 0.65;
 
     /** The reach of a bite, in widths of the animal. */
     private static final double BITE_REACH_WIDTHS = 3;
@@ -457,7 +459,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private final YoungGuard youngGuard = new YoungGuard();
     /** Server: how long this animal stays where it is before its next stroll ({@link #linger}). It is not saved. */
     private final Linger linger = new Linger();
-    /** Server: the food and the water that this animal could not get to ({@link #failedGoals}). It is not saved. */
+    /** Server: the goals that this animal could not get to ({@link #failedGoals}). Not saved. */
     private final FailedGoals failedGoals = new FailedGoals();
     /** Server: the little food that this animal gets where it stands on grass. It is not saved. */
     private final StandingGraze standingGraze = new StandingGraze();
@@ -579,7 +581,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /** Server: {@link #SCALE_MODE} is fixed, from the save or from the config on the first tick in the level. */
     private boolean scaleModeFixed;
     public DinosaurPart[] subEntities;
-    private int cachedDayTime;
+    private int cachedDayTime = NO_DAY;
     public boolean isNewDay;
     List<Long> hungerSchedule = new ArrayList<>();
     List<Long> thirstSchedule = new ArrayList<>();
@@ -1320,7 +1322,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * or later: a carcass does not grow.
      * Any animal's hunger, thirst and stamina that its data did not hold start full
      * ({@link #fillNeedBars}), unless a hatch set them ({@link #setStartingNeeds}):
-     * {@code /summon} loads an animal with no saved bars.
+     * {@code /summon} loads an animal with no saved bars. A new animal starts its first day here
+     * ({@link #startFirstDay}).
      * Last, an animal with little water left is thirsty again
      * ({@link DinoNeedsUtils#updateThirstyFlag}), one that wants food is hungry again, and one with
      * little stamina is tired again ({@link #restoreTiredFlag}).
@@ -1334,6 +1337,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         // Apart from the health rule: /summon with a health but no bars must not keep bars of 0.
         if (!this.startingNeedsSet) {
             this.fillNeedBars();
+        }
+        if (this.freshSpawn || this.cachedDayTime == NO_DAY) {
+            this.startFirstDay();
         }
         // The memory is not saved, and a load on the day of the save can have no thirst time left
         // that sets it.
@@ -1414,8 +1420,24 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                                                   @Nullable SpawnGroupData groupData) {
         this.freshSpawn = true;
         SpawnGroupData group = super.finalizeSpawn(level, difficulty, spawnReason, groupData);
+        this.keepShownCrest();
         GrowthPass.firstSize(this);
         return group;
+    }
+
+    /**
+     * Server: a new animal without a genome keeps the crest that its UUID shows ({@link
+     * CloneRoll#ofShownCrest}). It counts for its size, and its young can get it. The genome of a
+     * loaded animal stays as it is.
+     */
+    private void keepShownCrest() {
+        if (this.getDinoData().getBaseDino() == null
+                && CrestLook.isCrested(EntityType.getKey(this.getType()))) {
+            // /summon loads empty data first, and that load gave the animal a size.
+            GrowthPass.dropSize(this);
+            this.entityData.set(
+                    DINO_DATA, CloneRoll.ofShownCrest(this.getType(), this.getUUID()));
+        }
     }
 
     /**
@@ -2126,7 +2148,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.readNeedBars(input);
         this.needs.setStamina(input.getFloatOr(STAMINA_BAR_KEY, 0F));
         // One new day runs at the first tick if the world day differs, however many dawns passed.
-        this.cachedDayTime = input.getIntOr(DAY_COUNT_KEY, 0);
+        this.cachedDayTime = input.getIntOr(DAY_COUNT_KEY, NO_DAY);
         readNeedTimes(input, HUNGER_TIMES_KEY, this.hungerSchedule);
         readNeedTimes(input, THIRST_TIMES_KEY, this.thirstSchedule);
         this.needs.setSocial(input.getFloatOr("social_bar", 0F));
@@ -2475,7 +2497,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /**
      * Server: the hunt is over when its prey is no longer the attack target. The walk to that prey ends with it: the
      * fight sets the walk target, and nothing else takes it away, so a hunter that gave up ran on at its prey.
-     * The wish to break a fence ends too: it is for the prey behind that fence.
+     * The wish to break a fence ends too: it is for the prey behind that fence. Prey to which the
+     * hunter had no way is no prey for a while ({@link #failedGoals}).
      */
     private void forgetEndedHunt() {
         if (this.huntTarget != null
@@ -2484,6 +2507,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 BrainUtil.clearMemory(this, MemoryModuleType.WALK_TARGET);
             }
             BrainUtil.clearMemory(this, MemoryModuleTypeInit.WANTS_TO_BREAK_FENCE.get());
+            if (BrainUtil.hasMemory(this, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE)) {
+                this.failedGoals.addPrey(this.huntTarget, this.level().getGameTime());
+            }
             this.huntTarget = null;
         }
     }
@@ -2589,7 +2615,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.linger;
     }
 
-    /** Returns the food and the water that this animal could not get to a short time ago. The server's only. */
+    /**
+     * Returns the food, water and prey that this animal could not get to a short time ago. The
+     * server's only.
+     */
     public FailedGoals failedGoals() {
         return this.failedGoals;
     }
@@ -2938,13 +2967,24 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * #FASTEST_STROLL}, below and above {@link #STROLL} with equal chance. Call it once for each walk.
      */
     public float strollModifier() {
-        return this.paceModifier(MassRules.drawRoundMiddle(
-                this.slowestStroll(), STROLL, FASTEST_STROLL, this.random.nextDouble()));
+        return this.paceModifier(strollWish(this.slowestStroll(), this.random.nextDouble()));
+    }
+
+    /**
+     * Returns the wish of a stroll. A species file can name a walk above the middle of the strolls,
+     * or above their end: no stroll is slower than that walk either.
+     *
+     * @param slowest the lowest wish of the species ({@link #slowestStroll})
+     * @param draw a random number, 0 to below 1
+     */
+    static double strollWish(double slowest, double draw) {
+        return MassRules.drawRoundMiddle(
+                slowest, Math.max(STROLL, slowest), Math.max(FASTEST_STROLL, slowest), draw);
     }
 
     /** Returns the speed modifier of the fastest stroll: an animal that is faster runs. */
     public float fastestStrollModifier() {
-        return this.paceModifier(FASTEST_STROLL);
+        return this.paceModifier(Math.max(FASTEST_STROLL, this.slowestStroll()));
     }
 
     /** Returns the lowest wish of a stroll of this animal: no stroll is slower than its walk before F2.2. */
@@ -3093,7 +3133,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                         .isValidPositionIf((dinosaur, pos) -> !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.BRAIN_OVERRIDE.get())
                                 && YoungGuard.mayStrollTo(dinosaur, pos))
                         .startCondition(dinosaur -> dinosaur.isIdle() && !Rest.isDue(dinosaur)
-                                && dinosaur.youngGuard().mayStroll()
+                                && dinosaur.youngGuard().mayStroll(dinosaur.level().getGameTime())
                                 // Last: the pause between two strolls counts from the first tick in which all else allows one.
                                 && dinosaur.linger().mayStroll(dinosaur.level().getGameTime(), dinosaur.getRandom()))
                 ));
@@ -3292,6 +3332,17 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
+     * The first day of a new animal: its bars start full, so the day that runs takes no step. Only
+     * the times that are left of that day take one. World day 0 has no times.
+     */
+    private void startFirstDay() {
+        this.cachedDayTime = dayOf(this.level().getOverworldClockTime());
+        if (this.cachedDayTime != 0) {
+            this.rollNeedTimes();
+        }
+    }
+
+    /**
      * The world day of {@code clock}: whole days since day 0. The division is done on the
      * {@code long} clock, so a clock of 2^31 ticks or more (about 3.4 years of server time, or a
      * {@code /time set}) still gives its day. The result is an {@code int}, as the saved day
@@ -3307,21 +3358,26 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     /**
      * Day rollover: resets the meals of the day, applies one hunger and one thirst step, and rolls
-     * a fresh random hunger/thirst schedule inside the species' active hours. The new schedule
-     * replaces any times left from an earlier day, such as those saved before dawn or those a
-     * nocturnal animal misses when sleep skips the night. Missed times give no step. Only new times
-     * at or after the current time of day are kept, so an animal whose new day runs late (the first
-     * tick after a summon or a hatch, or a load on a later day) gets only the day's remaining
-     * steps.
+     * a fresh random hunger/thirst schedule ({@link #rollNeedTimes}).
      */
     private void processNewDay() {
         this.isNewDay = false;
         BrainUtil.setMemory(this,MemoryModuleTypeInit.MEAL_COUNTER.get(), 0);
-        SpeciesData species = this.getSpeciesData();
-        SpeciesData.CarriedOver needs = species.carriedOver();
         DinoNeedsUtils.tickThirst(this);
         DinoNeedsUtils.tickHunger(this);
+        this.rollNeedTimes();
+    }
 
+    /**
+     * Rolls the hunger and thirst times of the day inside the species' active hours. They replace
+     * any times left from an earlier day, such as those saved before dawn or those a nocturnal
+     * animal misses when sleep skips the night. Missed times give no step. Only new times at or
+     * after the current time of day are kept, so an animal whose day starts late (the first tick
+     * after a summon or a hatch, or a load on a later day) gets only the day's remaining steps.
+     */
+    private void rollNeedTimes() {
+        SpeciesData species = this.getSpeciesData();
+        SpeciesData.CarriedOver needs = species.carriedOver();
         long activeStart;
         long activeEnd;
 
@@ -3829,18 +3885,22 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack itemStack = player.getItemInHand(hand);
-        Item item = itemStack.getItem();
 
         if (this.level().isClientSide()) {
             boolean flag = this.isOwnedBy(player) || this.isTame() || itemStack.is(Items.STICK) && !(this.getLastHurtByMob() != null && this.getLastAttacker().is(player));
             return flag ? InteractionResult.CONSUME : InteractionResult.PASS;
         } else if (this.isTame()) {
             if (this.isFood(itemStack) && this.getHealth() < this.getMaxHealth()) {
+                FoodProperties food = itemStack.get(DataComponents.FOOD);
+                if (food == null) {
+                    // A diet item with no food value, such as wheat, heals nothing. Vanilla's rule
+                    // would use it up all the same, to breed.
+                    return InteractionResult.PASS;
+                }
                 if (!player.getAbilities().instabuild) {
                     itemStack.shrink(1);
                 }
-                // TODO(BUG): a diet item without food properties (wheat) throws here, as on 1.20.1.
-                this.heal((float) item.components().get(DataComponents.FOOD).nutrition());
+                this.heal((float) food.nutrition());
                 return InteractionResult.SUCCESS;
             } else {
                 InteractionResult interactionresult = super.mobInteract(player, hand);

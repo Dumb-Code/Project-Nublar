@@ -456,25 +456,46 @@ public final class WinchRule {
     }
 
     /**
-     * Holds a vehicle to the tow speed while its cable to another one is tight. One that drives
-     * away from the other gets slower over the last blocks before that, so there is no jerk.
+     * Holds a vehicle to the tow speed while its cable to another one is tight. While the cable
+     * gets longer, whichever of the two makes it longer, it gets slower over the last blocks before
+     * that, so there is no jerk.
      *
      * @param car the car that drags, after its own step; it is changed
      * @param length the length of the cable, in blocks; NaN = nothing holds the hook
-     * @param drivesAway whether its way makes the cable longer
+     * @param away the part of its way that leads away from the hook, from -1 (straight to it) to 1
+     * @param hookSpeed how fast the other vehicle takes the hook away from it, in blocks per
+     *     second; below 0 the other one comes nearer
      * @param puller its values
      */
     public static void slowThePuller(
-            CarState car, double length, boolean drivesAway, VehicleHandling puller) {
+            CarState car, double length, double away, double hookSpeed, VehicleHandling puller) {
         double left = puller.extras().winchRange() - SLOWS_BEFORE - length;
-        if (left < 0.0 || (drivesAway && !Double.isNaN(left))) {
-            double before = car.speed;
-            double tow = towSpeed(puller);
-            // The speed from which TOW_BRAKE brings it to the tow speed on the way that is left.
-            double most = Math.sqrt(tow * tow + 2.0 * TOW_BRAKE * Math.max(0.0, left));
-            car.speed = Math.clamp(before, -most, most);
-            rollWheels(car, before);
+        if (Double.isNaN(left)) {
+            return;
         }
+        double tow = towSpeed(puller);
+        double most = left < 0.0 ? tow : tow + aboveTheTowSpeed(left, away, hookSpeed, tow);
+        double before = car.speed;
+        car.speed = Math.clamp(before, -most, most);
+        rollWheels(car, before);
+    }
+
+    /**
+     * Returns how much faster than the tow speed a vehicle can be, so that {@link #TOW_BRAKE} still
+     * brings it to that speed before the cable is tight, in blocks per second. It is infinite when
+     * the cable does not get so long.
+     *
+     * @param left how much longer the cable can get until then, in blocks; not below 0
+     */
+    private static double aboveTheTowSpeed(double left, double away, double hookSpeed, double tow) {
+        // One that drives away at a slant soon drives straight away.
+        double share = away > 0.0 ? 1.0 : away;
+        // The other one can stop at any time, so its way toward this one does not count.
+        double growth = Math.max(0.0, hookSpeed) + share * tow;
+        // While it loses the speed v the cable grows by v / TOW_BRAKE * (growth + share * v / 2).
+        double root = growth * growth + 2.0 * share * TOW_BRAKE * left;
+        double sum = root < 0.0 ? 0.0 : growth + Math.sqrt(root);
+        return sum > 0.0 ? 2.0 * TOW_BRAKE * left / sum : Double.POSITIVE_INFINITY;
     }
 
     /**

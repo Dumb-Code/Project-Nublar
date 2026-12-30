@@ -75,7 +75,7 @@ public final class GapGameTests {
         return List.of(
                 wholeBody(EntityInit.VELOCIRAPTOR.get(), 0.67, 1.53, 1, 2.2),
                 wholeBody(EntityInit.TYRANNOSAURUS_REX.get(), 1.56, 3.81, 2, 2.2),
-                wholeBody(EntityInit.BRACHIOSAURUS.get(), 2.37, 5.74, 3, 1.3));
+                wholeBody(EntityInit.BRACHIOSAURUS.get(), 2.37, 5.96, 3, 1.3));
     }
 
     /**

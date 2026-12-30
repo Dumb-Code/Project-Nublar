@@ -26,8 +26,8 @@ public interface PowerKeeper {
      * wires of a fence, so a network asks only when it reads its loads, not in each tick. A user
      * whose chunk does not tick is left out: it spends nothing now.
      *
-     * @param counted the packed positions of the users that are found already; the walk ends at
-     *     them, and each new one joins them
+     * @param counted the packed positions of the users that are found already; the walk goes on
+     *     through them and does not count them again; each new one joins them
      * @return the packed positions of the new ones
      */
     LongList findFed(LongSet counted);

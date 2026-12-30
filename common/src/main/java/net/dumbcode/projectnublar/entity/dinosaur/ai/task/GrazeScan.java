@@ -127,6 +127,25 @@ public final class GrazeScan {
         return columns;
     }
 
+    /** Sorts the columns of one look by their distance from a place, the nearest one first. */
+    static void sortNearestFirst(long[] columns, BlockPos middle) {
+        for (int i = 1; i < columns.length; i++) {
+            long column = columns[i];
+            int blocks = squareTo(column, middle);
+            int at = i;
+            while (at > 0 && squareTo(columns[at - 1], middle) > blocks) {
+                columns[at] = columns[at - 1];
+                at--;
+            }
+            columns[at] = column;
+        }
+    }
+
+    private static int squareTo(long column, BlockPos middle) {
+        return Mth.square(ColumnPos.getX(column) - middle.getX())
+                + Mth.square(ColumnPos.getZ(column) - middle.getZ());
+    }
+
     /**
      * Returns the highest plant in a column, which is read from its top down.
      *

@@ -638,6 +638,13 @@
     "sounds": ["projectnublar:vehicle/winch_winch"]
   },
 
+  "vehicle.winch.hook_loose":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.vehicle.winch.hook_loose",
+    "sounds": ["projectnublar:vehicle/winch_hook_loose"]
+  },
+
   "vehicle.drift_charge.small":
   {
     "category": "neutral",

@@ -378,6 +378,14 @@ public final class BlockReads {
         return WaterSpots.isWater(state) ? Hazard.WATER : Hazard.FLUID;
     }
 
+    /**
+     * Returns whether a block hurts a body that touches it: one of those of {@link
+     * #entersHarm(BlockGetter, HazardPatch, AABB, BlockFilter)}.
+     */
+    public static boolean hurts(BlockState state) {
+        return harmOf(state) != null;
+    }
+
     /** The part of {@link #hazardOf} that hurts a body which touches it or stands on it. */
     private static @Nullable Hazard harmOf(BlockState state) {
         if (state.isAir()) {
@@ -620,26 +628,6 @@ public final class BlockReads {
         return isFreeFor(level, walker, box, readAsAir, filter, contextOf(walker));
     }
 
-    /**
-     * Returns whether a box is free for a body as {@link #isFreeFor}, but asks for no entity: for a
-     * reader that has the entities already.
-     *
-     * @param level the blocks to ask
-     * @param walker the body that the box belongs to, or null for none
-     * @param box the box
-     * @param readAsAir the blocks that count as air when they lie on water ({@link
-     *     ThinCover#readAsAir})
-     * @param filter what blocks are for the body
-     */
-    public static boolean isFreeOfBlocks(
-            CollisionGetter level,
-            @Nullable Entity walker,
-            AABB box,
-            Predicate<BlockState> readAsAir,
-            BlockFilter filter) {
-        return isFreeOfBlocks(level, walker, box, readAsAir, filter, contextOf(walker));
-    }
-
     private static CollisionContext contextOf(@Nullable Entity walker) {
         return walker == null ? CollisionContext.empty() : CollisionContext.of(walker);
     }
@@ -665,7 +653,20 @@ public final class BlockReads {
         return level.noEntityCollision(walker, box);
     }
 
-    private static boolean isFreeOfBlocks(
+    /**
+     * Returns whether a box is free for a body as {@link #isFreeFor}, but asks for no entity: for a
+     * reader that has the entities already.
+     *
+     * @param level the blocks to ask
+     * @param walker the body that the box belongs to, or null for none
+     * @param box the box
+     * @param readAsAir the blocks that count as air when they lie on water ({@link
+     *     ThinCover#readAsAir})
+     * @param filter what blocks are for the body
+     * @param body the context of {@code walker}. It keeps the height of the feet and the sneaking
+     *     of the moment in which it was made, so take a new one once the body has moved
+     */
+    public static boolean isFreeOfBlocks(
             CollisionGetter level,
             @Nullable Entity walker,
             AABB box,

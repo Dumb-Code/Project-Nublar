@@ -100,6 +100,21 @@ final class WalkPlanner {
     /** How far a body slides back to its lane in one tick, in blocks (today's start value). */
     private static final double SLIDE_BLOCKS = 0.02;
 
+    /**
+     * So far to the side a body slides past the end of a wall, in blocks: what the tests of its way
+     * leave out of each side, and the rounding of its place.
+     */
+    private static final double EDGE_BLOCKS = SweptBody.SIDE_ROOM + 1.0E-4;
+
+    /**
+     * The way before it must be free for so many blocks from there (a guess). A body that goes
+     * slantwise into a long wall finds no such way, so it does not slide along it.
+     */
+    private static final double PAST_EDGE_BLOCKS = 0.5;
+
+    /** The rounding of a distance to the goal, in blocks. */
+    private static final double GOAL_ROUNDING = 1.0E-6;
+
     /** So near a corner that failed another failure is the same one, in blocks (a guess). */
     private static final double FAILED_BLOCKS = 8;
 
@@ -148,6 +163,9 @@ final class WalkPlanner {
 
     /** The ticks of this planner so far. */
     private int ticks;
+
+    /** The tick whose work began before it, when a path was taken up ({@link #isConnected}). */
+    private int startedTick;
 
     /** The ticks until the next look for a sooner way. */
     private int lookAgainTicks;
@@ -335,6 +353,22 @@ final class WalkPlanner {
         /** Returns whether a block stopped the last move, or the body lies in one. */
         boolean isBlocked();
 
+        /** Returns whether something stopped the last level move. It searches for nothing. */
+        default boolean isStopped() {
+            return false;
+        }
+
+        /**
+         * Returns whether the movement box is free at a place beside the body, at the height of
+         * now, as the game tests a move.
+         *
+         * @param x how far it is from here, in blocks
+         * @param z how far it is from here, in blocks
+         */
+        default boolean hasRoomAt(double x, double z) {
+            return true;
+        }
+
         /** Returns the longest way of one interval test, in blocks. */
         double interval();
 
@@ -392,13 +426,13 @@ final class WalkPlanner {
          */
         double lineYaw(Path path, int index);
 
-        /**
-         * Returns whether the way goes on behind a pass point, in the world of this tick: straight
-         * on until the trunk is out, or the flight of a jump. True for any other place.
-         *
-         * @param end the pose in which the body comes to the point
-         */
-        default boolean isWayOnFree(Path path, int index, Pose end) {
+        /** Returns {@link CurveLook.Places#wayThrough}. */
+        default double wayThrough(Path path, int index, Pose end) {
+            return Double.NaN;
+        }
+
+        /** Returns {@link CurveLook.Places#isFlightFree}, in the world of this tick. */
+        default boolean isFlightFree(Path path, int index, Pose end) {
             return true;
         }
 
@@ -549,6 +583,7 @@ final class WalkPlanner {
     /**
      * Whether the body can go to a place now: it is there already, or a look finds a free curve in
      * one tick. A way that needs more is not proven, and the path is searched anew: no way is lost.
+     * The look of the tick that follows has only the work that this one left.
      */
     private boolean isConnected(PathPlaces places, int index, Pose pose) {
         if (this.isThere(places.path, index, pose)) {
@@ -556,6 +591,7 @@ final class WalkPlanner {
         }
         this.look.begin(places, index, index, pose, this.walkOnPath(), null, false);
         this.look.startTick();
+        this.startedTick = this.ticks + 1;
         this.look.goOn();
         boolean isFree = !this.look.isRunning() && this.look.hasFound();
         this.look.stop();
@@ -654,7 +690,7 @@ final class WalkPlanner {
         }
         if (this.isSliding) {
             // All the way first: a look from each hair of it would take seconds.
-            this.isSliding = this.hasPath() && this.slideToLane(this.path);
+            this.isSliding = this.hasPath() && this.slideToLane(this.path, false);
             if (this.isSliding) {
                 return;
             }
@@ -1009,16 +1045,49 @@ final class WalkPlanner {
      * brings it back ever more slowly: without this it stands there for good. It gives no turn.
      *
      * <p>The lane is the line from the place that the body left to the next one. On its curve onto
-     * the line of a pass point a body has another lane.
+     * the line of a pass point a body has another lane. A body that goes a way of its own, more
+     * than {@value #LANE_BLOCKS} blocks beside its lane, only slides past the end of a wall ({@link
+     * #slidePastEdge}).
      */
     private void slideIntoLane(Path path) {
-        if (this.body.isBlocked() && !this.isLiningUp()) {
-            this.slideToLane(path);
+        boolean hasMoved = !this.isLiningUp() && this.slideToLane(path, true);
+        if (!hasMoved && this.body.isStopped()) {
+            this.slidePastEdge();
         }
     }
 
-    /** Moves the body a hair to the middle of its lane, and returns whether it was beside it. */
-    private boolean slideToLane(Path path) {
+    /**
+     * Moves a body that the end of a wall stops to the side by a hair ({@link #EDGE_BLOCKS}), if
+     * its way straight on is free from there. On a straight way only the movement box counts, and
+     * its tests leave that hair out: so the body may go there, but the game stops it at the corner.
+     * It gives no turn, and it leads into no other body.
+     */
+    private void slidePastEdge() {
+        double yaw = this.body.pose().yaw();
+        double way = this.goesBackward() ? -PAST_EDGE_BLOCKS : PAST_EDGE_BLOCKS;
+        double wayX = -way * Math.sin(yaw);
+        double wayZ = way * Math.cos(yaw);
+        if (this.body.hasRoomAt(wayX, wayZ)) {
+            // It is past the edge already.
+            return;
+        }
+        for (int side = -1; side <= 1; side += 2) {
+            double asideX = side * EDGE_BLOCKS * Math.cos(yaw);
+            double asideZ = side * EDGE_BLOCKS * Math.sin(yaw);
+            if (this.body.hasRoomAt(wayX + asideX, wayZ + asideZ)
+                    && this.body.slide(asideX, asideZ)) {
+                return;
+            }
+        }
+    }
+
+    /**
+     * Moves the body a hair to the middle of its lane, and returns whether it was beside it.
+     *
+     * @param onlyWhenBlocked whether only a body moves that a block stops. That is asked last: it
+     *     searches for other bodies
+     */
+    private boolean slideToLane(Path path, boolean onlyWhenBlocked) {
         int next = path.getNextNodeIndex();
         if (next == 0) {
             return false;
@@ -1038,7 +1107,9 @@ final class WalkPlanner {
         double asideX = share * laneX - wayX;
         double asideZ = share * laneZ - wayZ;
         double blocks = Math.hypot(asideX, asideZ);
-        if (blocks <= LANE_ROUNDING || blocks > LANE_BLOCKS) {
+        if (blocks <= LANE_ROUNDING
+                || blocks > LANE_BLOCKS
+                || (onlyWhenBlocked && !this.body.isBlocked())) {
             return false;
         }
         double step = Math.min(1, SLIDE_BLOCKS / blocks);
@@ -1138,7 +1209,9 @@ final class WalkPlanner {
             // The way that was kept is lost, and with it what the look was for.
             this.look.stop();
         }
-        this.look.startTick();
+        if (this.startedTick != this.ticks) {
+            this.look.startTick();
+        }
         if (!this.look.isRunning()) {
             if (this.isNearItsEnd(pose) && this.plan.last().isClosed(this.ticks)) {
                 this.brakeToItsEnd(pose);
@@ -1266,14 +1339,9 @@ final class WalkPlanner {
         this.look.begin(this.places, first, last, pose, this.walk, null, hasRunUps);
         this.avoidFailedCorner();
         if (why == Purpose.SOONER) {
-            Curve curve = this.plan.last().curve();
-            Curve now = WalkPlan.again(curve, pose, this.walk);
-            double ticks =
-                    now == null
-                            ? Double.POSITIVE_INFINITY
-                            : CurveStep.arrivalTicks(now, this.walk.limits());
-            double yaw = WalkPlan.endOf(curve, this.walk).yaw();
-            this.look.onlySoonerThan(ticks, this.plan.last().place(), yaw);
+            WalkPlan.Leg kept = this.plan.last();
+            double ticks = WalkPlan.ticksLeft(kept.curve(), pose, this.walk);
+            this.look.onlySoonerThan(ticks, kept.place(), kept.end(this.walk).yaw());
         } else if (why == Purpose.OTHER) {
             this.look.leaveOut(this.tried, this.triedBase, true);
             if (this.isComingOut) {
@@ -1300,7 +1368,7 @@ final class WalkPlanner {
         int last = this.places.passPointFrom(first);
         Pose from = this.plan.isOnLast() ? pose : end.curve().from();
         if (isFromItsEnd) {
-            from = WalkPlan.endOf(end.curve(), this.walk);
+            from = end.end(this.walk);
         }
         Curve kept = isFromItsEnd ? null : end.curve();
         this.look.begin(this.places, first, last, from, this.walk, kept, true);
@@ -1472,7 +1540,7 @@ final class WalkPlanner {
         this.wayBack = found;
         Curve exit = found.exit().curve();
         boolean isFromItsEnd = !found.exit().goesOnFromTurn();
-        Pose from = isFromItsEnd ? WalkPlan.endOf(exit, this.walk) : exit.from();
+        Pose from = isFromItsEnd ? found.exit().end(this.walk) : exit.from();
         int first = found.exit().place() + 1;
         int last = this.places.passPointFrom(first);
         Curve kept = isFromItsEnd ? null : exit;
@@ -1518,7 +1586,7 @@ final class WalkPlanner {
         double x = back.curve().placeX() - pose.x();
         double z = back.curve().placeZ() - pose.z();
         double behind = x * Math.sin(pose.yaw()) - z * Math.cos(pose.yaw());
-        return behind > this.walk.limits().brakingWay(Math.abs(pose.speed()));
+        return behind > this.walk.limits().brakingWay(pose.speed());
     }
 
     private void endChoice() {
@@ -1822,7 +1890,7 @@ final class WalkPlanner {
      * through the next one when that is a pass point.
      */
     private void reportCorner(Pose pose) {
-        if (pose.speed() == 0 && this.slideToLane(this.path)) {
+        if (pose.speed() == 0 && this.slideToLane(this.path, false)) {
             this.isSliding = true;
             return;
         }
@@ -1936,8 +2004,13 @@ final class WalkPlanner {
         }
 
         @Override
-        public boolean isWayOnFree(int index, Pose end) {
-            return route.isWayOnFree(this.path, index, end);
+        public double wayThrough(int index, Pose end) {
+            return route.wayThrough(this.path, index, end);
+        }
+
+        @Override
+        public boolean isFlightFree(int index, Pose end) {
+            return route.isFlightFree(this.path, index, end);
         }
 
         @Override
@@ -1978,6 +2051,28 @@ final class WalkPlanner {
         @Override
         public double besideGoal() {
             return route.besideGoal();
+        }
+
+        /**
+         * The goal of the walk is that of the search. A body as near to it as the end of the path
+         * is there, and so is one that would be there beside a path that ends right at the goal.
+         */
+        @Override
+        public boolean isNearGoal(double x, double z) {
+            int last = this.path.getNodeCount() - 1;
+            if (!this.path.canReach()
+                    || last != route.lastPlace(this.path)
+                    || route.endsAtAct(this.path, last)) {
+                return true;
+            }
+            double goalX = this.path.getTarget().getX() - this.path.getNode(last).x;
+            double goalZ = this.path.getTarget().getZ() - this.path.getNode(last).z;
+            double left =
+                    Math.hypot(
+                            x - route.x(this.path, last) - goalX,
+                            z - route.z(this.path, last) - goalZ);
+            double beside = route.besideGoal() + route.reach(this.path, last);
+            return left <= Math.max(beside, Math.hypot(goalX, goalZ)) + GOAL_ROUNDING;
         }
 
         @Override

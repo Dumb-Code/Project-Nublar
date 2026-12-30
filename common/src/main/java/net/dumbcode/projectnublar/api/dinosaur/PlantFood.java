@@ -18,7 +18,8 @@ import net.minecraft.world.level.block.Block;
  *     the lowest and the highest; a young animal reaches the share of its growth
  * @param afterEmptyScans {@code after_empty_scans}: the animal also looks for these blocks after so
  *     many searches since the last bite of its first choice gave it nothing: they found none, or
- *     one that it could not get to; 0 for the first choice
+ *     one that it could not get to, and such a walk counts as the searches for which it had the
+ *     time; 0 for the first choice
  */
 public record PlantFood(
         TagKey<Block> blocks,

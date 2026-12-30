@@ -7,9 +7,11 @@ import java.util.function.Consumer;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.entity.dinosaur.DinoMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.Trunk;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Limits;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.SweptBody;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.commands.arguments.EntityAnchorArgument.Anchor;
 import net.minecraft.core.BlockPos;
@@ -64,6 +66,15 @@ public final class OwnStepGameTests {
     /** After so many ticks nothing is left of a push. */
     private static final int PUSH_TICKS = 25;
 
+    /** So long a body runs before nothing leads it any more: its braking takes some blocks. */
+    private static final int RUN_TICKS = 30;
+
+    /** Between two bodies that stand one behind the other, in blocks. */
+    private static final double GAP_BLOCKS = 0.05;
+
+    /** A swimmer comes to its height in the water in so many ticks. */
+    private static final int SETTLE_TICKS = 40;
+
     private OwnStepGameTests() {
         throw new AssertionError("No OwnStepGameTests instances");
     }
@@ -93,8 +104,8 @@ public final class OwnStepGameTests {
     }
 
     /**
-     * On its curve a push takes each body from the side and one from ahead. Then it comes up a step
-     * and slides along a wall.
+     * On its curve a push takes each body from the side and one from ahead, and one takes just the
+     * step of a tick away again. Then it comes up a step and slides along a wall.
      */
     public static void inEveryTickTheTurnIsAtMostTheControlledWayOverTheRadius(
             GameTestHelper helper) {
@@ -118,6 +129,9 @@ public final class OwnStepGameTests {
                                     driven.animal.push(-PUSH, 0, 0);
                                 }
                                 driven.drive(driven.walk, driven.bend() / 4);
+                                if (tick[0] == 80) {
+                                    driven.pushItsStepAway();
+                                }
                             }
                         })
                 .thenExecute(() -> {
@@ -241,6 +255,90 @@ public final class OwnStepGameTests {
     }
 
     /**
+     * Each runs straight on. Then nothing leads it any more, and another animal stands right before
+     * it: it stops, and does not roll into it.
+     */
+    public static void aBodyThatNothingLeadsRollsIntoNobody(GameTestHelper helper) {
+        List<Driven> herd = herd(helper);
+        helper.startSequence()
+                .thenIdle(LandPathGameTests.STAND_TICKS)
+                .thenExecuteFor(
+                        RUN_TICKS,
+                        () -> {
+                            for (Driven driven : herd) {
+                                driven.drive(driven.animal.runBlocksPerTick(), 0);
+                            }
+                        })
+                .thenExecuteAfter(1, () -> herd.forEach(Driven::putOneBeforeIt))
+                .thenExecuteFor(PUSH_TICKS, () -> herd.forEach(Driven::assertIsInNobody))
+                .thenSucceed();
+    }
+
+    /**
+     * Its order lets each sprint, and it has to go back on its way. That is a calm walk in its
+     * start and for its stamina. Forward it sprints again.
+     */
+    public static void aStepBackwardIsNoSprint(GameTestHelper helper) {
+        List<Driven> herd = herd(helper);
+        helper.startSequence()
+                .thenIdle(LandPathGameTests.STAND_TICKS)
+                .thenExecuteFor(
+                        20,
+                        () -> {
+                            for (Driven driven : herd) {
+                                driven.assertMadeItsStep();
+                                helper.assertFalse(
+                                        driven.animal.sprints(), driven + " sprints backward");
+                                driven.driveBackInASprint();
+                            }
+                        })
+                .thenExecuteFor(
+                        60,
+                        () -> herd.forEach(driven -> driven.control.drive(driven.walk, 0, true)))
+                .thenExecute(() -> {
+                    for (Driven driven : herd) {
+                        helper.assertTrue(
+                                driven.control.ownMove() > 0 && driven.animal.sprints(),
+                                driven + " does not sprint forward");
+                    }
+                })
+                .thenSucceed();
+    }
+
+    /** Two swim in one line, and the one ahead goes straight back to the other. */
+    public static void aSwimmerGoesBackIntoNobody(GameTestHelper helper) {
+        SwimLake lake = SwimLake.tank(helper, 2, 21, 2, 21);
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        Dinosaur behind = lake.swimmer(type, 1, 8, 11);
+        Dinosaur swimmer = lake.swimmer(type, 1, 13, 11);
+        WalkScenes.face(behind, EAST);
+        WalkScenes.face(swimmer, EAST);
+        DinoMoveControl control = swimmer.ownMoveControl();
+        boolean[] wasHeld = {false};
+        helper.startSequence()
+                .thenIdle(SETTLE_TICKS)
+                .thenExecuteFor(
+                        CURVE_TICKS,
+                        () -> {
+                            lake.assertMode(swimmer, Mode.SWIM);
+                            assertIsInNobody(helper, swimmer);
+                            wasHeld[0] |= control.isHeldBackward();
+                            control.drive(-control.backPace(), 0, false);
+                        })
+                .thenExecute(() -> {
+                    helper.assertTrue(wasHeld[0], "nobody held it");
+                    lake.end(behind, swimmer);
+                })
+                .thenSucceed();
+    }
+
+    /** It lies in no other animal, but for a light touch. */
+    private static void assertIsInNobody(GameTestHelper helper, Dinosaur animal) {
+        helper.assertTrue(
+                SweptBody.isApartAt(animal, animal.position()), animal + " is in another one");
+    }
+
+    /**
      * Each is asked straight to a place ahead and beside it, in each tick, as vanilla's control is
      * asked. The planner leads it there on a curve and makes no path.
      */
@@ -313,6 +411,10 @@ public final class OwnStepGameTests {
 
         private double yaw;
         private Pose asked;
+
+        /** What it can do in a calm walk; null before a test asks for its sprint. */
+        private Limits calm;
+
         private double turned;
         private boolean isThere;
 
@@ -348,6 +450,38 @@ public final class OwnStepGameTests {
             this.drive(this.walk, isToTheRight ? this.bend() : -this.bend());
         }
 
+        /** Gives it a velocity that takes the step away again for which it was just asked. */
+        void pushItsStepAway() {
+            Vec3 at = this.animal.position();
+            double up = this.animal.getDeltaMovement().y;
+            this.animal.setDeltaMovement(at.x - this.asked.x(), up, at.z - this.asked.z());
+        }
+
+        /** Asks for a step straight back in a sprint. A calm body would make the same one. */
+        void driveBackInASprint() {
+            if (this.calm == null) {
+                this.calm = this.control.limits();
+            }
+            double speed = -this.control.backPace();
+            this.asked = CurveStep.next(this.control.pose(), speed, 0, this.calm, false);
+            this.control.drive(speed, 0, true);
+        }
+
+        /** Lets a Triceratops stand right before it, which faces the same way. */
+        void putOneBeforeIt() {
+            Vec3 at = this.animal.position();
+            BlockPos place = BlockPos.containing(this.helper.relativeVec(at));
+            Dinosaur other =
+                    LandPathGameTests.walker(this.helper, EntityInit.TRICERATOPS.get(), place, 1);
+            WalkScenes.face(other, EAST);
+            double apart = Trunk.reach(this.animal) + Trunk.reach(other) + GAP_BLOCKS;
+            other.setPos(at.x + apart, at.y, at.z);
+        }
+
+        void assertIsInNobody() {
+            OwnStepGameTests.assertIsInNobody(this.helper, this.animal);
+        }
+
         /** As a walker it is where it was asked to go, and it turned by its own way only. */
         void assertSwims() {
             this.helper.assertValueEqual(
@@ -374,7 +508,7 @@ public final class OwnStepGameTests {
         /**
          * In the last tick it turned by at most its own way ÷ the radius of its smallest circle,
          * and that way is no longer than the step that was asked for, and no longer than the body
-         * moved when nothing pushed it.
+         * moved. What pushed it may have taken a part of its step away.
          */
         void assertTurnedByItsOwnWay() {
             double turn = Math.toRadians(Math.abs(this.readTurn()));
@@ -387,9 +521,8 @@ public final class OwnStepGameTests {
             this.mostUp = Math.max(this.mostUp, now.y - this.start.y);
             double moved = now.subtract(this.place).horizontalDistance();
             this.place = now;
-            boolean isPushed = this.animal.getDeltaMovement().horizontalDistance() > ROUNDING;
             this.helper.assertTrue(
-                    isPushed || own <= moved + ROUNDING,
+                    own <= moved + ROUNDING,
                     this + " claims " + own + " blocks and moved by " + moved);
             if (this.asked != null) {
                 this.helper.assertTrue(

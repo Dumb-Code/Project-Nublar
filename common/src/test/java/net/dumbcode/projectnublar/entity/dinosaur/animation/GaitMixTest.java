@@ -152,6 +152,15 @@ class GaitMixTest {
         assertEquals(TRICERATOPS.startPhase() - 0.15, phase.pointAt(1), TOLERANCE);
     }
 
+    /** A species file with the two shifts of a biped for a model with four legs. */
+    @Test
+    void aLegWithNoShiftOfItsOwnLandsAsTheClipHasIt() {
+        GaitMix.Phase phase = new GaitMix.Phase();
+        int frontRight = Leg.FRONT_RIGHT.ordinal();
+        double blocks = 10 * REX.walkCycle();
+        assertEquals(10, landings(phase, REX, blocks, 400, frontRight, 0.3));
+    }
+
     /** Walks whole cycles at the pace of the walk clip and counts the landings of the four legs. */
     private static void assertLandings(int direction, int cycles) {
         for (Leg leg : Leg.values()) {

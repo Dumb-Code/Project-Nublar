@@ -43,7 +43,10 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
     /** The game time of the bite that ate the last plant. */
     private long eatenAt;
 
-    /** The looks since the last bite of a first choice that gave the animal nothing. */
+    /**
+     * The looks since the last bite of a first choice that gave the animal nothing. A walk to a
+     * plant that it could not get to counts as the looks for which it had the time.
+     */
     private int emptyScans;
 
     @Override
@@ -68,9 +71,9 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
         return this.emptyScans;
     }
 
-    /** Counts a look that found no plant, or a plant that the animal could not get to. */
-    void countEmptyScan() {
-        this.emptyScans++;
+    /** Counts looks that found no plant, or the time of a walk to one with no way. */
+    void countEmptyScans(int looks) {
+        this.emptyScans += looks;
     }
 
     /** Forgets the plant, and the look at it ends. */

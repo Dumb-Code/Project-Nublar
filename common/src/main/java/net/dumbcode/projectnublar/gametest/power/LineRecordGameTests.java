@@ -223,6 +223,35 @@ public final class LineRecordGameTests {
     public static void aLongFenceCountsTheThirtyPostsThatItsCablePostCanPay(GameTestHelper helper) {
         PowerFlowFixtures.placeGenerator(helper, GENERATOR);
         PowerNetworkGameTests.placeRun(helper, RUN, 1);
+        placeFenceOf33(helper);
+
+        helper.startSequence()
+                .thenExecuteAfter(
+                        PowerNetworkManager.HEARTBEAT_TICKS + JOIN_TICKS,
+                        () -> assertPostsInRecord(helper, 31))
+                .thenSucceed();
+    }
+
+    /**
+     * The first two posts of the same fence stand at one cable. The one that is read first counts
+     * 31 posts, the other one among them. That one still pays for the two posts behind these.
+     */
+    public static void twoPostsAtTheCableCountAllPostsOfALongFence(GameTestHelper helper) {
+        PowerFlowFixtures.placeGenerator(helper, GENERATOR);
+        for (int i = 1; i <= 4; i++) {
+            helper.setBlock(GENERATOR.south(i), BlockInit.POWER_CONDUIT.get());
+        }
+        placeFenceOf33(helper);
+
+        helper.startSequence()
+                .thenExecuteAfter(
+                        PowerNetworkManager.HEARTBEAT_TICKS + JOIN_TICKS,
+                        () -> assertPostsInRecord(helper, 33))
+                .thenSucceed();
+    }
+
+    /** Places one line of 33 posts, from the south side of the run on in rows to and fro. */
+    private static void placeFenceOf33(GameTestHelper helper) {
         List<BlockPos> posts = new ArrayList<>(List.of(RUN.south(), RUN.south(4)));
         for (int i = 0; i < 31; i++) {
             int row = i / 10;
@@ -233,12 +262,6 @@ public final class LineRecordGameTests {
             FenceGameTests.placeFence(
                     helper, helper.absolutePos(posts.get(i - 1)), helper.absolutePos(posts.get(i)));
         }
-
-        helper.startSequence()
-                .thenExecuteAfter(
-                        PowerNetworkManager.HEARTBEAT_TICKS + JOIN_TICKS,
-                        () -> assertPostsInRecord(helper, 31))
-                .thenSucceed();
     }
 
     /** Fails unless the fences in the record of the generator draw as {@code posts} posts do. */

@@ -84,14 +84,20 @@ public final class GaitNumbers {
         }
     }
 
+    /**
+     * Returns how the clips of a model step: its own gait, else that of its species, or null for a
+     * species that names none.
+     */
+    static @Nullable SpeciesGait gaitOf(SkinNumbers numbers, Identifier model) {
+        SpeciesGait own = numbers.gaitByModel().get(model.getPath());
+        return own == null ? numbers.gait().orElse(null) : own;
+    }
+
     private void make(Dinosaur animal) {
         WalkLegs legs = animal.walkLegs();
         this.landsAt = landingPhases(legs);
         this.landsAtOnTwoLegs = this.landsAt;
-        SpeciesGait gait = this.source.gaitByModel().get(this.model.getPath());
-        if (gait == null) {
-            gait = this.source.gait().orElse(null);
-        }
+        SpeciesGait gait = gaitOf(this.source, this.model);
         if (gait == null) {
             this.numbers = walkOnly(animal.walkBlocksPerTick(), walkTicks(this.model), legs);
             this.onTwoLegs = this.numbers;

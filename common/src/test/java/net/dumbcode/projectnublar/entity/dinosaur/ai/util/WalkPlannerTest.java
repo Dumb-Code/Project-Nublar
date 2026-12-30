@@ -80,6 +80,10 @@ class WalkPlannerTest {
         private boolean isInAir;
         double backPace;
         private boolean isBlocked;
+
+        /** Whether something stopped its last move. */
+        private boolean isStopped;
+
         private int drives;
         private int halts;
         private int slides;
@@ -224,6 +228,17 @@ class WalkPlannerTest {
         }
 
         @Override
+        public boolean isStopped() {
+            return this.isStopped;
+        }
+
+        @Override
+        public boolean hasRoomAt(double x, double z) {
+            double yaw = this.pose.yaw();
+            return !this.overlaps(new Pose(this.pose.x() + x, this.pose.z() + z, yaw, 0, 0), 0);
+        }
+
+        @Override
         public boolean slide(double x, double z) {
             this.slides++;
             this.push(x, z);
@@ -269,6 +284,9 @@ class WalkPlannerTest {
         final List<BlockPos> bridge = new ArrayList<>();
         @Nullable BlockPos takeOff;
         double lineYaw;
+
+        /** How far it goes straight on there, in blocks; NaN when that is not tested. */
+        double blocksThrough = Double.NaN;
 
         boolean isLevel = true;
 
@@ -383,6 +401,11 @@ class WalkPlannerTest {
         @Override
         public double lineYaw(Path path, int index) {
             return path.getNodePos(index).equals(this.passPoint) ? this.lineYaw : Double.NaN;
+        }
+
+        @Override
+        public double wayThrough(Path path, int index, Pose end) {
+            return path.getNodePos(index).equals(this.passPoint) ? this.blocksThrough : Double.NaN;
         }
 
         @Override
@@ -1037,6 +1060,25 @@ class WalkPlannerTest {
     }
 
     /**
+     * The search ends as soon as the footprint of the body holds the goal, here a block before it.
+     * Beside that end the body would be 1.57 blocks from the goal.
+     */
+    @Test
+    void aWalkEndsNoFartherBesideItsPathThanTheGoalAllows() {
+        Species species = Species.TYRANNOSAURUS;
+        Scene scene = new Scene(species, species.stroll);
+        scene.body.setBody(0.78, 0);
+        scene.route.besideGoal = 0.78;
+        Path path =
+                new Path(
+                        List.of(new Node(0, 0, 0), new Node(3, 0, 0)), new BlockPos(4, 0, 0), true);
+        scene.planner.adopt(path, 0);
+        scene.walk(path);
+        Pose end = scene.body.pose;
+        assertTrue(Math.hypot(end.x() - 4.5, end.z() - 0.5) < 1.28, () -> "it ends at " + end);
+    }
+
+    /**
      * The look cut the curve at other places. Between two far cuts a corner of a long body reaches
      * deeper beside a wall than on its way.
      */
@@ -1234,6 +1276,33 @@ class WalkPlannerTest {
             assertEquals(20.5, scene.body.pose.z(), 0.3, species.name());
             scene.walk(path);
         }
+    }
+
+    /**
+     * It runs to a gap whose way through was free, and then something comes to stand behind it. The
+     * body cannot turn there, so it has to begin its braking before the gap.
+     */
+    @Test
+    void itBrakesForWhatStandsBehindAPassPoint() {
+        Species species = Species.TYRANNOSAURUS;
+        Scene scene = new Scene(species, species.run);
+        scene.route.passPoint = new BlockPos(0, 0, 20);
+        scene.route.lineYaw = 0;
+        scene.route.blocksThrough = 5;
+        scene.planner.adopt(straight(40), 0);
+        for (int tick = 0; scene.body.pose.z() < 17; tick++) {
+            assertTrue(tick < TOO_LONG, () -> "stuck at " + scene.body.pose);
+            scene.planner.tick();
+        }
+        assertEquals(species.run, scene.body.pose.speed(), TINY);
+
+        scene.body.posts.add(new BlockPos(0, 0, 24));
+        for (int tick = 0; scene.body.pose.speed() > 0; tick++) {
+            assertTrue(tick < TOO_LONG, () -> "it walks on at " + scene.body.pose);
+            scene.planner.tick();
+            assertFalse(scene.body.overlaps(scene.body.pose, 0), () -> "in " + scene.body.pose);
+        }
+        assertEquals(0, scene.body.halts, "it stopped in one tick");
     }
 
     @Test
@@ -1485,6 +1554,40 @@ class WalkPlannerTest {
         scene.body.push(0.3, 0);
         scene.planner.tick();
         assertEquals(0.88, scene.body.pose.x(), TINY);
+    }
+
+    /**
+     * It goes straight on half a block beside its lane, and the end of a wall stops its side by a
+     * hair that no test of its way sees. A wall in its way it does not go round like that.
+     */
+    @Test
+    void aBodyThatTheEndOfAWallStopsSlidesPastItWhereverItsLaneIs() {
+        for (int side = -1; side <= 1; side += 2) {
+            for (double inside : new double[] {0.0002, 0.0049, 0.01}) {
+                Scene scene = new Scene(Species.TRICERATOPS, Species.TRICERATOPS.stroll);
+                scene.planner.adopt(straight(12), 1);
+                scene.body.pace = 0;
+                scene.body.posts.add(new BlockPos(2 * side, 0, 3));
+                // Its half width is 1, and the near side of the post is 1.5 beside the lane.
+                double x = 0.5 + side * (0.5 + inside);
+                scene.body.pose = new Pose(x, 2, 0, 0, 0);
+                scene.planner.tick();
+                assertEquals(x, scene.body.pose.x(), "nothing stopped it");
+
+                scene.body.isStopped = true;
+                scene.planner.tick();
+                boolean isPast = inside < 0.005;
+                assertEquals(isPast ? 1 : 0, scene.body.slides, "from " + inside + " inside");
+                assertEquals(isPast, scene.body.hasRoomAt(0, 0.5));
+                assertEquals(x, scene.body.pose.x(), 0.0052);
+                assertEquals(0, scene.body.pose.yaw());
+                assertEquals(0, scene.body.pose.speed());
+
+                // Once is enough.
+                scene.planner.tick();
+                assertEquals(isPast ? 1 : 0, scene.body.slides, "again");
+            }
+        }
     }
 
     @Test

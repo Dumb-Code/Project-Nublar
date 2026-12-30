@@ -1094,11 +1094,12 @@ public final class EditRules {
     /**
      * The layer picks of a mixed look (D811), whose variants {@link #hasOnlyVariantsOf} checked: a
      * sure sex, every variant hatched on the drive, and only layers with a file for the model that
-     * the animal draws ({@link BaseSpecies#availableLayers}): an order of pattern layers and one
-     * belly at most ({@link LookRows#isBelly}), no two of one name and never the base, and as the
-     * fixed layers a base, or a detail layer that the animal draws, in the colour of a variant that
-     * has it ({@link BaseSpecies#isDetailPick}). So a pattern of either sex and an unknown name are
-     * refused among the fixed layers.
+     * the animal draws ({@link BaseSpecies#availableLayers}): an order of any number of pattern
+     * layers and one layer at most of each part of the body, such as the belly and the crest
+     * ({@link LookRows#partOf}), none of them twice and never the base, and as the fixed layers a
+     * base, or a detail layer that the animal draws, in the colour of a variant that has it ({@link
+     * BaseSpecies#isDetailPick}). So a pattern of either sex and an unknown name are refused among
+     * the fixed layers.
      *
      * @param drawn the wish on the server's skin: its Variant pick, or the biome with no pick,
      *     gives the model
@@ -1116,17 +1117,18 @@ public final class EditRules {
         Phenotype look = NamedVariants.withBiomeVariant(drawn, context).lookChoices().phenotype();
         String worn = look.modelVariant();
         List<VariantLayer> available = species.availableLayers(worn, choice);
-        Set<String> names = new HashSet<>();
-        boolean hasBelly = false;
+        Set<VariantLayer> on = new HashSet<>();
+        Set<String> parts = new HashSet<>();
         for (VariantLayer layer : picks.order()) {
-            boolean isBelly = LookRows.isBelly(species, layer);
             if (BaseSpecies.BASE_LAYER.equals(layer.layer())
                     || !available.contains(layer)
-                    || !names.add(layer.layer())
-                    || (isBelly && hasBelly)) {
+                    || !on.add(layer)) {
                 return EditVerdict.PHENOTYPE_LAYER_INVALID;
             }
-            hasBelly |= isBelly;
+            String part = LookRows.partOf(species, layer);
+            if (part != null && !parts.add(part)) {
+                return EditVerdict.PHENOTYPE_LAYER_INVALID;
+            }
         }
         for (Map.Entry<String, String> fixed : picks.fixedLayers().entrySet()) {
             VariantLayer layer = new VariantLayer(fixed.getValue(), fixed.getKey());

@@ -408,7 +408,8 @@ public final class WaterPathGameTests {
 
     /**
      * A wall stands before the goal. The second search gets to the wall, the first one ends before
-     * the last stream, and the animal walks to the end of the first one.
+     * the last stream, and the animal walks to the end of the first one. What it does after that is
+     * the next try of its order: the search from there gets nearer to the goal.
      */
     public static void aRetryThatDoesNotReachTheGoalKeepsTheFirstResult(GameTestHelper helper) {
         fillStreams(helper);
@@ -418,12 +419,14 @@ public final class WaterPathGameTests {
         raptor.setNoAi(false);
         raptor.removeFreeWill();
         BlockPos[] ends = new BlockPos[1];
+        Path[] walked = new Path[1];
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
                         () -> {
                             Path first = LandPathGameTests.findPath(helper, raptor, goal);
                             ends[0] = relative(helper, first.getEndNode());
+                            helper.assertTrue(ends[0].getX() < 16, "it ends at " + ends[0]);
                             helper.assertValueEqual(raptor.retries(), 0, "the second searches");
                             NeedWalkNavigation.name(raptor, helper.absolutePos(goal));
                             Path kept = LandPathGameTests.findPath(helper, raptor, goal);
@@ -434,11 +437,13 @@ public final class WaterPathGameTests {
                                     ends[0],
                                     "the end of the path");
                             assertNormalPrices(helper, raptor);
+                            walked[0] = kept;
                         })
-                .thenWaitUntil(() -> helper.assertTrue(raptor.getNavigation().isDone(), "it walks"))
+                .thenWaitUntil(() -> assertAt(helper, raptor, ends[0]))
                 .thenExecute(() -> {
-                    assertAt(helper, raptor, ends[0]);
-                    helper.assertTrue(place(helper, raptor).x < 16, "it is at the wall");
+                    helper.assertTrue(
+                            raptor.getNavigation().getPath() == walked[0],
+                            "it came there on another path");
                     end(helper, raptor);
                 })
                 .thenSucceed();

@@ -285,6 +285,21 @@ public final class CloneRoll {
         return average;
     }
 
+    /**
+     * Returns the genome of a new animal that came with none, as from a plain {@code /summon}: a
+     * clean one with the crest that its UUID gives it, and the size factor of that crest. So the
+     * animal has the size of its crest, and its young can have the crest. Its sex stays unknown.
+     *
+     * @param type the species of the animal, one with a crest ({@link CrestLook#isCrested})
+     * @param animal the UUID of the animal
+     * @return a new genome
+     */
+    public static DinoData ofShownCrest(EntityType<?> type, UUID animal) {
+        DinoData genome = CrestLook.withShownCrest(DefaultBase.cleanGenome(type), animal);
+        return genome.withVariation(
+                averageVariation(CrestLook.sizeWeight(genome), genome.pigment()));
+    }
+
     /** Nothing rolled; genes that show a condition get the look that makes it visible. */
     private static CloneVariation averageVariation(double sizeFactor, PigmentGenes pigment) {
         CloneVariation none = CloneVariation.EMPTY;

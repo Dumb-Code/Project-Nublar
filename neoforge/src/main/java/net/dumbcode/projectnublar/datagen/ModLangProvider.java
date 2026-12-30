@@ -438,23 +438,23 @@ public class ModLangProvider extends LanguageProvider {
         addSpawnEgg(EntityInit.TYRANNOSAURUS_REX, SkinSets.BASE, "%s Spawn Egg");
         addNamedSpawnEgg(EntityInit.VELOCIRAPTOR, SkinSets.BASE, "Velociraptor Mongoliensis");
         addNamedSpawnEgg(EntityInit.VELOCIRAPTOR, "sorna", "Velociraptor Galtuul");
-        addSpawnEgg(EntityInit.DILOPHOSAURUS, SkinSets.BASE, "%s Spawn Egg");
+        addSpawnEgg(EntityInit.DILOPHOSAURUS, SkinSets.BASE, "%s JP Spawn Egg");
         addSpawnEgg(EntityInit.DILOPHOSAURUS, "jptg", "%s JPTG Spawn Egg");
         addNamedSpawnEgg(EntityInit.TRICERATOPS, SkinSets.BASE, "Triceratops Nublar");
         addNamedSpawnEgg(EntityInit.TRICERATOPS, "sorna", "Triceratops Sorna");
         addNamedSpawnEgg(EntityInit.BRACHIOSAURUS, SkinSets.BASE, "Brachiosaurus Altithorax");
         addNamedSpawnEgg(EntityInit.BRACHIOSAURUS, "sorna", "Brachiosaurus Brancai");
-        addSpawnEgg(EntityInit.GALLIMIMUS, SkinSets.BASE, "%s Spawn Egg");
+        addSpawnEgg(EntityInit.GALLIMIMUS, SkinSets.BASE, "%s JP Spawn Egg");
         addSpawnEgg(EntityInit.GALLIMIMUS, "jw", "%s JW Spawn Egg");
-        addSpawnEgg(EntityInit.PARASAUROLOPHUS, SkinSets.BASE, "%s Spawn Egg");
-        addSpawnEgg(EntityInit.PARASAUROLOPHUS, "tlw", "%s TLW Spawn Egg");
-        addSpawnEgg(EntityInit.PARASAUROLOPHUS, "jp3", "%s JP3 Spawn Egg");
-        addSpawnEgg(EntityInit.PARASAUROLOPHUS, "jw", "%s JW Spawn Egg");
+        addNamedSpawnEgg(EntityInit.PARASAUROLOPHUS, SkinSets.BASE, "Parasaurolophus JP");
+        addNamedSpawnEgg(EntityInit.PARASAUROLOPHUS, "tlw", "Parasaurolophus TLW");
+        addNamedSpawnEgg(EntityInit.PARASAUROLOPHUS, "jp3", "Parasaurolophus JP3");
+        addNamedSpawnEgg(EntityInit.PARASAUROLOPHUS, "jw", "Parasaurolophus JW");
     }
 
     /**
      * A spawn egg with one name for both choices of the client option. The horns of a Triceratops
-     * are random, so its egg cannot name them.
+     * and the crest of a Parasaurolophus are random, so their eggs cannot name them.
      */
     private void addNamedSpawnEgg(DeferredSupplier<? extends EntityType<?>> species,
             String lookSet, String name) {
@@ -620,6 +620,7 @@ public class ModLangProvider extends LanguageProvider {
         add(subtitle + "building_the_car.wheel", "Wheel fitted");
         add(subtitle + "building_the_car.seat", "Seats fitted");
         add(subtitle + "winch.winch", "Winch pulls");
+        add(subtitle + "winch.hook_loose", "Winch hook comes loose");
         add(subtitle + "drift_charge.small", "Drift charges");
         add(subtitle + "drift_charge.full", "Drift fully charged");
         // F1.15 V16a: the held horn, the three loose grounds and the deep fall.

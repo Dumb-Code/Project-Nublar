@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need;
 
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.FailedGoals;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.server.level.ServerLevel;
@@ -77,7 +78,7 @@ public class SoloHuntingBehaviour<E extends Dinosaur> extends ExtendedBehaviour<
             return false;
         }
         this.lastJudged = new WeakReference<>(visible);
-        this.toTarget = this.bestPrey(visible);
+        this.toTarget = this.bestPrey(level, carnivore, visible);
         if (this.toTarget == null) {
             return false;
         }
@@ -87,12 +88,21 @@ public class SoloHuntingBehaviour<E extends Dinosaur> extends ExtendedBehaviour<
 
     /**
      * The visible animal with the best food for its risk ({@link
-     * DinoNeedsUtils#getHuntTargetValue}), or null.
+     * DinoNeedsUtils#getHuntTargetValue}), or null. Prey to which the hunter had no way a short
+     * time ago ({@link FailedGoals}) counts only when it was the last to hit the hunter.
      */
-    private @Nullable LivingEntity bestPrey(NearestVisibleLivingEntities visible) {
+    private @Nullable LivingEntity bestPrey(
+            ServerLevel level, E hunter, NearestVisibleLivingEntities visible) {
+        FailedGoals failedGoals = hunter.failedGoals();
+        long now = level.getGameTime();
         double bestValue = 0;
         @Nullable LivingEntity best = null;
-        for (LivingEntity candidate : visible.findAll(this.canAttackPredicate)) {
+        for (LivingEntity candidate :
+                visible.findAll(
+                        animal ->
+                                (animal == hunter.getLastHurtByMob()
+                                                || !failedGoals.isFailedPrey(animal, now))
+                                        && this.canAttackPredicate.test(animal))) {
             double value = DinoNeedsUtils.getHuntTargetValue(candidate);
             if (value > bestValue) {
                 bestValue = value;

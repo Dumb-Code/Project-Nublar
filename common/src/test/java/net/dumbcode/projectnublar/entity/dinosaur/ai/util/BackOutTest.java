@@ -78,7 +78,7 @@ class BackOutTest {
 
     /** An adult in a world of blocks, which goes as {@link CurveStep} says. */
     private static final class Walker implements BackOut.Body {
-        private final Limits limits;
+        private Limits limits;
         private final double pace;
         private double backPace;
         private final SweptBodyTest.Animal animal;
@@ -87,6 +87,9 @@ class BackOutTest {
 
         /** Each pose since the start, that one too. */
         private final List<Pose> poses = new ArrayList<>();
+
+        /** Each pose to which the way out asked for a free way. */
+        private final List<Pose> tested = new ArrayList<>();
 
         /** So far something pushes it along z in each tick, in blocks. */
         private double pushed;
@@ -186,6 +189,7 @@ class BackOutTest {
 
         @Override
         public boolean isFree(Pose from, Pose to, double margin) {
+            this.tested.add(to);
             return !(this.isBodyAhead && to.speed() > 0) && this.swept.isFree(from, to, margin);
         }
 
@@ -282,6 +286,8 @@ class BackOutTest {
 
         @Override
         public void drive(double wantedSpeed, double wantedBend, boolean isSprint) {
+            // As the control: with a calm step it has the limits of a calm walk.
+            this.limits = isSprint ? this.limits : this.limits.calm();
             Pose next = CurveStep.next(this.pose, wantedSpeed, wantedBend, this.limits, isSprint);
             assertTrue(this.swept.isFree(this.pose, next, 0), "it goes into a block at " + next);
             this.moveTo(next);
@@ -357,6 +363,33 @@ class BackOutTest {
             double z = 12 - i * 0.013;
             Walker walker = new Walker(Adult.BRACHIOSAURUS, lane(3), 1.5, z, 0);
             assertEquals(Answer.IS_OUT, walker.run(begin(walker, new Trail())), "from z " + z);
+        }
+    }
+
+    /**
+     * The order of a hunter still lets it sprint when its way out begins. It goes out in a calm
+     * walk, so its look must test the steps of one, also in the first tick.
+     */
+    @Test
+    void inTheOrderOfASprintItLooksAtTheStepsOfItsCalmWalk() {
+        for (Adult adult : Adult.values()) {
+            // On the open ground before the lane.
+            Walker calm = new Walker(adult, lane(adult.lane()), adult.lane() / 2.0, -14, 0);
+            Walker hunter = new Walker(adult, lane(adult.lane()), adult.lane() / 2.0, -14, 0);
+            Limits limits = calm.limits;
+            hunter.limits =
+                    new Limits(
+                            limits.radius(),
+                            limits.calmRate(),
+                            limits.topRate(),
+                            3 * limits.speedUp(),
+                            4 * limits.brake(),
+                            limits.slowestPace(),
+                            limits.speedUp(),
+                            limits.brake());
+            assertEquals(Answer.IS_OUT, calm.run(begin(calm, new Trail())), adult.name());
+            assertEquals(Answer.IS_OUT, hunter.run(begin(hunter, new Trail())), adult.name());
+            assertEquals(calm.tested, hunter.tested, adult.name());
         }
     }
 

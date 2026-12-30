@@ -392,10 +392,9 @@ public final class DinosaurSaveGameTests {
      * load takes no thirst step. The {@code IS_THIRSTY} memory, which the walk to water and the
      * drink need, is not saved. A load on the day of the save runs no new day, so before the fix
      * an animal with no thirst time left that day got the memory again only at the next dawn: it
-     * ignored water until then. A Velociraptor is summoned on the morning of day 3; the thirst
-     * step of its first new day and one more make it thirsty. It is saved and discarded, and two
-     * animals load from copies of that save with today's day and no hunger or thirst time left
-     * today:
+     * ignored water until then. A Velociraptor is summoned on the morning of day 3; two thirst
+     * steps make it thirsty. It is saved and discarded, and two animals load from copies of that
+     * save with today's day and no hunger or thirst time left today:
      * <ul>
      * <li>{@code thirsty}, the save as it is: it has the memory, and its thirst is the saved
      * thirst. Its stamina is low, so it is tired again too: {@code IS_TIRED} is not saved
@@ -413,6 +412,7 @@ public final class DinosaurSaveGameTests {
 
         helper.startSequence()
                 .thenExecuteAfter(SETTLE_TICKS, () -> {
+                    DinoNeedsUtils.tickThirst(original);
                     DinoNeedsUtils.tickThirst(original);
                     helper.assertTrue(isThirsty(original),
                             "the summoned Velociraptor is not thirsty after two steps");
@@ -473,11 +473,12 @@ public final class DinosaurSaveGameTests {
      * An animal that is saved before its first tick, as in a chunk that is loaded but not ticking,
      * is full after the load. Its save holds the full bars and the maxima of its species. That
      * holds for an animal of {@code Dinosaur.prepareSpawn} and for one of {@code /summon}. Before,
-     * a summoned one saved bars of 0.
+     * a summoned one saved bars of 0. It is the evening of day 3, later than each hunger and thirst
+     * time: the first day of a new animal takes no step, also when it starts after a load.
      */
     public static void aSaveBeforeTheFirstTickKeepsFullBars(GameTestHelper helper) {
         WalkScenes.requireClockChangeAllowed(helper);
-        helper.setTime(MORNING_DAY_TIME);
+        helper.setTime(DAY_THREE_EVENING);
         EntityType<? extends Dinosaur> raptor = EntityInit.VELOCIRAPTOR.get();
         EntityType<? extends Dinosaur> brachiosaurus = EntityInit.BRACHIOSAURUS.get();
         List<Loaded> loaded = List.of(

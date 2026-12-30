@@ -546,6 +546,38 @@ public final class StuckGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * A wall closes the arena, and its path ends there. On its way it gets another path that ends
+     * at the same place. That one uses a try at once, long before the order is overdue.
+     */
+    public static void aNewPathThatEndsNoNearerUsesATryAtOnce(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        fill(helper, 17, 17, 1, 22, Blocks.STONE);
+        Vec3 start = new Vec3(4.5, FLOOR_Y, MIDDLE + 0.5);
+        Held held = new Held(helper, EntityInit.VELOCIRAPTOR.get(), start);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenIdle(STAND_TICKS)
+                .thenExecute(() -> {
+                    held.wantTo(new Vec3(20.5, FLOOR_Y, MIDDLE + 0.5));
+                    held.takePath();
+                })
+                .thenWaitUntil(() -> held.assertBetween(6.5, 12, "on its way"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(held.order().triesLeft(), 3, "its tries so far");
+                    held.animal.getNavigation().stop();
+                    held.takePath();
+                    Path path = held.animal.getNavigation().getPath();
+                    helper.assertTrue(path != null && !path.canReach(), "its path: " + path);
+                })
+                .thenExecuteAfter(
+                        LATE_TICKS,
+                        () ->
+                                helper.assertTrue(
+                                        held.order().triesLeft() < 3, "the new path used no try"))
+                .thenSucceed();
+    }
+
     private static void assertHasATryLess(Held held) {
         held.assertRung(StuckRung.NEW_PATH, "it stands");
     }
@@ -764,6 +796,28 @@ public final class StuckGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * It stands in berry bushes, and its only lane leads through 3 more blocks of them. No path
+     * leads through a bush, but its run leads out of the patch in which it stands.
+     */
+    public static void aRunLeadsOutOfTheBerryPatchInWhichItStands(GameTestHelper helper) {
+        GameTestSequence sequence = helper.startSequence();
+        Held held = addRunToTheEast(helper, sequence);
+        for (int x = MIDDLE; x <= MIDDLE + 3; x++) {
+            // With no look at its neighbours: a bush stays only on soil.
+            helper.getLevel()
+                    .setBlock(
+                            helper.absolutePos(new BlockPos(x, FLOOR_Y, MIDDLE)),
+                            Blocks.SWEET_BERRY_BUSH.defaultBlockState(),
+                            Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        }
+        sequence.thenExecute(() ->
+                        helper.assertBlockPresent(
+                                Blocks.SWEET_BERRY_BUSH, new BlockPos(MIDDLE + 3, FLOOR_Y, MIDDLE)))
+                .thenWaitUntil(() -> held.assertBetween(MIDDLE + 5, MIDDLE + 9, "out of its patch"))
+                .thenSucceed();
+    }
+
     /** Its lane is 3 blocks high, so it is low, and too narrow for a turn. It runs back so. */
     public static void aDuckedTyrannosaurusRunsStraightBackUnderItsLowRoof(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
@@ -861,6 +915,52 @@ public final class StuckGameTests {
                     held.assertRung(StuckRung.FREE_WAY, "it does not come to the second rung");
                     held.assertBetween(MIDDLE + 1, MIDDLE + 9, "on its way");
                 });
+        return held;
+    }
+
+    /** After the run it asks its way from there, and comes to its goal. */
+    public static void aWalkWithNoWalkTargetGoesOnAfterItsFreeRun(GameTestHelper helper) {
+        GameTestSequence sequence = helper.startSequence();
+        Held held = addRunWithNoWalkTarget(helper, sequence);
+        sequence.thenWaitUntil(() -> held.assertBetween(19, 22, "at its goal")).thenSucceed();
+    }
+
+    /** Whoever sent it stops the walk on the run: the animal stands, and goes on to no goal. */
+    public static void aStopEndsTheRunOfAWalkWithNoWalkTarget(GameTestHelper helper) {
+        GameTestSequence sequence = helper.startSequence();
+        Held held = addRunWithNoWalkTarget(helper, sequence);
+        Vec3[] stopped = new Vec3[1];
+        sequence.thenExecute(() -> held.animal.getNavigation().stop())
+                .thenExecuteAfter(BRAKE_TICKS, () -> stopped[0] = held.relative())
+                .thenExecuteFor(60, () -> held.assertNear(stopped[0], 1))
+                .thenSucceed();
+    }
+
+    /**
+     * A Velociraptor on open ground gets only a path to the east, and no walk target. Something
+     * holds it until its second try begins, which is a free run and takes the path away. The
+     * sequence goes on in that tick.
+     */
+    private static Held addRunWithNoWalkTarget(GameTestHelper helper, GameTestSequence sequence) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        Held held = new Held(helper, EntityInit.VELOCIRAPTOR.get());
+        Vec3 place = held.animal.position();
+        boolean[] isFree = new boolean[1];
+        helper.onEachTick(() -> {
+            if (!isFree[0]) {
+                held.animal.setPos(place);
+            }
+        });
+        ChunkLoadWatch.guard(helper);
+        sequence.thenIdle(STAND_TICKS)
+                .thenExecute(() -> {
+                    BlockPos goal = helper.absolutePos(new BlockPos(20, FLOOR_Y, MIDDLE));
+                    Path path = held.animal.getNavigation().createPath(goal, 0);
+                    helper.assertTrue(path != null && path.canReach(), "no way over open ground");
+                    held.animal.getNavigation().moveTo(path, 1);
+                })
+                .thenWaitUntil(() -> held.assertRung(StuckRung.FREE_WAY, "it makes no free run"))
+                .thenExecute(() -> isFree[0] = true);
         return held;
     }
 

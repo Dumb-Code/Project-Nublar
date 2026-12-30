@@ -400,6 +400,7 @@ final class EggOpeningTest {
         checkFit("Velociraptor", EggModels.VELOCIRAPTOR, 5.174F, 3.490F, 0.6F);
         checkFit("Dilophosaurus", EggModels.VELOCIRAPTOR, 4.915F, 4.248F, 0.84F);
         checkFit("Gallimimus", EggModels.NORMAL, 2.950F, 3.301F, 1F);
+        checkFit("Parasaurolophus", EggModels.NORMAL, 3.362F, 2.489F, 1.731F);
         checkFit("Triceratops", EggModels.TALL_3, 2.945F, 2.267F, 1.32F);
         checkFit("Brachiosaurus", EggModels.ROUND, 5.176F, 8.219F, 1.51F);
         checkFit("Tyrannosaurus", EggModels.TYRANNOSAURUS, 6.194F, 4.023F, 1F);

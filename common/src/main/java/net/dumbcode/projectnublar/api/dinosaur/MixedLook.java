@@ -327,12 +327,13 @@ public final class MixedLook {
             return order;
         }
 
-        /** Whether an order has a layer of this name, or a belly beside this belly. */
+        /** Whether an order has this layer, or another one of its part of the body. */
         private boolean isTaken(VariantLayer layer, List<VariantLayer> order) {
-            boolean isBelly = isBelly(this.rows.get(layer));
+            String part = LookRows.partOf(this.rows.get(layer));
             for (VariantLayer on : order) {
                 Layer row = this.rows.get(on);
-                if (on.layer().equals(layer.layer()) || isBelly && row != null && isBelly(row)) {
+                boolean isOfPart = part != null && row != null && part.equals(LookRows.partOf(row));
+                if (on.equals(layer) || isOfPart) {
                     return true;
                 }
             }
@@ -358,16 +359,16 @@ public final class MixedLook {
                 sets.add(parent.base());
             }
 
-            Map<String, VariantLayer> passed = new LinkedHashMap<>();
+            Set<VariantLayer> passed = new LinkedHashSet<>();
             for (String set : sets) {
                 List<VariantLayer> ofParentsSex = wholePart(part, set, parent.sex());
                 for (VariantLayer layer : wholePart(part, set, this.sex)) {
                     if (shown.contains(layer) || !ofParentsSex.contains(layer)) {
-                        passed.putIfAbsent(layer.layer(), layer);
+                        passed.add(layer);
                     }
                 }
             }
-            return List.copyOf(passed.values());
+            return List.copyOf(passed);
         }
 
         /**

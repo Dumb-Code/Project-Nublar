@@ -34,6 +34,7 @@ class DinosaurClipTimesTest {
         assertEquals(150, getUpTicksOf("brachiosaurus_sorna"));
         assertEquals(101, getUpTicksOf("brachiosaurus"));
         assertEquals(78, getUpTicksOf("tyrannosaurus_rex"));
+        assertEquals(69, getUpTicksOf("parasaurolophus"));
         assertEquals(WITHOUT_CLIP, getUpTicksOf("velociraptor_sorna"));
         assertEquals(WITHOUT_CLIP, getUpTicksOf("velociraptor"));
         assertEquals(WITHOUT_CLIP, getUpTicksOf("triceratops"), "its clip has no length");
@@ -54,6 +55,7 @@ class DinosaurClipTimesTest {
         assertEquals(90, animalOf("tyrannosaurus_rex").lieDownTicks());
         assertEquals(90, animalOf("tyrannosaurus_rex_male").lieDownTicks());
         assertEquals(68, animalOf("dilophosaurus").lieDownTicks());
+        assertEquals(70, animalOf("parasaurolophus").lieDownTicks());
         assertEquals(56, animalOf("triceratops").lieDownTicks());
         assertEquals(38, animalOf("velociraptor").lieDownTicks());
         assertEquals(38, animalOf("velociraptor_sorna").lieDownTicks());

@@ -1,7 +1,9 @@
 package net.dumbcode.projectnublar.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -13,8 +15,10 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import javax.imageio.ImageIO;
+import net.dumbcode.projectnublar.config.SpeciesNameTranslations;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -54,6 +58,24 @@ final class SpawnEggFilesTest {
             BufferedImage sprite = sprite(egg);
             assertEquals(SIZE, sprite.getWidth(), egg);
             assertEquals(SIZE, sprite.getHeight(), egg);
+        }
+    }
+
+    /**
+     * The crest of the animal is random, so no Parasaurolophus egg has a full name, which would
+     * name one crest. A base set that the Edit tab calls JP has that name on its egg.
+     */
+    @Test
+    void theNamesOfTheEggsPromiseNoCrestAndNameTheJpLook() throws IOException {
+        JsonObject lang = json("lang/en_us.json");
+        for (String look : List.of("", "_tlw", "_jp3", "_jw")) {
+            String key = "item.projectnublar.parasaurolophus" + look + "_spawn_egg";
+            assertTrue(lang.has(key), key);
+            assertFalse(lang.has(key + SpeciesNameTranslations.FULL_NAME_SUFFIX), key);
+        }
+        for (String species : List.of("Dilophosaurus", "Gallimimus", "Parasaurolophus")) {
+            String key = "item.projectnublar." + species.toLowerCase(Locale.ROOT) + "_spawn_egg";
+            assertEquals(species + " JP Spawn Egg", lang.get(key).getAsString());
         }
     }
 

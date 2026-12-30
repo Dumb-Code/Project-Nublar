@@ -238,6 +238,9 @@ public final class VehicleInit {
     /** Loop: the winch pulls. */
     public static final RegistrySupplier<SoundEvent> WINCH_WINCH = sound("winch.winch");
 
+    /** The hook of the winch comes loose. */
+    public static final RegistrySupplier<SoundEvent> WINCH_HOOK_LOOSE = sound("winch.hook_loose");
+
     /** The drift has charged the small boost. */
     public static final RegistrySupplier<SoundEvent> DRIFT_CHARGE_SMALL =
             sound("drift_charge.small");

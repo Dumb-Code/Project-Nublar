@@ -814,7 +814,15 @@ public final class BabyGameTests {
         double distance = calf.distanceTo(parent);
         helper.assertTrue(
                 distance >= least && distance <= most,
-                calf + " is " + distance + " blocks from its parent");
+                calf
+                        + " is "
+                        + distance
+                        + " blocks from its parent, walks to it: "
+                        + follows(calf, parent)
+                        + ", its order says "
+                        + calf.orderProgress().answer()
+                        + " with tries left: "
+                        + calf.orderProgress().triesLeft());
     }
 
     private static void assertApart(GameTestHelper helper, Dinosaur calf, Dinosaur parent) {

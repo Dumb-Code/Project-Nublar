@@ -519,6 +519,48 @@ public final class PassPointGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * A fence stands beside a lane 2 blocks wide, in which the animal has no room to turn to it.
+     * That closes only the way along the lane. Set down before the fence with its face to it, the
+     * animal finds its jump at once.
+     */
+    public static void aTakeOffThatItCannotLineUpWithStaysOpenFromTheFront(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        fillWall(helper, WALL_X, 1, 22);
+        fillWall(helper, WALL_X - 3, 1, 22);
+        for (int up = 0; up < WALL_HEIGHT; up++) {
+            Block block = up == 0 ? Blocks.OAK_FENCE : Blocks.AIR;
+            setInOpening(helper, up, block.defaultBlockState());
+        }
+        Vec3 start = new Vec3(WALL_X - 1, FLOOR_Y, IN_LANE.z);
+        Dinosaur animal = place(helper, EntityInit.VELOCIRAPTOR.get(), start, Direction.SOUTH);
+        int[] stood = new int[1];
+        helper.onEachTick(() -> {
+            boolean isAtFence = LandPathGameTests.relative(helper, animal).z > ROW - 3;
+            boolean stands = isAtFence && animal.ownMoveControl().ownMove() == 0;
+            stood[0] = stands ? stood[0] + 1 : 0;
+        });
+        helper.startSequence()
+                .thenExecuteAfter(
+                        STAND_TICKS,
+                        () -> {
+                            Path path = LandPathGameTests.findPath(helper, animal, BEHIND);
+                            helper.assertTrue(path.canReach(), "no way over the fence");
+                        })
+                .thenWaitUntil(
+                        () -> helper.assertTrue(stood[0] > SEEN_TICKS, "it does not stand there"))
+                .thenExecute(() -> {
+                    Vec3 front = new Vec3(WALL_X - 1, FLOOR_Y, MIDDLE_Z);
+                    animal.setPos(helper.absoluteVec(front));
+                    WalkScenes.face(animal, EAST);
+                    animal.getNavigation().stop();
+                    Path path = animal.getNavigation().createPath(helper.absolutePos(BEHIND), 0);
+                    helper.assertTrue(
+                            path != null && path.canReach(), "the jump is refused from here too");
+                })
+                .thenSucceed();
+    }
+
     /** A wall with some places to jump over it, and an animal whose jumps all fail. */
     private static final class TakeOffs {
         private final GameTestHelper helper;

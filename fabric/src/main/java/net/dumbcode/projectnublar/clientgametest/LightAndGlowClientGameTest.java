@@ -51,6 +51,7 @@ import org.jetbrains.annotations.Nullable;
  *       The rest of the head is dark. {@code ..._beside}: the approved sheet at the left and this
  *       picture at the right; the eye has the colour, the pupil and the highlight of the approved
  *       tile (A, C and A).
+ *   <li>{@code f24_light_eyes_parasaurolophus} shows the shining eye below the crest at midnight.
  *   <li>{@code f24_light_eyes_gallimimus}, {@code _triceratops} and {@code _brachiosaurus}: the
  *       same of the plant eaters, in the colours of {@code docs/mockups/f1.15/eggs-and-eyes}: ice
  *       blue, red-orange and pale green. No jaw and no brow glows.
@@ -162,6 +163,7 @@ public final class LightAndGlowClientGameTest implements FabricClientGameTest {
                 run.theEyesShineInTheDark(Body.GALLIMIMUS, null);
                 run.theEyesShineInTheDark(Body.TRICERATOPS, null);
                 run.theEyesShineInTheDark(Body.BRACHIOSAURUS, null);
+                run.theEyesShineInTheDark(Body.PARASAUROLOPHUS, null);
                 run.theEyesOfTheOtherModelsShine();
                 run.glowMarksShowOnTheirBonesOnly();
             } catch (RuntimeException | AssertionError failure) {

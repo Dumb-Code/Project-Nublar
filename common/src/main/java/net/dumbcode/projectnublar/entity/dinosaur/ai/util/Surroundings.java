@@ -93,14 +93,17 @@ final class Surroundings {
     private List<Obstacle> search(AABB space) {
         WalkCount.addEntitySearch();
         List<Obstacle> all = new ArrayList<>();
+        // The same for each of them, and not needed with none.
+        List<AABB> ownBoxes = List.of();
         for (Entity other : this.animal.level().getEntities(this.animal, space)) {
             Kind kind = this.kindOf(other);
             if (kind != null) {
+                ownBoxes = ownBoxes.isEmpty() ? boxesOf(this.animal) : ownBoxes;
                 List<AABB> boxes = boxesOf(other);
                 Onward onward = kind == Kind.SOLID ? Onward.NOWHERE : onwardOf(other);
                 Obstacle obstacle = new Obstacle(other, boxes, kind, onward, 0);
                 double depth = Double.NEGATIVE_INFINITY;
-                for (AABB own : boxesOf(this.animal)) {
+                for (AABB own : ownBoxes) {
                     depth = Math.max(depth, obstacle.depthOf(own, 0));
                 }
                 all.add(new Obstacle(other, boxes, kind, onward, depth));

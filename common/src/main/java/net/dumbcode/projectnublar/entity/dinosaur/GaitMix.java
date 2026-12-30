@@ -395,14 +395,15 @@ public final class GaitMix {
          * Returns how often a foot landed in the last tick, forward or backward. Only a controlled
          * way and a change of the share count.
          *
-         * @param leg the place of the leg in {@link Numbers#legShifts}
+         * @param leg the place of the leg in {@link Numbers#legShifts}; a leg behind their end has
+         *     the shift 0, as the clips show it
          * @param landsAt the phase of the walk clip in which its foot lands, 0 to 1
          */
         public int landings(int leg, double landsAt) {
             if (!this.countsLandings) {
                 return 0;
             }
-            double shift = this.legShifts[leg];
+            double shift = leg < this.legShifts.length ? this.legShifts[leg] : 0;
             double from = this.landingsFrom + this.shareBefore * shift - landsAt;
             double to = this.point + this.share * shift - landsAt;
             // Whole numbers between the two, without the start and with the end.

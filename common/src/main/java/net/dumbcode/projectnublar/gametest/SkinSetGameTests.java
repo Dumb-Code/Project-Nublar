@@ -118,8 +118,8 @@ public final class SkinSetGameTests {
     // The sets of the mod.
 
     /**
-     * The five species with a second look: the fossils of these biomes give it, each sex has its
-     * own layers there, and each of those that takes a colour has one to hatch in.
+     * The six species with more than one look: the fossils of these biomes give it, each sex has
+     * its own layers there, and each of those that takes a colour has one to hatch in.
      */
     public static void eachBetaSetIsListedWithItsRowsForBothSexes(GameTestHelper helper) {
         assertSets(helper, EntityInit.TYRANNOSAURUS_REX.get(), "", Set.of(), 0, 0);
@@ -158,16 +158,24 @@ public final class SkinSetGameTests {
                 Set.of(BiomeGroup.BADLANDS, BiomeGroup.CAVES),
                 8,
                 10);
+        EntityType<? extends Dinosaur> crested = EntityInit.PARASAUROLOPHUS.get();
+        assertSetIds(helper, crested, List.of(SkinSets.BASE, "tlw", "jp3", "jw"));
+        assertSet(helper, crested, "tlw", Set.of(BiomeGroup.PLAINS, BiomeGroup.DESERT), 15, 13);
+        assertSet(
+                helper,
+                crested,
+                "jp3",
+                Set.of(BiomeGroup.FOREST, BiomeGroup.SWAMP, BiomeGroup.TAIGA),
+                14,
+                14);
+        assertSet(helper, crested, "jw", Set.of(BiomeGroup.BADLANDS, BiomeGroup.CAVES), 11, 11);
         helper.succeed();
     }
 
     /**
-     * Checks the sets that the server loaded for a species.
+     * Checks the sets that the server loaded for a species with one set beside the base set.
      *
-     * @param second the id of the set beside the base set; empty for none
-     * @param biomes the biome groups of that set
-     * @param femaleRows how many layers its female has
-     * @param maleRows how many layers its male has
+     * @param second the id of that set; empty for none
      */
     private static void assertSets(
             GameTestHelper helper,
@@ -176,26 +184,50 @@ public final class SkinSetGameTests {
             Set<BiomeGroup> biomes,
             int femaleRows,
             int maleRows) {
-        SpeciesData species = SpeciesRegistry.get(type);
-        Identifier id = EntityType.getKey(type);
-        List<SkinSet> sets = SkinSets.of(species);
-        List<String> expected =
-                second.isEmpty() ? List.of(SkinSets.BASE) : List.of(SkinSets.BASE, second);
-        helper.assertValueEqual(sets.stream().map(SkinSet::id).toList(), expected, "sets of " + id);
         if (second.isEmpty()) {
+            assertSetIds(helper, type, List.of(SkinSets.BASE));
             return;
         }
-        SkinSet set = sets.getLast();
-        helper.assertValueEqual(Set.copyOf(set.biomeGroups()), biomes, "the biomes of " + id);
+        assertSetIds(helper, type, List.of(SkinSets.BASE, second));
+        assertSet(helper, type, second, biomes, femaleRows, maleRows);
+    }
+
+    private static void assertSetIds(
+            GameTestHelper helper, EntityType<? extends Dinosaur> type, List<String> expected) {
+        List<String> ids =
+                SkinSets.of(SpeciesRegistry.get(type)).stream().map(SkinSet::id).toList();
+        helper.assertValueEqual(ids, expected, "sets of " + EntityType.getKey(type));
+    }
+
+    /**
+     * Checks one set that the server loaded for a species.
+     *
+     * @param setId the id of the set
+     * @param biomes its biome groups
+     * @param femaleRows how many layers its female has
+     * @param maleRows how many layers its male has
+     */
+    private static void assertSet(
+            GameTestHelper helper,
+            EntityType<? extends Dinosaur> type,
+            String setId,
+            Set<BiomeGroup> biomes,
+            int femaleRows,
+            int maleRows) {
+        SpeciesData species = SpeciesRegistry.get(type);
+        Identifier id = EntityType.getKey(type);
+        SkinSet set = SkinSets.resolve(SkinSets.of(species), setId);
+        helper.assertValueEqual(
+                Set.copyOf(set.biomeGroups()), biomes, "the biomes of " + id + " " + setId);
         for (Gender sex : Gender.values()) {
-            String what = id + " " + second + " " + sex;
-            List<SpeciesLayers.Layer> rows = SpeciesLayers.of(id, second, sex);
+            String what = id + " " + setId + " " + sex;
+            List<SpeciesLayers.Layer> rows = SpeciesLayers.of(id, setId, sex);
             helper.assertValueEqual(
                     rows.size(),
                     sex == Gender.MALE ? maleRows : femaleRows,
                     "the layers of " + what);
             for (SpeciesLayers.Layer row : rows) {
-                VariantLayer key = new VariantLayer(second, row.name());
+                VariantLayer key = new VariantLayer(setId, row.name());
                 boolean hasColours =
                         species.look().palettes().stream()
                                 .anyMatch(entry -> entry.key().equals(key) && entry.isFor(sex));

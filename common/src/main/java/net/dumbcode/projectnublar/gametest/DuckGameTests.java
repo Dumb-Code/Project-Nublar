@@ -3,11 +3,15 @@ package net.dumbcode.projectnublar.gametest;
 import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.FenceAwareNavigation;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
+import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -353,6 +357,67 @@ public final class DuckGameTests {
                         helper.assertTrue(
                                 scene.lastLowX < WALL_X, "it was low at x " + scene.lastLowX))
                 .thenSucceed();
+    }
+
+    /**
+     * It has to go under the first beam, in a wall from one side of the field to the other. Round
+     * the second one there is a way for the upright body.
+     */
+    public static void aCalmOneLooksForAnUprightWayBehindEachRoof(GameTestHelper helper) {
+        Scene scene = new Scene(helper);
+        int wallX = 12;
+        int beamX = 22;
+        scene.fill(wallX, 0, 0, wallX, WALL_ROWS - 1, FIRST_ROW - 1);
+        scene.fill(wallX, 0, LAST_ROW + 1, wallX, WALL_ROWS - 1, WalkScenes.FIELD_BLOCKS - 1);
+        scene.beam(wallX, FIRST_ROW, wallX, LAST_ROW);
+        scene.beam(beamX, FIRST_ROW, beamX, LAST_ROW);
+        scene.spawn(rex());
+        BlockPos goal = new BlockPos(30, FLOOR_Y, START.getZ());
+        helper.startSequence()
+                .thenWaitUntil(() -> scene.assertWay(scene.walk(goal)))
+                .thenWaitUntil(() -> scene.assertIsAt(goal))
+                .thenExecute(() -> scene.assertWasLow(true))
+                .thenExecute(() ->
+                        helper.assertTrue(
+                                scene.lastLowX < beamX - FAR_BLOCKS,
+                                "it was low at x " + scene.lastLowX))
+                .thenSucceed();
+    }
+
+    /**
+     * Behind the opening a Jeep fills a lane as wide as that. The calm animal has to go low and to
+     * push the Jeep away: only a path for both leads out.
+     */
+    public static void aCalmOneFindsItsWayLowAndThroughAJeep(GameTestHelper helper) {
+        Scene scene = new Scene(helper);
+        scene.wall(LOW);
+        int laneEnd = 19;
+        scene.fill(WALL_END_X + 1, 0, 5, laneEnd, WALL_ROWS - 1, FIRST_ROW - 1);
+        scene.fill(WALL_END_X + 1, 0, LAST_ROW + 1, laneEnd, WALL_ROWS - 1, 19);
+        VehicleEntity jeep = parkJeep(helper, new Vec3(16.5, FLOOR_Y, 12.5));
+        helper.runBeforeTestEnd(jeep::discard);
+        scene.spawn(rex());
+        FenceAwareNavigation navigation = (FenceAwareNavigation) scene.animal.getNavigation();
+        helper.startSequence()
+                .thenIdle(WAIT_TICKS)
+                .thenWaitUntil(() -> scene.assertWay(scene.walk(GOAL)))
+                .thenExecute(() ->
+                        helper.assertFalse(
+                                navigation.goesRoundVehicles(), "its path leads round the Jeep"))
+                .thenSucceed();
+    }
+
+    /** Puts a finished Jeep somewhere that looks to the east. */
+    private static VehicleEntity parkJeep(GameTestHelper helper, Vec3 place) {
+        VehicleEntity jeep =
+                VehicleKind.JEEP.entityType().create(helper.getLevel(), EntitySpawnReason.COMMAND);
+        helper.assertTrue(jeep != null, "no Jeep was made");
+        Vec3 at = helper.absoluteVec(place);
+        jeep.snapTo(at.x, at.y, at.z, Direction.EAST.toYRot(), 0);
+        jeep.completeParts();
+        helper.assertTrue(helper.getLevel().addFreshEntity(jeep), "the Jeep is not in the level");
+        jeep.ensureSections();
+        return jeep;
     }
 
     // No roof.

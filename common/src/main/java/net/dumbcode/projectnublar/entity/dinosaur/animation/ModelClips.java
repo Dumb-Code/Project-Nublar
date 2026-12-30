@@ -193,8 +193,8 @@ final class ModelClips {
 
     /**
      * Returns the mix of the walk clip and the run clip of the file. It is made once, at the first
-     * call. An animal with two gaits ({@link #hasTwoGaits}) runs on two legs, so on four it shows
-     * its walk clip alone.
+     * call, and takes the numbers of each call ({@link MixedGait#follow}). An animal with two gaits
+     * ({@link #hasTwoGaits}) runs on two legs, so on four it shows its walk clip alone.
      *
      * @param numbers the gait numbers of the animal on four legs, or on its only two
      * @param phase the step of the animal, which the mix shows
@@ -208,6 +208,8 @@ final class ModelClips {
                 Animation run = this.hasTwoGaits() ? null : this.legClip(AnimationChoice.RUN);
                 this.gait = new MixedGait(walk, run, numbers, phase);
             }
+        } else {
+            this.gait.follow(numbers);
         }
         return this.gait;
     }
@@ -230,6 +232,8 @@ final class ModelClips {
                             this.legClip(AnimationChoice.RUN),
                             numbers,
                             phase);
+        } else if (this.gaitOnTwoLegs != null) {
+            this.gaitOnTwoLegs.follow(numbers);
         }
         return this.gaitOnTwoLegs;
     }
@@ -267,11 +271,6 @@ final class ModelClips {
     }
 
     // On two legs.
-
-    /** Whether the animal stands on two legs now, to look around. */
-    boolean standsUp() {
-        return this.playing == TwoLegs.RISE || this.playing == TwoLegs.LOOK;
-    }
 
     /**
      * The animal has come to a stand on two legs: the next {@link #idle} takes it down on four.

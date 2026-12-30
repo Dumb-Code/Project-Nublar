@@ -506,16 +506,11 @@ public final class WalkMeasureGameTests {
                         new Species("velociraptor", 0.67, 2, 1.4, 11.2, 15.7),
                         new Species("dilophosaurus", 0.94, 2.5, 2.7, 7.1, 9.9));
 
-        /**
-         * It came after F2.2 began, so it has no walk and no run of before that. It is measured as
-         * an adult.
-         */
+        /** It came after F2.2 began, so it has no walk and no run of before that. */
         private static final Species PARASAUROLOPHUS =
                 new Species("parasaurolophus", 1.63, 3.5, 5, 2.7, 3.8);
 
-        /**
-         * Each other species as an adult, as a young of half the size, and with its strongest edit.
-         */
+        /** Each species as an adult, as a young of half the size, and with its strongest edit. */
         static final List<Body> ALL = bodies();
 
         static final Body MADE_UP =
@@ -531,14 +526,15 @@ public final class WalkMeasureGameTests {
         }
 
         private static List<Body> bodies() {
+            List<Species> species = new ArrayList<>(SPECIES);
+            species.add(PARASAUROLOPHUS);
             List<Body> bodies = new ArrayList<>();
-            for (Species one : SPECIES) {
+            for (Species one : species) {
                 bodies.add(new Body(one.id(), one, 1, 0, false));
                 bodies.add(new Body(one.id() + "_young", one, YOUNG_SIZE, 0, true));
                 double strongest = 1 + STRONGEST / 100;
                 bodies.add(new Body(one.id() + "_strong", one, strongest, STRONGEST, false));
             }
-            bodies.add(new Body(PARASAUROLOPHUS.id(), PARASAUROLOPHUS, 1, 0, false));
             return List.copyOf(bodies);
         }
     }
@@ -701,6 +697,13 @@ public final class WalkMeasureGameTests {
                         Corner.passes("parasaurolophus", 5, 1.9, 2.7, 6.52),
                         Corner.noTurn("parasaurolophus", 2, 5.22),
                         Corner.noEntry("parasaurolophus", 1, 4.72),
+                        Corner.passes("parasaurolophus_young", 2, 0.7, 1.1, 3.01),
+                        Corner.passes("parasaurolophus_young", 3, 1.2, 1.6, 3.51),
+                        Corner.noTurn("parasaurolophus_young", 1, 2.61),
+                        Corner.passes("parasaurolophus_strong", 5, 1.7, 2.8, 7.69),
+                        Corner.passes("parasaurolophus_strong", 6, 2.2, 3.3, 8.19),
+                        Corner.noTurn("parasaurolophus_strong", 3, 6.99),
+                        Corner.noEntry("parasaurolophus_strong", 2, 6.49),
                         Corner.passes("made_up", 3, 1.1, 1.8, 4.82),
                         Corner.passes("made_up", 4, 1.6, 2.3, 5.32),
                         Corner.noTurn("made_up", 2, 4.62),
@@ -1202,18 +1205,6 @@ public final class WalkMeasureGameTests {
                 goal_1.5_beside TOP dilophosaurus_strong given_up 21 0 0
                 goal_1.5_beside TOP gallimimus_strong given_up 21 0 0
                 goal_1.5_beside TOP made_up given_up 21 0 0
-
-                # Its path ends up to half its cells before the goal, and its curve up to half its
-                # width beside that: together that is farther than counts as an arrival.
-                goal_4_beside AMBLE triceratops_strong given_up 808 20 294
-                goal_4_beside AMBLE tyrannosaurus_rex given_up 298 19 294
-                goal_4_beside STROLL triceratops_strong given_up 363 20 296
-                goal_4_beside STROLL tyrannosaurus_rex given_up 199 20 298
-                goal_4_beside WALK triceratops_strong given_up 413 20 295
-                goal_4_beside WALK tyrannosaurus_rex given_up 304 20 296
-                goal_4_beside TOP brachiosaurus_strong given_up 435 20 331
-                goal_4_beside TOP triceratops_strong given_up 267 20 298
-                goal_4_beside TOP tyrannosaurus_rex given_up 196 19 298
 
                 # At its top pace the turn rate of a body allows no circle of that width, and it
                 # does not slow down for a turn in open ground. The young dilophosaurus is 0.02

@@ -10,7 +10,7 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The food and the water that one animal could not get to. It looks for another one until {@value
+ * The food, water and prey that one animal could not get to. It looks for another one until {@value
  * #KEEP_TICKS} ticks after the failure, and then it may try the old one again. Each failure is that
  * of the target alone: a feeder or a pond right beside a failed one, on the near side of a fence,
  * stays a goal.
@@ -24,7 +24,7 @@ public final class FailedGoals {
     /** The most blocks of one water that a failure marks. A guess. */
     public static final int WATER_BLOCKS = 128;
 
-    /** The most feeders, items or plants that an animal keeps, each. A guess. */
+    /** The most feeders, items, plants or prey that an animal keeps, each. A guess. */
     private static final int MOST_TARGETS = 16;
 
     /** The time of a goal that never failed. */
@@ -37,6 +37,7 @@ public final class FailedGoals {
 
     private @Nullable Long2LongLinkedOpenHashMap items;
     private @Nullable Long2LongLinkedOpenHashMap plants;
+    private @Nullable Long2LongLinkedOpenHashMap prey;
     private @Nullable Long2LongLinkedOpenHashMap waters;
 
     /** Notes that the animal could not get to a feeder. */
@@ -52,6 +53,11 @@ public final class FailedGoals {
     /** Notes that the animal could not get to a plant block. */
     public void addPlant(BlockPos plant, long now) {
         this.plants = add(this.plants, plant.asLong(), now);
+    }
+
+    /** Notes that the animal could not get to its prey. */
+    public void addPrey(Entity target, long now) {
+        this.prey = add(this.prey, target.getId(), now);
     }
 
     /**
@@ -99,6 +105,11 @@ public final class FailedGoals {
     /** Returns whether a plant block is no goal now. */
     public boolean isFailedPlant(BlockPos plant, long now) {
         return isFailed(this.plants, plant.asLong(), now);
+    }
+
+    /** Returns whether an animal or a player is no prey now. */
+    public boolean isFailedPrey(Entity target, long now) {
+        return isFailed(this.prey, target.getId(), now);
     }
 
     /** Returns whether a water block is no goal now. */

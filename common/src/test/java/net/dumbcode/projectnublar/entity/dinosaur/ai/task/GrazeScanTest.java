@@ -1,10 +1,12 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -135,6 +137,26 @@ class GrazeScanTest {
         this.garden.plants.put(FEET.offset(-1, 0, -1), Blocks.FERN);
         this.garden.plants.put(near, Blocks.FERN);
         assertEquals(near, this.lookBeside(FEET, LOW, ANYWHERE));
+    }
+
+    /** After a look for nothing, the plant at the feet comes before the one behind a fence. */
+    @Test
+    void theNearestColumnComesFirstAfterALookForNothing() {
+        long[] columns = randomColumns();
+        GrazeScan.sortNearestFirst(columns, FEET);
+        long[] drawn = randomColumns();
+        Arrays.sort(drawn);
+        long[] sorted = columns.clone();
+        Arrays.sort(sorted);
+        assertArrayEquals(drawn, sorted, "the same columns");
+        double last = 0;
+        for (long column : columns) {
+            BlockPos place =
+                    new BlockPos(ColumnPos.getX(column), FEET.getY(), ColumnPos.getZ(column));
+            double blocks = place.distSqr(FEET);
+            assertTrue(blocks >= last, place + " comes after a column that is farther away");
+            last = blocks;
+        }
     }
 
     /** The grass block is under the feet, and the block at 1.5 above them is half in reach. */

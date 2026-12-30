@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
@@ -79,21 +80,27 @@ public class LookRowsTest {
                 "a set that is gone draws the model of the base set");
     }
 
+    /** An animal has one belly and one crest, and any number of patterns (D811). */
     @Test
-    void aSecondRowOfOneNameReplacesTheFirstAtItsPlace() {
+    void onlyASecondLayerOfOneBodyPartReplacesTheFirstAtItsPlace() {
+        BaseSpecies species = raptorFacts(setsOf(SORNA, ISLA));
         List<VariantLayer> order = List.of(nublar("belly"), sorna("crest"), nublar("stripes"));
         VariantLayer otherCrest = new VariantLayer("isla", "crest");
 
         assertEquals(
                 List.of(nublar("belly"), otherCrest, nublar("stripes")),
-                LookRows.withPick(order, otherCrest));
+                LookRows.withPick(species, order, otherCrest));
         assertEquals(
                 List.of(sorna("belly"), sorna("crest"), nublar("stripes")),
-                LookRows.withPick(order, sorna("belly")));
+                LookRows.withPick(species, order, sorna("belly")));
         assertEquals(
                 List.of(nublar("belly"), sorna("crest"), nublar("stripes"), sorna("quills")),
-                LookRows.withPick(order, sorna("quills")),
-                "a new name goes on top");
+                LookRows.withPick(species, order, sorna("quills")),
+                "a new part goes on top");
+        assertEquals(
+                List.of(nublar("belly"), sorna("crest"), nublar("stripes"), sorna("stripes")),
+                LookRows.withPick(species, order, sorna("stripes")),
+                "the stripes of two sets are two layers");
     }
 
     /**
@@ -192,6 +199,21 @@ public class LookRowsTest {
     public static BaseSpecies shippedFacts(String species) {
         return BaseSpecies.ofLook(
                 Constants.modLoc(species), false, SpeciesDataCodecTest.shipped(species));
+    }
+
+    private static BaseSpecies raptorFacts(List<SkinSet> sets) {
+        return new BaseSpecies(
+                true,
+                false,
+                false,
+                sets.stream().map(SkinSet::id).toList(),
+                List.of(),
+                BaseSpecies.LookLists.NONE,
+                List.of(),
+                Map.of(),
+                List.of(),
+                sets,
+                RAPTOR_ROWS);
     }
 
     private static SpeciesData.Variant ofOwnModel(String id, List<String> biomeGroups) {

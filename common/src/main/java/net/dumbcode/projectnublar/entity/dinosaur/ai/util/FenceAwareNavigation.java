@@ -61,6 +61,9 @@ public class FenceAwareNavigation extends GroundPathNavigation
     private @Nullable Aim huntAim;
     private @Nullable LivingEntity prey;
 
+    /** How often the walk was stopped ({@link #stops}). */
+    private int stops;
+
     /**
      * Makes the navigation of an animal. It reads nothing of the animal yet.
      *
@@ -549,9 +552,15 @@ public class FenceAwareNavigation extends GroundPathNavigation
     /** Ends the path, and the new plan that it still owes: that one belongs to the walk that ends. */
     @Override
     public void stop() {
+        this.stops++;
         super.stop();
         this.replan.stop();
         this.walk.stop();
+    }
+
+    /** Returns how often the walk of this animal was stopped ({@link #stop}) so far. */
+    public int stops() {
+        return this.stops;
     }
 
     /** Vanilla's way to follow a path: the planner does it ({@link #tick}). */
@@ -585,7 +594,8 @@ public class FenceAwareNavigation extends GroundPathNavigation
         return this.getGroundY(place);
     }
 
-    double speedModifier() {
+    /** Returns the speed modifier of the path in use, or of the last one. */
+    public double speedModifier() {
         return this.speedModifier;
     }
 }

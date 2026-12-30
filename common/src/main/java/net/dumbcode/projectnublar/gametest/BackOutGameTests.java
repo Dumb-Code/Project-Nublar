@@ -816,7 +816,6 @@ public final class BackOutGameTests {
         /** The column of the front of its trunk when it began to turn; NaN before that. */
         private double trunkFrontAtTurn = Double.NaN;
 
-        /** How often its turn went over to the other side. */
         /** How often it turned to the other side before it had turned round. */
         private int sideChanges;
 

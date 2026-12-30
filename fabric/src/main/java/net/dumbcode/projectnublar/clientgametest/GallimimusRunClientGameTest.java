@@ -26,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
 public final class GallimimusRunClientGameTest implements FabricClientGameTest {
     private static final int SETTLE_TICKS = 5;
     private static final int RUN_Z = 12;
-    private static final int RUN_BLOCKS = 15;
+    private static final int RUN_BLOCKS = 30;
     private static final int RUN_START_TICKS = 60;
     private static final int RUN_PICTURES = 4;
     private static final int RUN_STEP_TICKS = 3;
@@ -67,7 +67,10 @@ public final class GallimimusRunClientGameTest implements FabricClientGameTest {
                             animal.getNavigation().moveTo(way, animal.runModifier());
                         });
                 scene.waitForClient(
-                        id, animal -> AnimalScene.runShare(animal) > 0, RUN_START_TICKS, "it runs");
+                        id,
+                        animal -> GaitMixClientGameTest.phase(animal).shareAt(1) >= 0.99,
+                        RUN_START_TICKS,
+                        "the run fills the mix");
                 // The run clip needs some ticks to come in.
                 context.waitTicks(SETTLE_TICKS);
                 scene.input.command("tick freeze");
@@ -85,6 +88,10 @@ public final class GallimimusRunClientGameTest implements FabricClientGameTest {
     private static DrawnAnimal photographRun(
             AnimalScene scene, UUID id, int picture, @Nullable DrawnAnimal before) {
         String name = "f114_p46_run_" + picture;
+        require(
+                scene.onClient(
+                        id, animal -> GaitMixClientGameTest.phase(animal).shareAt(1) >= 0.99),
+                name + " is below the run pace");
         require(
                 scene.onClient(id, AnimalScene::clips).contains(AnimalScene.GAIT),
                 name + ": the legs stand");

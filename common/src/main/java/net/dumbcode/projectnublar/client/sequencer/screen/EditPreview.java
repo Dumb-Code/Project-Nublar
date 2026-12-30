@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DriveData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
+import net.dumbcode.projectnublar.api.dinosaur.ScientificNames;
 import net.dumbcode.projectnublar.client.renderer.DinosaurRenderer;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeCache;
 import net.dumbcode.projectnublar.client.screen.GuiEntityGroupRenderState;
@@ -376,11 +377,22 @@ final class EditPreview {
         // Not only with a new animal: another drive took the animal away before this.
         if (base != this.viewedBase) {
             this.viewedBase = base;
-            this.species = base == null ? Component.empty() : base.getDescription();
             this.view.reset();
         }
         this.subject.showGenome(genome, model.sources());
+        this.species = base == null ? Component.empty() : nameOf(base, genome);
         refitTexts();
+    }
+
+    /**
+     * The name of the animal by the look, the horns and the crest that the preview draws, which the
+     * biome or the UUID of the animal can give; by the candidate when the game made no animal.
+     */
+    private Component nameOf(EntityType<?> base, DinoData candidate) {
+        Dinosaur drawn = this.subject.animal();
+        return drawn == null
+                ? ScientificNames.of(base, candidate, null)
+                : ScientificNames.of(base, drawn.getDinoData(), drawn.getUUID());
     }
 
     /**

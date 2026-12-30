@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.FailedGoals;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.ChaseWalk;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress.Answer;
 import net.dumbcode.projectnublar.gametest.machine.ServerConfigTestEnvironment;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -63,8 +64,14 @@ public final class FailedGoalGameTests {
 
     private static final int AFTER_SLEEP = 8_600;
 
-    /** Longer than the walks to one goal may take. */
+    /** A long part of its sleep. */
     private static final int SLEEP_TICKS = 700;
+
+    /** A walk of this time counted as failed before, however well it went. */
+    private static final int LONG_WALK_TICKS = 700;
+
+    /** The beef goes away from a raptor that is so near, in blocks. It cannot eat from there. */
+    private static final double SHY_BLOCKS = 6;
 
     /** When the fence round a pond goes, after the walk to the pond failed. */
     private static final int FENCE_TICKS = 300;
@@ -191,6 +198,44 @@ public final class FailedGoalGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * Each time the raptor comes near, the beef goes to the other side of the arena, as on a
+     * stream. So the raptor walks for a long time and gets on. Then something breaks its walk off.
+     * That is no failure: it goes on to the beef and eats it.
+     */
+    public static void aLongWalkFailsNoGoal(GameTestHelper helper) {
+        PlacedBlocks blocks = arena(helper);
+        Vec3 west = Vec3.atBottomCenterOf(floor(4, ROW));
+        Vec3 east = Vec3.atBottomCenterOf(floor(20, ROW));
+        ItemEntity beef = helper.spawnItem(Items.BEEF, east);
+        beef.setDeltaMovement(Vec3.ZERO);
+        Dinosaur raptor = raptor(helper, floor(12, ROW));
+        int[] walkTicks = new int[1];
+        boolean[] isShy = {true};
+        helper.onEachTick(() -> {
+            helper.assertFalse(
+                    raptor.failedGoals().isFailedItem(beef, now(helper)), "it gave the beef up");
+            walkTicks[0] += ChaseWalk.follows(raptor, beef) ? 1 : 0;
+            if (isShy[0] && beef.distanceToSqr(raptor) < SHY_BLOCKS * SHY_BLOCKS) {
+                boolean isEast = beef.distanceToSqr(helper.absoluteVec(east)) < 1;
+                beef.setPos(helper.absoluteVec(isEast ? west : east));
+            }
+        });
+        blocks.startSequence()
+                .thenWaitUntil(() -> assertSees(helper, raptor, beef))
+                .thenExecute(() -> makeHungry(raptor))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                walkTicks[0] >= LONG_WALK_TICKS,
+                                "it walked only " + walkTicks[0] + " ticks"))
+                .thenExecute(() -> {
+                    isShy[0] = false;
+                    BrainUtil.clearMemory(raptor, MemoryModuleType.WALK_TARGET);
+                })
+                .thenWaitUntil(() -> assertHasEaten(helper, raptor))
+                .thenSucceed();
+    }
+
     /** It sees a cow too, and it is hungry in its whole sleep. */
     public static void aHungryRaptorEatsAtItsFeederAfterItsSleep(GameTestHelper helper) {
         PlacedBlocks blocks = arena(helper).openFeeder(floor(14, ROW), Items.BEEF);
@@ -219,12 +264,8 @@ public final class FailedGoalGameTests {
     /** The cow stands on a pillar. The walk to the pond must not start the ten seconds anew. */
     public static void aThirstyHunterGivesUpPreyThatItCannotGetTo(GameTestHelper helper) {
         PlacedBlocks blocks = arena(helper).water(6, ROW);
-        BlockPos pillar = floor(14, ROW);
-        for (int up = 0; up < PILLAR_BLOCKS; up++) {
-            helper.setBlock(pillar.above(up), Blocks.STONE);
-        }
         Dinosaur raptor = raptor(helper, floor(9, ROW));
-        Cow cow = toughCow(helper, pillar.above(PILLAR_BLOCKS));
+        Cow cow = cowOnAPillar(helper);
         long[] thirstyTime = new long[1];
         blocks.startSequence()
                 .thenWaitUntil(() -> assertKnowsWater(helper, raptor, pond(helper, 6)))
@@ -243,6 +284,60 @@ public final class FailedGoalGameTests {
                     assertInTime(helper, thirstyTime[0], GIVE_UP_TICKS, "it gave up");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * The cow stands on a pillar. When the raptor has given it up, it looks for other prey, and
+     * takes the first that comes. Before, it took the same cow again within a second.
+     */
+    public static void aHunterTakesOtherPreyThanTheOneWithNoWay(GameTestHelper helper) {
+        PlacedBlocks blocks = arena(helper);
+        Dinosaur raptor = raptor(helper, floor(9, ROW));
+        Cow highCow = cowOnAPillar(helper);
+        Cow[] lowCow = new Cow[1];
+        givesUp(helper, blocks, raptor, highCow)
+                .thenExecuteFor(SCAN_TICKS, () -> assertHuntsNothing(helper, raptor))
+                .thenExecute(() -> lowCow[0] = toughCow(helper, floor(4, ROW)))
+                .thenWaitUntil(() -> {
+                    helper.assertFalse(
+                            BrainUtil.getTargetOfEntity(raptor) == highCow, "it hunts it again");
+                    assertHunts(helper, raptor, lowCow[0]);
+                })
+                .thenSucceed();
+    }
+
+    /** The cow on the pillar hits the raptor that gave it up: the raptor fights it again. */
+    public static void preyWithNoWayThatHitsItsHunterIsFought(GameTestHelper helper) {
+        PlacedBlocks blocks = arena(helper);
+        Dinosaur raptor = raptor(helper, floor(9, ROW));
+        Cow cow = cowOnAPillar(helper);
+        givesUp(helper, blocks, raptor, cow)
+                .thenExecuteFor(SCAN_TICKS, () -> assertHuntsNothing(helper, raptor))
+                .thenExecute(() ->
+                        raptor.hurtServer(
+                                helper.getLevel(), raptor.damageSources().mobAttack(cow), 1))
+                .thenWaitUntil(() -> assertHunts(helper, raptor, cow))
+                .thenSucceed();
+    }
+
+    /** The steps in which a hungry raptor hunts a cow and gives it up, because it has no way. */
+    private static PlacedBlocks.Steps givesUp(
+            GameTestHelper helper, PlacedBlocks blocks, Dinosaur raptor, Cow cow) {
+        return blocks.startSequence()
+                .thenExecuteAfter(GrowthGameTests.SETTLE_TICKS, () -> makeHungry(raptor))
+                .thenWaitUntil(() -> assertHunts(helper, raptor, cow))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                raptor.failedGoals().isFailedPrey(cow, now(helper)),
+                                "the raptor has not given up the cow"));
+    }
+
+    private static Cow cowOnAPillar(GameTestHelper helper) {
+        BlockPos pillar = floor(14, ROW);
+        for (int up = 0; up < PILLAR_BLOCKS; up++) {
+            helper.setBlock(pillar.above(up), Blocks.STONE);
+        }
+        return toughCow(helper, pillar.above(PILLAR_BLOCKS));
     }
 
     /** The feeders are 3 blocks apart. The nearer one stands in a pen, and its fence is between. */
@@ -581,6 +676,10 @@ public final class FailedGoalGameTests {
 
     private static void assertHunts(GameTestHelper helper, Dinosaur hunter, Cow cow) {
         helper.assertTrue(BrainUtil.getTargetOfEntity(hunter) == cow, "the cow is not the target");
+    }
+
+    private static void assertHuntsNothing(GameTestHelper helper, Dinosaur hunter) {
+        helper.assertTrue(BrainUtil.getTargetOfEntity(hunter) == null, "the raptor hunts again");
     }
 
     private static void assertHasEaten(GameTestHelper helper, Dinosaur animal) {

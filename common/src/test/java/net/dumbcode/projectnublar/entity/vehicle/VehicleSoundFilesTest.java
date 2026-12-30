@@ -60,6 +60,7 @@ class VehicleSoundFilesTest {
                     "truck_horn_play",
                     "truck_starts_and_stops_start",
                     "truck_starts_and_stops_stop",
+                    "winch_hook_loose",
                     "winch_winch");
 
     /** A name in another letter case works on Windows and fails on Linux. */

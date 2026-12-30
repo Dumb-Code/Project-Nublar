@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
 import net.dumbcode.projectnublar.api.dinosaur.CrestLook;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
@@ -22,16 +23,20 @@ import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 
 /**
- * GameTest of the crest and the size of the Parasaurolophus (D1238), from the DNA of its fossils to
- * the adult. Run it with {@code /test run
- * projectnublar:aparasaurolophusgrowsupwiththecrestofitsfossils}.
+ * GameTests of the crest and the size of the Parasaurolophus (D1238), from the DNA of its fossils
+ * to the adult, and of a summoned one. Run a test with {@code /test run projectnublar:<name>}: the
+ * name is that of its method in lower case.
  */
 public final class CrestLookGameTests {
     private static final int MAX_EGGS = 1000;
@@ -69,6 +74,68 @@ public final class CrestLookGameTests {
         helper.assertValueEqual(shapeOf(picked), "cyrtocristatus", "the picked crest");
         assertSizeAround(helper, picked, 1.191);
         helper.succeed();
+    }
+
+    /**
+     * Three animals as {@code /summon} makes them, one with each crest: a load of empty data, and
+     * then the spawn set-up. The genome of each names the crest that it shows, so the one with the
+     * Cyrtocristatus crest is larger, also after a load, and the young have that crest.
+     */
+    public static void aSummonedParasaurolophusHasTheSizeAndTheYoungOfItsCrest(
+            GameTestHelper helper) {
+        for (int id = 0; id < CrestLook.SHAPES.size(); id++) {
+            Dinosaur animal = summoned(helper, new UUID(0, id));
+            String shape = shapeOf(animal);
+            DinoData genome = animal.getDinoData();
+            helper.assertValueEqual(genome.crest(), Optional.of(shape), "the crest of the genome");
+            double size = shape.equals("cyrtocristatus") ? 1.191 : 1;
+            assertSizeIs(helper, animal, size, shape);
+
+            CompoundTag saved = new CompoundTag();
+            saved.store("dino_data", DinoData.CODEC, genome);
+            Dinosaur loaded = load(helper, UUID.randomUUID(), saved);
+            helper.assertValueEqual(shapeOf(loaded), shape, "the crest after a load");
+            assertSizeIs(helper, loaded, size, "a loaded " + shape);
+
+            DinoData young =
+                    CloneRoll.bredYoung(
+                            CrestLook.withShownCrest(genome, animal.getUUID()),
+                            CrestLook.withShownCrest(genome, animal.getUUID()),
+                            animal.getSpeciesData(),
+                            UUID.randomUUID(),
+                            helper.getLevel().getRandom());
+            helper.assertValueEqual(young.crest(), Optional.of(shape), "the crest of its young");
+        }
+        helper.succeed();
+    }
+
+    private static void assertSizeIs(
+            GameTestHelper helper, Dinosaur animal, double size, String what) {
+        double ratio = BodyMass.sizeRatio(animal);
+        helper.assertTrue(Math.abs(ratio - size) < 1.0E-4, "the size of " + what + " is " + ratio);
+    }
+
+    private static Dinosaur summoned(GameTestHelper helper, UUID id) {
+        ServerLevel level = helper.getLevel();
+        Dinosaur animal = load(helper, id, new CompoundTag());
+        animal.finalizeSpawn(
+                level,
+                level.getCurrentDifficultyAt(animal.blockPosition()),
+                EntitySpawnReason.COMMAND,
+                null);
+        return animal;
+    }
+
+    /** Loads an animal from data, in no level. */
+    private static Dinosaur load(GameTestHelper helper, UUID id, CompoundTag data) {
+        data.store("UUID", UUIDUtil.CODEC, id);
+        return (Dinosaur)
+                EntityType.loadEntityRecursive(
+                        EntityInit.PARASAUROLOPHUS.get(),
+                        data,
+                        helper.getLevel(),
+                        EntitySpawnReason.COMMAND,
+                        created -> created);
     }
 
     /** The size that the animal rolled is at most the variation of a clone from its middle. */

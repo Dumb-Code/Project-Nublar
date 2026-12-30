@@ -3022,7 +3022,7 @@ Milestone: World and vehicles.
 
 - Models (3): Wheel groups, one per wheel (both vehicles); Jeep Wrangler (3 variations, wheels as separate groups); FMTV truck.
 - Skins (4): Dye tint masks: Jeep (body, stripes) and FMTV truck (camouflage); Lamp masks: Jeep and FMTV truck; Jeep textures (3); FMTV truck texture.
-- Sounds (20): Engine idle, Jeep and FMTV truck; Engine drive loop, Jeep; Engine drive loop, FMTV truck; Engine start and stop, Jeep and FMTV truck; Horn, Jeep and FMTV truck; Door open and close, Jeep and FMTV truck; Crash, slow; Crash, hard; Tyre skid; Wheels on dirt; Wheels on grass; Wheels on sand; Wheels on mud; Boost burst; Slipstream wind; Landing thud; Landing, heavy; Building: body, wheel, seats; Winch motor; Drift charge, small and full.
+- Sounds (21): Engine idle, Jeep and FMTV truck; Engine drive loop, Jeep; Engine drive loop, FMTV truck; Engine start and stop, Jeep and FMTV truck; Horn, Jeep and FMTV truck; Door open and close, Jeep and FMTV truck; Crash, slow; Crash, hard; Tyre skid; Wheels on dirt; Wheels on grass; Wheels on sand; Wheels on mud; Boost burst; Slipstream wind; Landing thud; Landing, heavy; Building: body, wheel, seats; Winch motor; Winch hook comes loose; Drift charge, small and full.
 - Sprites (1): Gauge of the Jeep and of the truck.
 
 **To import (1)**
@@ -3096,6 +3096,7 @@ Code drives the wheel and door motion on the existing groups. No vehicle needs a
 | Landing, heavy | A vehicle lands after a fall of about 6 blocks or more | To check in game | F1.15 | MOD/sounds/vehicle/landing_heavy.ogg, from Freesound 592388 and 843093 (CC0). The lead's pick of 2026-12-29 (PT54) |
 | Building: body, wheel, seats | A part goes on | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
 | Winch motor | The winch pulls | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
+| Winch hook comes loose | The hook loses its hold | To check in game | F1.15 | MOD/sounds/vehicle/winch_hook_loose.ogg, from Freesound 843093 (CC0) and the winch motor. The lead's pick of 2026-12-30 |
 | Drift charge, small and full | The boost is ready | To check in game | F4.3 | MOD/sounds/vehicle/. The lead's pick of 2026-12-23 (D1164) |
 
 ### Effects

@@ -323,8 +323,9 @@ public final class JumpGameTests {
 
     /**
      * The ground goes up and down by a block, and a wall 2 high beside the only place to jump
-     * leaves 2 columns free. Four adults jump there one after the other. Right before the fence the
-     * ground is level: no trunk can turn into the line of the jump between two steps.
+     * leaves 2 columns free. Four adults jump there one after the other, each to a goal of its own:
+     * nobody jumps onto one that stands behind the fence. Right before the fence the ground is
+     * level: no trunk can turn into the line of the jump between two steps.
      */
     public static void fourAnimalsJumpAtOneNarrowPlaceOnUnevenGround(GameTestHelper helper) {
         fill(helper, START.getX() - 1, START.getX() - 1, FLOOR_Y, Blocks.STONE.defaultBlockState());
@@ -353,7 +354,12 @@ public final class JumpGameTests {
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
-                        () -> animals.forEach(animal -> assertWay(helper, animal, BEHIND)))
+                        () -> {
+                            for (int i = 0; i < animals.size(); i++) {
+                                BlockPos goal = BEHIND.offset(0, 0, 4 * i - 6);
+                                assertWay(helper, animals.get(i), goal);
+                            }
+                        })
                 .thenWaitUntil(() -> {
                     for (Dinosaur animal : animals) {
                         double x = place(helper, animal).x;
@@ -962,6 +968,79 @@ public final class JumpGameTests {
     private static void setLedge(GameTestHelper helper, int firstX, int height) {
         for (int up = 0; up < height; up++) {
             fill(helper, firstX, LAST, FLOOR_Y + up, Blocks.STONE.defaultBlockState());
+        }
+    }
+
+    /**
+     * A mate stands right behind the one place to jump over. The animal waits before the fence, and
+     * jumps as soon as the mate is gone.
+     */
+    public static void aJumpWaitsUntilItsLandingIsFree(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        setNarrowFence(helper);
+        Dinosaur raptor = walker(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        BlockPos landing = new BlockPos(LINE_X + 1, FLOOR_Y, MIDDLE);
+        Dinosaur mate = walker(helper, EntityInit.VELOCIRAPTOR.get(), landing, 1);
+        Jumps jumps = new Jumps(helper, raptor);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            mate.setPos(helper.absoluteVec(Vec3.atBottomCenterOf(landing)));
+                            assertWay(helper, raptor, BEHIND);
+                        })
+                .thenWaitUntil(() -> {
+                    double x = place(helper, raptor).x;
+                    helper.assertTrue(x > LINE_X - 1, "it is only at x " + x);
+                })
+                .thenExecuteFor(8, () -> jumps.assertCount(0))
+                .thenExecute(mate::discard)
+                .thenWaitUntil(() -> assertAt(helper, raptor, BEHIND))
+                .thenExecute(() -> jumps.assertCount(1))
+                .thenSucceed();
+    }
+
+    /**
+     * Behind the fence lies a dead end 2 blocks wide. The animal could not turn round there, and it
+     * cannot go back over the fence: so it does not jump in. When its walls are gone it does.
+     */
+    public static void nobodyJumpsIntoADeadEndThatItCannotLeave(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        setDeadEnd(helper, Blocks.STONE);
+        BlockPos end = new BlockPos(LAST - 2, FLOOR_Y, MIDDLE);
+        Dinosaur first = walker(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        Jumps none = new Jumps(helper, first);
+        Dinosaur[] second = new Dinosaur[1];
+        Jumps[] one = new Jumps[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS, () -> assertWay(helper, first, end))
+                .thenExecuteFor(LandPathGameTests.NO_WAY_TICKS, () -> none.assertCount(0))
+                .thenExecute(() -> {
+                    first.discard();
+                    setDeadEnd(helper, Blocks.AIR);
+                    second[0] = walker(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+                    one[0] = new Jumps(helper, second[0]);
+                })
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS, () -> assertWay(helper, second[0], end))
+                .thenWaitUntil(() -> assertAt(helper, second[0], end))
+                .thenExecute(() -> one[0].assertCount(1))
+                .thenSucceed();
+    }
+
+    /** Fills the ground behind an oak fence 2 blocks wide, but for a lane from it to the end. */
+    private static void setDeadEnd(GameTestHelper helper, Block walls) {
+        for (int up = 0; up < 4; up++) {
+            fill(helper, LINE_X, LINE_X, FLOOR_Y + up, Blocks.STONE.defaultBlockState());
+            fill(helper, LINE_X + 1, LAST, FLOOR_Y + up, walls.defaultBlockState());
+            for (int z = MIDDLE; z <= MIDDLE + 1; z++) {
+                Block mouth = up == 0 ? Blocks.OAK_FENCE : Blocks.AIR;
+                helper.setBlock(new BlockPos(LINE_X, FLOOR_Y + up, z), mouth);
+                for (int x = LINE_X + 1; x < LAST; x++) {
+                    helper.setBlock(new BlockPos(x, FLOOR_Y + up, z), Blocks.AIR);
+                }
+            }
         }
     }
 

@@ -158,9 +158,45 @@ class PassageTest {
 
         assertTrue(meeting.isOver(100));
         assertSame(meeting, high.settle(PLACE, side(HIGH_ID), side(LOW_ID), low, 150));
-        // A third animal stands there now: the same order does not wait there once more.
+        meeting.notePassed(150);
+        assertTrue(meeting.isOver(150), "the two went past each other after the end");
+    }
+
+    /** The one that waited in vain comes to its next try, and a third animal stands there now. */
+    @Test
+    void whereAMeetingIsOverAThirdAnimalIsWaitedForAnew() {
+        Meeting over = low.settle(PLACE, side(LOW_ID), side(HIGH_ID), high, 0);
         Meeting withThird = low.settle(PLACE, side(LOW_ID), side(THIRD_ID), new Passage(), 150);
-        assertEquals(Turn.END, withThird.turnOf(LOW_ID, NO_WAY_BACK, 150));
+
+        assertNotSame(over, withThird);
+        assertEquals(Turn.GO, withThird.turnOf(LOW_ID, NO_WAY_BACK, 249));
+        assertEquals(Turn.END, withThird.turnOf(LOW_ID, NO_WAY_BACK, 250));
+    }
+
+    /** The one that lost in the first passage is inside the second one, so it goes there. */
+    @Test
+    void twoThatPassedEachOtherSettleAnewAtTheNextPassage() {
+        Meeting first = low.settle(PLACE, side(LOW_ID), side(HIGH_ID), high, 0);
+        first.notePassed(20);
+
+        Side inside = side(HIGH_ID).at(true);
+        assertNull(high.known(ELSEWHERE, inside, side(LOW_ID), 300));
+        Meeting next = high.settle(ELSEWHERE, inside, side(LOW_ID), low, 300);
+        assertNotSame(first, next);
+        assertEquals(Turn.GO, next.turnOf(HIGH_ID, WAY_BACK, 300));
+        assertSame(next, low.settle(ELSEWHERE.east(), side(LOW_ID), inside, high, 310));
+    }
+
+    /** They come back to it: what they settled there stands, and they wait as long as before. */
+    @Test
+    void twoThatPassedEachOtherNeverSettleItAgainAtTheSamePassage() {
+        Meeting meeting = low.settle(PLACE, side(LOW_ID), side(HIGH_ID), high, 0);
+        meeting.notePassed(20);
+
+        Side inside = side(HIGH_ID).at(true);
+        assertSame(meeting, high.settle(PLACE.east(), inside, side(LOW_ID), low, 300));
+        assertEquals(Turn.GO, meeting.turnOf(LOW_ID, WAY_BACK, 399));
+        assertTrue(meeting.isOver(400));
     }
 
     /** The two settle it from afar, and stand somewhere else when it ends. */

@@ -33,7 +33,7 @@ class BiomeGroupTest {
         Path directory = RepositoryFiles.resolve(Path.of(
                 "common/src/main/resources/data/projectnublar/species"));
         for (String species : List.of("brachiosaurus", "dilophosaurus", "gallimimus",
-                "triceratops", "tyrannosaurus_rex", "velociraptor")) {
+                "parasaurolophus", "triceratops", "tyrannosaurus_rex", "velociraptor")) {
             String json = Files.readString(directory.resolve(species + ".json"));
             var biomes = JsonParser.parseString(json).getAsJsonObject()
                     .getAsJsonObject("fossil").getAsJsonObject("biomes");

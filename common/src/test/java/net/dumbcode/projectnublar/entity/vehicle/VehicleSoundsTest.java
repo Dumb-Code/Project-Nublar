@@ -127,6 +127,10 @@ class VehicleSoundsTest {
                         "building_the_car_seat"),
                 new Row(VehicleInit.WINCH_WINCH, "vehicle.winch.winch", "winch_winch"),
                 new Row(
+                        VehicleInit.WINCH_HOOK_LOOSE,
+                        "vehicle.winch.hook_loose",
+                        "winch_hook_loose"),
+                new Row(
                         VehicleInit.DRIFT_CHARGE_SMALL,
                         "vehicle.drift_charge.small",
                         "drift_charge_small"),
@@ -145,8 +149,8 @@ class VehicleSoundsTest {
         for (RegistrySupplier<SoundEvent> _ : VehicleInit.SOUNDS) {
             registered++;
         }
-        assertEquals(33, registered);
-        assertEquals(33, rows().size());
+        assertEquals(34, registered);
+        assertEquals(34, rows().size());
     }
 
     @Test
@@ -154,7 +158,7 @@ class VehicleSoundsTest {
         JsonObject sounds = read(SOUNDS);
         List<String> events =
                 sounds.keySet().stream().filter(event -> event.startsWith("vehicle.")).toList();
-        assertEquals(33, events.size());
+        assertEquals(34, events.size());
 
         for (Row row : rows()) {
             String event = row.event();

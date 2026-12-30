@@ -19,6 +19,12 @@ def slow(name="8 vehicles drive by day", **changes):
 
 
 class PerfGateTest(unittest.TestCase):
+    def test_the_walk_scene_is_required_even_if_the_old_herd_scene_ran(self):
+        tests = ["CrowdFlatWorldClientGameTest", "CrowdRegularWorldClientGameTest",
+                 "VehiclePerformanceClientGameTest"]
+        self.assertTrue(perf_gate.problems(record(tests=tests + ["HerdTravelCostClientGameTest"]), [])[0])
+        self.assertEqual(([], []), perf_gate.problems(record(tests=tests + ["WalkCostClientGameTest"]), []))
+
     def test_reads_both_forms_of_the_server_ticks(self):
         crowd, herd = perf_gate.stages_of(LOG)
         self.assertEqual((142.3, 12.5, 20.0), (crowd["fps"], crowd["slowest_1_percent_ms"], crowd["ticks_in_a_second"]))

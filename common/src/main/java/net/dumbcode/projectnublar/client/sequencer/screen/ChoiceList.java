@@ -284,8 +284,9 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
     }
 
     /**
-     * Returns the candidate with a pattern layer turned on or off. A layer that is turned on takes
-     * the place of one with the same name, such as the crest of another variant.
+     * Returns the candidate with a pattern layer turned on or off. Any number can be on together,
+     * also two variants' layers with one name (D811). Only a part of the body, such as the crest of
+     * another variant, takes the place of the one that is on ({@link LookRows#partOf}).
      */
     static DinoData toggle(EditModel model, VariantLayer key) {
         if (!layersOpen(model)
@@ -297,7 +298,7 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         List<VariantLayer> order = order(model);
         List<VariantLayer> next = new ArrayList<>(order);
         if (!next.remove(key)) {
-            next = LookRows.withPick(order, key);
+            next = LookRows.withPick(model.sources().base(), order, key);
         }
         return next.size() > LayerPicks.MAX_ORDER ? model.candidate() : withOrder(model, next);
     }

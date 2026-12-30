@@ -24,7 +24,7 @@ FPS, TICKS_PER_SECOND, TICK_MS = 100, 19.5, 50
 STRESS = re.compile(r"\b140\b")
 # What a round must hold, by the test that measured it.
 TESTS = ("CrowdFlatWorldClientGameTest", "CrowdRegularWorldClientGameTest",
-         "HerdTravelCostClientGameTest", "VehiclePerformanceClientGameTest")
+         "WalkCostClientGameTest", "VehiclePerformanceClientGameTest")
 # The code and the files that a player gets. Tests are not in the jars.
 SHIPPED = ("common/src/main", "common/src/generated", "nublar-gui/src/main", "fabric/src/main", "neoforge/src/main",
            ":(exclude,glob)**/gametest/**", ":(exclude,glob)**/clientgametest/**", ":(exclude,glob)**/*GameTest*",
@@ -34,7 +34,7 @@ SHIPPED = ("common/src/main", "common/src/generated", "nublar-gui/src/main", "fa
 NUMBER = r"[\d,]+(?:\.\d+)?"
 STAGE = re.compile(r"Performance: (?P<name>.+?): \d+ frames; .*?: frame (?P<frame>[\d./ ]+) \((?P<fps>[\d.]+) fps\)")
 SETTINGS = re.compile(r"Performance: settings of (?P<what>.+?): window (?P<window>\d+ x \d+).*?render distance (?P<chunks>\d+)")
-# ServerPace, then HerdTravelCostClientGameTest: the same numbers in two forms.
+# WalkCostClientGameTest uses ServerPace. Older rounds reported three tick times.
 PACE = re.compile(rf"longest: tick ({NUMBER}) / ({NUMBER}) / {NUMBER} / ({NUMBER}), (\d+) over 50 ms;.*?({NUMBER}) ticks in a second")
 TICKS = re.compile(rf"server ticks of ({NUMBER}) / ({NUMBER}) / ({NUMBER}) ms .*?, (\d+) over 50 ms")
 
