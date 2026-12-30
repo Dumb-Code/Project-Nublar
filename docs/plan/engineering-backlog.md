@@ -5958,7 +5958,10 @@ What needs each added clip:
   - The throat boxes on the jaw run from the jaw into the throat.
   - Chest and belly keep their clip keys, so the breathing stays. The rear end of the tail part follows `tail1`.
   - Paint keeps its true pixel size.
-- [ ] Each part can be switched off per species, in every clip or in one clip. The plain boxes then show. Nothing jumps when one clip blends into the next.
+- [ ] Each part can be switched off for a species or in one clip. The plain boxes then show. Nothing jumps when one clip blends into the next.
+  - A clip keeps its own choice. The animator sets it, and it is a marker in the `timeline` of the clip, for example `drawn_off: throat, belly1`. It counts for the whole clip, wherever it stands in it.
+  - The mod reads the marker when it loads the clip. `drawn_off` is a known marker for the clip checks. A part that the model does not have fails the check.
+  - The parts that are off in every clip of a species stand in the client data of the species.
 - It is built the same way as the cheeks (D1235), in `DrawnBones` and `PosedBody`.
 - The look of the Tyrannosaurus throat is not final.
 
@@ -6046,7 +6049,7 @@ See Art list → each species (every clip and sound row), and Dinosaur effects. 
 - A Gallimimus that speeds up from a walk to a run changes gait smoothly, with its feet in step and no jump in one frame (a clip in the PR, both loaders) (D411).
 - The clip check passes for all six species. A walking Gallimimus's planted feet do not slide forward when they land.
 - Unit test over every clip of every species: two drawn boxes that touch at rest still touch in every pose, and no corner has a bad value. At rest, each drawn box is the artist's box. (D1242)
-- A Tyrannosaurus roars, drinks and lies down with no gap between throat, chest and belly. With the throat switched off for `roar`, the artist's boxes show in that clip only, and nothing jumps at its start and end. (D1242)
+- A Tyrannosaurus roars, drinks and lies down with no gap between throat, chest and belly. With the marker `drawn_off: throat` in `roar`, the artist's boxes show in that clip only, and nothing jumps at its start and end. (D1242)
 - The performance round with 20 dinosaurs in view is no slower than before, within the spread of the runs. (D1242)
 - Unit test: every footstep key in every walk and run clip names a foot of that species (D409).
 - With a test pack `"call": "roar"`, a Brachiosaurus call plays `roar` for its 190 ticks on the server and the client. A reload that removes the alias during that call keeps it on `roar` to its end, and the next call plays `call` (81 ticks). An alias to a clip that no model of the species has fails the file (D744).
@@ -13763,7 +13766,7 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1239 | F2.28 | The numbers of the Parasaurolophus | Answered 2026-12-29 (lead): 4 to 4.5 blocks high, with the Cyrtocristatus crest 4.5 to 5, and some animals outside these ranges, 100 health and 30 minutes to heal, walk 1.8 and run 6.0, herds of 5 to 10 at 7 to 10 blocks, 6 damage, 46 days to grow, fossils in all nine biome groups, the normal egg model. Height, health, speeds, fossils and skins by biome are start values for the playtest | Answered |
 | D1240 | F2.1, F2.4 | How tall are the Triceratops and the Tyrannosaurus? | Answered 2026-12-29 (lead): Triceratops 3 to 4 blocks at the top of the frill, Tyrannosaurus 4 to 6 as in the films, "with allowance for some individuals to fall below or above those ranges". Start values: the size roll gives 2.9 to 4.1 and 3.8 to 6.2 blocks, so about one in six is outside | Answered |
 | D1241 | F2.4, F1.5 | What are the looks of a species called? | Answered 2026-12-29 (lead): by species names where one fits, "to have a bit of scientific grounding". Brachiosaurus: Nublar is Altithorax, Sorna is Brancai. Velociraptor: Nublar is Mongoliensis, Sorna is Galtuul (named in PNAS, December 2026). Triceratops: straight and upturned horns (`horn4`, `horn2`) are Horridus, curved horns (`horn1`, `horn3`) Prorsus. Every other look keeps the name of its set, because too few valid species names fit: Nublar and Sorna for the skins of the Triceratops, JP and JPTG for the Dilophosaurus, JP and JW for the Gallimimus. They stay looks of one animal, and no saved id changes | Answered |
-| D1242 | F2.10 | How do the throat, chest and belly boxes stay joined when a dinosaur moves? | Answered 2026-12-29 (lead): code draws them on every dinosaur in the mod, as with the wing skin (D1218). The lines between the boxes stay. Parts can be switched off one by one and per clip. The look of the Tyrannosaurus throat is not final | Answered |
+| D1242 | F2.10 | How do the throat, chest and belly boxes stay joined when a dinosaur moves? | Answered 2026-12-29 (lead): code draws them on every dinosaur in the mod, as with the wing skin (D1218). The lines between the boxes stay. Parts can be switched off one by one and per clip, and the clip itself keeps that choice ("Save it in the clip"). The look of the Tyrannosaurus throat is not final | Answered |
 
 ## Change log
 
