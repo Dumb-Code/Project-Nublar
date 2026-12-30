@@ -9038,7 +9038,7 @@ F3.1 adds pylons, and it puts fence power on the F1.11 power network. The Large 
 - **Size:** M
 - **Depends on:** M2
 - **Takes from them:** the Large Generator of F1.11b (done).
-- **Touches:** new `J/block/PylonBlock`, the Wire Spool pylon link, `J/block/entity/BlockEntityElectricFencePole` draw path, `J/block/ElectricFencePostBlock` (ticker), the F1.11 `PowerNetwork`, the F1.4c path rule (`J/power/ConduitPaths`): a pylon link as a path step.
+- **Touches:** new `J/block/PylonBlock`, the Wire Spool pylon link, `J/block/entity/BlockEntityElectricFencePole` draw path, `J/block/ElectricFencePostBlock` (ticker), the F1.11 `PowerNetwork`, the F1.4c path rule (`J/power/ConduitPaths`): a pylon link as a path step, `J/block/entity/ConduitBlockEntity` (takes outside power), `TeamRebornEnergySwitch` on Fabric.
 
 **In game:** pylons carry power up to 32 blocks per link with a small loss per link, far less than a conduit line of that length, and when fuel ends the fence lamps go dark post by post within seconds.
 
@@ -9082,11 +9082,34 @@ F3.1 adds pylons, and it puts fence power on the F1.11 power network. The Large 
 - [ ] Feed points: keep the parity share.
   - One feed point carries about 31 posts on a closed loop (300 FE per tick share, about 15 posts each way). This is the limit with no line loss: each conduit block and each pylon link between the generator and the posts lowers it (D822, D826).
   - A large fence needs more feed points: pylons or generators.
-- [ ] Overload and grid memory are F1.11 rules, and F1.11 owns their tests. F3.1 adds only the post side: tripped or unloaded posts fade as after fuel ends, and a post keeps its last power state while its generator's chunk is not loaded and the line to it is whole.
+- [ ] Overload and grid memory are F1.11 rules, and F1.11 owns their tests. F3.1 adds outside power (below) and the post side: tripped or unloaded posts fade as after fuel ends, and a post keeps its last power state while its generator's chunk is not loaded and the line to it is whole.
 - [ ] Two additions to the state and the load line of the generators, on the screen and in the hover box. They change the F1.11 state rule and its tests:
   - The Basic Generator says "No fuel" when it is on, nothing burns and no fuel is left. "Idle" means that it has fuel and nothing needs power (D1007). The fuel still burns, as before. The Large Generator already has both words and keeps them.
   - While a part of the line is not loaded, the load line also shows the total with everything loaded, for example "110 now, 210 with everything awake" beside the supply of 200. The grid saves the last demand of the part that is not loaded and adds it to the demand of now (D1008). This number only informs: it never trips a generator and never loads a chunk.
 - [ ] No comparator output and no power meter block.
+
+#### Scope: Outside power (D1200, draft)
+
+- [ ] A Power Cable and a Gold Power Cable accept energy from other mods on every side, on both loaders. They give none. Posts and pylons stay closed.
+- [ ] Each cable block entity keeps the energy that came in through it, and saves it. No network object owns energy.
+  - All cables of a line together hold at most `power.outside_store_ticks` of its load (20 ticks, a guess) plus 200 FE. Above that they take no more. What they hold always stays usable, also when the limit falls because the load falls or two lines join.
+  - A split or a join moves no energy. An upgrade, a cover and an uncover keep the energy of the cable. A broken cable loses it.
+  - Only a transfer that a loader keeps counts as input. A simulated or taken-back one changes no energy, no line start and no reading.
+- [ ] A cable that holds outside energy is a source with no rated output. It keeps its copper or gold loss, it never trips, and no trip or breaker of a generator holds its energy. A cable that holds none is a plain conductor: no line start, and never an away generator for grid memory.
+- [ ] Each feed works in this order, also on an open line and with `power.overload_trips` off:
+  1. The normal offers of the generators.
+  2. Outside energy covers what is missing for the load.
+  3. Only what is still missing goes to the overload rules of F1.11 and F1.11b: the reserve of the Large Generators, the warning, the countdown and the trip. So the sums pass decides no trip and no overload state before it has read the outside energy.
+  4. What the generators have left, and then the outside energy, charges buffers and feeders in the order of today. Charging never causes an overload.
+- [ ] Payment: the energy that the consumers really took, with its loss, is charged once: first to the normal offers of the generators, then to the outside energy, then to the reserves. Inside each group the shares are even, as today.
+- [ ] Restart of a tripped Basic Generator: only the generator is off. Outside energy still feeds the line, which shares a short supply, so the cables always have room. The generator starts again when the input of the last 20 ticks covers the missing part of the load for 20 ticks and the cables hold the missing part of one tick. The generator gets its first burn before the trip rule counts again. The restart after less load or one more generator stays as it is. A rebuild of the line starts the count of 20 ticks again.
+- [ ] A line with no generator at work never trips and shares a short supply, as an open network does. It uses at least `power.outside_idle_fe_per_tick` (10 FE, a guess) in all, but never more than the cables hold. So a connected supply always finds room in time, and an idle line goes dark by the blackout rule of F1.14 when the cables are empty.
+- [ ] Line loss: a cable that holds outside energy is a start of a line in `ConduitPaths`, however little it holds, as a generator with energy to give is (D825). The task plan limits how often an input that flickers can start a path search. An empty cable never gives a cheaper path.
+- [ ] Grid memory: a cable that holds outside energy counts as a generator that is there, so the loaded part of the line works on while another part is away. When the cables are empty, the normal memory rule applies (audit 497).
+- [ ] Outside power counts for nothing in the settling of the time away (F1.15).
+- [ ] The hover box of a generator shows "Outside power: N FE/t": what the outside energy paid for the load, as an average of the last 20 ticks. The load line, the screen, the drawers, the displays and the countdown of F1.14 show only the part that the generators carry.
+- [ ] With `power.cables_accept_outside_power` off, a Power Cable accepts nothing, as in F1.11. On Fabric, `power.team_reborn_energy_bridge` off closes the cables too: they join the list in `TeamRebornEnergySwitch`.
+- [ ] The GameTest `anOutsideCableCannotFillAConduitOrAPost` runs as it is with the key off. With the key on, a test of its own checks that posts and pylons accept nothing. The test cable gets a test-only limit on its output.
 
 #### Balance check
 
@@ -9121,6 +9144,9 @@ F3.1 adds pylons, and it puts fence power on the F1.11 power network. The Large 
 | `power.pylon_range` | 32 blocks |
 | `power.pylon_feed_range` | 4 blocks |
 | `power.pylon_link_loss` | 0.50 % per link (a guess) |
+| `power.cables_accept_outside_power` | on (D1200, draft) |
+| `power.outside_store_ticks` | 20 (up to 1 s of the line's load, a guess) |
+| `power.outside_idle_fe_per_tick` | 10 (a guess) |
 | `fences.post_drain_fe_per_tick` | 10 |
 | `fences.post_capacity_fe` | 350 |
 | `fences.post_share_fe_per_tick` | 300 |
@@ -9145,6 +9171,22 @@ F3.1 adds pylons, and it puts fence power on the F1.11 power network. The Large 
 - Two pylons 32 blocks apart link with a spool and carry the power less the link's loss (0.50 %). At 33 blocks the link fails.
 - GameTest: a load of 400 FE per tick behind one pylon link costs its generator 403 FE per tick, and behind two links 405 (the test works these out from 0.50 % per link: 40,202 and 40,405 hundredths). With the key at 0 both cost 400. A small load cannot show the difference: 10 FE cost 11 in both cases.
 - A pylon within 4 blocks of a post feeds the nearest post with no link.
+- GameTests for outside power, with the GameTest-only cable block (D472), on each loader (D1200, draft):
+  - A test cable feeds a Power Cable, then a Gold Power Cable, on each of the six sides. An empty machine finishes a run and 10 posts stay lit, with no Nublar generator. The test cable takes nothing back out. A post and a pylon accept nothing. F3.8 repeats this with both covered cables.
+  - No loss, a load of 280 FE per tick, one Basic Generator, full machine buffers, cables with 1,600 FE, and no more input. The generator pays 200 and the cables 80 in each tick. The generator trips when the cables cannot pay 80, after 20 ticks. With empty cables it trips at once.
+  - The same line gets a steady input of 79, 80 and 81 FE per tick after a trip. With 79 the generator stays tripped and the consumers get the 79. A rise from 79 to 80 after 400 ticks starts it. With 80 and 81 it starts once and does not trip again in 600 ticks. One burst of 1,600 FE starts it once at most, and the flicker guard never holds the line.
+  - The same line with 100 FE per tick of input works on when another branch unloads, and with `power.overload_trips` off.
+  - No loss, a load of 1,000 FE per tick and one Large Generator. With 100 FE per tick from outside, its reserve falls by 100 per tick and the warning is on. With 200 its reserve does not change and the warning goes off in the same tick, with no block changed. After a trip only the pump starts it, and outside power still feeds the line.
+  - No loss, no generator, empty stores, a load of 100 FE per tick and an input of 50. Nothing trips. In 200 ticks the line takes exactly 10,000 FE, and the consumers get all of it but what the cables hold.
+  - A test cable runs from a generator back into its own line and moves more than 0 FE. Over 200 ticks all energy made equals all energy used, lost and stored, the test cable included. With more load the line trips.
+  - A line of 280 FE per tick with full cables loses its whole load while its supply stays connected. It stays lit, uses up what is above the limit and takes new power again. Two full idle lines that join do the same.
+  - An idle line with 200 FE in its cables loses its supply. The network is dark after 20 ticks, and an idle machine 100 ticks later (F1.14).
+  - One branch is away while outside power comes in through another: the loaded part works on. Then the outside power stops: the loaded part goes dark, unless its power also came in over the edge that is away.
+  - An overloaded Basic Generator on a line of cables that never took outside power trips as in F1.11.
+  - A cable beside a machine holds 1 FE and spends it. After that the line loss counts from the far generator again.
+  - A simulated insert changes nothing. Two cables of one line that fill in the same tick never take more than the limit together. A line that is split at an empty cable, joined and reloaded has the same energy. An upgrade, a cover and an uncover of the only charged cable keep its energy and the power on. A broken cable loses only its own energy.
+  - After 40 ticks of steady input, the next 200 ticks cause no path search and no new sum.
+  - With the key off, all cables accept nothing on every side. On Fabric the same holds with the bridge off.
 - A cable draws between two connected pylons on both clients and stays visible while its span is on screen.
 - The recipe rows craft in survival: F3.7 tests it, because F3.7 adds them after this package.
 - 60 full lit posts send no packet in 200 ticks and mark no chunk. A switch for 300 posts sends one state change for each lamp, no wire data and no neighbour update. A half-full post is saved and loaded with its exact energy. (audit 249)
@@ -10226,7 +10268,7 @@ F3.8 lets the player hide a power cable inside a wall or a floor.
   - Survival uses one block, creative none. Only a player who may build there can cover or uncover a cable.
 - [ ] The first break takes only the cover: the item that was used drops once, and the cable stays with its power on. The second break takes the cable (audit 805).
   - A cover breaks as fast as its own block, with the same tool, sound and particles.
-- [ ] A covered cable is a conductor like an open one: the same loss for each block, the same machine tabs, no tick. Covering or uncovering never makes a lamp or a machine flicker.
+- [ ] A covered cable is a conductor like an open one: the same loss for each block, the same machine tabs, the same way in for outside power (D1200, draft), no tick. Covering or uncovering never makes a lamp or a machine flicker.
 - [ ] The cover and the tier of the cable are saved. A cover whose block no longer exists loads as an open cable.
 
 #### Scope: Look and light
@@ -12277,7 +12319,7 @@ D40 to D68 come from the questions Q1 to Q29 of [ai-behaviour-genetics-reconcili
 | D21 | F1.11, F3.1 | What powers a fence when its generator's chunk is not loaded? | Answered 2026-10-12 (lead): the grid remembers power. While a generator's chunk is not loaded, its fence keeps its last power state. When the chunk loads, the generator burns fuel for the time that passed. No forced chunk loading. This replaces the survey default (only loaded generators count) | Answered |
 | D22 | F3.1 | How long does a fence stay live after fuel ends? | Answered 2026-10-12 (lead): the survey default. A buffer equal to the sum of post buffers (350 FE each), as a config value. The fence fades over seconds | Answered |
 | D23 | F3.2 | Does shock strength follow the grid's energy, and does a shock drain the grid (tech survey, spec T3)? | Answered 2026-10-12 (lead): no. The shock is a fixed ½ heart (1 HP) that ignores armour, as in parity (F25). A shock uses no energy | Answered |
-| D24 | F1.11 | Which blocks accept energy from, or give energy to, other mods' cables? | Answered 2026-10-12 (lead): other mods' cables connect to generators and machines only. Generators give, and machines accept. Posts, pylons and conduits accept no outside cables | Answered |
+| D24 | F1.11 | Which blocks accept energy from, or give energy to, other mods' cables? | Answered 2026-10-12 (lead): other mods' cables connect to generators and machines only. Generators give, and machines accept. Posts, pylons and conduits accept no outside cables. D1200 (draft) opens conduits to outside power | Answered |
 | D25 | F4.4 | What stops the Explorer? How many seats? May a player board a moving Explorer? Is a timed Tour Station in Beta? | Answered in part 2026-10-12 (lead, M4 pass): stop markers and anything on the track stop the Explorer, and it honks. The Explorer seats 4. Players board at any time, also while it moves. Players can drive it by hand off the track. Jeep 2 seats stays the plan default. Answered 2026-10-13 (lead, final pass): no Tour Station in Beta. The player starts each tour by hand | Answered |
 | D26 | F4.4, F3.2 | What happens when a vehicle meets an electric fence? | Answered 2026-10-12 (lead): a live fence stops a vehicle like a wall and shocks the driver once. This replaces the survey default (no shock) | Answered |
 | D27 | F1.10, F1.11 | Is the hover box always on? Is a power meter block in Beta? | Answered 2026-10-12 (lead): the hover box is always on, with a client setting. No comparator output and no power meter block in Beta. This replaces "Generators give comparator output". Follow-up pass (asker's reading of D28): no comparator output on machines and feeders either | Answered |
@@ -13735,6 +13777,7 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1190 | F4.3 | Can players dye the seats? | Answered 2026-12-23 (lead): yes, on both vehicles | Answered |
 | D1191 | F4.3 | Do these changes also hold for the truck? | Answered 2026-12-23 (lead): yes, wherever they apply | Answered |
 | D1192 | F4.3 | Where does the truck's exhaust smoke come out? | Answered 2026-12-23 (lead): out of the black opening of its stack | Answered |
+| D1200 | F3.1, F3.8 | Does a Power Cable accept power from other mods (D24)? In Mekanism, Powah, Thermal, Tech Reborn and Immersive Engineering the cables or connectors take it. | Claude draft 2026-12-24, lead decides: yes. A Power Cable accepts outside power on every side and gives none. Posts and pylons stay closed. The generators pay first and outside power covers the rest, so a line trips only when both together are too little (D242). The cable where the power enters is a start of a line (D825). A server can close the cables. Direct connections to machines and feeders stay as in D24 and D515. | Open |
 | D1201 | F1.15 | Who sees the death message of a dinosaur? | Answered 2026-12-26 (lead): only its owner, and the game rule `show_death_messages` counts. An animal with no owner sends no message | Answered |
 | D1202 | F1.15 | Which eggs does the Eggs tab hold? | Answered 2026-12-26 (lead): one unincubated egg per species comes in. The male and female incubated eggs stay (D894) | Answered |
 | D1203 | F1.15 | What does a sneak-click on the truck do when a disc plays? | Answered 2026-12-26 (lead): it depends on the place: the deck opens the storage, the cab takes the disc out | Answered |

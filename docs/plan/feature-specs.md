@@ -1414,9 +1414,9 @@ F1.11 is the lab's power: a fuel-burning Basic Generator and a power conduit run
 - It sends energy to conduits, machines and other mods' cables. Other mods' cables can take its full output.
 - Each tick, the running machines get their draw first. The power left over charges the machine buffers. The generator keeps in its own buffer only what is left after that.
 - One Basic Generator runs all four machines at base tier plus a first paddock of about 10 fence posts. A post draws 10 FE per tick.
-- **Overload.** When the demand on a network is more than its supply, the generator trips and stops. It stays off until the player removes load or adds a generator.
+- **Overload.** When the demand on a network is more than its supply, the generator trips and stops. It stays off until the player removes load or adds a generator, or, from F3.1, brings in enough outside power.
 - **Conduit capacity.** A network has no capacity limit. It carries all the energy that its generators make.
-- **Outside cables.** Other mods' cables connect to generators, machines and the Dinosaur Feeder (D515). Posts, pylons and conduits accept no outside cables.
+- **Outside cables.** Other mods' cables connect to generators, machines and the Dinosaur Feeder (D515). From F3.1 a Power Cable also accepts outside power (see Power grid → Other mods). Posts and pylons accept no outside cables.
 
 #### Saving and unloaded chunks
 
@@ -3724,7 +3724,7 @@ See Art list → Fences: posts, lamps, textures, wires, voltage signs, switch le
 - Beta has a basic generator and a Large Generator.
 - A generator burns any furnace fuel. It burns while it has fuel, also with no load.
 - The Large Generator makes fuel last longer.
-- Overload of a Basic Generator: it trips and stops at once. It starts again when the player removes load or adds a generator.
+- Overload of a Basic Generator: it trips and stops at once. It starts again when the player removes load, adds a generator or brings in enough outside power.
 - Overload of a Large Generator:
   - It gives the missing energy from its buffer and shows the overload on its displays.
   - If the load falls below the supply in time, it works on as before.
@@ -3760,13 +3760,23 @@ See Art list → Fences: posts, lamps, textures, wires, voltage signs, switch le
 
 #### Other mods
 
-- Other mods' cables connect to generators and machines only.
-- Posts, pylons and conduits stay closed to them.
-- An outside cable can take the full output of a generator.
+- Other mods' cables connect to generators, machines, the Dinosaur Feeder and Power Cables. Posts and pylons stay closed to them.
+- An outside cable can take the full output of a generator. It takes nothing out of a Power Cable or a machine.
+- **Outside power in a Power Cable.** Any side of a Power Cable or a Gold Power Cable accepts power from another mod. That power runs everything on the line: machines, feeders, fences and pylons. The line needs no Nublar generator.
+- **Order.** The generators pay first, up to their output. Outside power covers the rest. A generator that is off still gives what its buffer holds, as in F1.11. When no generator gives power, outside power runs the whole line.
+- **Overload.** A line trips only when its generators and the outside power together make less than the load. The generator then stops, and outside power still feeds the line with what comes in. A tripped Basic Generator starts again when the outside power of the last second covers what the generator cannot make. A tripped Large Generator still needs its pump. A Large Generator uses its own buffer only after the outside power, and it gives no warning while outside power covers the load.
+- **Too little outside power.** With no generator at work, nothing trips. The line shares what it gets. Machines and posts that get too little run out and stop.
+- **Outside power stops.** The line runs on what its cables hold. They fill up to 1 s of the line's load plus 200 FE (proposal, lead decides). Beside a generator that lasts longer, because the cables pay only the missing part. If the line used all that came in, the cables are empty and the power ends at once.
+- **Idle line.** With no generator at work, a line uses at least 10 FE per tick of its outside power, as much as one post (proposal, lead decides). So an idle lab loses its power when its cables are empty. That takes about 1 s for a lab that was idle, and about 30 s for a lab that used 280 FE per tick just before.
+- **Same rules as generator power.** Outside power has the same priorities, the same feed points and the same spread from post to post. The cable block where it enters counts as a generator for the loss per block.
+- **Unloaded chunks.** Nublar cannot see another mod's generator. When that generator unloads and its power stops, a loaded fence goes dark. A fence keeps its last state only when its own Power Cable leads into the unloaded land. Outside power that still comes in keeps the loaded part of a line at work.
+- **Time away.** Outside power gives no work for the time when the lab was not loaded (F1.15). Only Nublar fuel does.
+- **Server switch.** `power.cables_accept_outside_power` closes the Power Cables to outside power. Direct connections to machines and feeders stay open.
 
 #### Readouts
 
 - The hover box is always on. A client setting hides it.
+- While outside power comes in, the hover box of a generator adds a line, for example "Outside power: 120 FE/t". The number is what outside power paid for the load, as an average of the last second. The load line, the screen and the displays show the part that the generators carry.
 
 #### When the power fails
 
@@ -3848,7 +3858,7 @@ See Art list → Power: Large Generator, pylons, power line.
 
 **Engineering:** backlog F3.1 (pylons, Large Generator and fence power).
 
-**Changed since last review:** A wet sponge clears the dye of the Large Generator (D539). A pylon pole is a plain block stacked by hand. Pylon head sits on a fence pole, and only pylon poles take any height. Pylon cable acts like a fence wire and costs ceil(length ÷ 20) spools. Overload trips the generator. Unloaded chunks keep their power state. No comparator output or power meter. The Large Generator has number displays, load drawers and a pump that switches it (D530). On overload it runs on its buffer first, and after a trip it needs the pump. It is pine green, and the player can dye it (D534).
+**Changed since last review:** Power Cables accept power from other mods (D1200, draft). A wet sponge clears the dye of the Large Generator (D539). A pylon pole is a plain block stacked by hand. Pylon head sits on a fence pole, and only pylon poles take any height. Pylon cable acts like a fence wire and costs ceil(length ÷ 20) spools. Overload trips the generator. Unloaded chunks keep their power state. No comparator output or power meter. The Large Generator has number displays, load drawers and a pump that switches it (D530). On overload it runs on its buffer, after any outside power, and after a trip it needs the pump. It is pine green, and the player can dye it (D534).
 
 ### Feeders: carnivore, herbivore, live bait
 
