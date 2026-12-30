@@ -38,18 +38,24 @@
     "incubation_minutes": 30
   },
   "growth": {
-    "_basis": "growth_days: D154. base_height_blocks: BOX_HEIGHT of TriceratopsEntity today, unchanged. young_size_ratios: D155. height_range_min and height_range_max absent: only a draft, no approved value. gender_size_weights absent: the sources give no numbers.",
+    "_basis": "growth_days: D154. base_height_blocks: BOX_HEIGHT of TriceratopsEntity today, unchanged: the size that the hitbox and the model are made for, not that of an average adult. young_size_ratios: D155. height_range_min and height_range_max absent: no limit. size_variation_percent and gender_size_weights: the lead, 2026-12-29: adults are 3 to 4 blocks tall, with some below and above. An average adult is 3.5 blocks, both sexes alike, and the roll gives 2.9 to 4.1.",
     "growth_days": 47,
     "base_height_blocks": 3.0,
     "young_size_ratios": {
       "hatchling": 0.08,
       "infant": 0.32
-    }
+    },
+    "gender_size_weights": {
+      "male": 1.1667,
+      "female": 1.1667
+    },
+    "size_variation_percent": 17
   },
   "body": {
-    "_basis": "weight_class: D758. adult_mass_kg: D741, the franchise mass scaled to base_height_blocks. waterline: D742, tuned on the model (the lead, 2026-12-23): the nostrils, at 0.483 of the height at the lowest point of the main idle, stay above the water. acceleration_ticks and wade_share absent: the values of the class (D758). spine: measured on the model on 2026-12-23 (F2.2) in the rest pose, for an adult at size ratio 1, in blocks from the origin. trunk: the torso as two squares, the front one first.",
+    "_basis": "weight_class: D758. adult_mass_kg: D741, the franchise mass scaled to base_height_blocks. waterline: D742, tuned on the model (the lead, 2026-12-23): the nostrils, at 0.483 of the height at the lowest point of the main idle, stay above the water. acceleration_ticks and wade_share absent: the values of the class (D758). wade_max_blocks: below the surface of a pond 2 blocks deep, so that the largest one swims there and gets out over a steep bank. spine: measured on the model on 2026-12-23 (F2.2) in the rest pose, for an adult at size ratio 1, in blocks from the origin. trunk: the torso as two squares, the front one first.",
     "weight_class": "heavy",
     "adult_mass_kg": 6940,
+    "wade_max_blocks": 1.85,
     "waterline": 0.45,
     "spine": {
       "nose_reach": 3.46,

@@ -39,6 +39,7 @@ import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesValidation;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
 import net.dumbcode.projectnublar.api.dinosaur.WeightClass;
+import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.network.s2c.SpeciesSyncPayload;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -186,12 +187,13 @@ class ShippedSpeciesFilesTest {
     }
 
     /**
-     * Only a swimmer climbs out over a bank. An animal of the largest size that hatches, 8 % above base height and of
-     * the larger sex, still swims in a steep pond whose bank is too high for its step.
+     * Only a swimmer climbs out over a bank. An animal of the largest size that hatches, of the larger sex and at the
+     * top of the size roll, still swims in a steep pond whose bank is too high for its step.
      */
     @Test
     void aLargeAdultSwimsInAPondThatItCannotWalkOutOf() throws IOException {
         assertSwimsAtLargestSize("tyrannosaurus_rex", 3);
+        assertSwimsAtLargestSize("triceratops", 2);
         assertSwimsAtLargestSize("dilophosaurus", 2);
         assertSwimsAtLargestSize("gallimimus", 2);
     }
@@ -201,10 +203,11 @@ class ShippedSpeciesFilesTest {
         double largerSex = data.growth().genderSizeWeights()
                 .map(weights -> Math.max(weights.male(), weights.female()))
                 .orElse(1.0);
-        double height = 1.08 * largerSex * data.growth().baseHeightBlocks();
+        double variation = data.growth().sizeVariationPercent().orElse(EditGates.DEFAULTS.variationPercent()) / 100;
+        double height = (1 + variation) * largerSex * data.growth().baseHeightBlocks();
         SpeciesData.Body body = data.body().orElseThrow();
         WeightClass weightClass = WeightClassReloadListener.builtIn().byName(body.weightClass()).orElseThrow();
-        double entry = WaterMotion.swimEntryDepth(BodyProfile.of(weightClass, body).wadeShare(), height);
+        double entry = BodyProfile.of(weightClass, body).swimEntryDepth(height);
         double depth = pondBlocks - 1.0 / 9.0;
         WaterMotion.Column pond = new WaterMotion.Column(
                 depth, false, WaterMotion.Surface.OPEN, depth, Double.NaN, pondBlocks);

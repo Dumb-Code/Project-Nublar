@@ -177,6 +177,8 @@ import com.geckolib.cache.animation.Animation;
 import com.geckolib.util.GeckoLibUtil;
 
 import java.util.*;
+import net.dumbcode.projectnublar.api.dinosaur.ScientificNames;
+import net.minecraft.network.chat.Component;
 
 /**
  * Base class of every dinosaur entity: genetics ({@link DinoData}), the species record of its
@@ -1904,6 +1906,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     //MAIN DATA GETTERS
     public DinoData getDinoData() {
         return this.entityData.get(DINO_DATA);
+    }
+
+    /** The name by the look of the animal: a Sorna Velociraptor is a Velociraptor galtuul. */
+    @Override
+    protected Component getTypeName() {
+        return ScientificNames.of(this.getType(), this.getDinoData(), this.getUUID());
     }
 
     /** Returns the synced species projection, or null before sync or for a missing species. */

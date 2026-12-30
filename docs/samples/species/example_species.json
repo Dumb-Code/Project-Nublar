@@ -107,7 +107,9 @@
       "male": 1.0,
       "_female": "Required in the object.",
       "female": 1.05
-    }
+    },
+    "_size_variation_percent": "Optional. 0 to 50. How far in percent the size of a clone can differ, up or down. Absent: editing.variation_percent of the server file.",
+    "size_variation_percent": 10
   },
 
   "_body": "Optional. The mass and the behavior in water. Without the block, the species takes the block of the mod's built-in file for its entity type, or fixed values when there is none.",
@@ -120,6 +122,8 @@
     "acceleration_ticks": 8,
     "_wade_share": "Optional. 0.2 to 1.0. The water depth above which the animal swims, as a share of its height. Without the key: the value of the class.",
     "wade_share": 0.55,
+    "_wade_max_blocks": "Optional. 0.01 to 15. The animal swims in deeper water than this, in blocks, whatever its height. Without the key: only wade_share counts.",
+    "wade_max_blocks": 2.0,
     "_waterline": "Optional. 0.2 to 0.9. The share of the height that is under water while the animal floats. Without the key: the value of the class.",
     "waterline": 0.5,
     "_spine": "Optional. How far the body of an adult reaches from its origin, and where its trunk is, in blocks. It decides how much room the animal needs to turn, and the distances in a herd. Without the key: the trunk is the box of the animal, and nothing reaches out of it.",

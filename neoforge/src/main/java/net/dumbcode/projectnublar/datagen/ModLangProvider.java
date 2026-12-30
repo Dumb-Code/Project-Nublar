@@ -419,6 +419,7 @@ public class ModLangProvider extends LanguageProvider {
                 ItemInit.WIRE_SPOOL
         ).forEach(this::itemLang);
         addSpawnEggs();
+        addScientificNames();
         addMachineFramework();
         addPartNames();
         addDebugTools();
@@ -436,20 +437,52 @@ public class ModLangProvider extends LanguageProvider {
     private void addSpawnEggs() {
         add(DinosaurSpawnEggItem.SEXES_KEY, "Use: female. Sneak and use: male.");
         addSpawnEgg(EntityInit.TYRANNOSAURUS_REX, SkinSets.BASE, "%s Spawn Egg");
-        addSpawnEgg(EntityInit.VELOCIRAPTOR, SkinSets.BASE, "%s Nublar Spawn Egg");
-        addSpawnEgg(EntityInit.VELOCIRAPTOR, "sorna", "%s Sorna Spawn Egg");
+        addNamedSpawnEgg(EntityInit.VELOCIRAPTOR, SkinSets.BASE, "Velociraptor Mongoliensis");
+        addNamedSpawnEgg(EntityInit.VELOCIRAPTOR, "sorna", "Velociraptor Galtuul");
         addSpawnEgg(EntityInit.DILOPHOSAURUS, SkinSets.BASE, "%s Spawn Egg");
         addSpawnEgg(EntityInit.DILOPHOSAURUS, "jptg", "%s JPTG Spawn Egg");
-        addSpawnEgg(EntityInit.TRICERATOPS, SkinSets.BASE, "%s Nublar Spawn Egg");
-        addSpawnEgg(EntityInit.TRICERATOPS, "sorna", "%s Sorna Spawn Egg");
-        addSpawnEgg(EntityInit.BRACHIOSAURUS, SkinSets.BASE, "%s Nublar Spawn Egg");
-        addSpawnEgg(EntityInit.BRACHIOSAURUS, "sorna", "%s Sorna Spawn Egg");
+        addNamedSpawnEgg(EntityInit.TRICERATOPS, SkinSets.BASE, "Triceratops Nublar");
+        addNamedSpawnEgg(EntityInit.TRICERATOPS, "sorna", "Triceratops Sorna");
+        addNamedSpawnEgg(EntityInit.BRACHIOSAURUS, SkinSets.BASE, "Brachiosaurus Altithorax");
+        addNamedSpawnEgg(EntityInit.BRACHIOSAURUS, "sorna", "Brachiosaurus Brancai");
         addSpawnEgg(EntityInit.GALLIMIMUS, SkinSets.BASE, "%s Spawn Egg");
         addSpawnEgg(EntityInit.GALLIMIMUS, "jw", "%s JW Spawn Egg");
         addSpawnEgg(EntityInit.PARASAUROLOPHUS, SkinSets.BASE, "%s Spawn Egg");
         addSpawnEgg(EntityInit.PARASAUROLOPHUS, "tlw", "%s TLW Spawn Egg");
         addSpawnEgg(EntityInit.PARASAUROLOPHUS, "jp3", "%s JP3 Spawn Egg");
         addSpawnEgg(EntityInit.PARASAUROLOPHUS, "jw", "%s JW Spawn Egg");
+    }
+
+    /**
+     * A spawn egg with one name for both choices of the client option. The horns of a Triceratops
+     * are random, so its egg cannot name them.
+     */
+    private void addNamedSpawnEgg(DeferredSupplier<? extends EntityType<?>> species,
+            String lookSet, String name) {
+        Item egg = ItemInit.spawnEggOf(species.get(), lookSet).orElseThrow();
+        add(egg.getDescriptionId(), name + " Spawn Egg");
+    }
+
+    /**
+     * The names that some looks have of their own (D1241): on the Edit tab, and of an animal with
+     * the look.
+     */
+    private void addScientificNames() {
+        add("phenotype.projectnublar.velociraptor.base", "Mongoliensis");
+        add("phenotype.projectnublar.velociraptor.sorna", "Galtuul");
+        add("phenotype.projectnublar.brachiosaurus.base", "Altithorax");
+        add("phenotype.projectnublar.brachiosaurus.sorna", "Brancai");
+        // The other base sets have the name of their set.
+        add("phenotype.projectnublar.dilophosaurus.base", "JP");
+        add("phenotype.projectnublar.gallimimus.base", "JP");
+        add("phenotype.projectnublar.parasaurolophus.base", "JP");
+        add("phenotype.projectnublar.triceratops.base", "Nublar");
+        addSpeciesName(EntityInit.VELOCIRAPTOR.get().getDescriptionId() + ".sorna",
+                "Velociraptor Galtuul", UnaryOperator.identity());
+        addSpeciesName(EntityInit.BRACHIOSAURUS.get().getDescriptionId() + ".sorna",
+                "Brachiosaurus Brancai", UnaryOperator.identity());
+        addSpeciesName(EntityInit.TRICERATOPS.get().getDescriptionId() + ".prorsus",
+                "Triceratops Prorsus", UnaryOperator.identity());
     }
 
     private void addSpawnEgg(DeferredSupplier<? extends EntityType<?>> species, String lookSet,
@@ -1278,12 +1311,12 @@ public class ModLangProvider extends LanguageProvider {
         add(advanced + "id.stripes", "Stripes");
         add(advanced + "id.head", "Head");
         add(advanced + "id.blue", "Blue");
-        add(advanced + "id.horn1", "Horn set 1");
+        add(advanced + "id.horn1", "Prorsus 1");
         add(advanced + "id.jw", "JW");
         add(advanced + "id.jptg", "JPTG");
-        add(advanced + "id.horn2", "Horn set 2");
-        add(advanced + "id.horn3", "Horn set 3");
-        add(advanced + "id.horn4", "Horn set 4");
+        add(advanced + "id.horn2", "Horridus 1");
+        add(advanced + "id.horn3", "Prorsus 2");
+        add(advanced + "id.horn4", "Horridus 2");
         add(advanced + "id.walkeri", "Walkeri");
         add(advanced + "id.tubicen", "Tubicen");
         add(advanced + "id.cyrtocristatus", "Cyrtocristatus");

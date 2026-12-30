@@ -2211,7 +2211,8 @@ public final class GrowthGameTests {
                             growth.heightRangeMin(),
                             growth.heightRangeMax(),
                             growth.youngSizeRatios(),
-                            growth.genderSizeWeights()),
+                            growth.genderSizeWeights(),
+                            growth.sizeVariationPercent()),
                     data.movement());
         }
 

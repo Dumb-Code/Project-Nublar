@@ -654,7 +654,7 @@ Same frame, screen style, screen motion and screen cost as F1.4.
   - Gender: a button that cycles Male, Female, Random ("‹ Male ›"), and a "Reset Gene" button. A line under it shows whether the gender is sure ("Sure at 80%" with a tick).
   - Number gene: a box with the %, a "Reset" button, and a slider centred on 0 with its range at each end ("−22%", "+22%"). The handle gets thinner while the player drags it.
   - Choice gene (special gene, Triceratops horn set, Triceratops horn colour): a list. The Phenotype gene, which holds the skin variant, has its own list (D811).
-  - **Phenotype gene (D811).** The game calls each skin set a "variant" (Brachiosaurus: Nublar, Sorna). There is no hybrid mode: a mixed look is the result of the Phenotype picks. A click on the Phenotype gene's bar puts its list at the left in place of the grid, and the preview fills the right side. Rows: "Variant ‹Nublar›" (the model); then the layers in paint order: Base, Belly and the pattern layers, each with its variant ("Stripes · Sorna"); then the detail colours (eyes, mouth, nostrils, teeth, claws or toes). Base, Belly and each detail layer have a "‹Variant›" button; detail layers keep the model's shapes and take only the colour. Each pattern has a tick box, and any number can be on together. The player drags Belly and the patterns by a grip to change the order; a lower row draws on top, Base stays first and the details last. The layer picks open at 100 % DNA once the drive has hatched every variant; until then the Variant row picks a whole variant and a small amber chip in the list says what is missing ("Hatch a Sorna"). A mixed look uses no edit slot and adds no risk.
+  - **Phenotype gene (D811).** The game calls each skin set a "variant" (Brachiosaurus: Nublar, Sorna). The Edit tab shows a species name where a look has one (D1241): the Nublar and Sorna Brachiosaurus are Altithorax and Brancai, the Nublar and Sorna Velociraptor are Mongoliensis and Galtuul, and the curved Triceratops horns are Prorsus, the straight and upturned ones Horridus. Every other look shows the name of its set: Nublar, Sorna, JP, JPTG or JW. There is no hybrid mode: a mixed look is the result of the Phenotype picks. A click on the Phenotype gene's bar puts its list at the left in place of the grid, and the preview fills the right side. Rows: "Variant ‹Nublar›" (the model); then the layers in paint order: Base, Belly and the pattern layers, each with its variant ("Stripes · Sorna"); then the detail colours (eyes, mouth, nostrils, teeth, claws or toes). Base, Belly and each detail layer have a "‹Variant›" button; detail layers keep the model's shapes and take only the colour. Each pattern has a tick box, and any number can be on together. The player drags Belly and the patterns by a grip to change the order; a lower row draws on top, Base stays first and the details last. The layer picks open at 100 % DNA once the drive has hatched every variant; until then the Variant row picks a whole variant and a small amber chip in the list says what is missing ("Hatch a Sorna"). A mixed look uses no edit slot and adds no risk.
   - **Colour gene (D811).** The Colour gene opens the approved colour window (C5 B, D583). Its layer list shows Base, Belly and the patterns that are on, each pattern with its variant ("Stripes · Sorna"); detail layers take their variant's colour and are not listed. The window keeps its wheel and brightness strip, sliders, presets, Natural, Random, Reset and Apply, and adds the hidden colour line.
   - **Named variants (D800).** At 100 % DNA some species offer named variants in the Variant row of the Phenotype gene. Each gives a skin set and fixed behaviour-gene values. A pick locks those gene bars. It uses no edit slot and adds no risk, but each gene it sets must be isolated first. A clone never gets one by chance, and young do not inherit the name. The six species have none.
 - **Colour:** While the colour gene is picked, a raised colour window opens over the gene grid side, with a close mark. The preview moves right and stays fully visible.
@@ -2444,13 +2444,13 @@ Tyrannosaurus has a real species card. The other five species use interim workin
 #### Size
 
 - **Scale:** 1 metre = 1 block.
-- **Tyrannosaurus:** hatchling 0.30 blocks, infant 1.20, adult 3.78 to 6, with gender weights on the card.
+- **Tyrannosaurus:** most adults are 4 to 6 blocks tall, 5 on average. Some are as small as 3.8 or as tall as 6.2 (D1240). An average hatchling is 0.40 blocks and an infant 1.60.
 - **Young of every species:** use the T. rex ratios. Hatchling is 8 % and infant is 32 % of adult height. Playtests tune them.
+- **Triceratops:** most adults are 3 to 4 blocks tall at the top of the frill, 3.5 on average. Some are as small as 2.9 or as tall as 4.1 (D1240).
 - **Interim adult heights until real cards exist:**
-  - Triceratops 3.0 blocks (scale 1.32). Card range 2.7-4.5.
   - Brachiosaurus 12.5 blocks (scale 1.61). Card range 12.4-15.85.
   - Dilophosaurus about 3 blocks.
-  - The other three species stay near their size today.
+  - The other two species stay near their size today.
 
 #### Hit damage
 

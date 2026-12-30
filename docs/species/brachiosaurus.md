@@ -6,6 +6,7 @@ The tallest and heaviest of the seven species, and the one with the most health.
 
 - It eats wheat and apples, from a feeder and from the ground. It hunts nothing. Its legs step up a bank of 2.5 blocks.
 - It never attacks today, so it does not use the run speed yet: that waits for the package that lets it flee.
+- The Nublar look is a Brachiosaurus altithorax and the Sorna look a Brachiosaurus brancai.
 - A hatchling has 8 % of the adult height. It is full-size after 57 in-game days.
 - It breaks an unpowered fence of both kinds. This is the decided rule (D536), and package F3.1 builds it. Until then no Brachiosaurus breaks a fence.
 
