@@ -29,7 +29,7 @@ public final class CrestLook {
     /** The start of the name of a skin layer that holds one crest; the shape follows it. */
     private static final String ROW = "crest_";
 
-    /** The crest of each biome group (D1240). A group that is not here has the Walkeri crest. */
+    /** The crest of each biome group (D1238). A group that is not here has the Walkeri crest. */
     private static final Map<BiomeGroup, String> OF_BIOMES =
             Map.of(
                     BiomeGroup.DESERT, TUBICEN,
@@ -72,7 +72,7 @@ public final class CrestLook {
 
     /**
      * Returns the crest that the biomes of the fossils give a clone: that of the biome group with
-     * the largest share of the DNA, and the Walkeri crest for a tie or no biome (D1240).
+     * the largest share of the DNA, and the Walkeri crest for a tie or no biome (D1238).
      *
      * @param shares the drive's biome shares for this species
      * @return the id of the shape

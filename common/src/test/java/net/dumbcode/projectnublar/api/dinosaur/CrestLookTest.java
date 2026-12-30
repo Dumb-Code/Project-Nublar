@@ -31,7 +31,7 @@ class CrestLookTest {
         TestBootstrap.ensure();
     }
 
-    /** The table of the lead (D1240). */
+    /** The table of the lead (D1238). */
     @Test
     void eachBiomeGroupGivesItsCrest() {
         Map<BiomeGroup, String> expected =

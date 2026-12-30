@@ -29,7 +29,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 
 /**
- * GameTest of the crest and the size of the Parasaurolophus (D1238, D1240), from the DNA of its
+ * GameTest of the crest and the size of the Parasaurolophus (D1238), from the DNA of its
  * fossils to the adult. Run it with {@code /test run
  * projectnublar:aparasaurolophusgrowsupwiththecrestofitsfossils}.
  */
