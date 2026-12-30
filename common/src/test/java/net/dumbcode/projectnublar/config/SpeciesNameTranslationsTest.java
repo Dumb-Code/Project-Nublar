@@ -115,7 +115,9 @@ class SpeciesNameTranslationsTest {
                 Map.of(
                         "velociraptor.sorna", "Velociraptor Galtuul",
                         "brachiosaurus.sorna", "Brachiosaurus Brancai",
-                        "triceratops.prorsus", "Triceratops Prorsus");
+                        "triceratops.prorsus", "Triceratops Prorsus",
+                        "parasaurolophus.tubicen", "Parasaurolophus Tubicen",
+                        "parasaurolophus.cyrtocristatus", "Parasaurolophus Cyrtocristatus");
 
         looks.forEach((look, fullName) -> {
             String key = "entity.projectnublar." + look;

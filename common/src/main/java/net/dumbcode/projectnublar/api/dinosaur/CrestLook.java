@@ -109,6 +109,19 @@ public final class CrestLook {
                 : SHAPES.get(Math.floorMod(animal.hashCode(), SHAPES.size()));
     }
 
+    /**
+     * Returns the id of a crest that gives the animal another name than that of its entity type,
+     * which is Parasaurolophus walkeri ({@link ScientificNames}).
+     *
+     * @param genome the animal's genome
+     * @param animal the animal's UUID, or null for an animal that is not there yet
+     * @return the id of the shape, or null for the Walkeri crest and for one that is not known yet
+     */
+    static @Nullable String ownName(DinoData genome, @Nullable UUID animal) {
+        String shape = animal == null ? named(genome) : shape(genome, animal);
+        return WALKERI.equals(shape) ? null : shape;
+    }
+
     /** The crest that the genome picks or was given, or null when the UUID decides. */
     private static @Nullable String named(DinoData genome) {
         String picked = genome.lookChoices().hornSet().orElse(null);

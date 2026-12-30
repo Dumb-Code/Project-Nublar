@@ -10,7 +10,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The name of an animal by its look (D1241). The Sorna Velociraptor is a Velociraptor galtuul, the
  * Sorna Brachiosaurus a Brachiosaurus brancai, and a Triceratops with curved horns a Triceratops
- * prorsus. Every other look has the name of its entity type.
+ * prorsus. A Parasaurolophus has the name of its crest. Every other look has the name of its entity
+ * type.
  *
  * <p>Each of these names has a key of its own, with the genus as its text. The client option for
  * full species names replaces it with the full name, as for each species name. The looks stay
@@ -25,8 +26,8 @@ public final class ScientificNames {
     }
 
     /**
-     * Returns the name of the animal that a genome makes. A horn set that only the hatch decides is
-     * not known yet, so it changes nothing.
+     * Returns the name of the animal that a genome makes. A horn set or a crest that only the hatch
+     * decides is not known yet, so it changes nothing.
      *
      * @param genome a genome with a base dinosaur
      */
@@ -39,7 +40,8 @@ public final class ScientificNames {
      *
      * @param type the entity type of the animal
      * @param genome its genome
-     * @param animal its UUID, which gives the horns that the genome does not name; null for none
+     * @param animal its UUID, which gives the horns or the crest that the genome does not name; null
+     *     for none
      */
     public static Component of(EntityType<?> type, DinoData genome, @Nullable UUID animal) {
         String look = lookOf(EntityType.getKey(type), genome, animal);
@@ -58,6 +60,9 @@ public final class ScientificNames {
     static @Nullable String lookOf(Identifier species, DinoData genome, @Nullable UUID animal) {
         if (HornLook.isHorned(species)) {
             return HornLook.hasCurvedHorns(genome, animal) ? CURVED_HORNS : null;
+        }
+        if (CrestLook.isCrested(species)) {
+            return CrestLook.ownName(genome, animal);
         }
         boolean named =
                 EntityInit.VELOCIRAPTOR.getId().equals(species)

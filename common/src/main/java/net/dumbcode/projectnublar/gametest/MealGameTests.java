@@ -104,7 +104,7 @@ public final class MealGameTests {
                     new Numbers(EntityInit.TRICERATOPS, Items.WHEAT, 2, 100, 200),
                     new Numbers(EntityInit.BRACHIOSAURUS, Items.WHEAT, 3, 100, 200),
                     new Numbers(EntityInit.GALLIMIMUS, Items.WHEAT, 1, 60, 160),
-                    new Numbers(EntityInit.PARASAUROLOPHUS, Items.WHEAT, 1, 80, 180));
+                    new Numbers(EntityInit.PARASAUROLOPHUS, Items.WHEAT, 2, 80, 180));
 
     /** How far the body may turn while the animal eats, in degrees. */
     private static final float MOST_TURN_IN_MEAL = 10;

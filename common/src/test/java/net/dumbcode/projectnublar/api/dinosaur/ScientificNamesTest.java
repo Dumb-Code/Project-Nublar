@@ -85,6 +85,26 @@ class ScientificNamesTest {
         }
     }
 
+    /** The type is the Parasaurolophus walkeri; a pick wins over the crest of the fossils. */
+    @Test
+    void aParasaurolophusHasTheNameOfItsCrest() {
+        Identifier species = EntityInit.PARASAUROLOPHUS.getId();
+        DinoData unknown = genome(SkinSets.BASE, Optional.empty());
+        assertNull(ScientificNames.lookOf(species, unknown, null));
+        assertNull(ScientificNames.lookOf(species, unknown.withCrest("walkeri"), null));
+        assertEquals(
+                "tubicen", ScientificNames.lookOf(species, unknown.withCrest("tubicen"), null));
+        DinoData picked = genome(SkinSets.BASE, Optional.of("cyrtocristatus"));
+        assertEquals(
+                "cyrtocristatus",
+                ScientificNames.lookOf(species, picked.withCrest("tubicen"), STRAIGHT));
+
+        String ofItsId = CrestLook.shape(unknown, STRAIGHT);
+        assertEquals(
+                ofItsId.equals("walkeri") ? null : ofItsId,
+                ScientificNames.lookOf(species, unknown, STRAIGHT));
+    }
+
     /** The hatch decides the horns, so an egg with no pick has the name of the species. */
     @Test
     void anEggWithNoHornPickIsATriceratops() {

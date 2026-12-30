@@ -483,6 +483,10 @@ public class ModLangProvider extends LanguageProvider {
                 "Brachiosaurus Brancai", UnaryOperator.identity());
         addSpeciesName(EntityInit.TRICERATOPS.get().getDescriptionId() + ".prorsus",
                 "Triceratops Prorsus", UnaryOperator.identity());
+        addSpeciesName(EntityInit.PARASAUROLOPHUS.get().getDescriptionId() + ".tubicen",
+                "Parasaurolophus Tubicen", UnaryOperator.identity());
+        addSpeciesName(EntityInit.PARASAUROLOPHUS.get().getDescriptionId() + ".cyrtocristatus",
+                "Parasaurolophus Cyrtocristatus", UnaryOperator.identity());
     }
 
     private void addSpawnEgg(DeferredSupplier<? extends EntityType<?>> species, String lookSet,
