@@ -43,7 +43,8 @@ public enum AnimationChoice {
      */
     IDLE(Loop.FILE, "misc.idle", "idle2", "sniffair", "sniffground", "lookleft", "lookright", "lookaround",
             "shakehead", "headshake", "head_shake", "shakebody", "scratch",
-            "scratch_2", "sneeze", "yawn", "sniffair_2", "curious"),
+            "scratch_2", "sneeze", "yawn", "sniffair_2", "curious", "snort", "head_tilt", "peek_left", "peek_right",
+            "claw_tap"),
     /** Sitting down. The file's own loop type: some species hold the last frame, some loop. */
     SIT(Loop.FILE, DinoAnimator.FAR_TRANSITION_TICKS, "rest"),
     REST(Loop.LOOP, DinoAnimator.FAR_TRANSITION_TICKS, "restidle"),

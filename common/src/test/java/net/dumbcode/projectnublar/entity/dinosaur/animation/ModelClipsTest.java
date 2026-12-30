@@ -75,7 +75,12 @@ class ModelClipsTest {
                             "scratch",
                             "sneeze",
                             "yawn",
-                            "sniffair_2"),
+                            "sniffair_2",
+                            "idle2",
+                            "head_tilt",
+                            "peek_left",
+                            "peek_right",
+                            "claw_tap"),
                     SORNA_RAPTOR,
                     Set.of(
                             "sniffair",
@@ -100,7 +105,8 @@ class ModelClipsTest {
                             "scratch",
                             "scratch_2",
                             "sneeze",
-                            "yawn"));
+                            "yawn",
+                            "snort"));
 
     private static final double DELTA = 1.0E-6;
     private static final float SCALE = 0.6F;

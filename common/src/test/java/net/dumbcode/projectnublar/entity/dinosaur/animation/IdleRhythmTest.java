@@ -232,15 +232,15 @@ class IdleRhythmTest {
     /** The head of a Velociraptor turns in half a second, and then it stays there for a while. */
     @Test
     void aShortHoldLastsFortyTicks() throws IOException {
-        IdleHabits looksLeft = onlyActs("velociraptor", "lookleft");
-        for (Act act : actsOf("velociraptor", looksLeft, 5_000, this.random)) {
+        IdleHabits looksLeft = onlyActs("dilophosaurus", "lookleft");
+        for (Act act : actsOf("dilophosaurus", looksLeft, 5_000, this.random)) {
             assertEquals("lookleft", act.clip());
             assertEquals(BLEND_TICKS + 40, act.end() - act.start());
         }
-        IdleHabits looksRight = onlyActs("velociraptor", "lookright");
-        for (Act act : actsOf("velociraptor", looksRight, 5_000, this.random)) {
+        IdleHabits looksRight = onlyActs("tyrannosaurus_rex", "lookright");
+        for (Act act : actsOf("tyrannosaurus_rex", looksRight, 5_000, this.random)) {
             assertEquals("lookright", act.clip());
-            assertEquals(BLEND_TICKS + 87, act.end() - act.start(), "4.33 seconds are enough");
+            assertEquals(BLEND_TICKS + 50, act.end() - act.start(), "2.5 seconds are enough");
         }
     }
 

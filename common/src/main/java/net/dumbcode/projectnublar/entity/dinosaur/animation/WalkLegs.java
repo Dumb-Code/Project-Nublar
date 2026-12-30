@@ -173,8 +173,8 @@ record WalkLegs(
                                     1,
                                     Set.of("root", "root_low"),
                                     Map.of(),
-                                    mirroredStep(0.948, 0.583, "getup", 0.642, 0.28),
-                                    step(0.453, 0.578, "getup", 0.642, 0.28)),
+                                    mirroredStep(0.968, 0.532, "getup", 0.642, 0.28),
+                                    step(0.473, 0.532, "getup", 0.642, 0.28)),
                     "triceratops",
                             new WalkLegs(
                                     0.083,
