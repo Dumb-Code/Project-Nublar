@@ -1,85 +1,86 @@
-# Half of Nublar's dinosaur textures are upscaled 4x, and build-time repacking would cut shipped assets by about half
+# Lossless repacking would cut Nublar's shipped assets from 13.0 to about 9 MiB, and half the dinosaur layer textures are exact upscales
 
 Date: 2026-12-30. Status: research report for the project lead. It changes no code, asset or plan module. Nothing here was tested in game.
 
-Project Nublar's shipped assets are small: about 5.5 MiB of compressed entries for six species. Size is not a risk. The survey still found three things worth acting on. All six dinosaur models declare 256x256 textures, but every entity texture file is 1024x1024, and about half of them are exact 4x upscales with no extra detail. Shipping those at their real size would roughly halve the graphics memory the dinosaur textures need. The PNG files are loosely compressed: a lossless recompression takes all PNGs from 3.36 to 1.48 MiB. Fourteen flattened composite textures that no code or resource file refers to take 0.59 to 0.78 MiB. Together with smaller steps, the measured parts add up to about 2.4 MiB against 5.5 today. In the 13 other mods measured, sound is the largest part of most jars, so sound is what will grow Nublar's jar as per-species sounds arrive.
+Measured on `m1/fossil-to-egg` at commit `eaa872c11` (2026-12-29). A first version of this report measured `integration/1.20.1`, which was a month old; every Nublar figure below replaces it.
 
-**Labels.** `[m]` means measured in this session, on copies of Nublar's files or on a downloaded jar. `[doc]` means read from a tool's or a mod's source, build file or documentation. `[inf]` means inference or an estimate. `[own]` marks a value the main session checked itself; every other measurement was made by a research subagent and was not repeated.
+The files that reach the jar are 13.0 MiB of compressed entries: 5.8 MiB of entity textures, 3.4 MiB of animation clips and 3.0 MiB of sounds. That is more than double the 5.5 MiB of 30 November. The build already leaves out the flat skins, the unused copies and the templates folder, and the layer bake is built, so those earlier recommendations are done. Three steps remain that change no visible pixel and no motion. Recompressing the PNG files takes them from 6.17 to 2.69 MiB. Minifying the clips and rounding their values to 2 decimals takes the clips from 3.36 to 2.50 MiB packed and from 35.2 to 19.3 MiB of text to parse. One repack tool run after the build does most of this in one step: 13.45 to 9.14 MiB. Also, 206 of the 417 distinct entity textures are exact 2x or 4x upscales of a smaller image.
 
-**Units.** Sizes are MiB of compressed zip entries unless a line says otherwise. Section 5 (Book of Dragons) uses MB as Modrinth reports them.
+**Labels.** `[m]` means measured in this session on a copy of the branch's files. `[sub]` means measured by a research subagent on downloaded jars and not repeated. `[doc]` means read from a tool's or a mod's source, build file or documentation. `[inf]` means inference or an estimate.
 
-## 1. Nublar's assets today
+**Units.** MiB of deflate-compressed entries unless a line says otherwise. No jar was built: the shipped set is the Fabric and common resource folders with the jar excludes of `build-logic/src/main/groovy/multiloader-loader.gradle` applied. Code is not counted.
 
-| Part | Size | Note |
-|---|---|---|
-| Entity textures | 3.20 MiB in a zip, about 4.4 MiB on disk `[m]` | 172 PNGs, all 1024x1024 RGBA `[own]` |
-| Sounds | 1.12 MiB `[m]` | 37 `.ogg` files, median 77 kbps |
-| Animation clips | about 1.0 MiB `[m]` | 12.4 MB as text, 146 clips `[own]` |
-| Models | 0.05 MiB `[own]` | |
-| All resources | about 5.5 MiB of entries, 5.91 MiB as a zip file `[m]` | No jar was built, so code is not counted |
+## 1. What ships today
 
-- **Duplicates.** 0.97 MB of the entity textures on disk is byte-identical copies in 47 groups: male folders copied from female, and `base.png` equal to the species texture `[own]`.
-- **How layers are coloured.** Each layer is tinted at draw time with one ARGB colour (`DinoColourLayer`), so a colour variant costs nothing in the jar `[own]`. The cost is frame rate: each layer redraws the model. `docs/superpowers/specs/2026-10-08-dino-layer-baking-design.md` covers that.
+| Part | Files | Packed | Uncompressed |
+|---|---|---|---|
+| Entity textures | 445 | 5.76 | 7.97 |
+| Animation clips | 12 files, 315 clips | 3.36 | 35.23 |
+| Sounds | 112 | 3.02 | 3.11 |
+| Other textures (block, item, GUI, particle) | 621 | 0.41 | 0.48 |
+| Models | 146 | 0.29 | 3.69 |
+| Other | 207 | 0.17 | 0.87 |
+| **Total** | 1,543 | **13.01** (13.45 as a zip file) | 51.35 |
+
+All `[m]`.
+
+- **Already excluded by the build:** 167 files, 6.09 MiB on disk. These are `templates/**`, the flat per-species skins, `dilophosaurus_frill_open.png`, `base_layer.png`, five female layers copied into the Gallimimus male folder, two old feeder textures, and the test files `[m]` `[doc]`.
+- **Entity textures by species `[m]`:** Parasaurolophus 105 files and 1.46 MiB, Triceratops 87 and 1.33, Brachiosaurus 42 and 1.00, Gallimimus 38 and 0.54, Velociraptor 70 and 0.54, T. rex 22 and 0.38, Dilophosaurus 43 and 0.35, vehicle 38 and 0.15.
+- **Sizes `[m]`:** 407 entity textures are 1024x1024, 37 are 512x512 and one is 64x16.
+- **Duplicates `[m]`:** byte-identical entity textures still in the shipped set come to 0.12 MiB. The build excludes took the rest.
+- **Sounds `[m]`:** 306 seconds in total, all mono, median 84 kbps. 55 files are 48 kHz, 45 are 44.1 kHz and 12 are 22.05 kHz. Entity sounds are 1.39 MiB, vehicle 1.11 and block 0.61.
+- **Layer drawing `[doc]`:** the layers are composited into one baked skin per look (`client/renderer/bake/`). The game keeps 32 finished skins by default (`render.bake_cache_size`). The layer files are read as source images for the bake.
 
 ## 2. Techniques, ranked
 
 | # | Technique | Saving | Affects | Cost or catch |
 |---|---|---|---|---|
-| 1 | Ship exact-upscaled textures at their real size | GPU memory 688 to 359 MB if every entity texture is loaded; entity textures 0.878 to 0.513 MiB after items 2 and 3 `[m]` | Memory, load time, jar | Sizes become mixed; the baking design assumes 1024 |
-| 2 | Lossless PNG recompression (oxipng) | All PNGs 3.36 to 1.48 MiB; 1.38 with zopfli `[m]` | Jar | Build step only |
-| 3 | Leave the unused flattened composites out of the jar | 0.78 MiB as is, 0.59 after removing duplicates `[m]` | Jar | The lead's call; see below |
-| 4 | One repack step after the build (MC-Repack) | Whole asset zip 5.91 to 3.64 MiB; includes items 2 and 6 and minifying `[m]` | Jar, text parsed at load | Deletes `_`-prefixed JSON keys by default |
-| 5 | Lower-bitrate Vorbis | 1.12 to 0.69 MiB at q0 `[m]` | Jar | Lossy; judge by ear |
-| 6 | Lossless Vorbis header optimisation (OptiVorbis) | 1.09 to 1.01 MiB `[m]` | Jar | File lengths change slightly |
-| 7 | Round animation values to 2 decimals | Minified clips 0.915 to 0.740 MiB `[m]` | Jar, text parsed at load | Error at most 0.005 degrees or units `[inf]` |
-| 8 | Gender fallback for duplicate textures | 0.97 MB on disk `[own]` | Jar | Only until the real male art arrives |
-| 9 | Thin animation keys; minify clip JSON in the build | Text 12.4 to about 7.2 MB by minifying alone; jar about 0.09 MB `[own]` | Text parsed at load | Key thinning is D336 plus collinear keys |
+| 1 | Lossless PNG recompression (oxipng) | All PNGs 6.17 to 2.69 MiB | Jar | Build step only |
+| 2 | Minify clips and round values to 2 decimals | Clips 3.36 to 2.50 MiB packed; text 35.2 to 19.3 MiB | Jar, text parsed at load | Rounding error at most 0.005 degrees or units `[inf]` |
+| 3 | Store exact-upscaled layer textures at their real size | Entity textures 2.46 to 1.96 MiB after item 1; decoded pixels 1,665 to 902 MiB if every file is loaded | Jar, memory of the layer source images | The bake would need to accept mixed layer sizes |
+| 4 | Lossless Vorbis header optimisation (OptiVorbis) | Sounds 3.02 to 2.81 MiB | Jar | File lengths can change slightly `[sub]` |
+| 5 | Lower-bitrate sounds | Not re-measured on this branch | Jar | Lossy; encode from the masters |
+| 6 | One repack tool after the build (MC-Repack) | Whole set 13.45 to 9.14 MiB; covers items 1 and 4 and plain minifying | Jar | Deletes `_`-prefixed JSON keys by default |
 
-**Combined `[inf]`, a sum of separately measured parts:** items 1 to 3, 6 and 7, with duplicates removed and clips minified, give about 2.4 MiB against 5.5 today, or about 2.1 MiB with q0 sounds. Key thinning would lower it further.
+All savings `[m]`.
 
-### 1. Upscaled textures
+**Combined `[inf]`, a sum of separately measured parts:** items 1 to 4, with the other JSON minified, give about 7.9 MiB against 13.0 today.
 
-- All six entity models declare `texture_width` and `texture_height` of 256 `[own]`.
-- By distinct content, 65 of 123 entity textures are exact 4x upscales in their visible pixels, 5 are exact 2x and 53 use the full 1024 `[m]`. Three base textures (T. rex male, Gallimimus female, Triceratops male) were rechecked and are exact 4x `[own]`.
-- The GPU memory figure comes from dimensions. It includes the composites of item 3, which never load `[m]`.
-- Every species has some full-resolution layers. A layer compositor would have to upscale the small ones.
-- The check is pixel-exact for visible pixels. How texel boundaries look in game is not verified.
+### 1. PNG recompression
 
-### 2. PNG recompression
-
+- oxipng level 4 with alpha optimisation and safe chunk stripping. Entity textures alone go from 5.76 to 2.46 MiB `[m]`.
+- For every file the alpha channel and the visible pixels were compared and are identical. The colour stored under fully transparent pixels can change `[m]`.
 - MC-Repack and Machete use oxipng. PackSquash uses oxipng and zopfli. Cobblemon runs PackSquash in its CI `[doc]`.
-- Visible pixels and alpha were checked identical. The colour stored under fully transparent pixels changes; 152 of the 172 files carry some `[m]`.
-- It does not change GPU memory `[inf]`.
 
-### 3. Unused composites
+### 2. Clips
 
-- The files are `<species>.png` in the male and female folders, and `dilophosaurus_frill_open.png`: 14 files.
-- No Java or resource JSON refers to them `[m]`. `tools/dcm2bb/ingame_zfight.py` excludes them, and `docs/plan/art-list.md` line 675 calls the frill file a "flattened file" `[doc]`.
-- The frill-open look is planned, so the lead decides. They can move outside `resources` or be excluded at build.
-- Other unreferenced files, such as the Velociraptor layers behind a `TODO(DEAD)` in `CommonClientClass.java`, are art that waits to be wired up. They are not counted here.
+- Minifying alone: 3.36 to 3.04 MiB packed, 35.2 to 20.1 MiB of text. Rounding to 3 decimals adds almost nothing (3.00 MiB). Rounding to 2 decimals gives 2.50 MiB packed and 19.3 MiB of text `[m]`.
+- The largest files as text: Brachiosaurus 7.69 MiB, T. rex 6.03, T. rex male 5.76, Parasaurolophus 4.37 `[m]`.
+- Do both in the build, on the copy that goes into the jar. The repository files stay as Blockbench and the clip tests read them.
+- The load-time gain was not measured.
+- D336 (leave out keyed bones that never move) is in the plan. Whether these files already have it applied was not checked.
 
-### 4. Repack tools
+### 3. Upscaled layer textures
 
-- [MC-Repack](https://github.com/szeweq/mc-repack) 0.27.1 is a command-line tool for JSON, PNG, OGG and NBT. [Machete](https://github.com/SilverAndro/Machete) is a Gradle plugin for JSON, PNG, nested jars and deflate level 9 `[doc]`.
-- MC-Repack on a zip of Nublar's assets and data: 5.91 to 3.64 MiB (38 % less), or 3.51 MiB with `-z 15`, which is much slower `[m]`.
-- The same tool on other jars `[m]`: Jurassic Revived 68.4 to 50.2 MiB, Ice and Fire 20.8 to 15.3, Naturalist 16.2 to 13.8, Mowzie's Mobs 34.4 to 32.9, Cobblemon 133.5 to 129.6.
-- By default it deletes every JSON key that starts with `_`. That removes the `_basis` notes from all six species files `[m]` `[doc]`. `remove_underscored` turns this off.
-- It strips shader comments and Vorbis comments. It made Cobblemon's nested jars larger, 31.2 to 35.9 MiB `[m]`.
-- The Gradle wiring after the loader jar tasks is untested. Whether Machete works with this Gradle version is unverified, and its original repository is reported archived.
+- Of 417 distinct entity textures, 199 are exact 2x or 4x upscales at 1024 (179 at 4x, 20 at 2x) and 7 are exact 2x upscales at 512. 211 use their full size `[m]`.
+- The check is on visible pixels and is exact.
+- The saving after item 1 is 0.5 MiB of jar. The larger effect is on the decoded layer images.
+- The baker reports a `LAYER_SIZE` notice, which suggests layers of one skin must match in size `[inf]`; that code was not read. Mixed sizes would need the bake to scale small layers up.
+- The saving differs by species: Parasaurolophus 1.46 to 0.31 MiB and Triceratops 1.33 to 0.26, but Brachiosaurus only 1.00 to 0.60 and Velociraptor 0.54 to 0.38 `[m]` (items 1 and 3 together).
 
-### 5 and 6. Sounds
+### 4 and 5. Sounds
 
-- Fossils and Archeology ships mostly 32 kHz mono at a median of 38 kbps. Nublar's median is 77 kbps `[m]`.
-- Re-encoding copies with ffmpeg libvorbis, keeping the smaller file `[m]`: q2 gives 0.83 MiB, q0 gives 0.69, q0 at 22.05 kHz gives 0.54. Re-encoding an encoded file loses quality twice, so a real change should encode from the masters. 22.05 kHz also removes everything above about 11 kHz.
-- Each Vorbis file carries about 3.5 KB of codebook headers: 0.12 of Nublar's 1.12 MiB, and 9.8 of Cobblemon's 42 MiB `[m]`. OptiVorbis (in MC-Repack and PackSquash) shrinks them without re-encoding.
-- After OptiVorbis the decoded samples matched over the common length, but 33 of 37 files differ slightly in total length `[m]`.
+- MC-Repack's Vorbis step took the sounds from 3.02 to 2.81 MiB `[m]`.
+- The median is 84 kbps. `docs/superpowers/specs/2026-11-04-sound-pipeline-design.md` sets about 64 kbps mono `[doc]`.
+- On the 30 November files, re-encoding at libvorbis q0 saved 38 % `[sub]`. That was not repeated here, and re-encoding an encoded file loses quality twice.
 
-### 7 to 9. Animation clips
+### 6. MC-Repack
 
-- Rounding is on top of minifying and before key thinning. Three decimals gives 0.880 MiB. Molang strings are untouched `[m]`.
-- Minifying barely changes the jar, because zip compression already absorbs whitespace. It cuts the text the game parses at load by about 42 % `[own]`. The load-time gain was not measured.
-- Minify the copy that goes into the jar, in the build. The repository files stay as Blockbench and the clip tests read them.
-- Replacing hand-made clips with computed motion is not recommended: it costs animation quality to save at most about 1 MB.
+- [MC-Repack](https://github.com/szeweq/mc-repack) 0.27.1, default settings, on a zip of the shipped set: 13.45 to 9.14 MiB in 2 minutes `[m]`.
+- By file type: PNG 6.17 to 2.72, JSON 3.82 to 3.29, OGG 3.02 to 2.81 `[m]`.
+- It deleted JSON keys that start with `_`: the data files went from 119 such keys to 6 `[m]`. `remove_underscored` turns this off `[doc]`.
+- It does not round clip values or resize textures.
+- The Gradle wiring after the loader jar tasks is untested. [Machete](https://github.com/SilverAndro/Machete) is a Gradle plugin with a similar scope; it was read, not run, and its original repository is reported archived `[doc]`.
 
 ## 3. Other mods measured
 
@@ -99,59 +100,55 @@ Project Nublar's shipped assets are small: about 5.5 MiB of compressed entries f
 | Unusual Prehistory 2 beta4, NeoForge, 1.21.1 | 4.2 | 0.2 | 3.6 | in code | 0.2 | 0.2 | 3 spawn eggs |
 | Farmer's Delight 1.3.4, NeoForge, 1.21.1 | 3.0 | 0.2 | 1.3 | not applicable | 0.6 | 0.9 | not applicable |
 
-All values `[m]`, in MiB. The jar column includes zip overhead. The split is by file path, so it is approximate.
+All values `[sub]`, in MiB. The jar column includes zip overhead. The split is by file path, so it is approximate.
 
 - **Sound dominates** most of these jars. Alex's Caves is 89 % sound, with many 96 kHz files.
-- **Cobblemon** minifies its entity model and animation JSON, and most of its PNGs are indexed. Species textures are mostly 64 to 256 px. Only 29 of 4,089 Pokémon textures are female variants, which supports the gender fallback. Its animations use Molang heavily.
-- **Cobblemon's build** runs PackSquash 0.4.1 on assets and data, with OGG transcoding and two-pass Vorbis optimisation turned off `[doc]`. It sets no PNG options, and PackSquash's default quantisation is lossy, so its PNGs are probably quantised `[inf]`.
-- **Ice and Fire** carries 2.5 MiB of PNG metadata alone. Nublar has 0.05 MiB.
-- **Class files** in every mod keep line and local-variable tables.
+- **Cobblemon** minifies its entity model and animation JSON, and most of its PNGs are indexed. Species textures are mostly 64 to 256 px. Only 29 of 4,089 Pokémon textures are female variants.
+- **Cobblemon's build** runs PackSquash 0.4.1 on assets and data, with OGG transcoding and two-pass Vorbis optimisation turned off `[doc]`.
+- **MC-Repack on other jars `[sub]`:** Jurassic Revived 68.4 to 50.2 MiB, Ice and Fire 20.8 to 15.3, Naturalist 16.2 to 13.8, Mowzie's Mobs 34.4 to 32.9, Cobblemon 133.5 to 129.6. It made Cobblemon's nested jars larger, 31.2 to 35.9 MiB.
 - **Zip level.** Recompressing at deflate 9 saves at most 0.5 % in any of these jars.
 
 ## 4. Techniques that do not fit Nublar
 
 - **Animations written in Java code** (Alex's mods, Naturalist, Unusual Prehistory): compact, but it breaks the Blockbench and GeckoLib artist workflow.
+- **Replacing hand-made clips with computed motion:** it costs animation quality to save at most the 3.4 MiB of clips.
 - **Tabula `.tbl` pose models** (Jurassic Reborn 27 MiB, Ice and Fire 3.9 MiB): a full model per pose. A negative example.
-- **PackSquash directly on the jar.** Its documentation describes resource and data packs, not mod jars `[doc]`. It would need Cobblemon's copy, pack and copy-back step.
-- **Lossy palette quantisation.** 118 of the 172 textures already have 255 or fewer visible colours, so lossless recompression can palettise them `[m]`.
-- **Stripping class debug data.** Machete offers it, off by default, and calls it lossy `[doc]`. It makes crash reports worse. The saving was not measured.
-- **Sealed asset containers and runtime downloads.** No size benefit, or added failure modes. See section 5.
+- **PackSquash directly on the jar.** Its documentation describes resource and data packs, not mod jars `[doc]`.
+- **Stripping class debug data.** Machete offers it, off by default, and calls it lossy `[doc]`. It makes crash reports worse.
+- **Sealed asset containers** (Book of Dragons' `bookofdragons.core`): the entries are deflated and then encrypted, so the container protects assets and saves no space.
 
 ## 5. Book of Dragons and FAUNA Engine
 
-Measured on the NeoForge 1.21.1 jars from Modrinth: Book of Dragons 1.4.3 is 16.1 MB and FAUNA Engine 1.4 is 4.7 MB, 20.8 MB together `[own]`.
+The repository already has the full study: `reports/Book of Dragons and FAUNA Engine for the plan.md`, `... systems.md` and `... designs.md`, with notes in `research_notes/Book of Dragons and FAUNA Engine/`. They cover Book of Dragons 1.4.2 and FAUNA Engine 1.3. This report adds only the size of the newer jars `[m]`:
 
-| Part | Packed | What it is |
-|---|---|---|
-| `bookofdragons.core` | 11.8 MB | One sealed asset container in the mod jar |
-| Entity textures | 2.7 MB | 706 PNGs for 13 species |
-| Library code | 4.2 MB | 2,175 classes |
-| Mod code | 0.9 MB | 385 classes |
-| JSON, structures, lang | 0.3 MB | |
-
-- **Layers and palettes.** Each species ships one base texture, pattern masks and palette files. 426 of the 706 PNGs are 6x1 pixel palettes. The largest textures are 512x512 `[own]`.
-- **Code-only library.** FAUNA Engine carries about 0.04 MB of shaders and particle sprites. Neither jar nests another jar. From 1.4.1 the mod no longer requires AzureLib `[own]`.
-- **The container does not save space.** Entries are deflated one by one and then encrypted with AES-GCM; the library serves them as a virtual resource pack `[own]`, read from class signatures. The container was not decrypted, because the mod is All Rights Reserved.
-- **Its contents are inferred.** The jar's `sounds`, `animations` and `geo` folders are empty or nearly empty, and `sounds.json` refers to 248 sound files `[inf]`.
+| Part (Book of Dragons 1.4.3, FAUNA Engine 1.4, NeoForge 1.21.1) | Packed, MB |
+|---|---|
+| `bookofdragons.core` | 11.8 |
+| Entity textures (706 PNGs, of which 426 are 6x1 palettes) | 2.7 |
+| Library code (2,175 classes) | 4.2 |
+| Mod code (385 classes) | 0.9 |
+| JSON, structures, lang | 0.3 |
+| Both jars | 20.8 |
 
 ## 6. Against the existing repository work
 
-- **Already covered.** `research_notes/GeckoLib creature animation survey/geckolib_animation_features_and_authoring.md` measured key thinning and minifying, and noted that jar compression hides most of minifying. `research_notes/Reference mod survey for Beta/cobblemon_architecture.md` records Cobblemon's PackSquash CI stage. The Recrafted sound notes and `docs/superpowers/specs/2026-11-04-sound-pipeline-design.md` cover mono and about 64 kbps. `2026-10-08-dino-layer-baking-design.md` covers layer baking.
-- **New here.** The upscaled textures, the PNG recompression measurements, the unused composites, the repack tools run on real files, OptiVorbis, decimal rounding and the measured jar breakdowns.
-- **Contradictions.** None found in the reports. Item 1 affects the baking design's assumption of 1024 textures.
+- **Already in the repository.** The Book of Dragons study (above). Key thinning and minifying in `research_notes/GeckoLib creature animation survey/geckolib_animation_features_and_authoring.md`. Cobblemon's PackSquash stage in `research_notes/Reference mod survey for Beta/cobblemon_architecture.md`. Mono and about 64 kbps in the sound pipeline design. The layer bake, now built. The jar excludes for flat skins and unused copies.
+- **New here.** The shipped-size breakdown, the PNG recompression and clip rounding measurements, the count of upscaled layer textures, MC-Repack run on Nublar's files, and the jar breakdowns of 13 other mods.
+- **Not found.** A search of `docs/plan`, `reports`, `research_notes` and `docs/superpowers/specs` on this branch found no mention of oxipng, MC-Repack, PackSquash or OptiVorbis.
 
 ## 7. Not verified
 
-- No change was tested in game. Load time and heap were not measured.
-- How downscaled textures look in game; the claim rests on the pixel check.
-- No Nublar jar was built.
-- Whether NeoForge and Fabric accept a repacked jar.
-- PackSquash and Machete were read, not run.
-- The research scripts and raw results were in a temporary directory and are not kept in the repository.
+- No change was tested in game. Load time and memory were not measured.
+- No jar was built, and the NeoForge jar was not modelled separately.
+- Whether both loaders accept a repacked jar.
+- How the bake handles layers of different sizes.
+- Whether D336 is already applied to the clip files.
+- The other-mod figures and the sound re-encoding figure come from the subagent and were not repeated.
+- The measuring scripts were in a temporary directory and are not kept in the repository.
 
 ## 8. Sources
 
-Jars came from `cdn.modrinth.com`. Each was identified with `https://api.modrinth.com/v2/version_file/<sha1>`. Project pages are `https://modrinth.com/project/<id>`:
+Jars came from `cdn.modrinth.com`. Project pages are `https://modrinth.com/project/<id>`:
 
 - Alex's Caves `U6GY0xp0`, Alex's Mobs `2cMuAZAp`, Cobblemon `MdwFAVRL`, Create `LNytGWDc`
 - Farmer's Delight `R2OftAxM`, Fossils and Archeology `IJY7IqPP`, Ice and Fire `LVnvHVBp`, Jurassic Reborn `3cnkUCbj`
