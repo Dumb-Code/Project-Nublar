@@ -203,14 +203,14 @@ Milestone: Dinosaurs.
 
 - Sounds (1): Eat (flesh rip, crunch).
 
-**To fix (43)**
+**To fix (42)**
 
 - Skins, JP set (Rexy female, "Ember" male) (13):
   - Check in game: Female: eyelids (closed eyes); Male: eyelids (closed eyes), teeth, nostrils, base, belly, back, pattern, yellow, feet, mouth, eyes, claws.
 - Animations (30):
   - Check in game (25): Sniff air; Walk; Run; Drink; Attack 2; Roar 1; Roar 2; Call; Call 2; Rest; Rest idle; Get up; Idle; Look left and right; Shake head; Sneeze; Stalk (extra); Death; Lay eggs; Shake body, scratch, speak (extra); Swim; Eat 1; Eat 2; Attack 1 (bite); Yawn.
   - Export: Sleep; Sit; Snarl (extra).
-  - Convert: Injured; Turn left and right.
+  - Convert: Injured.
 
 **Waits on the lead, not counted:** Mating scrape.
 
@@ -370,7 +370,7 @@ Milestone: Dinosaurs.
 
 - Sounds (12): Call (2 files); Screech (4 files) and hiss; Growl; Attack snarl and bite (4 files); Pounce charge (3 files); Laugh (2 files); Hurt (2 files); Death (4 files); Exhale and snort (4 files); Snore; Drink (2 files); Eat (flesh rip, crunch).
 
-**To fix (66)**
+**To fix (65)**
 
 - Models (1):
   - Check in game: Sorna adult model (JP3 look).
@@ -386,7 +386,7 @@ Milestone: Dinosaurs.
   - Check in game: Walk, Run, Jump, Drink, Eat, Attack 2 (claw strikes), Call, Sleep, Sniff air, Sniff ground, Look left and right, Head shake, Swim, Attack (bite), Death.
   - Other: Sit (convert).
 - Animations (16):
-  - Check in game: Idle 2; Yawn; Run; Scratch, speak (extra); Sniff air; Death; Sniff ground; Turn left and right; Drink; Pounce; Call; Sleep; Look left and right; Lay eggs (nesting).
+  - Check in game: Idle 2; Yawn; Run; Scratch, speak (extra); Sniff air; Death; Sniff ground; Drink; Pounce; Call; Sleep; Look left and right; Lay eggs (nesting).
   - Convert: Sit; Get up (wake up).
 
 **Waits on the lead, not counted:** Crouch-then-leap.
@@ -605,10 +605,10 @@ The agent makes each one with the F2.4 mapping tool: the set's body layers moved
 The frilled carnivore. It opens its frill and hoots before it attacks, and it spits.
 Milestone: Dinosaurs.
 
-**To make (20)**
+**To make (19)**
 
 - Skins, JP set (1): Bioluminescence glow mask.
-- Animations (6): Idle 2; Limp; Turn left and right; Guard nest; Hatch; Startled (extra).
+- Animations (5): Idle 2; Limp; Guard nest; Hatch; Startled (extra).
 - Sounds (11): Bite; Spit launch and spit hit; Drink; Sleep breath; Footsteps; Yawn; Sneeze; Snort; Nest call; Mating call; Hatchling sounds.
 - Effects (2): Spit projectile blob; Spit splash on hit.
 
@@ -809,10 +809,10 @@ None is in the mod. REPO folder: dinosaurs/dilophosaurus/sounds/ (31 files).
 The horned herbivore. It grazes low plants, lives in herds and charges a threat instead of running.
 Milestone: Dinosaurs.
 
-**To make (25)**
+**To make (24)**
 
 - Skins, Nublar set (JP) (1): Bioluminescence glow mask.
-- Animations (14): Jump; Idle 2; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Startled (extra); Shake body (extra); Scratch (extra); Get up (placeholder); Sleep (placeholder); Sit (placeholder); Limp (placeholder).
+- Animations (13): Jump; Idle 2; Guard nest; Hatch; Yawn; Sneeze; Startled (extra); Shake body (extra); Scratch (extra); Get up (placeholder); Sleep (placeholder); Sit (placeholder); Limp (placeholder).
 - Sounds (10): Eat (plant chew); Drink; Sleep breath; Footsteps (heavy); Nest call; Mating call; Yawn; Sneeze; Hatchling sounds; Hurt 1 (placeholder).
 
 **To import (7)**
@@ -1013,7 +1013,7 @@ Milestone: Dinosaurs.
 
 - Sounds (7): Call (3) and broadcast (6); Roar (5) and bellow (4); Growl (3); Attack snarl (3); Hurt (2); Death (2); Drink (2).
 
-**To fix (69)**
+**To fix (68)**
 
 - Models (2):
   - Check in game: Adult model, JP1 look (V2); Adult model, JP3 look.
@@ -1026,7 +1026,7 @@ Milestone: Dinosaurs.
 - Skins, sets on the other model (D809) (4):
   - Check in game: Nublar female on the Sorna model, Nublar male on the Sorna model, Sorna female on the Nublar model, Sorna male on the Nublar model.
 - Animations (27):
-  - Check in game: every clip of the V2 file: Stand on hind legs to eat, Call 2, Turn left and right, Yawn, Sneeze, Shake body, Scratch, Death, Rest (lie down), Swim, Eat (second clip), Walk, Run, Eat high leaves, Attack, Tail whip, Call, Threat display, Idle 1, Idle 2, Flinch, Sniff air, Sniff ground, Look left and right, Head shake, Speak; JP3 model clip set.
+  - Check in game: every clip of the V2 file: Stand on hind legs to eat, Call 2, Yawn, Sneeze, Shake body, Scratch, Death, Rest (lie down), Swim, Eat (second clip), Walk, Run, Eat high leaves, Attack, Tail whip, Call, Threat display, Idle 1, Idle 2, Flinch, Sniff air, Sniff ground, Look left and right, Head shake, Speak; JP3 model clip set.
 - Sprites (1): DNA species icon (test tube, syringe, egg) (check in game).
 
 **Elsewhere for this species:**
@@ -1209,10 +1209,10 @@ None is in the mod. REPO folder: dinosaurs/brachiosaurus/sounds/ (30 files).
 The fast herd omnivore. It watches for danger and runs from threats.
 Milestone: Dinosaurs.
 
-**To make (34)**
+**To make (33)**
 
 - Skins, JP set (1): Bioluminescence glow mask.
-- Animations (23): Eat; Ground peck (graze low); Call 2; Sleep; Get up; Jump; Idle 2; Limp; Death; Sniff ground; Head shake; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Shake body (extra); Scratch (extra); Speak (extra); Sit (rest) (placeholder); Rest idle (placeholder); Idle 1 (placeholder); Startled (placeholder).
+- Animations (22): Eat; Ground peck (graze low); Call 2; Sleep; Get up; Jump; Idle 2; Limp; Death; Sniff ground; Head shake; Guard nest; Hatch; Yawn; Sneeze; Shake body (extra); Scratch (extra); Speak (extra); Sit (rest) (placeholder); Rest idle (placeholder); Idle 1 (placeholder); Startled (placeholder).
 - Sounds (9): Eat (peck); Footsteps (light); Sleep breath; Yawn; Sneeze; Snort; Nest call; Mating call; Hatchling sounds.
 - Sprites (1): DNA species icon (test tube, syringe, egg).
 
