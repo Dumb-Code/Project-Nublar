@@ -1,0 +1,159 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pteranodon wing skin mock-up</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:#a9bccb;color:#16202a;font:15px/1.35 system-ui,sans-serif;display:flex;flex-direction:column}
+#v{position:relative;flex:1;min-height:320px}canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.l{position:absolute;padding:5px 10px;background:#16202a;color:#fff;font-weight:600;pointer-events:none}
+#l0{left:12px;top:12px}#l1{left:calc(50% + 12px);top:12px}
+@media(max-aspect-ratio:5/4){#l1{left:12px;top:calc(50% + 12px)}}
+#c{background:#eef2f5;padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+#c label.f{display:flex;align-items:center;gap:8px;flex:1 1 280px}#f{flex:1;min-width:110px}
+button{font:inherit;padding:6px 11px;border:1px solid #7d8c99;background:#fff;color:#16202a;cursor:pointer}button.on{background:#16202a;color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid #1769aa;outline-offset:2px}.g{display:flex;flex-wrap:wrap}.g button+button{margin-left:-1px}
+</style></head><body>
+<div id="v"><canvas id="k"></canvas><div class="l" id="l0">Flat panels, as in the model</div><div class="l" id="l1">Code-drawn skin</div></div>
+<div id="c"><button id="p" aria-pressed="true">Pause</button>
+<label class="f">Open <input id="f" type="range" min="0" max="1" step="0.001" value="0" aria-label="Wing fold"> Standing</label>
+<div class="g" id="cam"></div><div class="g" id="sk"></div><div style="display:flex;align-items:center;gap:8px"><span>Skin attaches at</span><div class="g" id="at"></div></div><button id="w" aria-pressed="false">Show panel lines</button></div>
+<script>
+const D=/*DATA*/;
+const $=i=>document.getElementById(i);
+// ---- maths: 3x4 affine as {q,t}
+const qe=(r)=>{const[a,b,c]=r.map(x=>x*Math.PI/360),[sx,sy,sz]=[a,b,c].map(Math.sin),[cx,cy,cz]=[a,b,c].map(Math.cos);
+ return[sx*cy*cz-cx*sy*sz,cx*sy*cz+sx*cy*sz,cx*cy*sz-sx*sy*cz,cx*cy*cz+sx*sy*sz]};
+const qm=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
+const qr=(q,v)=>{const[x,y,z,w]=q,a=2*(y*v[2]-z*v[1]),b=2*(z*v[0]-x*v[2]),c=2*(x*v[1]-y*v[0]);return[v[0]+w*a+y*c-z*b,v[1]+w*b+z*a-x*c,v[2]+w*c+x*b-y*a]};
+const sl=(a,b,t)=>{let d=a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3];if(d<0){b=b.map(x=>-x);d=-d}if(d>.9999)return a.map((x,i)=>x+(b[i]-x)*t);const o=Math.acos(d),s=Math.sin(o),u=Math.sin((1-t)*o)/s,w=Math.sin(t*o)/s;return a.map((x,i)=>x*u+b[i]*w)};
+const lp=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nm=a=>{const l=Math.hypot(...a)||1;return a.map(x=>x/l)};
+const ap=(m,v)=>add(qr(m.q,v),m.t),inv=(m,v)=>qr([-m.q[0],-m.q[1],-m.q[2],m.q[3]],sub(v,m.t));
+for(const b of D.bones)for(const k of['S','T'])b[k].q=qe(b[k].r);
+const ix={};D.bones.forEach((b,i)=>ix[b.n]=i);
+// t: 0 = artist's open wing file, 1 = artist's standing model. Membrane cubes keep their standing-model mount.
+function pose(t){const M=[];for(const b of D.bones){const S=b.S,T=b.T,l=b.mem?{q:S.q,t:S.p}:{q:sl(T.q,S.q,t),t:lp(T.p,S.p,t)},p=S.par<0?null:M[S.par];M.push(p?{q:qm(p.q,l.q),t:ap(p,l.t)}:l)}return M}
+function poseT(){const M=[];const go=i=>{if(M[i])return M[i];const T=D.bones[i].T,l={q:T.q,t:T.p},p=T.par<0?null:go(T.par);return M[i]=p?{q:qm(p.q,l.q),t:ap(p,l.t)}:l};D.bones.forEach((_,i)=>go(i));return M}
+const FC={north:[[1,1,0],[0,1,0],[0,0,0],[1,0,0]],east:[[1,1,1],[1,1,0],[1,0,0],[1,0,1]],south:[[0,1,1],[1,1,1],[1,0,1],[0,0,1]],west:[[0,1,0],[0,1,1],[0,0,1],[0,0,0]],up:[[0,1,0],[1,1,0],[1,1,1],[0,1,1]],down:[[0,0,1],[1,0,1],[1,0,0],[0,0,0]]};
+const uvq=v=>{const e=.2,a=Math.sign(v[2]-v[0])*e,b=Math.sign(v[3]-v[1])*e,u=[v[0]+a,v[1]+b,v[2]-a,v[3]-b];return[[u[0],u[1]],[u[2],u[1]],[u[2],u[3]],[u[0],u[3]]]};
+// ---- sheet: read once from the open-wing file, where the five panels lie flat, edge to edge.
+// A sheet point is (s,c): s = distance out along the wing, c = distance back. The skin starts on the centre line of the
+// limb (never in front of it), is split exactly at the joints, and its trailing edge hangs between the two bones of a joint.
+const ARM=['bicep','forearm','fingerThumb1','fingerThumb2','fingerThumb3'],PAN=['bicepWingMembrane','forearmWingMembrane','thumbWingMembrane1','thumbWingMembrane2','thumbWingMembrane3'];
+// smooth rear outline of the painted skin (s,c), kept just inside the stepped paint
+const REAR=[[0,22.6],[4,24.4],[9,25.6],[16,26.3],[22,25.8],[28,25.2],[36,23.9],[44,23.4],[52,22.7],[60,21.9],[68,21.6],[80,21.8],[88,22.1],[97,22.8],[112,22.9],[119,23.1],[123,23.6],[133,23.6]];
+const rear=s=>{let i=0;while(i<REAR.length-2&&s>REAR[i+1][0])i++;const[a,b]=[REAR[i],REAR[i+1]];return a[1]+(b[1]-a[1])*Math.max(0,Math.min(1,(s-a[0])/(b[0]-a[0])))};
+const STEP=1.5,ROWS=6,MT=poseT();
+const sheets=['L','R'].map(z=>{const L=z=='L',g=L?-1:1,arm=ARM.map((n,i)=>ix[n+(i<2?(L?'Left':'Right'):z)]),fr=MT[ix[PAN[0]+z]],toS=p=>{const q=inv(fr,p);return[g*q[0],q[1],q[2]]},fromS=(a,y,c)=>ap(fr,[g*a,y,c]);
+ const ends=arm.map(i=>{const c=D.bones[i].c,y=(c.a[1]+c.b[1])/2,k=(c.a[2]+c.b[2])/2,e=[[c.a[0],y,k],[c.b[0],y,k]];return L?[e[1],e[0]]:e});
+ // joints: a point fixed in each bone that meets there
+ const J=[];for(let j=0;j<=5;j++){const w=[];if(j>0)w.push([arm[j-1],ends[j-1][1]]);if(j<5)w.push([arm[j],ends[j][0]]);J.push(w)}
+ const mean=(w,M)=>{const r=[0,0,0];for(const[b,v]of w){const q=ap(M[b],v);for(let i=0;i<3;i++)r[i]+=q[i]/w.length}return r};
+ const js=J.map(w=>toS(mean(w,MT)));
+ const T=js.map((q,j)=>J[j].map(([b])=>[b,inv(MT[b],fromS(q[0],0,rear(q[0])))]));
+ const pan=PAN.map(n=>{const b=D.bones[ix[n+z]],a=toS(ap(MT[ix[n+z]],[L?b.T.b[0]:b.T.a[0],0,b.T.a[2]])),W=b.T.b[0]-b.T.a[0],H=b.T.b[2]-b.T.a[2],u=b.c.uv;return{s0:a[0],s1:a[0]+W,z0:a[2],h:H,tx:Math.min(u.up[0],u.up[2]),dx:Math.min(u.down[0],u.down[2]),ty:Math.min(u.up[1],u.up[3]),w:Math.abs(u.up[2]-u.up[0]),th:Math.abs(u.up[3]-u.up[1])}});
+ return{s:z,arm,J,T,js,pan,mean,g,ankle:ix['ankle'+(L?'Left':'Right')],calf:ix['calf'+(L?'Left':'Right')]}});
+// smooth step 0..1
+const ss=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+// F: limb joints. B: the free edge at each joint; the edge runs straight from joint to joint, never curved.
+// attach: 'Ankle' (as in fossils) or 'Body' (as in the film). This is what the wing skin gene picks.
+let attach='Body',DIP=.5,PACK=[0,0,0,.34,.46],TOP=1,TURN=1,ROLL=9;
+function rig(sh,M){const F=sh.J.map(w=>sh.mean(w,M)),B=sh.T.map(w=>sh.mean(w,M));
+ const U=nm(sub(F[1],B[1])); // forward from the elbow, in the plane of the wing
+ B[0]=attach=='Ankle'?ap(M[sh.ankle],[0,-1.2,-1]):ap(M[ix.hips],[sh.s=='L'?-3.6:3.6,-1,3]);
+ for(let j=1;j<5;j++){const d=nm(sub(F[j+1],F[j])),e=sub(B[j+1],B[j]),k=d[0]*e[0]+d[1]*e[1]+d[2]*e[2],m=3;if(k<m)for(let i=0;i<3;i++){B[j][i]-=d[i]*(m-k)/2;B[j+1][i]+=d[i]*(m-k)/2}}
+ // folded wing, measured on the Jurassic Park III suit, film and drawing:
+ // - the finger carries a blade that is widest at the elbow and tapers evenly to the tip
+ // - the blade is pulled inward, so it faces the body; the finger is its outer edge
+ // - from flank to finger hangs one sheet; its free edge only dips a little behind the elbow
+ const a=nm(sub(F[2],F[1])),b=nm(sub(F[3],F[2])),w=ss((.75-(a[0]*b[0]+a[1]*b[1]+a[2]*b[2]))/1.1),dot=(x,y)=>x[0]*y[0]+x[1]*y[1]+x[2]*y[2];
+ for(const j of[3,4]){const e=sub(B[j],F[j]),l=Math.hypot(...e)*(1-PACK[j]*w),d=nm(sub(F[j+1],F[j-1])),o=sub(F[1],F[j]),k=dot(o,d),m=dot(e,d),x=nm(e.map((v,i)=>v-d[i]*m)),y=nm(o.map((v,i)=>v-d[i]*k)),h=nm(lp(x,y,TURN*w));B[j]=add(F[j],h.map(v=>v*l))}
+ const g=sub(B[3],B[0]),q=Math.max(.2,Math.min(.6,dot(sub(F[1],B[0]),g)/dot(g,g))),c=lp(F[1],lp(B[0],B[3],q),DIP);
+ B[1]=lp(B[1],lp(c,B[0],.1),w);B[2]=lp(B[2],lp(c,B[3],.3),w);
+ // root: where the skin grows out of the animal, a line that stays inside the body boxes: shoulder, hip, knee, ankle.
+ // The straight line from shoulder to ankle passes outside belly and calf, which left a hole between skin and body
+ const I=attach=='Ankle'?[F[0],ap(M[ix.hips],[sh.s=='L'?-2.6:2.6,-1.5,2]),ap(M[sh.calf],[0,1.5,2]),B[0]]:[F[0],B[0]];
+ // the faces of the sheet, pointing out of its top side; a longer vector is a larger face
+ const A=[0,1,2,3,4].flatMap(j=>(j<2?[[F[j],F[j+1],B[j]],[F[j+1],B[j+1],B[j]]]:[[F[j],F[j+1],B[j+1]],[F[j],B[j+1],B[j]]]).map(([a,b,c])=>cr(sub(c,a),sub(b,a)).map(x=>x*sh.g*TOP)));
+ return{F,B,A,U,w,I}}
+
+const edge=(R,j,f)=>lp(R.B[j],R.B[j+1],f);
+const limb=(R,j,f)=>lp(R.F[j],R.F[j+1],f);
+const front=(sh,j,f)=>sh.js[j][2]+(sh.js[j+1][2]-sh.js[j][2])*f;
+// each bone section is two flat faces, so no outline bends. The fold line between them starts at the wrist on both sides of it
+const flat=(R,j,f,v)=>{const m=j<2,A=R.F[m?j:j+1],C=R.F[m?j+1:j],D=R.B[m?j:j+1],E=R.B[m?j+1:j],u=m?f:1-f,g=(o,a,b,x,y)=>o.map((q,i)=>q+(a[i]-q)*x+(b[i]-q)*y);return u+v<=1?g(A,C,D,u,v):g(E,D,C,1-u,1-v)};
+// paint of the main skin. Every bone section keeps its paint at true size, fixed to its own bone, as if the sheet lay flat.
+// Behind elbow and wrist the folded angle has no room for all of it: the rest is tucked into the crease, not squeezed.
+// Gives the (s,c) places of the four corners of section j; flat() then spreads them the same way as the shape
+const paint=(sh,R,j)=>{const d=sub(R.F[j+1],R.F[j]),l=Math.hypot(...d),u=nm(d),s0=sh.js[j][0],s1=sh.js[j+1][0],top=i=>front(sh,j,i);
+ const B=[j,j+1].map((n,i)=>{const s=sh.js[n][0];if(n>2)return[s,rear(s)];const o=sub(R.B[n],R.F[n]),a=o[0]*u[0]+o[1]*u[1]+o[2]*u[2],h=Math.sqrt(Math.max(0,o[0]*o[0]+o[1]*o[1]+o[2]*o[2]-a*a)),x=Math.max(.4,Math.min(132,s+a*(s1-s0)/l));return[x,j>1?rear(x):Math.min(rear(x),top(i)+h+(j==1?ROLL*R.w:0))]});
+ // folding the wing rolls the skin up under the forearm, so there the paint starts further back
+ const k=j==1?ROLL*R.w:0,A=[[s0,top(0)+k],[s1,top(1)+k]],F=[],G=[];F[j]=A[0];F[j+1]=A[1];G[j]=B[0];G[j+1]=B[1];return{F,B:G}};
+// a point of the main skin: f along the bone, v from the bone (0) to the free edge (1). Clean flat faces, no creases
+const at=(sh,R,j,f,v)=>flat(R,j,f,v);
+// skin in front of the arm: f along the bone, v from its front edge (0) to the bone (1). It fills the crook of the elbow up
+// to the straight shoulder-wrist line, but only forward in the plane of the wing. When the animal stands, that line passes
+// under the arm; then nothing is left in front, and the piece is gone instead of hanging down
+const crook=(sh,R,j,f,v)=>{const q=limb(R,j,f),g=(sh.js[j][0]+(sh.js[j+1][0]-sh.js[j][0])*f-sh.js[0][0])/(sh.js[2][0]-sh.js[0][0]),o=sub(lp(R.F[0],R.F[2],g),q),k=Math.max(0,o[0]*R.U[0]+o[1]*R.U[1]+o[2]*R.U[2])*(1-v);return add(q,R.U.map(x=>x*k))};
+// D.fore = front outline of the painted skin, read from the skin files. The skin in front of the arm shows the paint that belongs
+// there, at true size: first the dashed rim, then the dark band. When the wing folds, the rim stays and the band goes under the arm
+const fore=(sh,s)=>{let m=0;for(const d of[-1.6,-.8,0,.8,1.6])m=Math.max(m,D.fore[sh.s][Math.max(0,Math.min(135,Math.floor(s+d)))]);return m+.1};
+const crookPaint=(sh,R,j,f,v)=>{const s=sh.js[j][0]+(sh.js[j+1][0]-sh.js[j][0])*f,l=sh.js[0][2]+(sh.js[2][2]-sh.js[0][2])*(s-sh.js[0][0])/(sh.js[2][0]-sh.js[0][0]),k=Math.hypot(...sub(crook(sh,R,j,f,0),limb(R,j,f)));return[s,Math.max(fore(sh,s),l+k*v)]};
+// cut a piece along the fold line of its bone section, so that line stays straight
+function cut(sh,c){const d=c.g.map(([f,v])=>(c.j<2?f:1-f)+v-1);if(c.pro||Math.min(...d)>-1e-6||Math.max(...d)<1e-6)return void sh.cells.push(c);
+ for(const k of[1,-1]){const G=[],Q=[];for(let i=0;i<4;i++){const n=(i+1)%4;if(d[i]*k>=-1e-9){G.push(c.g[i]);Q.push(c.q[i])}if(d[i]*k>1e-9&&d[n]*k<-1e-9||d[i]*k<-1e-9&&d[n]*k>1e-9){const t=d[i]/(d[i]-d[n]);G.push(lp(c.g[i],c.g[n],t));Q.push(lp(c.q[i],c.q[n],t))}}
+  for(let i=1;i+1<G.length;i+=2){const e=Math.min(i+2,G.length-1);sh.cells.push({...c,g:[G[0],G[i],G[i+1],G[e]],q:[Q[0],Q[i],Q[i+1],Q[e]]})}}}
+// pieces: cut at every joint and every tile edge, so a piece has one bone section and one texture tile.
+// g = (f,v) place on the wing, q = (s,c) place in the painting
+for(const sh of sheets){sh.cells=[];for(let j=0;j<5;j++)sh.pan.forEach((p,pi)=>{const S0=sh.js[j][0],S1=sh.js[j+1][0],a=Math.max(S0,p.s0),b=Math.min(S1,p.s1);if(b-a<.01)return;const n=Math.ceil((b-a)/STEP),fo=s=>(s-S0)/(S1-S0);
+ const put=(rows,tc,pro)=>{for(let i=0;i<n;i++){const s0=a+(b-a)*i/n,s1=a+(b-a)*(i+1)/n;for(let r=0;r<rows;r++){const g=[[s0,r],[s1,r],[s1,r+1],[s0,r+1]];cut(sh,{j,p,pro,g:g.map(([s,k])=>[fo(s),k/rows]),q:g.map(([s,k])=>[s,tc(s,k/rows)])})}}};
+ put(ROWS,(s,v)=>{const k=front(sh,j,fo(s)),e=rear(s);return Math.min(k,e)+(e-Math.min(k,e))*v},0);
+ if(j<2)put(6,s=>s,1)});}
+// split a piece where its paint crosses from one texture tile to the next
+const tiles=(sh,P)=>{const o=[],lo=Math.min(...P.map(x=>x[3])),hi=Math.max(...P.map(x=>x[3]));sh.pan.forEach((p,i)=>{const a=i?p.s0:-99,b=i<4?sh.pan[i+1].s0:999;if(hi<=a||lo>=b)return;let G=P;
+  for(const[e,k]of[[a,1],[b,-1]]){const H=[];G.forEach((x,m)=>{const y=G[(m+1)%G.length],u=(x[3]-e)*k,v=(y[3]-e)*k;if(u>=0)H.push(x);if(u>0&&v<0||u<0&&v>0)H.push(lp(x,y,u/(u-v)))});G=H}
+  for(let m=1;m+1<G.length;m+=2){const c=[G[0],G[m],G[m+1],G[Math.min(m+2,G.length-1)]];o.push({p,q:c.map(x=>[x[3],x[4]]),w:c.map(x=>x.slice(0,3))})}});return o};
+// ---- geometry
+let V=[],N=0,E=[];
+// Minecraft's light for entities: two lights from above, 0.4 where neither reaches
+const LT=[nm([.2,1,-.7]),nm([-.2,1,.7])],lit=n=>Math.min(1,.4+.6*LT.reduce((a,l)=>a+Math.max(0,l[0]*n[0]+l[1]*n[1]+l[2]*n[2]),0));
+const quad=(c,u,n)=>{for(const k of[0,2,1,0,3,2])V.push(...c[k],u[k][0]/256,u[k][1]/256,...n)};
+function build(t,code){V=[];E=[];const M=pose(t);D.bones.forEach((b,i)=>{if(code&&b.mem)return;const c=b.c;for(const f in FC){const w=FC[f].map(k=>ap(M[i],[k[0]?c.b[0]:c.a[0],k[1]?c.b[1]:c.a[1],k[2]?c.b[2]:c.a[2]]));if(b.mem&&f!='up'&&f!='down')continue;const n=nm(cr(sub(w[2],w[0]),sub(w[1],w[3])));quad(w,uvq(c.uv[f]),n);if(b.mem&&f=='up')E.push(w)}});
+ // one light for the whole skin: the average light of its faces, one value for the top and one for the underside, the same on both wings. So no fold and
+ // no joint can show as a light or dark band; only the paint gives the skin its colours
+ const rigs=sheets.map(sh=>rig(sh,M)),all=[...rigs[0].A,...rigs[1].A],sum=all.reduce((a,n)=>a+Math.hypot(...n),0),even=k=>[0,all.reduce((a,n)=>a+(lit(nm(n).map(x=>x*k))-.4)*Math.hypot(...n),0)/sum/(1.2*LT[0][1]),0],TN=even(1),BN=even(-1),UP=nm(all.reduce(add));
+ if(code&&!bare)for(const[z,sh]of sheets.entries()){const R=rigs[z];for(let j=0;j<5;j++)E.push([R.F[j],R.F[j+1],R.B[j+1],R.B[j]]);
+  const cl=(x,a,b)=>Math.max(a+.2,Math.min(b-.2,x));const PT=[0,1,2,3,4].map(j=>paint(sh,R,j));for(const{j,p:p0,q:q0,g:g0,pro}of sh.cells)for(const{p,q,w}of pro?tiles(sh,g0.map(([f,v])=>[...crook(sh,R,j,f,v),...crookPaint(sh,R,j,f,v)])):tiles(sh,g0.map(([f,v])=>{const c=flat(PT[j],j,f,v);return[...at(sh,R,j,f,v),c[0],Math.min(Math.max(c[1],fore(sh,c[0])),rear(c[0]))]}))){const uv=x0=>q.map(([a,c])=>[cl(x0+p.w*(1-(a-p.s0)/(p.s1-p.s0)),x0,x0+p.w),cl(p.ty+p.th*(1-(c-p.z0)/p.h),p.ty,p.ty+p.th)]);
+   const rv=a=>[a[1],a[0],a[3],a[2]],up=sh.g>0?x=>x:rv,dn=sh.g>0?rv:x=>x,a=up(w),b=dn(w);quad(a,up(uv(p.tx)),TN);quad(b,dn(uv(p.dx)),BN)}
+  // the strip between the main skin and the root, painted with the first pixels next to the body
+  for(let i=1;i<R.I.length-1;i++){const p=sh.pan[0],z=PT[0],w=[R.F[0],R.I[i],R.I[i+1],R.B[0]],len=Math.hypot(...sub(w[3],w[0])),d=nm(sub(w[3],w[0])),q=w.map((x,m)=>{if(m==0)return z.F[0];if(m==3)return z.B[0];const o=sub(x,w[0]),a=o[0]*d[0]+o[1]*d[1]+o[2]*d[2],h=Math.sqrt(Math.max(0,o[0]*o[0]+o[1]*o[1]+o[2]*o[2]-a*a)),c=lp(z.F[0],z.B[0],Math.max(0,Math.min(1,a/len)));return[c[0]+h,c[1]]}),T3=i==1?[0,1,3]:[1,2,3];
+   const e=T3.map(m=>w[m]),t=x0=>T3.map(m=>[cl(x0+p.w*(1-(q[m][0]-p.s0)/(p.s1-p.s0)),x0,x0+p.w),cl(p.ty+p.th*(1-(q[m][1]-p.z0)/p.h),p.ty,p.ty+p.th)]),n0=cr(sub(e[1],e[0]),sub(e[2],e[0])),tri=(o,x0,n)=>{const u=t(x0);for(const m of o)V.push(...e[m],u[m][0]/256,u[m][1]/256,...n)},top=n0[0]*UP[0]+n0[1]*UP[1]+n0[2]*UP[2]>0;
+   tri([0,1,2],top?p.tx:p.dx,top?TN:BN);tri([0,2,1],top?p.dx:p.tx,top?BN:TN)}}
+ return new Float32Array(V)}
+// ---- WebGL
+const k=$('k'),g=k.getContext('webgl',{antialias:true,preserveDrawingBuffer:true});
+const sh=(t,s)=>{const o=g.createShader(t);g.shaderSource(o,s);g.compileShader(o);if(!g.getShaderParameter(o,g.COMPILE_STATUS))throw g.getShaderInfoLog(o);return o};
+const pr=(v,f)=>{const p=g.createProgram();g.attachShader(p,sh(g.VERTEX_SHADER,v));g.attachShader(p,sh(g.FRAGMENT_SHADER,f));g.bindAttribLocation(p,0,'a');g.bindAttribLocation(p,1,'u');g.bindAttribLocation(p,2,'n');g.linkProgram(p);return p};
+const P=pr('attribute vec3 a,n;attribute vec2 u;uniform mat4 m;varying vec2 U;varying float L;void main(){gl_Position=m*vec4(a,1.);U=u;L=min(1.,.4+.6*(max(0.,dot(n,normalize(vec3(.2,1.,-.7))))+max(0.,dot(n,normalize(vec3(-.2,1.,.7))))));}','precision mediump float;varying vec2 U;varying float L;uniform sampler2D s;void main(){vec4 c=texture2D(s,U);if(c.a<.5)discard;gl_FragColor=vec4(c.rgb*L,1.);}');
+const Q=pr('attribute vec3 a;uniform mat4 m;uniform float b;void main(){gl_Position=m*vec4(a,1.);gl_Position.z-=b*gl_Position.w;}','precision mediump float;uniform vec4 c;void main(){gl_FragColor=c;}');
+const B=g.createBuffer(),B2=g.createBuffer(),tx={};
+for(const s in D.skins){const i=new Image();i.onload=()=>{const t=tx[s]=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,i);for(const[a,b]of[[g.TEXTURE_MIN_FILTER,g.NEAREST],[g.TEXTURE_MAG_FILTER,g.NEAREST],[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE]])g.texParameteri(g.TEXTURE_2D,a,b);dirty=1};i.src=D.skins[s]}
+const CAMS={Front:[200,14,330,[0,30,0]],Side:[262,6,215,[0,40,8]],Above:[180,75,330,[0,28,14]],Below:[200,-35,330,[0,30,5]],'Wing close-up':[300,24,215,[-40,32,8]]};
+let cam=[...CAMS.Front],skin='Female',lines=false,elbow=true,grid=true,bare=false,play=true,T=0,dirty=1,t0=performance.now();
+function mvp(w,h){const[ya,pi,d,c]=cam,y=ya*Math.PI/180,p=pi*Math.PI/180,f=[-Math.sin(y)*Math.cos(p),-Math.sin(p),-Math.cos(y)*Math.cos(p)],r=nm(cr(f,[0,1,0])),u=cr(r,f),fit=Math.max(1,1.15/(w/h)),e=sub(c,f.map(x=>x*d*fit*(1-.3*T))),F=1/Math.tan(22*Math.PI/180),n=2,z=2000,A=F*h/w,q=[r,u,f.map(x=>-x)],t=q.map(x=>-(x[0]*e[0]+x[1]*e[1]+x[2]*e[2])),m=[];
+ for(let i=0;i<3;i++){m.push(q[0][i]*A,q[1][i]*F,q[2][i]*(z+n)/(n-z),-q[2][i])}m.push(t[0]*A,t[1]*F,t[2]*(z+n)/(n-z)+2*z*n/(n-z),-t[2]);return new Float32Array(m)}
+function draw(){const s=Math.min(2,devicePixelRatio||1),W=Math.round(k.clientWidth*s),H=Math.round(k.clientHeight*s);if(k.width!=W||k.height!=H){k.width=W;k.height=H}
+ g.disable(g.SCISSOR_TEST);g.clearColor(.663,.737,.796,1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);if(!tx[skin])return;g.enable(g.DEPTH_TEST);g.enable(g.CULL_FACE);g.enable(g.SCISSOR_TEST);const st=matchMedia('(max-aspect-ratio:5/4)').matches;
+ for(let i=0;i<2;i++){const x=st?0:i*W/2,y=st?(1-i)*H/2:0,w=st?W:W/2,h=st?H/2:H;g.viewport(x,y,w,h);g.scissor(x,y,w,h);const a=build(T,i==1),m=mvp(w,h);g.useProgram(P);g.uniformMatrix4fv(g.getUniformLocation(P,'m'),false,m);g.bindTexture(g.TEXTURE_2D,tx[skin]);g.bindBuffer(g.ARRAY_BUFFER,B);g.bufferData(g.ARRAY_BUFFER,a,g.DYNAMIC_DRAW);
+  [0,1,2].forEach(j=>g.enableVertexAttribArray(j));g.vertexAttribPointer(0,3,g.FLOAT,false,32,0);g.vertexAttribPointer(1,2,g.FLOAT,false,32,12);g.vertexAttribPointer(2,3,g.FLOAT,false,32,20);g.drawArrays(g.TRIANGLES,0,a.length/8);
+  const L=[];if(lines)for(const c of E)for(let j=0;j<4;j++)L.push(...c[j],...c[(j+1)%4]);const gl=L.length;if(grid&&cam[1]>0)for(let q=-160;q<=160;q+=16)L.push(q,-.6,-160,q,-.6,160,-160,-.6,q,160,-.6,q);
+  g.useProgram(Q);g.uniformMatrix4fv(g.getUniformLocation(Q,'m'),false,m);g.bindBuffer(g.ARRAY_BUFFER,B2);g.bufferData(g.ARRAY_BUFFER,new Float32Array(L),g.DYNAMIC_DRAW);g.disableVertexAttribArray(1);g.disableVertexAttribArray(2);g.vertexAttribPointer(0,3,g.FLOAT,false,0,0);const cu=g.getUniformLocation(Q,'c');const cb=g.getUniformLocation(Q,'b');g.uniform1f(cb,.002);g.uniform4f(cu,.85,.05,.35,1);if(gl)g.drawArrays(g.LINES,0,gl/3);g.uniform1f(cb,0);g.uniform4f(cu,.53,.61,.67,1);g.drawArrays(g.LINES,gl/3,(L.length-gl)/3)}}
+function tick(n){if(play){const a=((n-t0)/1000)%8;T=a<1?0:a<4?(a-1)/3:a<5?1:(8-a)/3;T=T*T*(3-2*T);$('f').value=T;dirty=1}if(dirty){dirty=0;draw()}requestAnimationFrame(tick)}
+const setPlay=v=>{play=v;$('p').textContent=v?'Pause':'Play';$('p').setAttribute('aria-pressed',v);if(v)t0=performance.now()};
+$('p').onclick=()=>setPlay(!play);$('f').oninput=e=>{setPlay(false);T=+e.target.value;dirty=1};$('w').onclick=e=>{lines=!lines;e.target.classList.toggle('on',lines);e.target.setAttribute('aria-pressed',lines);dirty=1};
+const grp=(id,ns,cur,fn)=>ns.forEach(n=>{const b=document.createElement('button');b.textContent=n;b.className=n==cur?'on':'';b.onclick=()=>{[...$(id).children].forEach(x=>x.className='');b.className='on';fn(n);dirty=1};$(id).append(b)});
+grp('cam',Object.keys(CAMS),'Front',n=>{cam=[...CAMS[n]]});grp('sk',Object.keys(D.skins),'Female',n=>skin=n);grp('at',['Ankle','Body'],'Body',n=>attach=n);
+let dr=null;k.onpointerdown=e=>{dr=[e.clientX,e.clientY];k.setPointerCapture(e.pointerId)};k.onpointermove=e=>{if(!dr)return;cam[0]-=(e.clientX-dr[0])*.4;cam[1]=Math.max(-85,Math.min(85,cam[1]+(e.clientY-dr[1])*.4));dr=[e.clientX,e.clientY];dirty=1};k.onpointerup=k.onpointercancel=()=>dr=null;
+k.addEventListener('wheel',e=>{e.preventDefault();cam[2]=Math.max(40,Math.min(700,cam[2]*Math.exp(e.deltaY*.001)));dirty=1},{passive:false});addEventListener('resize',()=>dirty=1);
+window.MOCK={crookPaint,fore,build,gl:g,cv:k,paint,tiles,flat,rear,crook,edge,limb,tune(o){if('PACK'in o)PACK=o.PACK;for(const k of['DIP','TURN'])if(k in o)eval(k+'=o.'+k);if('ROLL'in o)ROLL=o.ROLL;draw()},pose,sheets,rig,at,front,D,inv,MT,ix,ap,sub,cr,nm,set(o){setPlay(false);if('t'in o)$('f').value=T=o.t;if(o.cam){cam=[...(CAMS[o.cam]||o.cam)];[...$('cam').children].forEach(x=>x.className=x.textContent==o.cam?'on':'')}if(o.skin)skin=o.skin;if(o.attach)attach=o.attach;for(const[i,v]of[['sk',skin],['at',attach]])[...$(i).children].forEach(x=>x.className=x.textContent==v?'on':'');if('lines'in o)lines=o.lines;if('grid'in o)grid=o.grid;if('bare'in o)bare=o.bare;draw()}};
+if(location.hash){const h=JSON.parse(decodeURIComponent(location.hash.slice(1)));setPlay(false);setInterval(()=>tx[h.skin||skin]&&MOCK.set(h),100)}
+requestAnimationFrame(tick);
+</script></body></html>
