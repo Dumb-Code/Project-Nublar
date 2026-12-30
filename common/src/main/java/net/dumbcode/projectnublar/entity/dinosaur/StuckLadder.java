@@ -775,8 +775,7 @@ final class StuckLadder {
      */
     static boolean hasWayOut(Ground ground, Vec3 from) {
         for (int i = 0; i < DIRECTIONS.length; i += 2) {
-            Run run =
-                    runAlong(ground, from, DIRECTIONS[i], DIRECTIONS[i + 1], LEAST_RUN_STEPS);
+            Run run = runAlong(ground, from, DIRECTIONS[i], DIRECTIONS[i + 1], LEAST_RUN_STEPS);
             if (run.steps() == LEAST_RUN_STEPS) {
                 return true;
             }
@@ -784,8 +783,7 @@ final class StuckLadder {
         return false;
     }
 
-    private static Run runAlong(
-            Ground ground, Vec3 from, double dirX, double dirZ, int mostSteps) {
+    private static Run runAlong(Ground ground, Vec3 from, double dirX, double dirZ, int mostSteps) {
         Vec3 end = from;
         for (int step = 1; step <= mostSteps; step++) {
             double x = from.x + dirX * step;

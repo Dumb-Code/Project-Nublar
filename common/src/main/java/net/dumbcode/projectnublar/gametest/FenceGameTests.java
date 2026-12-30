@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.gametest;
 
 import java.util.Collections;
+import java.util.List;
 import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
@@ -86,12 +87,7 @@ public final class FenceGameTests {
      * far post stays powered on every tick of the 40 ticks after the cut.
      */
     public static void farPostStaysPoweredWhenTheBottomRowIsCut(GameTestHelper helper) {
-        helper.setBlock(SOURCE_POST, BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get());
-        helper.setBlock(FAR_POST, BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get());
-        Player player = helper.makeMockPlayer(GameType.CREATIVE);
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ItemInit.WIRE_SPOOL.get()));
-        useSpool(helper, player, SOURCE_POST);
-        useSpool(helper, player, FAR_POST);
+        placeFence(helper, helper.absolutePos(SOURCE_POST), helper.absolutePos(FAR_POST));
         helper.setBlock(GENERATOR, BlockInit.CREATIVE_GENERATOR.get());
 
         helper.startSequence()
@@ -178,9 +174,22 @@ public final class FenceGameTests {
                 .thenSucceed();
     }
 
+    /** Places two Low Security posts at absolute places and strings the wires between them. */
+    public static void placeFence(GameTestHelper helper, BlockPos from, BlockPos to) {
+        for (BlockPos post : List.of(from, to)) {
+            helper.getLevel()
+                    .setBlockAndUpdate(
+                            post,
+                            BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get().defaultBlockState());
+        }
+        Player player = helper.makeMockPlayer(GameType.CREATIVE);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ItemInit.WIRE_SPOOL.get()));
+        useSpool(helper, player, from);
+        useSpool(helper, player, to);
+    }
+
     /** Uses the player's Wire Spool on the side of a post's base block, as a right-click does. */
-    private static void useSpool(GameTestHelper helper, Player player, BlockPos post) {
-        BlockPos absolute = helper.absolutePos(post);
+    private static void useSpool(GameTestHelper helper, Player player, BlockPos absolute) {
         BlockHitResult hit =
                 new BlockHitResult(Vec3.atCenterOf(absolute), Direction.NORTH, absolute, false);
         BlockState state = helper.getLevel().getBlockState(absolute);

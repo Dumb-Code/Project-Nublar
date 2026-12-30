@@ -140,6 +140,9 @@ final class PowerLines {
         }
         for (int i = 0; i < this.records.size(); i++) {
             LineRecord record = this.records.get(i);
+            if (record.hasBehind() && !hasTickingMember(level, record)) {
+                record = forgetBehind(record);
+            }
             if (!hasLoadedMember(level, record)) {
                 record.waitTick(comingTick, false);
             } else if (isAtWork(level, record, comingTick - 1)) {
@@ -158,6 +161,16 @@ final class PowerLines {
         List<LineRecord.Member> members = record.members();
         for (int i = 0; i < members.size(); i++) {
             if (PowerNetworkManager.chunkAt(level, members.get(i).pos()) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasTickingMember(ServerLevel level, LineRecord record) {
+        List<LineRecord.Member> members = record.members();
+        for (int i = 0; i < members.size(); i++) {
+            if (tickingMember(level, members.get(i).pos()) != null) {
                 return true;
             }
         }
@@ -375,7 +388,7 @@ final class PowerLines {
                 }
             }
         }
-        return anyBack ? replaceMembers(record, members, found) : record;
+        return anyBack ? replaceMembers(record, members, found.main()) : record;
     }
 
     /** Marks each member that is away as behind: the line goes on without it. */
@@ -385,17 +398,31 @@ final class PowerLines {
                 stateOf(level, member, found.main(), found.open()) == MemberState.HERE
                         ? member
                         : member.withBehind(true));
-        return replaceMembers(record, members, found);
+        return replaceMembers(record, members, found.main());
     }
 
-    /** Puts a record with other marks in place of {@code record}; its networks count anew. */
+    /**
+     * Takes the marks off a line of which nothing ticks. When the player comes back, the line waits
+     * for each member again, so a part that was left behind in the last visit gets its time of this
+     * trip. A clock that is older than the last feed is raised to it as in any wait.
+     */
+    private LineRecord forgetBehind(LineRecord record) {
+        List<LineRecord.Member> members = new ArrayList<>(record.members());
+        members.replaceAll(member -> member.withBehind(false));
+        return replaceMembers(record, members, null);
+    }
+
+    /**
+     * Puts a record with other marks in place of {@code record}; the networks of {@code main}, the
+     * line of the members that are here, count anew.
+     */
     private LineRecord replaceMembers(
-            LineRecord record, List<LineRecord.Member> members, Found found) {
+            LineRecord record, List<LineRecord.Member> members, @Nullable Line main) {
         LineRecord made = record.withMembers(members);
         this.records.set(this.records.indexOf(record), made);
         indexRecord(made);
-        if (found.main() != null) {
-            countAnew(found.main());
+        if (main != null) {
+            countAnew(main);
         }
         this.manager.setDirty();
         return made;
@@ -518,11 +545,14 @@ final class PowerLines {
         for (int i = 0; i < networks.size(); i++) {
             PowerNetwork network = networks.get(i);
             Line line = this.lineByNetwork.get(network);
+            this.liveStep.start(level, line.record);
             if (line.turn == LineTurn.WAITS) {
                 network.hold();
             } else if (line.turn == LineTurn.RUNS) {
-                this.liveStep.start(level, line.record);
                 sums += network.run(this.liveStep) ? 1 : 0;
+            }
+            if (network.isKeepChargesDue() && isOfLineWithGenerator(level, network)) {
+                network.keepCharges(this.liveStep);
             }
         }
         for (int i = 0; i < networks.size(); i++) {
@@ -534,6 +564,24 @@ final class PowerLines {
             }
         }
         return sums;
+    }
+
+    /**
+     * Returns true when a line that still has a generator knows a generator or a user of {@code
+     * network}. A cable with a loose end that no generator can feed is on no such line.
+     */
+    private boolean isOfLineWithGenerator(ServerLevel level, PowerNetwork network) {
+        for (LineRecord record : this.records) {
+            if (!hasGenerator(level, record)) {
+                continue;
+            }
+            for (LineRecord.Network remembered : record.networks()) {
+                if (isSameNetwork(network, remembered)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private void startTick(ServerLevel level) {

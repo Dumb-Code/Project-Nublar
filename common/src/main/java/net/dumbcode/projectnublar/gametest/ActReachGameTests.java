@@ -477,14 +477,15 @@ public final class ActReachGameTests {
         Scene scene = new Scene(helper);
         PlacedBlocks.Steps steps = scene.blocks.startSequence();
         for (double hair : new double[] {-0.01, 0.01}) {
-            steps.thenExecute(() -> {
-                        scene.hasTwoGoals = true;
-                        CarcassEntity carcass =
-                                CarcassChoiceGameTests.carcassAt(helper, PLACE.north(2));
-                        scene.start(Goal.FEEDER, PLACE.south(2));
-                        scene.animal.setPos(scene.animal.position().add(hair, 0, 0));
-                        scene.thing = carcass;
-                    })
+            steps.thenExecute(
+                            () -> {
+                                scene.hasTwoGoals = true;
+                                CarcassEntity carcass =
+                                        CarcassChoiceGameTests.carcassAt(helper, PLACE.north(2));
+                                scene.start(Goal.FEEDER, PLACE.south(2));
+                                scene.animal.setPos(scene.animal.position().add(hair, 0, 0));
+                                scene.thing = carcass;
+                            })
                     .thenWaitUntil(scene::assertHasActed)
                     .thenExecute(scene::end);
         }

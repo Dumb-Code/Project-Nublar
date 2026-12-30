@@ -1009,9 +1009,7 @@ final class CurveLook {
         double step = Math.max(BACK_STEP_RADII * limits.radius(), BACK_STEP_BLOCKS);
         double past = PAST_PATH_RADII * limits.radius();
         double most = Math.min(MOST_BACK_BLOCKS, this.restBlocks[0] + past);
-        for (double way = step;
-                way <= most;
-                way += Math.max(step, BACK_STEP_SHARE * way)) {
+        for (double way = step; way <= most; way += Math.max(step, BACK_STEP_SHARE * way)) {
             double ticks = CurveSums.straightTicks(way, 0, this.backPace, 0, limits);
             for (Kind kind : WAYS_BEHIND_A_WAY_BACK) {
                 this.addStart(-way, pace, ticks + SECOND_CHOICE_TICKS / 8).kind = kind;

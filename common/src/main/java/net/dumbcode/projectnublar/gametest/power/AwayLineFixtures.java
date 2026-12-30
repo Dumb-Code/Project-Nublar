@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.block.entity.GeneratorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.IncubatorBlockEntity;
 import net.dumbcode.projectnublar.block.entity.ProcessorBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.gametest.FenceGameTests;
 import net.dumbcode.projectnublar.gametest.machine.IncubatorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.ProcessorFixtures;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
@@ -323,6 +324,26 @@ public final class AwayLineFixtures {
         } else {
             lab.assertNotLoaded(index);
         }
+    }
+
+    /**
+     * Keeps a part loaded without a tick, as land beyond the simulation distance, or ends that. A
+     * part that is forced itself ({@link #setLoaded}) ticks all the same.
+     */
+    static void setKeptLoaded(Lab lab, int index, boolean kept) {
+        ChunkPos chunk = lab.part(index);
+        lab.level.setChunkForced(
+                chunk.x(), chunk.z() + GridMemoryFixtures.NOT_TICKING_CHUNKS_APART, kept);
+    }
+
+    /** Lets a part that is kept loaded go, and fails unless it is loaded and does not tick. */
+    static void stopTicking(Lab lab, int index) {
+        ChunkPos chunk = lab.part(index);
+        lab.level.setChunkForced(chunk.x(), chunk.z(), false);
+        lab.helper.assertTrue(
+                GridMemoryFixtures.isLoaded(lab.level, chunk)
+                        && !lab.level.isPositionTickingWithEntitiesLoaded(chunk.pack()),
+                "part " + index + " of the lab ticks or is not loaded");
     }
 
     /**
@@ -681,6 +702,21 @@ public final class AwayLineFixtures {
             this.added.add(branch);
             addTestMachine(branch.south());
             return branch;
+        }
+
+        /**
+         * Places a fence in the first part: a post at a conduit of the run and a second one six
+         * blocks north of it, which gets its power over the wires.
+         *
+         * @param east blocks from the generator to that conduit
+         * @return the base blocks of the two posts
+         */
+        List<BlockPos> addFence(int east) {
+            BlockPos atRun = this.generator.east(east).north();
+            List<BlockPos> posts = List.of(atRun, atRun.north(6));
+            FenceGameTests.placeFence(this.helper, atRun, posts.getLast());
+            this.added.addAll(posts);
+            return posts;
         }
 
         private void addTestMachine(BlockPos master) {

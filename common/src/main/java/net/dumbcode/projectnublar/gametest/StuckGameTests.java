@@ -813,15 +813,20 @@ public final class StuckGameTests {
                 Held[] held = new Held[1];
                 Vec3[] last = new Vec3[1];
                 double[] longest = new double[1];
-                sequence.thenExecute(() -> {
-                            Dinosaur animal =
-                                    LandPathGameTests.walker(
-                                            helper, type, LandPathGameTests.START, 1);
-                            // The sides of a fence begin 6 pixels into its block.
-                            double x = fenceX + 0.375 - room - animal.getBbWidth() / 2;
-                            held[0] = new Held(helper, animal, new Vec3(x, FLOOR_Y, MIDDLE + 0.5));
-                            WalkScenes.face(animal, yaw);
-                        })
+                sequence.thenExecute(
+                                () -> {
+                                    Dinosaur animal =
+                                            LandPathGameTests.walker(
+                                                    helper, type, LandPathGameTests.START, 1);
+                                    // The sides of a fence begin 6 pixels into its block.
+                                    double x = fenceX + 0.375 - room - animal.getBbWidth() / 2;
+                                    held[0] =
+                                            new Held(
+                                                    helper,
+                                                    animal,
+                                                    new Vec3(x, FLOOR_Y, MIDDLE + 0.5));
+                                    WalkScenes.face(animal, yaw);
+                                })
                         .thenIdle(STAND_TICKS)
                         .thenExecute(() -> {
                             BlockPos goal = new BlockPos(fenceX + 4, FLOOR_Y, MIDDLE);
@@ -835,15 +840,18 @@ public final class StuckGameTests {
                             last[0] = at;
                             longest[0] = Math.max(longest[0], step);
                             helper.assertTrue(
-                                    held[0].order().answer() == Answer.NO_WAY,
-                                    "its order goes on");
+                                    held[0].order().answer() == Answer.NO_WAY, "its order goes on");
                         })
                         .thenExecute(() -> {
                             // A snap goes to the middle of a block, mostly 0.5 to 1 block away.
                             helper.assertTrue(
                                     longest[0] < 1.5 * held[0].animal.walkBlocksPerTick(),
-                                    type.toShortString() + " at yaw " + yaw + " was set "
-                                            + longest[0] + " blocks away");
+                                    type.toShortString()
+                                            + " at yaw "
+                                            + yaw
+                                            + " was set "
+                                            + longest[0]
+                                            + " blocks away");
                             held[0].animal.discard();
                         })
                         .thenIdle(2);
@@ -875,23 +883,24 @@ public final class StuckGameTests {
         Dinosaur[] other = new Dinosaur[1];
         Vec3[] otherPlace = new Vec3[1];
         boolean[] isSet = new boolean[1];
-        sequence.thenExecute(() -> {
-                    held[0] = new Held(helper, EntityInit.VELOCIRAPTOR.get(), place);
-                    if (isAnotherInWay) {
-                        other[0] =
-                                GrowthGameTests.spawn(
-                                        helper,
-                                        EntityInit.TRICERATOPS.get(),
-                                        new BlockPos(MIDDLE + 3, FLOOR_Y, MIDDLE),
-                                        1);
-                        double blocks =
-                                (held[0].animal.bodyBoxInWorld().getXsize()
-                                                + other[0].bodyBoxInWorld().getXsize())
-                                        / 2;
-                        otherPlace[0] = helper.absoluteVec(place.add(blocks, 0, 0));
-                        other[0].setPos(otherPlace[0]);
-                    }
-                })
+        sequence.thenExecute(
+                        () -> {
+                            held[0] = new Held(helper, EntityInit.VELOCIRAPTOR.get(), place);
+                            if (isAnotherInWay) {
+                                other[0] =
+                                        GrowthGameTests.spawn(
+                                                helper,
+                                                EntityInit.TRICERATOPS.get(),
+                                                new BlockPos(MIDDLE + 3, FLOOR_Y, MIDDLE),
+                                                1);
+                                double blocks =
+                                        (held[0].animal.bodyBoxInWorld().getXsize()
+                                                        + other[0].bodyBoxInWorld().getXsize())
+                                                / 2;
+                                otherPlace[0] = helper.absoluteVec(place.add(blocks, 0, 0));
+                                other[0].setPos(otherPlace[0]);
+                            }
+                        })
                 .thenIdle(STAND_TICKS)
                 .thenExecute(() -> {
                     held[0].animal.setPos(helper.absoluteVec(place));
@@ -1285,9 +1294,7 @@ public final class StuckGameTests {
         void takePath() {
             WalkTarget walk = BrainUtil.getMemory(this.animal, MemoryModuleType.WALK_TARGET);
             BlockPos goal = walk.getTarget().currentBlockPosition();
-            this.animal
-                    .getNavigation()
-                    .moveTo(this.animal.getNavigation().createPath(goal, 0), 1);
+            this.animal.getNavigation().moveTo(this.animal.getNavigation().createPath(goal, 0), 1);
         }
 
         /** Sets a new walk target to the goal that it has. */
