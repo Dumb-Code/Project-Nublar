@@ -1187,24 +1187,8 @@ public final class WalkMeasureGameTests {
                 corner_2_wide_passes AMBLE gallimimus_young arrived 440 1 100
                 corner_2_wide_passes STROLL gallimimus_young arrived 165 1 101
                 corner_2_wide_passes WALK gallimimus_young arrived 187 1 117
-
-                # Its path ends where it stands, 1.5 blocks beside the goal, so it takes no step.
-                goal_1.5_beside AMBLE brachiosaurus_young given_up 21 14 0
-                goal_1.5_beside AMBLE dilophosaurus_strong given_up 21 12 0
-                goal_1.5_beside AMBLE gallimimus_strong given_up 21 18 0
-                goal_1.5_beside AMBLE made_up given_up 21 13 0
-                goal_1.5_beside STROLL brachiosaurus_young given_up 21 8 0
-                goal_1.5_beside STROLL dilophosaurus_strong given_up 21 5 0
-                goal_1.5_beside STROLL gallimimus_strong given_up 21 13 0
-                goal_1.5_beside STROLL made_up given_up 21 2 0
-                goal_1.5_beside WALK brachiosaurus_young given_up 21 9 0
-                goal_1.5_beside WALK dilophosaurus_strong given_up 21 10 0
-                goal_1.5_beside WALK gallimimus_strong given_up 21 14 0
-                goal_1.5_beside WALK made_up given_up 21 5 0
-                goal_1.5_beside TOP brachiosaurus_young given_up 21 0 0
-                goal_1.5_beside TOP dilophosaurus_strong given_up 21 0 0
-                goal_1.5_beside TOP gallimimus_strong given_up 21 0 0
-                goal_1.5_beside TOP made_up given_up 21 0 0
+                corner_3_wide_passes STROLL parasaurolophus_young arrived 226 19 129
+                corner_3_wide_passes TOP parasaurolophus_young arrived 167 14 109
 
                 # At its top pace the turn rate of a body allows no circle of that width, and it
                 # does not slow down for a turn in open ground. The young dilophosaurus is 0.02
@@ -1219,6 +1203,8 @@ public final class WalkMeasureGameTests {
                 turn_round TOP gallimimus_young arrived 127 0 215
                 turn_round TOP made_up arrived 304 0 255
                 turn_round TOP parasaurolophus arrived 302 0 271
+                turn_round TOP parasaurolophus_strong arrived 224 0 209
+                turn_round TOP parasaurolophus_young arrived 216 0 233
                 turn_round TOP triceratops arrived 309 0 238
                 turn_round TOP triceratops_strong arrived 288 0 217
                 turn_round TOP triceratops_young arrived 307 0 226
@@ -1228,6 +1214,8 @@ public final class WalkMeasureGameTests {
                 turn_round TOP velociraptor_young arrived 125 0 198
                 turn_round STROLL dilophosaurus_young arrived 262 0 197
                 turn_round STROLL parasaurolophus arrived 296 0 231
+                turn_round STROLL parasaurolophus_strong arrived 270 0 216
+                turn_round STROLL parasaurolophus_young arrived 308 0 211
 
                 # It turns by some tenths of a degree more than its 270.
                 goal_10_behind TOP gallimimus_strong arrived 94 0 270

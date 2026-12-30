@@ -110,7 +110,7 @@ final class CurveLook {
     /** They are at most so many radii longer than the path (a guess). */
     private static final double PAST_PATH_RADII = 2.5;
 
-    /** For a light body they are so many blocks apart (a guess). */
+    /** For a light body with a long way behind it they are so many blocks apart (a guess). */
     private static final double BACK_STEP_BLOCKS = 0.4;
 
     /**
@@ -1325,11 +1325,13 @@ final class CurveLook {
     private void addWaysBack() {
         Limits limits = this.walk.limits();
         double pace = this.walk.paceOnCircle();
-        double step = Math.max(BACK_STEP_RADII * limits.radius(), BACK_STEP_BLOCKS);
         double past = PAST_PATH_RADII * limits.radius();
         // Round a bend it goes back by the way that it came: here only for the room of a turn.
         boolean isBent = this.body.straightBehind() < MOST_BACK_BLOCKS;
         double behind = isBent ? limits.radius() : MOST_BACK_BLOCKS;
+        // That turn can fit from some hundredths of a block only, so the steps to it stay small.
+        double least = isBent ? 0 : BACK_STEP_BLOCKS;
+        double step = Math.max(BACK_STEP_RADII * limits.radius(), least);
         double most = Math.min(behind, this.restBlocks[0] + past);
         for (double way = step; way <= most; way += Math.max(step, BACK_STEP_SHARE * way)) {
             double ticks = CurveSums.straightBackTicks(way, this.backPace, limits);

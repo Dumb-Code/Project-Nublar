@@ -25,9 +25,9 @@ class WalkPlanTest {
     private static final DirectPlace GOAL = new DirectPlace(5, 14, 1, 0, 0);
 
     private final Pose start = new Pose(0, 0, 0, SPEED, 0);
-    private final WalkPlan plan =
-            new WalkPlan(
-                    new WalkPlannerTest.Scene(WalkPlannerTest.Species.VELOCIRAPTOR, SPEED).body);
+    private final WalkPlannerTest.FakeBody body =
+            new WalkPlannerTest.Scene(WalkPlannerTest.Species.VELOCIRAPTOR, SPEED).body;
+    private final WalkPlan plan = new WalkPlan(this.body);
 
     /** Only a whole circle leads back to the end of the run-up, and that is no place. */
     @Test
@@ -103,6 +103,26 @@ class WalkPlanTest {
         this.plan.takeBack();
         this.plan.takeBack();
         assertEquals(3L, this.plan.last().tried(), "the place whose turn the run-up holds");
+    }
+
+    /**
+     * The look cut its curve into intervals of 0.5 blocks. The trunk goes a hair too deep past a
+     * corner between the ends of one of them: that is no reason to drop the curve. A block that
+     * stands in the way for longer than an interval is one.
+     */
+    @Test
+    void aCornerInsideOneIntervalOfTheLookDropsNoCurve() {
+        this.body.interval = 0.5;
+        for (double closedBlocks : new double[] {0.2, 1}) {
+            this.body.closedEnds = z -> z > 5 && z < 5 + closedBlocks;
+            this.takeTheWay();
+            Pose pose = this.start;
+            while (pose.z() < 8 && !this.plan.isEmpty()) {
+                pose = this.plan.planned();
+                this.plan.goOn(pose, WALK);
+            }
+            assertEquals(closedBlocks > 0.5, this.plan.isEmpty(), "closed for " + closedBlocks);
+        }
     }
 
     /** Its way out leads onto a line far ahead. It is out when it goes straight on to there. */
