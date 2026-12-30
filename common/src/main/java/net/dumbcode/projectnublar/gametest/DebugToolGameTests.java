@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
+import net.dumbcode.projectnublar.api.dinosaur.CrestLook;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
@@ -1179,7 +1180,10 @@ public final class DebugToolGameTests {
         animal.discard();
     }
 
-    /** Of each other species both sexes have the same height: that of an average clone. */
+    /**
+     * Of each other species both sexes have the same height: that of an average clone. The UUID of
+     * a Parasaurolophus picks its crest, and the largest crest makes the animal larger.
+     */
     public static void theOtherSpeciesAreEqual(GameTestHelper helper) {
         for (EntityType<?> type : EntityInit.dinosaurTypes()) {
             if (type == EntityInit.DILOPHOSAURUS.get()) {
@@ -1195,7 +1199,9 @@ public final class DebugToolGameTests {
             for (Gender gender : Gender.values()) {
                 String arguments = species + " " + gender.getSerializedName();
                 Dinosaur animal = spawn(helper, source(helper, MIDDLE), arguments);
-                assertHeight(helper, animal, height, "the height of " + arguments);
+                DinoData shown = CrestLook.withShownCrest(animal.getDinoData(), animal.getUUID());
+                double expected = height * CrestLook.sizeWeight(shown);
+                assertHeight(helper, animal, expected, "the height of " + arguments);
                 animal.discard();
             }
         }

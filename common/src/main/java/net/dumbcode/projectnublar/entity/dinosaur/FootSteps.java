@@ -57,10 +57,10 @@ final class FootSteps {
     private static final double RUN_MARGIN = 1.05;
 
     /**
-     * The most that this limit is, as a share of the run speed (a guess): a species file can have a
-     * walk that is almost as fast as the run, and the animal still runs on two legs.
+     * The limit as a share of the run speed (a guess), for an animal whose fastest stroll is as
+     * fast as its run: no speed lies between them, and the animal still runs on two legs.
      */
-    private static final double MOST_RUN_SHARE = 0.97;
+    private static final double EQUAL_RUN_SHARE = 0.97;
 
     /** The models with {@link #warnOfMissingShifts}, one line in the log for each. */
     private static final Set<String> WARNED_MODELS = ConcurrentHashMap.newKeySet();
@@ -161,8 +161,9 @@ final class FootSteps {
     }
 
     /**
-     * Returns the speed above which an animal with two gaits runs, in blocks per tick. It is always
-     * below the speed of its run.
+     * Returns the speed above which an animal with two gaits runs, in blocks per tick: that of its
+     * fastest stroll with {@link #RUN_MARGIN}, but no more than the middle between that stroll and
+     * its run. So it is always below the run, and above each stroll that is slower than the run.
      *
      * @param strollModifier the speed modifier of its fastest stroll
      * @param runModifier the speed modifier of its run
@@ -170,9 +171,12 @@ final class FootSteps {
      */
     static double leastRunBlocksPerTick(
             double strollModifier, double runModifier, double attribute) {
-        return Math.min(
-                GroundSpeed.groundSpeed(RUN_MARGIN * strollModifier, attribute),
-                MOST_RUN_SHARE * GroundSpeed.groundSpeed(runModifier, attribute));
+        double run = GroundSpeed.groundSpeed(runModifier, attribute);
+        if (strollModifier >= runModifier) {
+            return EQUAL_RUN_SHARE * run;
+        }
+        double middle = (GroundSpeed.groundSpeed(strollModifier, attribute) + run) / 2;
+        return Math.min(GroundSpeed.groundSpeed(RUN_MARGIN * strollModifier, attribute), middle);
     }
 
     /** Whether nothing is over the animal that its head would go into on two legs. */

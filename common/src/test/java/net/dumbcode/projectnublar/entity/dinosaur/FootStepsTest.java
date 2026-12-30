@@ -44,14 +44,37 @@ class FootStepsTest {
         assertEquals(margin, limit(1.8), TOLERANCE);
     }
 
+    /** No stroll of it counts as a run, and its run does: the margin does not fit between them. */
+    @Test
+    void aWalkCloseToTheRunHasItsLimitInTheMiddle() {
+        double walk = 3.95;
+        double run = 4.0;
+        double strollSpeed = GroundSpeed.groundSpeed(strollModifier(walk, run), ATTRIBUTE);
+        double runSpeed = GroundSpeed.groundSpeed(MassRules.runModifier(walk, run), ATTRIBUTE);
+
+        double limit = limit(walk, run);
+
+        assertTrue(strollSpeed < limit, "a stroll is a run");
+        assertTrue(limit < runSpeed, "the run is no run");
+        assertEquals((strollSpeed + runSpeed) / 2, limit, TOLERANCE);
+    }
+
     private static double limit(double walk) {
+        return limit(walk, RUN);
+    }
+
+    private static double limit(double walk, double run) {
         return FootSteps.leastRunBlocksPerTick(
-                strollModifier(walk), MassRules.runModifier(walk, RUN), ATTRIBUTE);
+                strollModifier(walk, run), MassRules.runModifier(walk, run), ATTRIBUTE);
+    }
+
+    private static double strollModifier(double walk) {
+        return strollModifier(walk, RUN);
     }
 
     /** As {@link Dinosaur#fastestStrollModifier} works it out. */
-    private static double strollModifier(double walk) {
-        double wish = Dinosaur.strollWish(Math.max(0.35, MassRules.paceWish(AMBLE, RUN, walk)), 1);
-        return MassRules.attributeFactor(MassRules.paceSpeed(AMBLE, RUN, wish) / walk);
+    private static double strollModifier(double walk, double run) {
+        double wish = Dinosaur.strollWish(Math.max(0.35, MassRules.paceWish(AMBLE, run, walk)), 1);
+        return MassRules.attributeFactor(MassRules.paceSpeed(AMBLE, run, wish) / walk);
     }
 }
