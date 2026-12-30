@@ -220,9 +220,9 @@ public final class SpeciesLayers {
                             shared(both("greenback", 1)), // as back
                             female("purpleback", 1), // as back
                             male("blackback", 1), // as back
-                            // Red beside yellow, as the male has it in his crest layer: one
-                            // rolled hue would take the yellow away.
-                            female("color", FIXED),
+                            // The two paints of one patch: one layer would get one hue.
+                            female("red", 3), // markings, as the Dilophosaurus red
+                            female("yellow", 2), // as the male Tyrannosaurus yellow
                             both("stripes", 3),
                             female("feet", 3), // as the male Tyrannosaurus feet
                             both(BELLY, 2),

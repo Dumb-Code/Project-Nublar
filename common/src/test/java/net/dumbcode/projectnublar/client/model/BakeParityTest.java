@@ -636,6 +636,8 @@ class BakeParityTest {
                                 "base", solid(0x00897B),
                                 "greenback", halfClear(0xC62828),
                                 "purpleback", solid(0x5E35B1),
+                                "red", halfClear(0x00ACC1),
+                                "yellow", halfClear(0x7CB342),
                                 "stripes", solid(0x263238),
                                 "feet", solid(0xFFB300),
                                 "belly", untinted(0xD81B60)),

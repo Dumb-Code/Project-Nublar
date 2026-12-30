@@ -3,15 +3,15 @@
   "entity_type": "projectnublar:parasaurolophus",
   "clade": "hadrosaurid",
   "stats": {
-    "_basis": "max_health, health_regen_ticks_per_half_heart (30 minutes from almost dead to full) and attack_damage: D1239, start values for the playtest. defense, energy, hunger, thirst, stay_after_drink_ticks and stay_after_meal_ticks: guesses. speed sets no speed of the animal: the body speeds are movement.walk_speed and movement.run_speed. drink_seconds_to_full: an empty thirst bar takes three rounds of its clip of 7.2 seconds, as that of the Triceratops.",
+    "_basis": "max_health, health_regen_ticks_per_half_heart (30 minutes from almost dead to full) and attack_damage: D1239, start values for the playtest. defense, hunger and thirst: the lead, 2026-12-29. energy, stay_after_drink_ticks and stay_after_meal_ticks: guesses. speed sets no speed of the animal: the body speeds are movement.walk_speed and movement.run_speed. drink_seconds_to_full: an empty thirst bar takes three rounds of its clip of 7.2 seconds, as that of the Triceratops.",
     "max_health": 100,
     "health_regen_ticks_per_half_heart": 360,
     "attack_damage": 6,
-    "defense": 6,
+    "defense": 7,
     "speed": 0.45,
     "energy": 180,
-    "hunger": 56,
-    "thirst": 48,
+    "hunger": 70,
+    "thirst": 61,
     "drink_seconds_to_full": 21,
     "stay_after_drink_ticks": [100, 220],
     "stay_after_meal_ticks": [80, 180]
@@ -30,10 +30,10 @@
     "band_gap_blocks": 12
   },
   "breeding": {
-    "_basis": "egg_clutch_min, egg_clutch_max, hatch_success and lab_hatch_success: guesses (D79 and D147 name no Parasaurolophus). incubation_minutes: backlog M0.B00, 30 for every Beta species.",
+    "_basis": "egg_clutch_min, egg_clutch_max, hatch_success and lab_hatch_success: the lead, 2026-12-29. incubation_minutes: backlog M0.B00, 30 for every Beta species.",
     "egg_clutch_min": 15,
     "egg_clutch_max": 25,
-    "hatch_success": 0.13,
+    "hatch_success": 0.2,
     "lab_hatch_success": 0.85,
     "incubation_minutes": 30
   },
@@ -91,7 +91,7 @@
     }
   },
   "movement": {
-    "_basis": "walk_speed and run_speed: D1239, in blocks per second, start values for the playtest. hatchling_turn_rate_deg_per_tick, turn_radius_blocks and walk_turn_radius_blocks: guesses, by the length of the body between the Gallimimus and the Triceratops. turn_rate_deg_per_tick absent: the default 10. walk_to_run_switch_speed absent: no value yet (F2.3). path_node_cap: 200 for every species, the start value of F2.2. leaves: D1105, leaves never stop a dinosaur, and this species does not break them.",
+    "_basis": "walk_speed and run_speed: D1239, in blocks per second, start values for the playtest. turn_radius_blocks and walk_turn_radius_blocks: the lead, 2026-12-29, to be tuned in the playtest. hatchling_turn_rate_deg_per_tick: a guess, by the length of the body between the Gallimimus and the Triceratops. turn_rate_deg_per_tick absent: the default 10. walk_to_run_switch_speed absent: no value yet (F2.3). path_node_cap: 200 for every species, the start value of F2.2. leaves: D1105, leaves never stop a dinosaur, and this species does not break them.",
     "walk_speed": 1.8,
     "run_speed": 6.0,
     "hatchling_turn_rate_deg_per_tick": 17,
@@ -146,8 +146,8 @@
   },
   "look": {
     "egg_model": "projectnublar:normal",
-    "egg_tint": "#E2D8E6",
-    "_basis_egg": "egg_model: D1239, the normal egg, as the Gallimimus. egg_tint: D1239 wants its own; the pale purple is a guess, after the back of the JP female.",
+    "egg_tint": "#DADFC0",
+    "_basis_egg": "egg_model: D1239, the normal egg, as the Gallimimus. egg_tint: the lead's pick of 2026-12-29.",
     "_basis": "palettes: drafted by tools/palettes/draft_palettes.py from each layer texture of each sex: every range inside the layer's 10th to 90th percentile plus a margin (hue 6, saturation and lightness 4), the base without the texels that a layer repeats; weights 40 + 40 within 0.15 of the way from the median to the limits in hue, saturation and lightness, 8 + 8 within 0.45, 3 at the dark end and 1 at the light end; a near-grey layer (median saturation below 12) keeps one hue, the mean hue of its texels by chroma weight, and rolls at most 2 saturation points from its median after colour_range; equal palettes of one layer are joined into one with the sum of their weights (F1.5 Task 8b, D572, D587, F1.5b Task 17).",
     "_basis_colour_range": "tuned in playtest (the lead, 2026-12-13)",
     "colour_range": 1.0,
@@ -218,6 +218,22 @@
         {"hue": [237, 243], "saturation": [12, 16], "lightness": [45, 47], "weight": 8},
         {"hue": [234, 246], "saturation": [10, 19], "lightness": [32, 37], "weight": 3},
         {"hue": [234, 246], "saturation": [10, 19], "lightness": [48, 54], "weight": 1}
+      ]},
+      {"layer": "red", "sex": "female", "median": {"saturation": 34.9, "lightness": 50.6}, "palettes": [
+        {"hue": [351, 352], "saturation": [34, 38], "lightness": [46, 51], "weight": 40},
+        {"hue": [352, 353], "saturation": [34, 38], "lightness": [46, 51], "weight": 40},
+        {"hue": [349, 356], "saturation": [33, 44], "lightness": [35, 45], "weight": 8},
+        {"hue": [349, 356], "saturation": [33, 44], "lightness": [52, 53], "weight": 8},
+        {"hue": [346, 359], "saturation": [31, 56], "lightness": [17, 34], "weight": 3},
+        {"hue": [346, 359], "saturation": [31, 56], "lightness": [54, 55], "weight": 1}
+      ]},
+      {"layer": "yellow", "sex": "female", "median": {"saturation": 68.0, "lightness": 55.9}, "palettes": [
+        {"hue": [41, 45], "saturation": [66, 70], "lightness": [55, 57], "weight": 40},
+        {"hue": [45, 46], "saturation": [66, 70], "lightness": [55, 57], "weight": 40},
+        {"hue": [34, 48], "saturation": [61, 74], "lightness": [54, 54], "weight": 8},
+        {"hue": [34, 48], "saturation": [61, 74], "lightness": [58, 59], "weight": 8},
+        {"hue": [20, 51], "saturation": [52, 81], "lightness": [51, 53], "weight": 3},
+        {"hue": [20, 51], "saturation": [52, 81], "lightness": [60, 63], "weight": 1}
       ]},
       {"layer": "stripes", "sex": "female", "median": {"saturation": 12.8, "lightness": 26.1}, "palettes": [
         {"hue": [253, 254], "saturation": [12, 13], "lightness": [25, 27], "weight": 40},
@@ -529,8 +545,8 @@
     ]
   },
   "eyeshine": {
-    "_basis": "colour: a guess; the lead picked those of the first six. pupil: D812, 0.55 of the colour.",
-    "colour": "#FFC24A",
+    "_basis": "colour: the lead's pick of 2026-12-29. pupil: D812, 0.55 of the colour.",
+    "colour": "#E4F06A",
     "pupil": 0.55
   }
 }

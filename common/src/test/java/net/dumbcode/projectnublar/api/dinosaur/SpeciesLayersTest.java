@@ -190,7 +190,8 @@ class SpeciesLayersTest {
                             List.of(
                                     row("greenback", 1),
                                     row("purpleback", 1),
-                                    row("color", FIXED),
+                                    row("red", 3),
+                                    row("yellow", 2),
                                     row("stripes", 3),
                                     row("feet", 3),
                                     row("belly", 2),

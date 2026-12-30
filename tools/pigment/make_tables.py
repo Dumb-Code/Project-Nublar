@@ -198,12 +198,17 @@ LIKE = {
     "dilophosaurus": dict(base="base", belly="belly", back="back", pattern="pattern", whiteoutline="belly", red="yellow",
                           frills="yellow", frillsgreen="back", frillswhite="belly", frillsred="base"),
     "parasaurolophus": {
-        "greenback": "back", "purpleback": "back", "blackback": "back", "color": "yellow", "stripes": "pattern", "toes": "claws",
+        "greenback": "back", "purpleback": "back", "blackback": "back", "stripes": "pattern", "toes": "claws",
         "dark-spots": "pattern", "spots": "pattern", "leg-stripes": "pattern", "black-stripe": "pattern", "tan-stripe": "yellow", "red": "back",
         "tan-tail": "back", "tan": "back", "dark-yellow": "back", "yellow": "back", "stripe-yellow": "pattern", "back-striping": "pattern",
         "brown": "pattern", "eyesockets": "back", **dict.fromkeys(sp.CRESTS, "pattern"),
     },
 }  # fmt: skip
+LIKE_JP = {"red": "yellow", "yellow": "yellow"}  # the patch on the neck of the female
+# The Lost World Parasaurolophus: its base layer is the cream belly, and the tan flanks are the body.
+LIKE_TLW = {"base": "belly", "tan": "base", "tan-tail": "base", "stripe-yellow": "back", "red": "yellow"}
+ACCENT_HUES, ACCENT_CHROMA = (15, 98), 0.10  # the yellow, orange and red marks inside the layers of the JP Parasaurolophus
+LEAST = {"belly": 0.75, "yellow": 1.0, "back": 0.6, "pattern": 0.8}  # how far its parts at least go from the body's look
 SPREAD, MOST = 0.018, 14  # a layer is split until no paint's a and b lie farther than this from its middle, or into fourteen
 
 
@@ -267,6 +272,10 @@ def like_rex(key):
     like = dict(LIKE[key[0]])
     if key[1] == "jptg":
         like["frills"] = "belly"
+    hadrosaur = key[0] == "parasaurolophus"
+    if hadrosaur:
+        like |= {"": LIKE_JP, "tlw": LIKE_TLW}.get(key[1], {})
+    body = own[next(n for n in layers if like.get(n, n) == "base")]
     many = []  # layers whose paint runs through many colours
     if key == ("parasaurolophus", "", "male"):  # his crest files are his whole orange head
         many = sp.CRESTS
@@ -299,6 +308,8 @@ def like_rex(key):
                 if skin_layer and n and abs(paint[0] - paints[0][0]) > 0.2:
                     source = min(lenders, key=lambda o: np.linalg.norm(split[o][0] - paint))  # it runs over into that layer
                     part_role = like.get(source, source)
+                if hadrosaur and not key[1] and skin_layer and is_accent(paint, body):
+                    part_role = "yellow"
                 goal = goals[part_role].copy()
                 if name == "hypomelanism":
                     share = (goal[0] - his[part_role][0]) / (1 - his[part_role][0])
@@ -306,14 +317,22 @@ def like_rex(key):
                     goal = np.array([paint[0] + (1 - paint[0]) * share, *(grey * paint[1:])])
                 elif skin_layer:
                     if part_role not in ("base", "feet"):
-                        far = np.linalg.norm(own[source] - own["base"])
-                        goal = goals["base"] + min(1, far / np.linalg.norm(his[part_role] - his["base"])) * (goal - goals["base"])
-                    if n:  # its lightness against the layer, as this look treats light and dark
+                        far = np.linalg.norm(own[source] - body) / np.linalg.norm(his[part_role] - his["base"])
+                        least = LEAST[part_role] if hadrosaur else 0
+                        goal = goals["base"] + min(1, max(least, far)) * (goal - goals["base"])
+                    if n or hadrosaur:  # its lightness against the layer, as this look treats light and dark
                         tone = lambda light: np.interp(light, [0, *(his[r][0] for r in tones), 1], [max(0.05, goals[tones[0]][0] - 0.12), *(goals[r][0] for r in tones), max(goals[r][0] for r in tones) + 0.02])  # noqa: E731
-                        goal[0] = np.clip(goal[0] + tone(paint[0]) - tone(split[source][0][0]), 0.06, 0.97)
+                        # The Parasaurolophus keeps the order of light and dark of its paints: many of them share a role.
+                        goal[0] = np.clip(tone(paint[0]) if hadrosaur else goal[0] + tone(paint[0]) - tone(split[source][0][0]), 0.06, 0.97)
                 looks[name][look] = goal
     curves = {n: {"white": [0.084, 0.076], "black": [0.092, 0.039]} for n in CONDITIONS}
     return looks, curves, "chroma", eyes, parts, {}
+
+
+def is_accent(paint, body):
+    """Whether a paint is one of the warm marks: more colourful than ACCENT_CHROMA, and of another hue than the body."""
+    hue, own = (np.degrees(np.arctan2(c[2], c[1])) % 360 for c in (paint, body))
+    return np.hypot(*paint[1:]) >= ACCENT_CHROMA and ACCENT_HUES[0] <= hue <= ACCENT_HUES[1] and abs(hue - own) > 15
 
 
 def with_fitted(key, layers):

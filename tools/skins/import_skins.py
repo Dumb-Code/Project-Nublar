@@ -1,7 +1,8 @@
 """Copies the artist's skin files that fit the game's models into the mod, byte for byte (F2.4, item 6).
 
 Run from the repository root: python -B tools/skins/import_skins.py [path to ProjectNublar-Assets] [--only <species>]
-It stops at a file that the mod has changed since, such as the Triceratops bases with the filled cheeks (D1235).
+It stops at a file that the mod has changed since, such as the Triceratops bases with the filled cheeks (D1235) and the
+files of parasaurolophus_jp.py.
 Then it proves the copy: the stacked layers of a set give the artist's flat picture.
 A file that is the same for both sexes goes once into the folder "shared".
 """

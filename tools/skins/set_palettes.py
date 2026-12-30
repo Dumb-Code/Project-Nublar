@@ -20,7 +20,7 @@ from draw import SIDE, View, board  # noqa: E402
 from surface import load_faces  # noqa: E402
 
 OUT, SHEETS = sp.ROOT / "docs/art/palettes", sp.ROOT / "docs/mockups/palettes"
-DETAILS = {"eyes", "mouth", "nostrils", "teeth", "claws", "toes", "frills", "frillsgreen", "frillswhite", "frillsred", "color"}
+DETAILS = {"eyes", "mouth", "nostrils", "teeth", "claws", "toes", "frills", "frillsgreen", "frillswhite", "frillsred"}
 SETS_TEXT = {"": "base set", "sorna": "set `sorna`", "jw": "set `jw`", "jptg": "set `jptg`", "jp3": "set `jp3`", "tlw": "set `tlw`"}
 FILES = {
     "velociraptor-sorna": ("velociraptor", "sorna", ("female", "male")),

@@ -36,7 +36,7 @@ SKINS = {
     ("dilophosaurus", "", "male"): "base back belly pattern red mouth nostrils teeth eyes frills frillsred claws".split(),
     ("dilophosaurus", "jptg", "female"): "base back belly pattern whiteoutline mouth nostrils teeth eyes frills frillsgreen frillsred claws".split(),
     ("dilophosaurus", "jptg", "male"): "base back belly pattern whiteoutline mouth nostrils teeth eyes frills frillsgreen frillsred claws".split(),
-    ("parasaurolophus", "", "female"): "base greenback purpleback color crest_walkeri stripes feet belly mouth eyes nostrils toes".split(),
+    ("parasaurolophus", "", "female"): "base greenback purpleback red yellow crest_walkeri stripes feet belly mouth eyes nostrils toes".split(),
     ("parasaurolophus", "", "male"): "base greenback blackback crest_walkeri stripes belly mouth eyes nostrils toes".split(),
     ("parasaurolophus", "jp3", "female"): "base belly spots stripes black-stripe tan-stripe red crest_walkeri mouth claws eyes nostrils".split(),
     ("parasaurolophus", "jp3", "male"): "base dark-spots belly leg-stripes black-stripe tan-stripe red crest_walkeri mouth claws eyes nostrils".split(),
