@@ -12,6 +12,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
@@ -56,6 +58,12 @@ public final class PassPointGameTests {
     private static final double LINE_BLOCKS = 0.25;
 
     private static final double LINE_DEGREES = 3;
+
+    /** The walk of a player, in blocks per tick. */
+    private static final double PLAYER_STEP = 0.2;
+
+    /** A player who leads an animal waits for it when it is farther behind than this, in blocks. */
+    private static final double LEAD_BLOCKS = 6;
 
     /** So long a take-off is refused after a jump that failed. */
     private static final int REFUSED_TICKS = 100;
@@ -135,13 +143,10 @@ public final class PassPointGameTests {
                 .thenExecuteFor(
                         200,
                         () -> {
-                            Vec3 place = LandPathGameTests.relative(helper, animal);
-                            helper.assertTrue(place.x < WALL_X, "it is in the gate, at " + place);
-                            // Before that it may touch the wall of its lane.
-                            boolean isAtGate = place.z > ROW - 1;
+                            double x = LandPathGameTests.relative(helper, animal).x;
+                            helper.assertTrue(x < WALL_X, "it is in the gate, at x " + x);
                             helper.assertFalse(
-                                    isAtGate && animal.horizontalCollision,
-                                    "it runs against a post");
+                                    animal.horizontalCollision, "it runs against a post");
                         })
                 .thenExecute(animal::discard)
                 .thenSucceed();
@@ -252,6 +257,43 @@ public final class PassPointGameTests {
                         new GapWalk(helper, type, 18, -12, NORTH + 7),
                         new GapWalk(helper, type, 18, 10, EAST + 29));
         walkThroughGaps(helper, 2, walks);
+    }
+
+    /**
+     * A player leads a Brachiosaurus on a lead through three open fence gates side by side: its
+     * trunk is 2.8 blocks wide. The player goes straight through the middle one, and waits for the
+     * animal.
+     */
+    public static void aBrachiosaurusOnALeadComesThroughAnOpenGateOfItsWidth(
+            GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        int wall = 22;
+        fillWall(helper, wall, 5, 28);
+        fillWall(helper, wall, 32, 55);
+        for (int row = 29; row <= 31; row++) {
+            helper.setBlock(new BlockPos(wall, FLOOR_Y, row), gate(true));
+        }
+        Vec3 start = new Vec3(6, FLOOR_Y, 30.5);
+        Dinosaur animal = place(helper, EntityInit.BRACHIOSAURUS.get(), start, Direction.EAST);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(helper.absoluteVec(start.add(4, 0, 0)));
+        helper.getLevel().addFreshEntity(player);
+        TestCleanup.atEnd(helper, player::discard);
+        helper.onEachTick(() -> {
+            double x = helper.relativeVec(player.position()).x;
+            if (animal.isLeashed() && x < wall + 14 && player.distanceTo(animal) < LEAD_BLOCKS) {
+                player.setPos(helper.absoluteVec(new Vec3(x + PLAYER_STEP, FLOOR_Y, start.z)));
+            }
+        });
+        helper.startSequence()
+                .thenIdle(STAND_TICKS)
+                .thenExecute(() -> animal.setLeashedTo(player, true))
+                .thenWaitUntil(() -> {
+                    Vec3 at = helper.relativeVec(animal.position());
+                    helper.assertTrue(at.x > wall + 4, "it is only at " + at);
+                })
+                .thenExecute(() -> helper.assertTrue(animal.isLeashed(), "its lead snapped"))
+                .thenSucceed();
     }
 
     private static List<EntityType<? extends Dinosaur>> largeSpecies() {

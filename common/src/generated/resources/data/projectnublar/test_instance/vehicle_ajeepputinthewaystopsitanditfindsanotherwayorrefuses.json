@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_ajeepputinthewaystopsitanditfindsanotherwayorrefuses",
+  "function": "projectnublar:vehicle_ajeepputinthewaystopsitanditfindsanotherwayorrefuses",
+  "max_ticks": 900,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

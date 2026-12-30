@@ -3,6 +3,9 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.WalkCount;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * What the last look of a {@link CurveLook} did, and the most work of a look since the record is
@@ -10,30 +13,49 @@ import java.util.Locale;
  */
 final class LookRecord {
     private final List<Refusal> refusals = new ArrayList<>();
+
+    /** Hears each refusal as text; null for none. */
+    private final @Nullable Consumer<String> listener;
+
     private int ticks;
     private int plays;
     private int intervals;
     private long boxesBefore;
     private long boxes;
+
+    /** What {@link WalkCount} knows of this look: one that refuses what it found goes on. */
+    private int countedTicks;
+
+    private int countedIntervals;
+    private long countedBoxes;
     private int worstTicks;
     private int worstIntervals;
     private long worstBoxes;
 
+    LookRecord(@Nullable Consumer<String> listener) {
+        this.listener = listener;
+    }
+
     /** Notes a refusal. */
     void add(Refusal refusal) {
         this.refusals.add(refusal);
+        if (this.listener != null) {
+            this.listener.accept(refusal.toString());
+        }
     }
 
     void countTick() {
         this.ticks++;
     }
 
-    void countPlay() {
+    void countPlay(int ticks) {
         this.plays++;
+        WalkCount.addPlayedTicks(ticks);
     }
 
     void countIntervals(int count) {
         this.intervals += count;
+        WalkCount.addIntervals(count);
     }
 
     /** Begins the record of a look. */
@@ -43,14 +65,24 @@ final class LookRecord {
         this.plays = 0;
         this.intervals = 0;
         this.boxesBefore = boxTests;
+        this.countedTicks = 0;
+        this.countedIntervals = 0;
+        this.countedBoxes = 0;
     }
 
-    /** Ends the record of a look. */
+    /** Ends the record of a look, or of its part up to a way that the planner may refuse. */
     void finish(long boxTests) {
         this.boxes = boxTests - this.boxesBefore;
         this.worstTicks = Math.max(this.worstTicks, this.ticks);
         this.worstIntervals = Math.max(this.worstIntervals, this.intervals);
         this.worstBoxes = Math.max(this.worstBoxes, this.boxes);
+        WalkCount.addLook(
+                this.ticks - this.countedTicks,
+                this.intervals - this.countedIntervals,
+                this.boxes - this.countedBoxes);
+        this.countedTicks = this.ticks;
+        this.countedIntervals = this.intervals;
+        this.countedBoxes = this.boxes;
     }
 
     /** Returns why the last look refused its candidates, in the order of the tests. */

@@ -292,12 +292,4 @@ class MassRulesTest {
         assertEquals(30.0, MassRules.maxTurn(10, 30, 0, 100, 0.3), TOLERANCE);
         assertEquals(2.0, MassRules.maxTurn(2, 2, 1, -100, 0.3), TOLERANCE);
     }
-
-    @Test
-    void theSpeedUpGrowsWithTheTopTurn() {
-        assertEquals(2.0, MassRules.turnSpeedUp(10), TOLERANCE);
-        assertEquals(4.0, MassRules.turnSpeedUp(20), TOLERANCE);
-        assertEquals(3.0, MassRules.turnSpeedUp(15), TOLERANCE);
-        assertEquals(1.4, MassRules.turnSpeedUp(7), TOLERANCE);
-    }
 }

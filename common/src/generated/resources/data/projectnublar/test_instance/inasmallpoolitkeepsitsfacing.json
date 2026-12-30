@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:inasmallpoolitkeepsitsfacing",
+  "function": "projectnublar:inasmallpoolitkeepsitsfacing",
+  "max_ticks": 200,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

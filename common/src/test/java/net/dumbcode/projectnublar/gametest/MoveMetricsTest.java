@@ -83,6 +83,30 @@ class MoveMetricsTest {
         assertEquals(TICKS - 15, walk.stopTicks());
     }
 
+    /** It may look for 8 ticks. Its start of 3 ticks begins when it sets off. */
+    @Test
+    void theLookBeforeItSetsOffIsNoStopButALongerOneIs() {
+        assertEquals(0, stopsAfterStanding(8, 0));
+        assertEquals(2, stopsAfterStanding(13, 0), "it stood after the look and the start");
+        assertEquals(1, stopsAfterStanding(4, 3), "a stop right after it set off");
+    }
+
+    /** Returns the stops of a body that stands, makes one step, stands again and walks on. */
+    private static int stopsAfterStanding(int first, int second) {
+        Walk walk = new Walk(0, 0, 0, 0);
+        walk.order(0, 10, STEP, 3, 0);
+        walk.mayLookFirst(8);
+        double z = 0;
+        for (int tick = 1; tick <= 60; tick++) {
+            boolean stands = tick <= first || tick > first + 1 && tick <= first + 1 + second;
+            double step = stands ? 0 : STEP;
+            z += step;
+            walk.tick(0, z, 0, 0, step, RADIUS);
+        }
+        walk.endOrder(false);
+        return walk.stopTicks();
+    }
+
     /** The braking way of a run is longer than that, and it hides no stop. */
     @Test
     void aBodyThatStandsNearTheGoalAndThenArrivesHasStopped() {

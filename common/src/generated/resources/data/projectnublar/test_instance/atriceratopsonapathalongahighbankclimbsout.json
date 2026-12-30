@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:atriceratopsonapathalongahighbankclimbsout",
   "function": "projectnublar:atriceratopsonapathalongahighbankclimbsout",
-  "max_ticks": 900,
+  "max_ticks": 2000,
   "sky_access": true,
   "structure": "projectnublar:herd_arena"
 }

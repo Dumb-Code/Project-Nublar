@@ -71,6 +71,38 @@ class CurveStepTest {
     /** The end of a played curve, and what it needed. */
     private record Played(Pose end, int ticks, double topSpeed, double farthestAside) {}
 
+    /** The look tests a way at the poses of its play, and the body walks the steps. */
+    @Test
+    void aPlayShowsThePoseOfEachStep() {
+        Random random = new Random(11);
+        for (Species species : Species.values()) {
+            for (int i = 0; i < 200; i++) {
+                double yaw = random.nextDouble() * 2 * Math.PI;
+                Pose from = new Pose(random.nextDouble(), 0.3, yaw, 0, 0);
+                double x = random.nextDouble() * 30 - 15;
+                double z = random.nextDouble() * 30 - 15;
+                double line = i % 2 == 0 ? NO_LINE : random.nextDouble() * 6;
+                int side = i % 3 == 0 ? 1 : -1;
+                Curve curve = new Curve(from, x, z, line, species.run, 0, side, false);
+                Pose[] now = {from};
+                int[] steps = {0};
+                int most = random.nextInt(1, 200);
+                int ticks =
+                        CurveStep.arrivalTicks(
+                                curve,
+                                species.limits,
+                                (atX, atZ, atYaw, speed, bend) -> {
+                                    now[0] = CurveStep.along(curve, now[0], species.limits);
+                                    assertEquals(now[0], new Pose(atX, atZ, atYaw, speed, bend));
+                                    steps[0]++;
+                                    return steps[0] < most;
+                                });
+                assertTrue(ticks == steps[0] || ticks == Integer.MAX_VALUE, "after " + ticks);
+                assertTrue(steps[0] <= most, "it goes on for " + steps[0]);
+            }
+        }
+    }
+
     @Test
     void aStandingBodyDoesNotTurn() {
         for (Species species : Species.values()) {

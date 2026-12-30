@@ -180,6 +180,19 @@ class OrderProgressTest {
         assertTrue(order.beginBackOut(D));
     }
 
+    /** The animal is still on its way back for the last order. */
+    @Test
+    void anOrderThatBeginsOnAWayBackHasUsedItsOwn() {
+        OrderProgress order = order();
+        assertTrue(order.beginBackOut(B));
+        order.begin("next target", null, GOAL.east(9), 5);
+        order.noteWentBack();
+        assertFalse(order.beginBackOut(D));
+        order.noteWayLeft(20, 0, 5);
+        order.noteWayLeft(19, 1, 6);
+        assertTrue(order.beginBackOut(D), "the next stretch has its own");
+    }
+
     @Test
     void oneWayBackPerAward() {
         OrderProgress order = order();
@@ -188,6 +201,51 @@ class OrderProgressTest {
         assertFalse(order.beginBackOut(D));
         order.noteWayLeft(19, 1, 1);
         assertTrue(order.beginBackOut(D));
+    }
+
+    /** A free run straight back is the one way back of its award, as a way out is. */
+    @Test
+    void aBodyThatWentBackGoesBackNoMoreUntilTheNextAward() {
+        OrderProgress order = order();
+        assertTrue(order.beginBackOut(B));
+        assertFalse(order.hasGoneBack(), "the body has not moved yet");
+        order.noteWayLeft(19, 1, 1);
+
+        order.noteWentBack();
+        assertTrue(order.hasGoneBack());
+        assertFalse(order.beginBackOut(D));
+        order.noteWayLeft(18, 1, 2);
+        assertFalse(order.hasGoneBack());
+        assertTrue(order.beginBackOut(D));
+    }
+
+    /** It comes in again from elsewhere, so it may try all poses at its food once more. */
+    @Test
+    void aWayOutGivesTheWholeTimeAtTheFoodAgain() {
+        OrderProgress order = order();
+        int tick = 1;
+        while (order.pauseAtRing(tick)) {
+            tick++;
+        }
+        assertTrue(order.beginBackOut(B));
+        int second = 0;
+        while (order.pauseAtRing(tick)) {
+            tick++;
+            second++;
+        }
+        assertEquals(500, second);
+        assertFalse(order.beginBackOut(D));
+        assertFalse(order.pauseAtRing(tick), "once per award");
+    }
+
+    /** Another animal held it on its way back from there: no block closes that way. */
+    @Test
+    void aWayThatIsOpenedAgainIsNotClosed() {
+        OrderProgress order = order();
+        order.close(corner());
+        assertTrue(order.isClosed(A, SOUTH, B, C));
+        order.open(corner());
+        assertFalse(order.isClosed(A, SOUTH, B, C));
     }
 
     @Test

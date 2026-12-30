@@ -424,8 +424,14 @@ public final class VehicleContacts {
                 : animal.getBbWidth();
     }
 
-    /** An animal that the vehicle holds still walks: it is on a path. */
+    /**
+     * An animal that the vehicle holds still walks: it is on a path. A dinosaur whose path leads
+     * round the vehicles walks against none.
+     */
     private static boolean walks(LivingEntity animal) {
+        if (animal instanceof Dinosaur dinosaur && dinosaur.goesRoundVehicles()) {
+            return false;
+        }
         return (animal instanceof Mob mob && mob.getNavigation().isInProgress())
                 // The motion of a dinosaur holds only what pushed it.
                 || (animal instanceof Dinosaur dinosaur && dinosaur.ownMoveControl().isWalking())

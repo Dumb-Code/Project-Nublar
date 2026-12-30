@@ -303,6 +303,39 @@ public final class DuckGameTests {
                 .thenSucceed();
     }
 
+    /** The passage is 7 blocks wide here, and the hunter stands one block beside its middle. */
+    public static void aHunterTurnsOutOfAWidePassageIntoTheOpeningBesideIt(GameTestHelper helper) {
+        Scene scene = new Scene(helper);
+        scene.fill(4, 0, 5, 4, WALL_ROWS - 1, 17);
+        scene.fill(12, 0, 5, 12, WALL_ROWS - 1, 13);
+        scene.fill(4, 0, 17, 12, WALL_ROWS - 1, 17);
+        scene.beam(5, 9, 11, 9);
+        huntsFrom(scene, new Vec3(8, FLOOR_Y, 13), Direction.SOUTH, GOAL);
+    }
+
+    /** Its way leads round the end of a wall and then back toward the row of its start. */
+    public static void aHunterRoundsALongWallAndGoesOnToItsGoal(GameTestHelper helper) {
+        Scene scene = new Scene(helper);
+        scene.fill(8, 0, 1, 8, WALL_ROWS - 1, 10);
+        huntsFrom(scene, new Vec3(2, FLOOR_Y, 2), Direction.SOUTH, new BlockPos(21, FLOOR_Y, 5));
+    }
+
+    /** It comes so near its prey that it can bite it, also where it faces it from the side. */
+    private static void huntsFrom(Scene scene, Vec3 place, Direction facing, BlockPos prey) {
+        GameTestHelper helper = scene.helper;
+        scene.spawn(rex());
+        Vec3 start = helper.absoluteVec(place);
+        scene.animal.snapTo(start.x, start.y, start.z);
+        WalkScenes.face(scene.animal, facing.toYRot());
+        helper.startSequence()
+                .thenWaitUntil(() -> scene.assertWay(scene.hunt(prey)))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                scene.animal.isWithinMeleeAttackRange(scene.animal.getTarget()),
+                                "it is only at " + scene.place()))
+                .thenSucceed();
+    }
+
     /** Its order begins under a roof, so the first path is low, also under the beam behind it. */
     public static void aCalmOneGivesItsLowPathUpBehindTheRoof(GameTestHelper helper) {
         Scene scene = new Scene(helper);

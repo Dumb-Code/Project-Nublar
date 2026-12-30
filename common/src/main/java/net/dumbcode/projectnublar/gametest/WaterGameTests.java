@@ -29,6 +29,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
@@ -269,6 +270,55 @@ public final class WaterGameTests {
                     assertNear(helper, own, fastest, 0.002, "its way with the factor");
                     tank.end(swimmer);
                 })
+                .thenSucceed();
+    }
+
+    /** A light and a heavy one, half of the time to one side and half to the other. */
+    public static void aSwimmerTurnsOnItsCircle(GameTestHelper helper) {
+        Pond tank = Pond.tank(helper, 2, 21, 2, 21, 3);
+        double line = tank.surface() - 1;
+        Dinosaur heavy = walker(helper, EntityInit.TRICERATOPS.get(), 1, 5.5, line, 10.5);
+        Dinosaur light = walker(helper, EntityInit.VELOCIRAPTOR.get(), 1, 16.5, line, 8.5);
+        List<OwnStepGameTests.Driven> swimmers =
+                List.of(
+                        new OwnStepGameTests.Driven(helper, heavy),
+                        new OwnStepGameTests.Driven(helper, light));
+        int[] tick = {0};
+        helper.startSequence()
+                .thenIdle(SETTLE_TICKS)
+                .thenExecuteFor(
+                        OwnStepGameTests.CURVE_TICKS,
+                        () -> {
+                            swimmers.forEach(OwnStepGameTests.Driven::assertSwims);
+                            boolean isFirstHalf = tick[0]++ < OwnStepGameTests.CURVE_TICKS / 2;
+                            swimmers.forEach(swimmer -> swimmer.driveOnCurve(isFirstHalf));
+                        })
+                .thenExecute(() -> {
+                    swimmers.forEach(swimmer -> swimmer.assertTurnedAtLeast(60));
+                    tank.end(heavy, light);
+                })
+                .thenSucceed();
+    }
+
+    /** It wants to go to a place behind it, and the water has no room for its circle. */
+    public static void inASmallPoolItKeepsItsFacing(GameTestHelper helper) {
+        Pond pool = Pond.tank(helper, 11, 12, 11, 12, 3);
+        double line = pool.surface() - 1;
+        Dinosaur swimmer = walker(helper, EntityInit.VELOCIRAPTOR.get(), 1, 12, line, 12);
+        MoveMetrics.noStandingTurn(helper, swimmer);
+        Vec3 behind = swimmer.position().subtract(8, 0, 0);
+        helper.startSequence()
+                .thenIdle(SETTLE_TICKS)
+                .thenExecuteFor(
+                        100,
+                        () -> {
+                            assertMode(helper, swimmer, Mode.SWIM);
+                            swimmer.getMoveControl()
+                                    .setWantedPosition(behind.x, behind.y, behind.z, 1);
+                            double off = Mth.degreesDifferenceAbs(swimmer.getYRot(), AHEAD);
+                            helper.assertTrue(off < 45, "it turned by " + off + " degrees");
+                        })
+                .thenExecute(() -> pool.end(swimmer))
                 .thenSucceed();
     }
 

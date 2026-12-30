@@ -2103,9 +2103,9 @@ public final class PathSearchGameTests {
 
     /**
      * The short way leads round a corner in a lane that is one block wide, and there is none round
-     * the lane but the long one. No smallest circle of the animal gets round that corner. When its
-     * first try begins, it plans once more, as after a change of a block. From then on it never
-     * gets a path round that corner, and it takes the long way.
+     * the lane but the long one. No smallest circle of the animal gets round that corner. When that
+     * is closed, it plans once more, as after a change of a block. From then on it never gets a
+     * path round that corner, and it takes the long way.
      */
     public static void aCornerWithNoWayIsNotOfferedTwiceAndTheWideWayIsTaken(
             GameTestHelper helper) {
@@ -2117,16 +2117,22 @@ public final class PathSearchGameTests {
         BlockPos goal = new BlockPos(9, FLOOR_Y, 18);
         Dinosaur animal = FewHabits.spawn(helper, new BlockPos(3, FLOOR_Y, 11), WALK);
         boolean[] wasOffered = new boolean[1];
-        boolean[] hasFailed = new boolean[1];
+        Path[] failed = new Path[1];
         helper.onEachTick(() -> {
             Path path = animal.getNavigation().getPath();
             boolean isOffered = path != null && path.canReach() && leadsFromTheWest(path, corner);
             wasOffered[0] |= isOffered;
-            if (!hasFailed[0] && path != null && animal.orderProgress().triesLeft() < 3) {
-                hasFailed[0] = true;
+            // On the middle of the corner it is the next place to which no curve leads.
+            OrderProgress progress = animal.orderProgress();
+            boolean isClosed =
+                    progress.hasClosureAt(corner) || progress.hasClosureAt(corner.south());
+            if (failed[0] == null && isClosed) {
+                failed[0] = path;
                 animal.getNavigation().recomputePath();
             }
-            helper.assertFalse(hasFailed[0] && isOffered, "it gets the corner again: " + path);
+            helper.assertFalse(
+                    failed[0] != null && path != failed[0] && isOffered,
+                    "it gets the corner again: " + path);
         });
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
@@ -2141,7 +2147,7 @@ public final class PathSearchGameTests {
                 })
                 .thenExecute(() -> {
                     helper.assertTrue(
-                            wasOffered[0] && hasFailed[0], "it never tried the short way");
+                            wasOffered[0] && failed[0] != null, "it never tried the short way");
                     animal.discard();
                 })
                 .thenSucceed();

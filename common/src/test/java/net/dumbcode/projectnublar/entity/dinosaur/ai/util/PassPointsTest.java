@@ -176,6 +176,17 @@ class PassPointsTest {
         assertTrue(Double.isNaN(this.points.lineYaw(this.path, 5)));
     }
 
+    /** The line can lie beside the way in use, and the body would have to come back to it. */
+    @Test
+    void aGapThatWasGivenUpStaysSoWhileAWayLeadsThroughIt() {
+        this.takeUpFrom(0.5, 4.5);
+        this.findGapsFrom(0.5, 4.5);
+        assertTrue(this.points.releaseGap(8));
+        assertFalse(this.takeUpGapAgainFrom(0.5, 6.6, 5));
+        assertTrue(Double.isNaN(this.points.lineYaw(this.path, 5)));
+        assertTrue(this.takeUpGapAgainFrom(0.5, 6.6, 4), "the way ends before the gap");
+    }
+
     /** A swing of its bend would turn it off the line, and there it may not turn back. */
     @Test
     void aBodyIsOnItsLineFromTheLineUpUntilItsTrunkIsOut() {
@@ -195,7 +206,11 @@ class PassPointsTest {
     }
 
     private boolean takeUpGapAgainFrom(double x, double z) {
-        return this.points.takeUpGapAgain(this.path, body(x, z), RADIUS);
+        return this.takeUpGapAgainFrom(x, z, -1);
+    }
+
+    private boolean takeUpGapAgainFrom(double x, double z, int planned) {
+        return this.points.takeUpGapAgain(this.path, body(x, z), RADIUS, planned);
     }
 
     private void takeUpFrom(double x, double z) {

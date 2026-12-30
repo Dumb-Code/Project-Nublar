@@ -164,6 +164,7 @@ public class SeekBank<E extends Dinosaur> extends ExtendedBehaviour<E> {
         if (this.isStuck(animal, now)) {
             if (this.way != null) {
                 this.closedBanks.add(this.way.getTarget());
+                animal.ownMoveControl().endOrderWithNoWay();
             }
             this.endSearch();
             this.way = null;
@@ -361,7 +362,12 @@ public class SeekBank<E extends Dinosaur> extends ExtendedBehaviour<E> {
         this.lastPlaceTime = now;
     }
 
+    /** Its time begins again at the end of a way back: from there it comes past the same places. */
     private boolean isStuck(E animal, long now) {
+        if (animal.ownMoveControl().ownMove() < 0) {
+            this.notePlace(animal, now);
+            return false;
+        }
         if (now - this.lastPlaceTime < STUCK_TICKS) {
             return false;
         }

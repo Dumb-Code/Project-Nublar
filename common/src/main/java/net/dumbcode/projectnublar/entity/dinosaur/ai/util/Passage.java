@@ -75,6 +75,9 @@ final class Passage {
         this.forgetOld(self);
         Meeting known = this.find(place, other, now);
         if (known != null) {
+            if (!known.isOver(now)) {
+                known.place = place.immutable();
+            }
             return known;
         }
         Meeting settled = new Meeting(place.immutable(), self, other, now);
@@ -83,6 +86,17 @@ final class Passage {
             ofOther.meetings.add(settled);
         }
         return settled;
+    }
+
+    /**
+     * Tells each meeting of this animal that it gets on in this tick ({@link Meeting#noteWay}).
+     *
+     * @param now the game time
+     */
+    void noteWay(long now) {
+        for (Meeting meeting : this.meetings) {
+            meeting.noteWay(now);
+        }
     }
 
     private void forgetOld(Side self) {
@@ -100,7 +114,9 @@ final class Passage {
 
     /** One meeting of two bodies at one place. Both hold this object. */
     static final class Meeting {
-        private final BlockPos place;
+        /** The cell in which the two met last. */
+        private BlockPos place;
+
         private final Side first;
         private final Side second;
 
@@ -115,11 +131,6 @@ final class Passage {
             this.first = isOneFirst ? one : other;
             this.second = isOneFirst ? other : one;
             this.lastWayTime = now;
-        }
-
-        /** Returns the cell in which the two met: a new way goes round it. */
-        BlockPos place() {
-            return this.place;
         }
 
         /**

@@ -443,34 +443,53 @@ public final class BodyFitGameTests {
     }
 
     /**
-     * The way of the animal goes past the end of a wall, and its body meets the last post by 0.3
-     * blocks. It slides along the post and goes on: it neither stands still there nor steps up.
+     * A Dilophosaurus stands in a pocket with a wall behind it. The only way out is a lane as wide
+     * as its body, and the middle of the lane is 0.2 blocks beside it. It has no room for a curve,
+     * so it slides into the lane, with no turn and no step up, and walks out (D388).
      */
-    public static void aBrachiosaurusSlidesPastTheEndOfAWallAndDoesNotStepOntoIt(
-            GameTestHelper helper) {
+    public static void aDilophosaurusBesideItsLaneSlidesIntoItAndWalksOut(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
-        for (int z = ROW_Z; z <= LAST_ROW; z++) {
-            helper.setBlock(new BlockPos(WALL_X, FLOOR_Y, z), Blocks.COBBLESTONE_WALL);
+        int pocketX = 6;
+        int laneEndX = 12;
+        for (BlockPos pos :
+                BlockPos.betweenClosed(
+                        pocketX - 1, FLOOR_Y, MIDDLE_ROW - 1, laneEndX, FLOOR_Y + 2, ROW_Z)) {
+            boolean isLane = pos.getZ() == MIDDLE_ROW && pos.getX() >= pocketX;
+            boolean isPocket = pos.getZ() == MIDDLE_ROW + 1 && pos.getX() == pocketX;
+            helper.setBlock(pos, isLane || isPocket ? Blocks.AIR : Blocks.STONE);
         }
+        double middle = MIDDLE_ROW + 0.5;
         Dinosaur animal =
-                LandPathGameTests.walker(helper, EntityInit.BRACHIOSAURUS.get(), START, 1);
-        placeAt(helper, animal, START.getX() + 0.5, MIDDLE_ROW + 1.6);
+                LandPathGameTests.walker(helper, EntityInit.DILOPHOSAURUS.get(), START, 1);
+        placeAt(helper, animal, pocketX + 0.5, middle + 0.2);
         staysOnTheFloor(helper, animal);
-        WalkVerdict.of(
-                        helper,
-                        List.of(
-                                new AABB(
-                                        WALL_X + 0.25,
-                                        FLOOR_Y,
-                                        ROW_Z + 0.25,
-                                        WALL_X + 0.75,
-                                        FLOOR_Y + 1.5,
-                                        ROW_Z + 0.75)))
-                .watch(animal);
-        goTo(helper, animal, 19.5, MIDDLE_ROW + 0.5);
+        double[] beside = {0.2};
+        helper.onEachTick(() -> {
+            Vec3 at = relative(helper, animal);
+            double now = Math.abs(at.z - middle);
+            helper.assertTrue(
+                    now <= beside[0] + 1.0E-6 && now >= beside[0] - 0.02 - 1.0E-6,
+                    "it jumps from " + beside[0] + " to " + now + " blocks beside its lane");
+            beside[0] = now;
+            helper.assertTrue(
+                    Math.abs(animal.yBodyRot - EAST) < TOLERANCE,
+                    "its body turned to " + animal.yBodyRot);
+            helper.assertTrue(
+                    now < TOLERANCE || at.x < pocketX + 0.5 + TOLERANCE,
+                    "it goes on at " + at + " and is not in its lane");
+        });
+        int goalX = laneEndX + 5;
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
-                .thenWaitUntil(() -> assertIsBehindTheWall(helper, animal))
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () ->
+                                sendAlong(
+                                        helper,
+                                        animal,
+                                        new BlockPos(pocketX, FLOOR_Y, MIDDLE_ROW),
+                                        new BlockPos(goalX, FLOOR_Y, MIDDLE_ROW)))
+                .thenWaitUntil(() -> assertIsNear(helper, animal, goalX + 0.5, middle))
                 .thenSucceed();
     }
 

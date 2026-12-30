@@ -81,14 +81,6 @@ public final class BodyFit {
     /** Rounding of a floor height: two heights this close are equal. In blocks. */
     private static final double RISE_TOLERANCE = 0.001;
 
-    static final double SIDE_ROOM_STEP = 0.5D;
-
-    /**
-     * Side room is measured up to this far: 3 lanes 4.2 apart in open ground (Gallimimus) need 4.2
-     * on each side, a wider species more (plan review decision 9).
-     */
-    static final double MAX_SIDE_ROOM = 5.5D;
-
     /** A straight-line reach is sampled every this many blocks (spec: every block). */
     static final double REACH_STEP = 1.0D;
 
@@ -250,11 +242,6 @@ public final class BodyFit {
         return result;
     }
 
-    boolean canStand(
-            ServerLevel level, Dinosaur walker, double x, double feetY, double z, Footing footing) {
-        return !Double.isNaN(standY(level, walker, x, feetY, z, footing));
-    }
-
     /**
      * The number of a body in the keys of the caches: one for each exact width and height, so no
      * body gets the answer of one that is a little larger. The numbers live as long as the stand
@@ -407,34 +394,6 @@ public final class BodyFit {
             }
         }
         return y;
-    }
-
-    /**
-     * How far the box can stand sideways from (x, z) along the unit direction (sideX, sideZ), in
-     * steps of {@link #SIDE_ROOM_STEP}, at most {@link #MAX_SIDE_ROOM}. Water in which the animal
-     * wades is room. The first step at or past {@code enough} ends the measure, so a caller that
-     * needs to know "at least this much" does not probe the whole {@link #MAX_SIDE_ROOM} in open
-     * ground. Returns at least {@code enough} when the room reaches it, the room found otherwise.
-     */
-    float sideRoom(
-            ServerLevel level,
-            Dinosaur walker,
-            double x,
-            double feetY,
-            double z,
-            double sideX,
-            double sideZ,
-            double enough) {
-        double limit = Math.min(enough, MAX_SIDE_ROOM);
-        for (double shift = SIDE_ROOM_STEP; ; shift += SIDE_ROOM_STEP) {
-            if (!canStand(
-                    level, walker, x + sideX * shift, feetY, z + sideZ * shift, Footing.WADE)) {
-                return (float) (shift - SIDE_ROOM_STEP);
-            }
-            if (shift >= limit - EPSILON) {
-                return (float) shift;
-            }
-        }
     }
 
     private void refresh(ServerLevel level) {

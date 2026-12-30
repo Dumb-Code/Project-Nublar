@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:aduckedtyrannosaurusrunsstraightbackunderitslowroof",
+  "function": "projectnublar:aduckedtyrannosaurusrunsstraightbackunderitslowroof",
+  "max_ticks": 3000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

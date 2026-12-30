@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:itgoesbacktonoattackerbuttoitstarget",
+  "function": "projectnublar:itgoesbacktonoattackerbuttoitstarget",
+  "max_ticks": 1500,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

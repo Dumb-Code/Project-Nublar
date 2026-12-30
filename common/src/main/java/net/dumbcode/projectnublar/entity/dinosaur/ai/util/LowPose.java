@@ -48,7 +48,7 @@ public final class LowPose {
     }
 
     /** Returns whether the species of an animal ducks. */
-    static boolean isOpenTo(Dinosaur animal) {
+    public static boolean isOpenTo(Dinosaur animal) {
         return BodyRoom.duckHeight(animal).isPresent();
     }
 
@@ -127,14 +127,14 @@ public final class LowPose {
             return false;
         }
         double way = Trunk.length(animal) + (animal.isCrouching() ? MARGIN_BLOCKS : 0);
-        if (navigation.isBackingOut()) {
+        if (navigation.isOffItsPath()) {
             // It walks by no path, and on the floor on which it stands.
             return navigation.comesToOnItsWayOut(
                     way, PART_BLOCKS, pose -> isRoofAt(animal, besideIt(animal, navigation, pose)));
         }
         Path path = navigation.lowPath();
         if (path == null) {
-            return false;
+            return animal.isCrouching() && navigation.isBackingOut();
         }
         CurveStep.Curve curve = navigation.keptCurve();
         return isRoofOnPath(animal, navigation, path, way)

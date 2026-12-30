@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import net.dumbcode.projectnublar.entity.dinosaur.ai.WalkCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Curve;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Limits;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
@@ -112,6 +113,68 @@ class CurveLookTest {
         assertEquals(ticks, looks.worstTicks());
         assertTrue(looks.worstIntervals() > WalkPlanner.TESTS_PER_TICK);
         assertTrue(looks.toString().contains(looks.worstIntervals() + " intervals"));
+    }
+
+    /** The many ways that meet one wall, and a small body whose run-up is longer than a tick. */
+    @Test
+    void aTickNeverTakesMoreThanItsIntervalTests() {
+        for (WalkPlannerTest.Species species : WalkPlannerTest.Species.values()) {
+            for (double pace : new double[] {species.stroll, species.run}) {
+                Path[] paths = {
+                    WalkPlannerTest.path(0, -10),
+                    WalkPlannerTest.path(0, 6, 8, 6, 20, 6, 20, 20, 0, 20),
+                    WalkPlannerTest.straight(60)
+                };
+                for (Path path : paths) {
+                    WalkPlannerTest.Scene scene = new WalkPlannerTest.Scene(species, pace);
+                    scene.planner.recordLooks(true);
+                    // A quarter of its width, as an animal has it.
+                    scene.body.interval = 0.5;
+                    for (int x = -30; x < 15; x++) {
+                        scene.body.posts.add(new BlockPos(x, 0, 12));
+                        scene.body.posts.add(new BlockPos(-6, 0, x));
+                    }
+                    scene.planner.adopt(path, 0);
+                    int most = 0;
+                    for (int i = 0; i < 300 && !path.isDone(); i++) {
+                        WalkCount.begin(null);
+                        scene.planner.tick();
+                        WalkCount.end(0);
+                        most = Math.max(most, WalkCount.takeWork().intervals());
+                    }
+                    assertTrue(most > 0, species.name());
+                    assertTrue(most <= WalkPlanner.TESTS_PER_TICK, species + " made " + most);
+                }
+            }
+        }
+    }
+
+    /** The end of the free way back before a wall is searched in half steps, in a lane. */
+    @Test
+    void aWayBackTakesNoMoreThanTheTestsOfATick() {
+        int most = 0;
+        for (int wall = -5; wall >= -20; wall--) {
+            WalkPlannerTest.Species species = WalkPlannerTest.Species.TYRANNOSAURUS;
+            WalkPlannerTest.Scene scene = new WalkPlannerTest.Scene(species, species.stroll);
+            scene.planner.recordLooks(true);
+            scene.body.interval = 0.5;
+            scene.body.backPace = species.stroll;
+            for (int z = wall; z <= 4; z++) {
+                scene.body.posts.add(new BlockPos(-2, 0, z));
+                scene.body.posts.add(new BlockPos(2, 0, z));
+            }
+            scene.body.posts.add(new BlockPos(0, 0, wall));
+            scene.body.posts.add(new BlockPos(0, 0, 4));
+            scene.planner.adopt(WalkPlannerTest.path(0, 0, 0, -3, 0, -12, 0, -30), 0);
+            for (int i = 0; i < 60; i++) {
+                WalkCount.begin(null);
+                scene.planner.tick();
+                WalkCount.end(0);
+                most = Math.max(most, WalkCount.takeWork().intervals());
+            }
+        }
+        assertTrue(most > WalkPlanner.TESTS_PER_TICK / 2, "it made only " + most);
+        assertTrue(most <= WalkPlanner.TESTS_PER_TICK, "it made " + most);
     }
 
     @Test

@@ -38,14 +38,6 @@ class GroundSpeedTest {
     }
 
     @Test
-    void modifierFactorScalesTheGroundSpeedByTheGivenFraction() {
-        // A slow-down factor is meant for the ground speed: the modifier takes its square root.
-        assertEquals(0.5D, GroundSpeed.modifierFactor(0.25D), EPSILON);
-        double slowed = GroundSpeed.groundSpeed(0.8D * GroundSpeed.modifierFactor(0.4D), ATTRIBUTE);
-        assertEquals(0.4D * GroundSpeed.groundSpeed(0.8D, ATTRIBUTE), slowed, EPSILON);
-    }
-
-    @Test
     void storedVelocityIsTheMoveAfterFriction() {
         assertEquals(0.546D * 0.1D, GroundSpeed.storedVelocity(0.1D), EPSILON);
     }

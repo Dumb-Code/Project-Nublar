@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.WalkCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
@@ -452,6 +453,7 @@ public final class BlockReads {
             BiPredicate<BlockPos, BlockState> isAvoided,
             BlockFilter filter) {
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+        LastChunk blocks = new LastChunk(level);
         int feet = Mth.floor(box.minY + BodyFit.EPSILON);
         for (int bx = Mth.floor(box.minX + BodyFit.EPSILON);
                 bx <= Mth.floor(box.maxX - BodyFit.EPSILON);
@@ -462,7 +464,7 @@ public final class BlockReads {
                 for (int by = Mth.floor(box.maxY - BodyFit.EPSILON);
                         by > feet - BodyFit.NODE_GROUND_ROWS;
                         by--) {
-                    BlockState state = level.getBlockState(cell.set(bx, by, bz));
+                    BlockState state = blocks.blockAt(cell.set(bx, by, bz));
                     if (isAvoided.test(cell, state)) {
                         return true;
                     }
@@ -615,9 +617,31 @@ public final class BlockReads {
             AABB box,
             Predicate<BlockState> readAsAir,
             BlockFilter filter) {
-        CollisionContext body =
-                walker == null ? CollisionContext.empty() : CollisionContext.of(walker);
-        return isFreeFor(level, walker, box, readAsAir, filter, body);
+        return isFreeFor(level, walker, box, readAsAir, filter, contextOf(walker));
+    }
+
+    /**
+     * Returns whether a box is free for a body as {@link #isFreeFor}, but asks for no entity: for a
+     * reader that has the entities already.
+     *
+     * @param level the blocks to ask
+     * @param walker the body that the box belongs to, or null for none
+     * @param box the box
+     * @param readAsAir the blocks that count as air when they lie on water ({@link
+     *     ThinCover#readAsAir})
+     * @param filter what blocks are for the body
+     */
+    public static boolean isFreeOfBlocks(
+            CollisionGetter level,
+            @Nullable Entity walker,
+            AABB box,
+            Predicate<BlockState> readAsAir,
+            BlockFilter filter) {
+        return isFreeOfBlocks(level, walker, box, readAsAir, filter, contextOf(walker));
+    }
+
+    private static CollisionContext contextOf(@Nullable Entity walker) {
+        return walker == null ? CollisionContext.empty() : CollisionContext.of(walker);
     }
 
     /**
@@ -628,6 +652,20 @@ public final class BlockReads {
      * @param body the context of {@code walker}
      */
     static boolean isFreeFor(
+            CollisionGetter level,
+            @Nullable Entity walker,
+            AABB box,
+            Predicate<BlockState> readAsAir,
+            BlockFilter filter,
+            CollisionContext body) {
+        if (!isFreeOfBlocks(level, walker, box, readAsAir, filter, body)) {
+            return false;
+        }
+        WalkCount.addEntitySearch();
+        return level.noEntityCollision(walker, box);
+    }
+
+    private static boolean isFreeOfBlocks(
             CollisionGetter level,
             @Nullable Entity walker,
             AABB box,
@@ -646,7 +684,7 @@ public final class BlockReads {
                 return false;
             }
         }
-        return level.noEntityCollision(walker, box) && level.noBorderCollision(walker, box);
+        return level.noBorderCollision(walker, box);
     }
 
     /**

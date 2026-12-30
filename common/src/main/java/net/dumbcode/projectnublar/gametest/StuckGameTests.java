@@ -63,6 +63,9 @@ public final class StuckGameTests {
     /** The time before the first try, that of 3 tries, and a tick for each step from one to it. */
     private static final int NO_WAY_TICKS = 4 * WINDOW_TICKS + 8;
 
+    /** So far behind the animal its lane ends at the lava. */
+    private static final int LAVA_LANE_BLOCKS = 4;
+
     /** A Velociraptor that goes backward stands after so many ticks. */
     private static final int BRAKE_TICKS = 10;
 
@@ -614,6 +617,175 @@ public final class StuckGameTests {
     }
 
     /**
+     * Its only run goes straight back along a lane 4 blocks long and 2 wide, with lava at the level
+     * of the floor beside and behind it. Something shoves the animal to the side, so it misses the
+     * end of its run; or it does not look along the lane. It stands before the lava.
+     */
+    public static void aRunStraightBackStopsBeforeTheLavaBesideAndBehindItsLane(
+            GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        fill(helper, MIDDLE - 9, MIDDLE + 9, MIDDLE - 5, MIDDLE + 4, Blocks.STONE);
+        fill(helper, MIDDLE - 8, MIDDLE - 1, MIDDLE - 4, MIDDLE + 3, Blocks.AIR);
+        fill(helper, MIDDLE, MIDDLE, MIDDLE - 1, MIDDLE, Blocks.AIR);
+        for (BlockPos pos :
+                BlockPos.betweenClosed(
+                        new BlockPos(MIDDLE - 8, FLOOR_Y - 1, MIDDLE - 4),
+                        new BlockPos(MIDDLE - 1, FLOOR_Y - 1, MIDDLE + 3))) {
+            boolean isInRows = pos.getZ() == MIDDLE || pos.getZ() == MIDDLE - 1;
+            if (!isInRows || pos.getX() < MIDDLE - LAVA_LANE_BLOCKS) {
+                helper.setBlock(pos, Blocks.LAVA);
+            }
+        }
+        GameTestSequence sequence = helper.startSequence();
+        addRunBesideLava(helper, sequence, MIDDLE + 0.5, EAST, 0.55);
+        addRunBesideLava(helper, sequence, MIDDLE - 0.5, EAST + 6, 0);
+        ChunkLoadWatch.guard(helper);
+        sequence.thenSucceed();
+    }
+
+    /**
+     * Lets an animal go back along the lane, and waits for the end of its order.
+     *
+     * @param z where it stands across the lane
+     * @param shove how far something moves it to the north on its way, in blocks
+     */
+    private static void addRunBesideLava(
+            GameTestHelper helper, GameTestSequence sequence, double z, float yaw, double shove) {
+        Held[] held = new Held[1];
+        double[] outside = {Double.NEGATIVE_INFINITY};
+        sequence.thenExecute(() -> {
+                    Vec3 place = new Vec3(MIDDLE + 0.5, FLOOR_Y, z);
+                    held[0] = new Held(helper, EntityInit.VELOCIRAPTOR.get(), place);
+                    WalkScenes.face(held[0].animal, yaw);
+                })
+                .thenIdle(STAND_TICKS)
+                .thenExecute(() -> held[0].wantTo(new Vec3(MIDDLE + 0.5, FLOOR_Y, MIDDLE - 7)))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                held[0].relative().x < MIDDLE - 0.5, "it does not go back"))
+                .thenExecute(() -> {
+                    held[0].assertRung(StuckRung.FREE_WAY, "it goes back, but on no run");
+                    held[0].animal.setPos(held[0].animal.position().add(0, 0, -shove));
+                })
+                .thenWaitUntil(() -> {
+                    AABB body = helper.relativeAABB(held[0].animal.getBoundingBox());
+                    double behind = MIDDLE - LAVA_LANE_BLOCKS - body.minX;
+                    outside[0] = Math.max(outside[0], Math.max(behind, MIDDLE - 1 - body.minZ));
+                    helper.assertTrue(
+                            outside[0] > 0.5 || held[0].order().answer() == Answer.NO_WAY,
+                            "its order goes on");
+                })
+                .thenExecute(() -> {
+                    // Its run was the way back of the order: no turn gets another one.
+                    helper.assertFalse(
+                            held[0].order().beginBackOut(BlockPos.ZERO), "it may go back again");
+                    helper.assertTrue(
+                            outside[0] < 0.01,
+                            "at yaw " + yaw + " it was " + outside[0] + " blocks over the lava");
+                    held[0].animal.discard();
+                })
+                .thenIdle(2);
+    }
+
+    /**
+     * It goes backward out of a dead end, and after a block a pig stands behind it. When its first
+     * try is due the pig is gone. The animal went backward already, so it does not run back too.
+     */
+    public static void afterAWayOutBackwardThereIsNoRunStraightBack(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        fill(helper, 15, 21, MIDDLE - 1, MIDDLE + 2, Blocks.STONE);
+        fill(helper, 15, 20, MIDDLE, MIDDLE + 1, Blocks.AIR);
+        Vec3 end = new Vec3(20.4, FLOOR_Y, MIDDLE + 1);
+        Held held = new Held(helper, EntityInit.VELOCIRAPTOR.get(), end);
+        Mob pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(2, FLOOR_Y, 2));
+        pig.setNoAi(true);
+        double[] stoppedAtX = {Double.NaN};
+        helper.onEachTick(() -> {
+            if (held.order().isRunning() && held.order().triesLeft() < OrderProgress.TRIES) {
+                pig.discard();
+            }
+        });
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenIdle(STAND_TICKS)
+                .thenExecute(() -> {
+                    held.wantTo(new Vec3(2.5, FLOOR_Y, MIDDLE + 1));
+                    held.walksByPaths();
+                })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(held.relative().x < 19.5, "it does not go back"))
+                .thenExecute(() -> pig.setPos(held.animal.position().subtract(1, 0, 0)))
+                .thenExecuteAfter(20, () -> stoppedAtX[0] = held.relative().x)
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                held.order().answer() == Answer.NO_WAY
+                                        || held.relative().x < stoppedAtX[0] - 1.5,
+                                "its order goes on"))
+                .thenExecute(() -> {
+                    held.assertRungSeen(StuckRung.FREE_WAY);
+                    helper.assertTrue(pig.isRemoved(), "the pig stood behind it to the end");
+                    helper.assertTrue(
+                            held.relative().x > stoppedAtX[0] - 1.5,
+                            "it went backward once more, from x " + stoppedAtX[0]);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The only run is straight back along a lane. A way out began in this order, but it never moved
+     * the animal: so the run comes, and it is the one way backward of the order.
+     */
+    public static void aWayOutThatNeverMovedLeavesItsRunStraightBack(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        placeLanes(helper, Direction.WEST);
+        Held held = new Held(helper, EntityInit.VELOCIRAPTOR.get());
+        BlockPos corner = helper.absolutePos(new BlockPos(MIDDLE, FLOOR_Y, MIDDLE));
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenIdle(STAND_TICKS)
+                .thenExecute(() -> held.wantTo(new Vec3(MIDDLE + 0.5, FLOOR_Y, MIDDLE - 6.5)))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(held.order().isRunning(), "it has no order"))
+                .thenExecute(() -> {
+                    helper.assertTrue(held.order().beginBackOut(corner), "no way out begins");
+                    helper.assertFalse(held.order().hasGoneBack(), "it moved before its run");
+                })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(held.relative().x < MIDDLE - 2, "it does not go back"))
+                .thenExecute(() -> {
+                    held.assertRungSeen(StuckRung.FREE_WAY);
+                    helper.assertTrue(held.order().hasGoneBack(), "its run counts for nothing");
+                })
+                .thenSucceed();
+    }
+
+    /** Its lane is 3 blocks high, so it is low, and too narrow for a turn. It runs back so. */
+    public static void aDuckedTyrannosaurusRunsStraightBackUnderItsLowRoof(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        for (BlockPos pos :
+                BlockPos.betweenClosed(
+                        new BlockPos(3, FLOOR_Y, MIDDLE - 2),
+                        new BlockPos(17, FLOOR_Y + 5, MIDDLE + 2))) {
+            boolean isInLane = pos.getX() > 3 && pos.getX() < 17;
+            isInLane &= Math.abs(pos.getZ() - MIDDLE) <= 1 && pos.getY() < FLOOR_Y + 3;
+            helper.setBlock(pos, isInLane ? Blocks.AIR : Blocks.STONE);
+        }
+        Vec3 place = new Vec3(12.5, FLOOR_Y, MIDDLE + 0.5);
+        Held held = new Held(helper, EntityInit.TYRANNOSAURUS_REX.get(), place);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenIdle(STAND_TICKS)
+                .thenExecute(() -> held.wantTo(new Vec3(MIDDLE + 0.5, FLOOR_Y, 2.5)))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(held.relative().x < 10, "it does not run back"))
+                .thenExecute(() -> {
+                    held.assertRungSeen(StuckRung.FREE_WAY);
+                    helper.assertTrue(held.animal.isCrouching(), "it is not low");
+                })
+                .thenSucceed();
+    }
+
+    /**
      * The animal is led away from its run and set free in another place. It stays there: the way
      * from there to the end of the old run was never tested.
      */
@@ -642,8 +814,8 @@ public final class StuckGameTests {
     }
 
     /**
-     * The new goal lies to the west, away from the run. The animal comes back to the middle within
-     * 40 ticks. No path leads on from there, so its new order can take the lane again after that.
+     * The new goal lies in a lane to the west, away from the run, and that lane opens only now. The
+     * animal comes back to the middle within 40 ticks.
      */
     public static void aNewGoalEndsTheRunOfAStuckAnimal(GameTestHelper helper) {
         GameTestSequence sequence = helper.startSequence();
@@ -653,7 +825,9 @@ public final class StuckGameTests {
         sequence.thenExecute(
                         () -> {
                             turn[0] = held.relative();
-                            held.wantTo(new Vec3(2.5, FLOOR_Y, MIDDLE + 0.5));
+                            // No animal goes backward along a path that ends short of its goal.
+                            fill(helper, MIDDLE - 8, MIDDLE - 1, MIDDLE, MIDDLE, Blocks.AIR);
+                            held.wantTo(new Vec3(MIDDLE - 7.5, FLOOR_Y, MIDDLE + 0.5));
                         })
                 .thenExecuteFor(
                         40,

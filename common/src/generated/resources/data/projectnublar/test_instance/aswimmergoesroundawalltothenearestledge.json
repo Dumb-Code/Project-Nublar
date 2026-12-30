@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:aswimmergoesroundawalltothenearestledge",
   "function": "projectnublar:aswimmergoesroundawalltothenearestledge",
-  "max_ticks": 1000,
+  "max_ticks": 2000,
   "sky_access": true,
   "structure": "projectnublar:herd_arena"
 }

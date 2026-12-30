@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.gametest;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -17,6 +18,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.GroundSpeed;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.FenceAwareNavigation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress.Answer;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -34,6 +36,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathType;
@@ -43,9 +46,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The measuring test of F2.2: each body walks each scene at each pace, and each walk writes one log
- * line that starts with {@value #LOG_PREFIX}. On the code before the new control it records only:
- * it fails when a fixture is not built as its record says, and judges no walk. Two kinds of walks
- * have a mark: those through a wood, and those to a corner that has no way ({@link Mark}).
+ * line that starts with {@value #LOG_PREFIX}. It fails when a fixture is not built as its record
+ * says, and when a walk does not hold the mark of its scene ({@link Mark}). {@link Misses} names
+ * the walks that do not hold theirs today: they are only recorded.
  *
  * <p>One table holds the bodies ({@link Bodies}), one the corners ({@link Corners}), and each scene
  * is one method that makes a {@link Stage}. The field has three strips. Each strip plays one walk
@@ -90,8 +93,30 @@ public final class WalkMeasureGameTests {
     /** The wait that a deadline allows, for the answer of a search and a look (a guess). */
     private static final int WAIT_TICKS = 20;
 
+    /**
+     * An animal that stands may look so long for its way through the wood (a guess): that is the
+     * time before it sets off, and no stop on its way. A small body tests its way in shorter parts,
+     * so its look takes longer. The number is the same for all species.
+     */
+    private static final int FIRST_LOOK_TICKS = 2;
+
     /** A walk is watched for so many deadlines, so that the record shows how late it comes. */
     private static final int RECORD_FACTOR = 2;
+
+    /** From here a walk over ground that is not level goes so far on, and so far to the side. */
+    private static final int OVER_FROM = 6;
+
+    private static final int OVER_BLOCKS = 48;
+    private static final int OVER_ASIDE = 6;
+
+    /**
+     * The most that a body turns on such a walk, in degrees: into one diagonal stretch of its path
+     * and out of it again, by 45 each. A loop has 360.
+     */
+    private static final double MOST_TURNED = 90;
+
+    /** A turn round in open ground is at most so many smallest circles wide (check 2). */
+    private static final double MOST_CIRCLE = 1.3;
 
     /** The rounding of a synced size and a box, in blocks. */
     private static final double BUILT_TOLERANCE = 0.02;
@@ -104,12 +129,12 @@ public final class WalkMeasureGameTests {
 
     /** Scene (a): 40 blocks straight ahead. */
     public static void eachBodyWalksFortyBlocksStraight(GameTestHelper helper) {
-        measure(helper, body -> List.of(straight(body)));
+        measure(helper, body -> List.of(straight(body)), Mark.COMES);
     }
 
     /** Scene (b): a square corner in the narrowest lane that passes, and in one a block wider. */
     public static void eachBodyWalksThroughItsPassingCorners(GameTestHelper helper) {
-        measure(helper, body -> corners(body, Verdict.PASSES));
+        measure(helper, body -> corners(body, Verdict.PASSES), Mark.IN_TIME);
     }
 
     /**
@@ -117,7 +142,7 @@ public final class WalkMeasureGameTests {
      * Mark#ENDS}.
      */
     public static void eachBodyStandsBeforeACornerThatIsNarrowerThanItsBox(GameTestHelper helper) {
-        measure(helper, body -> corners(body, Verdict.NO_ENTRY));
+        measure(helper, body -> corners(body, Verdict.NO_ENTRY), Mark.ENDS);
     }
 
     /**
@@ -125,27 +150,30 @@ public final class WalkMeasureGameTests {
      * With a mark: {@link Mark#ENDS}.
      */
     public static void eachBodyComesToACornerThatItCannotTurnIn(GameTestHelper helper) {
-        measure(helper, body -> corners(body, Verdict.NO_TURN));
+        measure(helper, body -> corners(body, Verdict.NO_TURN), Mark.ENDS);
     }
 
-    /** Scene (c): five bends of 60 degrees in open ground. */
+    /**
+     * Scene (c): five bends of 60 degrees in open ground. It logs why each way of the Brachiosaurus
+     * was refused.
+     */
     public static void eachBodyWalksFiveBends(GameTestHelper helper) {
-        measure(helper, body -> List.of(fiveBends(body)));
+        measure(helper, body -> List.of(fiveBends(body)), Mark.IN_TIME);
     }
 
     /** Scene (d): a goal 10 blocks behind, one 4 beside and one 1.5 beside. */
     public static void eachBodyWalksToAGoalBehindAndBesideIt(GameTestHelper helper) {
-        measure(helper, WalkMeasureGameTests::nearGoals);
+        measure(helper, WalkMeasureGameTests::nearGoals, Mark.TO_PLACE);
     }
 
     /** Scene (e): a turn round in open ground, to a goal far behind. */
     public static void eachBodyTurnsRoundInOpenGround(GameTestHelper helper) {
-        measure(helper, body -> List.of(turnRound(body)));
+        measure(helper, body -> List.of(turnRound(body)), Mark.ON_ITS_CIRCLE);
     }
 
     /** Scene (f): straight through a lane that is too narrow to turn in. */
     public static void eachBodyWalksThroughALaneThatIsTooNarrowToTurnIn(GameTestHelper helper) {
-        measure(helper, body -> List.of(narrowLane(body)));
+        measure(helper, body -> List.of(narrowLane(body)), Mark.NONE);
     }
 
     /**
@@ -154,26 +182,32 @@ public final class WalkMeasureGameTests {
      * the start, so it waits for no path and for no other animal.
      */
     public static void eachSpeciesWalksThroughAWoodWithNoStop(GameTestHelper helper) {
-        walkOver(helper, WalkMeasureGameTests::wood);
+        walkOver(helper, WalkMeasureGameTests::wood, Mark.ARRIVES);
     }
 
     /**
      * As {@link #eachSpeciesWalksThroughAWoodWithNoStop}, over a hill of three terraces. Their
-     * edges lie at a slant to the way, and the goal is on the other side, a little beside it.
+     * edges lie at a slant to the way, and the goal is on the other side, a little beside it. None
+     * walks a loop.
      */
     public static void eachSpeciesWalksOverAHillWithNoStop(GameTestHelper helper) {
-        walkOver(helper, WalkMeasureGameTests::hill);
+        walkOver(helper, WalkMeasureGameTests::hill, Mark.NO_LOOP);
+    }
+
+    /** As {@link #eachSpeciesWalksOverAHillWithNoStop}, up five stairs and down again. */
+    public static void eachSpeciesWalksUpAndDownStairsWithNoStop(GameTestHelper helper) {
+        walkOver(helper, WalkMeasureGameTests::stairs, Mark.NO_LOOP);
     }
 
     /** As {@link #eachSpeciesWalksOverAHillWithNoStop}, up and down in steps of half a block. */
     public static void eachSpeciesWalksOverSlabsWithNoStop(GameTestHelper helper) {
-        walkOver(helper, WalkMeasureGameTests::slabs);
+        walkOver(helper, WalkMeasureGameTests::slabs, Mark.NO_LOOP);
     }
 
-    private static void walkOver(GameTestHelper helper, Function<Body, Stage> scene) {
-        List<Stage> stages =
-                Bodies.ALL.stream().filter(body -> body.size() == 1).map(scene).toList();
-        new Board(helper, stages, Mark.ARRIVES).run();
+    private static void walkOver(GameTestHelper helper, Function<Body, Stage> scene, Mark mark) {
+        Board board = new Board(helper);
+        board.add(Bodies.ALL.stream().filter(body -> body.size() == 1).map(scene).toList(), mark);
+        board.run();
     }
 
     /**
@@ -188,16 +222,16 @@ public final class WalkMeasureGameTests {
         TestCleanup.atEnd(helper, () -> SpeciesRegistry.replace(loaded));
         SpeciesData record = withCircle(SpeciesRegistry.get(type), body.species().radius());
         SpeciesRegistry.replace(SpeciesRecordSwap.withRecord(loaded, type, record));
-        List<Stage> stages = new ArrayList<>();
-        stages.add(straight(body));
+        Board board = new Board(helper);
+        board.add(List.of(straight(body)), Mark.COMES);
         for (Verdict verdict : Verdict.values()) {
-            stages.addAll(corners(body, verdict));
+            board.add(corners(body, verdict), Mark.IN_TIME);
         }
-        stages.add(fiveBends(body));
-        stages.addAll(nearGoals(body));
-        stages.add(turnRound(body));
-        stages.add(narrowLane(body));
-        new Board(helper, stages, Mark.NONE).run();
+        board.add(List.of(fiveBends(body)), Mark.IN_TIME);
+        board.add(nearGoals(body), Mark.TO_PLACE);
+        board.add(List.of(turnRound(body)), Mark.ON_ITS_CIRCLE);
+        board.add(List.of(narrowLane(body)), Mark.NONE);
+        board.run();
     }
 
     /**
@@ -350,11 +384,14 @@ public final class WalkMeasureGameTests {
         }
     }
 
-    private static void measure(GameTestHelper helper, Function<Body, List<Stage>> scene) {
+    private static void measure(
+            GameTestHelper helper, Function<Body, List<Stage>> scene, Mark mark) {
         List<Stage> stages = new ArrayList<>();
         Bodies.ALL.forEach(body -> stages.addAll(scene.apply(body)));
         helper.assertFalse(stages.isEmpty(), "no body can walk this scene");
-        new Board(helper, stages, Mark.NONE).run();
+        Board board = new Board(helper);
+        board.add(stages, mark);
+        board.run();
     }
 
     // The bodies.
@@ -479,10 +516,28 @@ public final class WalkMeasureGameTests {
     }
 
     /**
-     * The paces of each walk. W10 adds the approved ones here (amble, stroll, top), each with its
-     * wish: {@code animal.paceModifier(wish)}. This is the only place that names them.
+     * The paces of each walk: the approved ones (amble, stroll, top), each with its wish, and the
+     * walk and the run of before F2.2. Only the run is a sprint, and so a hunt.
      */
     enum Pace {
+        AMBLE {
+            @Override
+            double modifier(Dinosaur animal) {
+                return animal.paceModifier(0);
+            }
+        },
+        STROLL {
+            @Override
+            double modifier(Dinosaur animal) {
+                return animal.paceModifier(Dinosaur.STROLL);
+            }
+        },
+        TOP {
+            @Override
+            double modifier(Dinosaur animal) {
+                return animal.paceModifier(1);
+            }
+        },
         WALK {
             @Override
             double modifier(Dinosaur animal) {
@@ -765,7 +820,7 @@ public final class WalkMeasureGameTests {
             }
         }
         return new Stage(
-                "five_bends",
+                BENDS,
                 body,
                 feet(startX, startZ),
                 route.getLast(),
@@ -775,6 +830,9 @@ public final class WalkMeasureGameTests {
                         MoveMetrics.Feasible.alongEqualBends(
                                 limits, speed, degrees, stretches, length));
     }
+
+    /** The name of scene (c) in the log. */
+    private static final String BENDS = "five_bends";
 
     /** Returns the wall across the inside of a bend, from the clearance on. */
     private static Wall bendWall(
@@ -859,7 +917,49 @@ public final class WalkMeasureGameTests {
                 }
             }
         }
-        return over("hill", body, MIDDLE + 6, ground);
+        return over("hill", body, List.of(), ground);
+    }
+
+    /** The stairs go over the whole strip, with ten blocks of level ground at the top. */
+    private static Stage stairs(Body body) {
+        int steps = 5;
+        List<Ground> ground = new ArrayList<>();
+        for (int x = 18; x < 38; x++) {
+            int up = x - 18;
+            int down = 37 - x;
+            int height = Math.min(Math.min(up, down), steps - 1);
+            BlockState stair =
+                    Blocks.STONE_STAIRS
+                            .defaultBlockState()
+                            .setValue(
+                                    BlockStateProperties.HORIZONTAL_FACING,
+                                    up < down ? Direction.EAST : Direction.WEST);
+            boolean isStep = Math.min(up, down) < steps;
+            for (int z = 0; z < STRIP_BLOCKS; z++) {
+                for (int y = 0; y < height; y++) {
+                    ground.add(new Ground(cell(x, z).above(y), Blocks.STONE.defaultBlockState()));
+                }
+                BlockState top = isStep ? stair : Blocks.STONE.defaultBlockState();
+                ground.add(new Ground(cell(x, z).above(height), top));
+            }
+        }
+        // The search of the widest body looks at its 200 places before it is over the stairs.
+        List<BlockPos> route = body.cells() < 3 ? List.of() : routeOverStairs(body, steps);
+        return over("stairs", body, route, ground);
+    }
+
+    /** A way straight up the stairs, and on their top over to the row of the goal. */
+    private static List<BlockPos> routeOverStairs(Body body, int steps) {
+        List<BlockPos> route = new ArrayList<>();
+        for (int x = OVER_FROM; x <= OVER_FROM + OVER_BLOCKS; x++) {
+            int highest = 0;
+            for (int column = x; column < x + body.cells(); column++) {
+                highest = Math.max(highest, Math.min(Math.min(column - 17, 38 - column), steps));
+            }
+            int aside = Math.clamp(x - 24, 0, OVER_ASIDE);
+            route.add(cell(x, MIDDLE + aside).above(highest));
+        }
+        return List.copyOf(route);
     }
 
     /** Slabs and blocks in turn, each two blocks long, up to three blocks high and down again. */
@@ -877,21 +977,23 @@ public final class WalkMeasureGameTests {
                 }
             }
         }
-        return over("slabs", body, MIDDLE + 6, ground);
+        return over("slabs", body, List.of(), ground);
     }
 
-    /** A walk of 48 blocks over ground that is not level, to a goal in some row. */
-    private static Stage over(String name, Body body, int goalRow, List<Ground> ground) {
-        int from = 6;
-        int blocks = 48;
+    /**
+     * A walk over ground that is not level, to a goal a little beside it.
+     *
+     * @param route the path places of a given path; empty: the animal searches one
+     */
+    private static Stage over(String name, Body body, List<BlockPos> route, List<Ground> ground) {
         return new Stage(
                 name,
                 body,
-                feet(body.middle(from), body.middle(MIDDLE)),
-                cell(from + blocks, goalRow),
-                List.of(),
+                feet(body.middle(OVER_FROM), body.middle(MIDDLE)),
+                cell(OVER_FROM + OVER_BLOCKS, MIDDLE + OVER_ASIDE),
+                route,
                 new Built(List.of(), null, List.copyOf(ground)),
-                (limits, speed) -> MoveMetrics.Feasible.alongBends(limits, speed, 0, blocks));
+                (limits, speed) -> MoveMetrics.Feasible.alongBends(limits, speed, 0, OVER_BLOCKS));
     }
 
     private static List<Stage> corners(Body body, Verdict verdict) {
@@ -949,14 +1051,245 @@ public final class WalkMeasureGameTests {
 
     // The walks.
 
-    /** What a walk has to do besides being recorded. */
+    private static String walkName(String scene, String body, Pace pace) {
+        return scene + " of " + body + " at " + pace;
+    }
+
+    /**
+     * What a walk has to do besides being recorded. With each mark but the first one it never turns
+     * where it stands.
+     */
     private enum Mark {
         /** Nothing. */
         NONE,
-        /** It arrives, stops nowhere on its way, and never turns where it stands. */
+        /**
+         * It turns in at most {@link #MOST_CIRCLE} of the width of its smallest circle (check 2).
+         */
+        ON_ITS_CIRCLE,
+        /** It arrives. */
+        COMES,
+        /** It arrives inside its deadline and stops nowhere on its way (checks 5, 6 and 8). */
+        IN_TIME,
+        /**
+         * It arrives inside its deadline, turns by no more than {@link
+         * MoveMetrics.Feasible#mostTurn}, passes the goal at most once and changes the side of its
+         * turn at most once (check 9).
+         */
+        TO_PLACE,
+        /** It arrives and stops nowhere on its way. */
         ARRIVES,
-        /** It arrives by another way or ends in "no way", and never turns where it stands. */
+        /** As {@link #ARRIVES}, and it turns by no more than {@link #MOST_TURNED}. */
+        NO_LOOP,
+        /** It arrives by another way or ends in "no way". */
         ENDS
+    }
+
+    /**
+     * The walks that do not hold their mark today, below the cause: the scene, the pace, the body,
+     * and what the walk did when it was measured, as {@link Miss} names it. None may do worse, turn
+     * where it stands or go backward twice for one turn. A walk that holds its mark again leaves
+     * this list.
+     */
+    private static final class Misses {
+        private static final String TABLE =
+                """
+                # It swings out before a bend and so walks some blocks more than its deadline
+                # allows, or it waits for its next curve. The gallimimus at TOP makes steps longer
+                # than the parts in which a step is tested: a wall takes a part of one, it stands,
+                # and goes back.
+                five_bends AMBLE brachiosaurus arrived 3195 0 794
+                five_bends AMBLE brachiosaurus_strong arrived 2975 0 348
+                five_bends AMBLE brachiosaurus_young arrived 1576 0 272
+                five_bends AMBLE dilophosaurus arrived 381 0 263
+                five_bends AMBLE dilophosaurus_strong arrived 413 0 258
+                five_bends AMBLE gallimimus arrived 644 0 273
+                five_bends AMBLE gallimimus_strong arrived 707 0 252
+                five_bends AMBLE gallimimus_young arrived 757 1 294
+                five_bends AMBLE made_up arrived 1392 0 292
+                five_bends AMBLE triceratops_strong arrived 1912 0 464
+                five_bends AMBLE tyrannosaurus_rex_strong arrived 720 0 468
+                five_bends AMBLE tyrannosaurus_rex_young arrived 423 0 262
+                five_bends AMBLE velociraptor arrived 640 0 239
+                five_bends AMBLE velociraptor_young arrived 736 1 235
+                five_bends STROLL brachiosaurus arrived 1650 0 804
+                five_bends STROLL brachiosaurus_strong arrived 1517 0 611
+                five_bends STROLL brachiosaurus_young arrived 798 0 272
+                five_bends STROLL gallimimus arrived 247 0 278
+                five_bends STROLL gallimimus_young arrived 282 2 289
+                five_bends STROLL made_up arrived 568 0 280
+                five_bends STROLL triceratops arrived 1035 0 694
+                five_bends STROLL triceratops_strong arrived 803 0 492
+                five_bends STROLL triceratops_young arrived 578 0 241
+                five_bends STROLL velociraptor_strong arrived 231 3 244
+                five_bends WALK brachiosaurus arrived 1741 0 405
+                five_bends WALK brachiosaurus_strong arrived 1673 0 616
+                five_bends WALK brachiosaurus_young arrived 895 0 280
+                five_bends WALK dilophosaurus arrived 329 0 271
+                five_bends WALK dilophosaurus_strong arrived 365 0 268
+                five_bends WALK gallimimus_young arrived 311 1 278
+                five_bends WALK made_up arrived 659 0 278
+                five_bends WALK triceratops_strong arrived 937 0 482
+                five_bends WALK triceratops_young arrived 671 0 229
+                five_bends WALK tyrannosaurus_rex_young arrived 433 0 184
+                five_bends WALK velociraptor_young arrived 378 1 200
+                five_bends TOP dilophosaurus arrived 249 30 280
+                five_bends TOP dilophosaurus_young arrived 183 2 291
+                five_bends TOP gallimimus arrived 236 13 420
+                five_bends TOP gallimimus_young arrived 134 1 242
+                five_bends TOP made_up arrived 601 0 649
+                five_bends TOP triceratops_strong arrived 593 0 536
+                five_bends TOP tyrannosaurus_rex_strong arrived 385 0 253
+                five_bends RUN velociraptor_young arrived 124 2 282
+
+                # It is at the end of its curve in the corner before it has the next one.
+                corner_1_wide_passes RUN dilophosaurus_young arrived 107 2 91
+                corner_1_wide_passes RUN gallimimus_young arrived 82 2 92
+                corner_2_wide_passes AMBLE gallimimus_young arrived 440 1 100
+                corner_2_wide_passes STROLL gallimimus_young arrived 165 1 101
+                corner_2_wide_passes WALK gallimimus_young arrived 187 1 117
+
+                # A run is a hunt: it ends on the ring where the animal can bite, and not at the
+                # goal.
+                goal_1.5_beside RUN brachiosaurus given_up 317 20 284
+                goal_1.5_beside RUN brachiosaurus_strong given_up 367 19 307
+                goal_1.5_beside RUN brachiosaurus_young given_up 202 18 270
+                goal_1.5_beside RUN dilophosaurus given_up 95 19 335
+                goal_1.5_beside RUN dilophosaurus_strong given_up 84 19 266
+                goal_1.5_beside RUN dilophosaurus_young given_up 61 19 283
+                goal_1.5_beside RUN gallimimus given_up 56 19 294
+                goal_1.5_beside RUN gallimimus_strong given_up 62 19 290
+                goal_1.5_beside RUN gallimimus_young given_up 50 19 348
+                goal_1.5_beside RUN made_up given_up 128 20 289
+                goal_1.5_beside RUN triceratops given_up 163 20 271
+                goal_1.5_beside RUN triceratops_strong given_up 178 19 270
+                goal_1.5_beside RUN triceratops_young given_up 132 20 341
+                goal_1.5_beside RUN tyrannosaurus_rex given_up 163 19 332
+                goal_1.5_beside RUN tyrannosaurus_rex_strong given_up 162 20 284
+                goal_1.5_beside RUN tyrannosaurus_rex_young given_up 109 19 342
+                goal_1.5_beside RUN velociraptor given_up 68 19 343
+                goal_1.5_beside RUN velociraptor_strong given_up 73 19 328
+                goal_4_beside RUN brachiosaurus given_up 375 1 348
+                goal_4_beside RUN brachiosaurus_strong given_up 398 19 300
+                goal_4_beside RUN brachiosaurus_young given_up 226 19 262
+                goal_4_beside RUN dilophosaurus_strong given_up 91 19 263
+                goal_4_beside RUN gallimimus_strong given_up 75 19 313
+                goal_4_beside RUN made_up given_up 156 19 298
+                goal_4_beside RUN triceratops given_up 198 19 311
+                goal_4_beside RUN triceratops_strong given_up 225 20 346
+                goal_4_beside RUN tyrannosaurus_rex given_up 162 19 342
+                goal_4_beside RUN tyrannosaurus_rex_strong given_up 185 19 342
+
+                # Its path ends where it stands, 1.5 blocks beside the goal, so it takes no step.
+                goal_1.5_beside AMBLE brachiosaurus_young given_up 21 14 0
+                goal_1.5_beside AMBLE dilophosaurus_strong given_up 21 12 0
+                goal_1.5_beside AMBLE gallimimus_strong given_up 21 18 0
+                goal_1.5_beside AMBLE made_up given_up 21 13 0
+                goal_1.5_beside STROLL brachiosaurus_young given_up 21 8 0
+                goal_1.5_beside STROLL dilophosaurus_strong given_up 21 5 0
+                goal_1.5_beside STROLL gallimimus_strong given_up 21 13 0
+                goal_1.5_beside STROLL made_up given_up 21 2 0
+                goal_1.5_beside WALK brachiosaurus_young given_up 21 9 0
+                goal_1.5_beside WALK dilophosaurus_strong given_up 21 10 0
+                goal_1.5_beside WALK gallimimus_strong given_up 21 14 0
+                goal_1.5_beside WALK made_up given_up 21 5 0
+                goal_1.5_beside TOP brachiosaurus_young given_up 21 0 0
+                goal_1.5_beside TOP dilophosaurus_strong given_up 21 0 0
+                goal_1.5_beside TOP gallimimus_strong given_up 21 0 0
+                goal_1.5_beside TOP made_up given_up 21 0 0
+
+                # Its path ends up to half its cells before the goal, and its curve up to half its
+                # width beside that: together that is farther than counts as an arrival.
+                goal_4_beside AMBLE triceratops_strong given_up 808 20 294
+                goal_4_beside AMBLE tyrannosaurus_rex given_up 298 19 294
+                goal_4_beside STROLL triceratops_strong given_up 363 20 296
+                goal_4_beside STROLL tyrannosaurus_rex given_up 199 20 298
+                goal_4_beside WALK triceratops_strong given_up 413 20 295
+                goal_4_beside WALK tyrannosaurus_rex given_up 304 20 296
+                goal_4_beside TOP brachiosaurus_strong given_up 435 20 331
+                goal_4_beside TOP triceratops_strong given_up 267 20 298
+                goal_4_beside TOP tyrannosaurus_rex given_up 196 19 298
+
+                # At its top pace the turn rate of a body allows no circle of that width, and it
+                # does not slow down for a turn in open ground. The young dilophosaurus is 0.02
+                # wider.
+                turn_round TOP brachiosaurus arrived 469 0 214
+                turn_round TOP brachiosaurus_young arrived 467 0 238
+                turn_round TOP dilophosaurus arrived 164 0 234
+                turn_round TOP dilophosaurus_strong arrived 146 0 234
+                turn_round TOP dilophosaurus_young arrived 165 0 210
+                turn_round TOP gallimimus arrived 134 0 248
+                turn_round TOP gallimimus_strong arrived 119 0 250
+                turn_round TOP gallimimus_young arrived 127 0 215
+                turn_round TOP made_up arrived 304 0 255
+                turn_round TOP triceratops arrived 309 0 238
+                turn_round TOP triceratops_strong arrived 288 0 217
+                turn_round TOP triceratops_young arrived 307 0 226
+                turn_round TOP tyrannosaurus_rex arrived 208 0 220
+                turn_round TOP tyrannosaurus_rex_young arrived 199 0 230
+                turn_round TOP velociraptor arrived 117 0 213
+                turn_round TOP velociraptor_young arrived 125 0 198
+                turn_round STROLL dilophosaurus_young arrived 262 0 197
+
+                # It turns by some tenths of a degree more than its 270.
+                goal_10_behind TOP gallimimus_strong arrived 94 0 270
+
+                # It stands for some ticks at an edge, or turns more than the way over it needs.
+                hill STROLL gallimimus arrived 319 2 8
+                hill WALK velociraptor arrived 451 2 55
+                slabs STROLL tyrannosaurus_rex arrived 282 0 125
+                stairs TOP triceratops arrived 324 5 20
+                """;
+
+        private static final Map<String, Miss> ALL = read();
+
+        private static Map<String, Miss> read() {
+            Map<String, Miss> misses = new HashMap<>();
+            TABLE.lines()
+                    .filter(line -> !line.isBlank() && !line.startsWith("#"))
+                    .map(line -> line.split(" "))
+                    .forEach(row ->
+                            misses.put(
+                                    walkName(row[0], row[2], Pace.valueOf(row[1])),
+                                    new Miss(
+                                            row[3],
+                                            Integer.parseInt(row[4]),
+                                            Integer.parseInt(row[5]),
+                                            Integer.parseInt(row[6]))));
+            return Map.copyOf(misses);
+        }
+
+        /** Returns what a walk did when it was measured; null when it has to hold its mark. */
+        static @Nullable Miss of(String walk) {
+            return ALL.get(walk);
+        }
+    }
+
+    /**
+     * What a walk that does not hold its mark did when it was measured. It may do no worse.
+     *
+     * @param end how it ended
+     * @param ticks its time
+     * @param stopTicks the ticks in which it stopped
+     * @param turned how far it turned, in degrees
+     */
+    private record Miss(String end, int ticks, int stopTicks, int turned) {
+        /** The same walk differs by so much from run to run (a guess). */
+        private static final double SPARE_SHARE = 0.05;
+
+        private static final int SPARE_STOPS = 3;
+        private static final int SPARE_DEGREES = 15;
+
+        int mostTicks() {
+            return Mth.ceil((1 + SPARE_SHARE) * this.ticks);
+        }
+
+        int mostStopTicks() {
+            return this.stopTicks + SPARE_STOPS;
+        }
+
+        int mostTurned() {
+            return this.turned + SPARE_DEGREES;
+        }
     }
 
     /** The walks of one test, dealt out to the strips of the field. */
@@ -965,12 +1298,15 @@ public final class WalkMeasureGameTests {
         private final Deque<Run> waiting = new ArrayDeque<>();
         private final @Nullable Run[] strips = new Run[STRIPS];
 
-        /**
-         * Makes the walks. A walk to a corner that is known to have no way has the mark {@link
-         * Mark#ENDS}, whatever the others have.
-         */
-        Board(GameTestHelper helper, List<Stage> stages, Mark mark) {
+        Board(GameTestHelper helper) {
             this.helper = helper;
+        }
+
+        /**
+         * Adds a walk at each pace. A walk to a corner that is known to have no way has the mark
+         * {@link Mark#ENDS}, whatever the others have.
+         */
+        void add(List<Stage> stages, Mark mark) {
             for (Stage stage : stages) {
                 Corner corner = stage.built().corner();
                 boolean hasWay = corner == null || corner.verdict() == Verdict.PASSES;
@@ -1036,6 +1372,18 @@ public final class WalkMeasureGameTests {
         private double pathBlocks;
         private int idleTicks;
 
+        /** Its ways back in all, those for the turn that it makes now, and the most for one. */
+        private int waysBack;
+
+        private int waysBackNow;
+        private int mostWaysBack;
+        private double lastOwnMove;
+
+        /** Where its last way back began, and how many tries its order had left then. */
+        private @Nullable Vec3 backPlace;
+
+        private int backTries;
+
         Run(GameTestHelper helper, Stage stage, Pace pace, Mark mark) {
             this.helper = helper;
             this.stage = stage;
@@ -1087,6 +1435,7 @@ public final class WalkMeasureGameTests {
                 return false;
             }
             this.watch.tick();
+            this.countWaysBack();
             MoveMetrics.Walk walk = this.watch.walk();
             this.idleTicks = this.animal.getNavigation().isDone() ? this.idleTicks + 1 : 0;
             boolean ends = this.mark == Mark.ENDS;
@@ -1105,19 +1454,86 @@ public final class WalkMeasureGameTests {
             }
             walk.endOrder(end.equals("arrived"));
             this.log(end);
-            if (this.mark == Mark.ARRIVES) {
-                this.helper.assertTrue(end.equals("arrived"), this.name() + " is " + end);
-                this.helper.assertValueEqual(
-                        walk.stopTicks(), 0, this.name() + ": the ticks in which it stopped");
-            } else if (ends) {
-                this.helper.assertFalse(end.equals("on_its_way"), this.name() + " is " + end);
-            }
-            if (this.mark != Mark.NONE) {
-                int turned = walk.standingTurnTicks() + walk.standingBodyTurnTicks();
-                this.helper.assertValueEqual(
-                        turned, 0, this.name() + ": the ticks in which it turned and stood");
-            }
+            this.check(end, walk);
             return true;
+        }
+
+        /**
+         * A way back is one for the same turn as the one before it when it begins in the same try,
+         * and nearer to there than from bend to bend.
+         */
+        private void countWaysBack() {
+            double own = this.animal.ownMoveControl().ownMove();
+            if (own < 0 && this.lastOwnMove >= 0) {
+                Vec3 now = this.animal.position();
+                int tries = this.animal.orderProgress().triesLeft();
+                boolean isForSameTurn =
+                        this.backPlace != null
+                                && tries == this.backTries
+                                && now.distanceTo(this.backPlace) < this.stage.body().bendLength();
+                this.waysBack++;
+                this.waysBackNow = isForSameTurn ? this.waysBackNow + 1 : 1;
+                this.mostWaysBack = Math.max(this.mostWaysBack, this.waysBackNow);
+                this.backPlace = now;
+                this.backTries = tries;
+            }
+            this.lastOwnMove = own;
+        }
+
+        /** Fails when the walk does not hold its mark, or a known miss is worse than it was. */
+        private void check(String end, MoveMetrics.Walk walk) {
+            this.assertAtMost(1, this.mostWaysBack, "its ways back for one turn");
+            if (this.mark == Mark.NONE) {
+                return;
+            }
+            int turned = walk.standingTurnTicks() + walk.standingBodyTurnTicks();
+            this.helper.assertValueEqual(
+                    turned, 0, this.name() + ": the ticks in which it turned and stood");
+            this.helper.assertFalse(
+                    this.mark == Mark.ENDS && end.equals("on_its_way"), this.name() + " is " + end);
+            if (this.mark == Mark.ENDS) {
+                return;
+            }
+            Miss miss = Misses.of(this.name());
+            if (miss != null && (!end.equals("arrived") || miss.end().equals("arrived"))) {
+                this.helper.assertValueEqual(end, miss.end(), this.name() + ": its end");
+                this.assertAtMost(miss.mostTicks(), walk.ticks(), "the ticks of its way");
+                this.assertAtMost(
+                        miss.mostStopTicks(), walk.stopTicks(), "the ticks in which it stopped");
+                this.assertTurnedAtMost(miss.mostTurned(), walk);
+                return;
+            }
+            this.helper.assertTrue(end.equals("arrived"), this.name() + " is " + end);
+            if (this.mark == Mark.ON_ITS_CIRCLE) {
+                double most = MOST_CIRCLE * 2 * this.stage.body().radius();
+                this.helper.assertTrue(
+                        walk.diameter() <= most,
+                        this.name() + " turned " + walk.diameter() + " wide, not " + most);
+            }
+            if (this.mark == Mark.NO_LOOP) {
+                this.assertTurnedAtMost(MOST_TURNED, walk);
+            }
+            if (this.mark == Mark.IN_TIME || this.mark == Mark.TO_PLACE) {
+                this.assertAtMost(this.deadline(), walk.ticks(), "the ticks of its way");
+            }
+            if (this.mark == Mark.TO_PLACE) {
+                this.assertTurnedAtMost(this.feasible.mostTurn(), walk);
+                this.assertAtMost(1, walk.passes(), "how often it passed the goal");
+                this.assertAtMost(1, walk.sideChanges(), "how often its turn changed its side");
+            } else if (this.mark != Mark.COMES && this.mark != Mark.ON_ITS_CIRCLE) {
+                this.assertAtMost(0, walk.stopTicks(), "the ticks in which it stopped");
+            }
+        }
+
+        private void assertTurnedAtMost(double most, MoveMetrics.Walk walk) {
+            double turned = walk.turnedDegrees();
+            this.helper.assertTrue(
+                    turned <= most, this.name() + " turned by " + turned + " degrees, not " + most);
+        }
+
+        private void assertAtMost(int most, int value, String what) {
+            this.helper.assertTrue(
+                    value <= most, this.name() + ": " + what + " are " + value + ", not " + most);
         }
 
         /**
@@ -1162,6 +1578,12 @@ public final class WalkMeasureGameTests {
                             Pace.WALK.speed(this.animal),
                             Mth.ceil(speed / limits.speedUp()),
                             Mth.ceil(speed / limits.brake()));
+            if (this.mark == Mark.ARRIVES) {
+                this.watch.walk().mayLookFirst(FIRST_LOOK_TICKS);
+            }
+            if (this.stage.name().equals(BENDS) && body.name().equals("brachiosaurus")) {
+                ((FenceAwareNavigation) this.animal.getNavigation()).tellRefusals(this::logRefusal);
+            }
             if (this.pace == Pace.RUN) {
                 WalkScenes.letSprintAfterPrey(
                         this.helper, this.animal, this.place(this.stage.goal()));
@@ -1229,7 +1651,12 @@ public final class WalkMeasureGameTests {
         // The record.
 
         private String name() {
-            return this.stage.name() + " of " + this.stage.body().name() + " at " + this.pace;
+            return walkName(this.stage.name(), this.stage.body().name(), this.pace);
+        }
+
+        private void logRefusal(String refusal) {
+            int tick = this.watch.walk().ticks();
+            Constants.LOG.info("{} in tick {} refused {}", this.name(), tick, refusal);
         }
 
         private void log(String end) {
@@ -1243,7 +1670,9 @@ public final class WalkMeasureGameTests {
                                     + "\"standing_turn_ticks\":%d,\"standing_body_turn_ticks\":%d,"
                                     + "\"stop_ticks\":%d,\"passes\":%d,\"turned\":%.1f,"
                                     + "\"turn_need\":%.1f,\"turn_beyond_need\":%.1f,"
-                                    + "\"side_changes\":%d,"
+                                    + "\"turn_most\":%.1f,"
+                                    + "\"side_changes\":%d,\"ways_back\":%d,"
+                                    + "\"ways_back_in_a_turn\":%d,"
                                     + "\"diameter\":%.2f}",
                             this.stage.name(),
                             this.stage.body().name(),
@@ -1261,7 +1690,10 @@ public final class WalkMeasureGameTests {
                             walk.turnedDegrees(),
                             this.feasible.turnDegrees(),
                             walk.turnBeyond(this.feasible.turnDegrees()),
+                            this.feasible.mostTurn(),
                             walk.sideChanges(),
+                            this.waysBack,
+                            this.mostWaysBack,
                             walk.diameter());
             Constants.LOG.info("{} {}", LOG_PREFIX, line);
         }

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:amealbehindastandinganimalisnoarrival",
+  "function": "projectnublar:amealbehindastandinganimalisnoarrival",
+  "max_ticks": 1200,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

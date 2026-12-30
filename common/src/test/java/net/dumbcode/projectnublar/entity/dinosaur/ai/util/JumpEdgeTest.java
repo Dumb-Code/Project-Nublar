@@ -231,6 +231,28 @@ class JumpEdgeTest {
         assertEquals(new AABB(3, 5, 4, 5, 7.6F, 6), two.boxAt(new BlockPos(3, 0, 4), 5));
     }
 
+    /**
+     * Stairs lead up across its flight. It would land on their second step and face over their far
+     * side, with no way to turn. On a slope that goes on ahead of it there is room.
+     */
+    @Test
+    void aStepOfStairsAcrossTheFlightIsNoTarget() {
+        this.setStairsAcross(3);
+        assertEquals(List.of(), this.kinds(velociraptor(1)));
+        this.setStairsAcross(4);
+        assertEquals(List.of(Kind.LEDGE), this.kinds(velociraptor(1)));
+    }
+
+    /** Steps of one block that rise toward higher z; the second one is right before the body. */
+    private void setStairsAcross(int width) {
+        for (int z = -1; z <= 3; z++) {
+            for (BlockPos pos :
+                    BlockPos.betweenClosed(FRONT, FEET, z, FRONT + width - 1, FEET + 1 + z, z)) {
+                this.blocks.set(pos, Blocks.STONE);
+            }
+        }
+    }
+
     @Test
     void aStepIsNoJump() {
         this.setLedge(FRONT, 1);

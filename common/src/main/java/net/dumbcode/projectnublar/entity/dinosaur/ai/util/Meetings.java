@@ -1,0 +1,537 @@
+package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.dumbcode.projectnublar.entity.api.VehiclePart;
+import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ProbeGrid;
+import net.dumbcode.projectnublar.entity.dinosaur.Trunk;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Curve;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress.Answer;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.Passage.Meeting;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.Passage.Side;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.Passage.Turn;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.pathfinder.Node;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * What an animal on a path does about another animal or a player in its way (F2.2, rule 8).
+ *
+ * <ul>
+ *   <li><b>In open ground it goes round.</b> It sees ahead that the two would meet, and asks one
+ *       new path round that place, as for a block that was set on its way ({@link PathReplan}). The
+ *       path leads round all others that stand in sight too. Of two animals that walk only one does
+ *       so, or both would turn aside to the same side: the one that does not go first ({@link
+ *       Passage}).
+ *   <li><b>In a lane it stops and waits</b> until the way is free, or until the {@link Meeting} is
+ *       over: 5 seconds in which nobody got on. The clock of the order stands meanwhile, so it uses
+ *       no try. Then the way failed, and the next try of the order is due. A body with no order, as
+ *       a player or an animal that rests, gets the same time. It waits only for one that is on its
+ *       path, and in one order at one place for {@value #MOST_WAIT_TICKS} ticks at most, whoever
+ *       comes by there.
+ *   <li><b>A stroll ends</b> before a body that stands at its goal.
+ * </ul>
+ *
+ * <p>Nobody waits for a vehicle that stands, or for a boat: the next search leads round it.
+ *
+ * <p>One per animal, a part of {@link AnimalWalk}. The server thread only.
+ */
+final class Meetings {
+    /** An animal looks ahead so often, and one that waits looks for its way on. In ticks. */
+    private static final int LOOK_TICKS = 5;
+
+    private static final int WAIT_LOOK_TICKS = 10;
+
+    /** It looks no farther ahead on its curve, in ticks. */
+    private static final int MOST_TICKS = 200;
+
+    /** The parts in which it tests its path for that, in blocks: less than any body is wide. */
+    private static final double STEP_BLOCKS = 0.5;
+
+    /** A body that went farther is not there any more, in blocks. */
+    private static final double LEFT_BLOCKS = 0.5;
+
+    /** The way of a body is taken for so long after the two would have met (a guess). */
+    private static final int PASS_TICKS = 20;
+
+    /** So much room a way round a body leaves beside it, in blocks: more than a curve keeps. */
+    private static final double ROOM_BLOCKS = 0.75;
+
+    /** All waits of one order at one place together last no longer, in ticks (a guess). */
+    private static final int MOST_WAIT_TICKS = 200;
+
+    /** An animal that is nearer than this to where it waited is at that place, in blocks. */
+    private static final double SAME_PLACE_BLOCKS = 2;
+
+    private final FenceAwareNavigation navigation;
+    private final Dinosaur animal;
+    private final OrderProgress progress;
+    private final Passage passage = new Passage();
+
+    /** The game time until which it keeps the curve in use, although it would meet somebody. */
+    private long keepsCurveUntil;
+
+    /** The bodies round which the animal asked its last way, and the order that it had then. */
+    private final List<Avoided> avoided = new ArrayList<>();
+
+    private int avoidedOrder;
+
+    /** The meeting in which the animal stands and waits, and for whom; null while it does not. */
+    private @Nullable Meeting waited;
+
+    private @Nullable Entity waitedFor;
+
+    /** The game time of the next look for a way on. */
+    private long nextLook;
+
+    /** Where and in which order the animal waited last, for how many ticks, and until when. */
+    private Vec3 waitPlace = Vec3.ZERO;
+
+    private int waitOrder;
+    private int waitTicks;
+    private long waitTime;
+
+    Meetings(FenceAwareNavigation navigation, Dinosaur animal, OrderProgress progress) {
+        this.navigation = navigation;
+        this.animal = animal;
+        this.progress = progress;
+    }
+
+    /**
+     * A body round which the ways lead.
+     *
+     * @param place where it was
+     * @param until until this game time it goes over that ground
+     */
+    private record Avoided(Entity body, Vec3 place, long until, TakenWay ground) {
+        private boolean isStillThere() {
+            return this.body.isAlive() && this.body.position().closerThan(this.place, LEFT_BLOCKS);
+        }
+    }
+
+    /** Returns what the animal settled with the others that it met. */
+    Passage passage() {
+        return this.passage;
+    }
+
+    // Ahead.
+
+    /**
+     * Looks as far ahead along the path as the planner does ({@link CurveLook#sight}), and asks a
+     * way round a body that the animal would meet. The curve in use was free when the planner took
+     * it, but the other one can have turned since.
+     *
+     * @param path the path in use
+     * @param route the places of the path
+     * @param curve the curve in use, or null for none
+     * @param pace how fast the animal walks, in blocks per tick
+     * @return whether the animal needs another curve to the same path
+     */
+    boolean lookAhead(Path path, WalkPlanner.Route route, @Nullable Curve curve, double pace) {
+        // One that sets off with others looks first when all of them walk.
+        if ((this.animal.tickCount + this.animal.getId()) % LOOK_TICKS != 0
+                || this.animal.ownMoveControl().ownMove() <= 0) {
+            return false;
+        }
+        double blocks = CurveLook.sight(this.animal.ownMoveControl().limits(), pace);
+        if (this.animal.sweptBody().bodiesWithin(blocks).isEmpty()) {
+            return false;
+        }
+        Ahead ahead = new Ahead(this.animal.ownMoveControl().pose(), path.getNextNodeIndex(), 0);
+        Obstacle beside = null;
+        if (curve != null && curve.wantedSpeed() > 0) {
+            Ahead end = this.goAlong(curve, path, route);
+            beside = end == null ? this.animal.sweptBody().touched() : null;
+            ahead = end == null ? ahead : end;
+        }
+        Obstacle other = this.nextOn(path, route, ahead, pace, blocks, false);
+        if (other == null) {
+            return beside != null
+                    && beside.isCreature()
+                    && this.goesRound(beside.entity())
+                    && this.mayDropCurve();
+        }
+        if (!other.isCreature()) {
+            // The search leads round the vehicles itself.
+            return false;
+        }
+        boolean isEndTaken = other.isStanding() && this.isEndIn(other.boxes().getFirst(), path);
+        if (!isEndTaken && this.goesRound(other.entity())) {
+            this.goRound(other, this.animal.sweptBody().ticks() + PASS_TICKS, blocks);
+        }
+        return false;
+    }
+
+    /** Whether so long went by since the last such curve that the animal got on on this one. */
+    private boolean mayDropCurve() {
+        boolean may = this.now() >= this.keepsCurveUntil;
+        if (may) {
+            this.keepsCurveUntil = this.now() + PathReplan.PLAN_GAP_TICKS;
+        }
+        return may;
+    }
+
+    /**
+     * Where the animal will be.
+     *
+     * @param next the place of the path to which it goes on from there
+     * @param ticks how long after now
+     */
+    private record Ahead(Pose pose, int next, double ticks) {}
+
+    /** Returns the end of a curve, or null when the animal would come into a body before it. */
+    private @Nullable Ahead goAlong(Curve curve, Path path, WalkPlanner.Route route) {
+        SweptBody body = this.animal.sweptBody();
+        Pose at = this.animal.ownMoveControl().pose();
+        int ticks = 0;
+        while (ticks < MOST_TICKS && !CurveStep.isAtEnd(curve, at)) {
+            at = CurveStep.along(curve, at, this.animal.ownMoveControl().limits());
+            ticks++;
+            if (ticks % LOOK_TICKS == 0 && body.meetsBody(at, ticks, 0)) {
+                return null;
+            }
+        }
+        int next = path.getNextNodeIndex();
+        while (next < path.getNodeCount()
+                && Math.hypot(
+                                route.x(path, next) - curve.placeX(),
+                                route.z(path, next) - curve.placeZ())
+                        > STEP_BLOCKS) {
+            next++;
+        }
+        return new Ahead(at, next, ticks);
+    }
+
+    /**
+     * Returns the first body that the animal would come into along its path; null for none. It
+     * looks no farther than its next jump: on another path it could lose the room to line up for
+     * that.
+     *
+     * @param isRightBefore whether the animal is right before that stretch: then vehicles and boats
+     *     count too, and who stands so near beside the path that no curve leads past
+     */
+    private @Nullable Obstacle nextOn(
+            Path path,
+            WalkPlanner.Route route,
+            Ahead from,
+            double pace,
+            double blocks,
+            boolean isRightBefore) {
+        SweptBody body = this.animal.sweptBody();
+        double x = from.pose.x();
+        double z = from.pose.z();
+        double gone = from.ticks * pace;
+        for (int i = from.next; i <= route.lastPlace(path) && gone < blocks; i++) {
+            double wayX = route.x(path, i) - x;
+            double wayZ = route.z(path, i) - z;
+            double way = Math.hypot(wayX, wayZ);
+            double yaw = Math.atan2(-wayX, wayZ);
+            for (double along = STEP_BLOCKS; along <= way; along += STEP_BLOCKS) {
+                double share = along / way;
+                Pose at = new Pose(x + wayX * share, z + wayZ * share, yaw, pace, 0);
+                double ticks = (gone + along) / pace;
+                if (body.meetsBody(at, ticks, isRightBefore ? ROOM_BLOCKS : 0)
+                        || (isRightBefore && body.meetsSolid(at))) {
+                    return body.touched();
+                }
+            }
+            gone += way;
+            x += wayX;
+            z += wayZ;
+        }
+        return null;
+    }
+
+    /**
+     * Whether the animal goes round another one. Of two that walk the one that goes first walks on:
+     * a way round for both could lead them together again. But it goes round one that waits, which
+     * has found no way round itself.
+     */
+    private boolean goesRound(Entity other) {
+        Turn turn = this.settle(other).turnOf(this.animal.getId(), false, this.now());
+        return turn == Turn.WAIT
+                || (other instanceof Dinosaur dinosaur
+                        && dinosaur.orderProgress().answer() == Answer.WAITING
+                        && !isBackingOut(other));
+    }
+
+    /**
+     * Asks one new path round a body and its way for some ticks, once for each place of it. The
+     * path leads round all others that stand in sight too, or it would lead over the next one, and
+     * the way round that one over the first again.
+     *
+     * @param sight how far the animal sees, in blocks
+     */
+    private void goRound(Obstacle other, double ticks, double sight) {
+        if (this.wayLeft() < this.animal.ownMoveControl().limits().radius()) {
+            // So near its goal it waits: no way round is worth it.
+            return;
+        }
+        for (Avoided one : this.avoided) {
+            if (one.body == other.entity() && one.isStillThere()) {
+                return;
+            }
+        }
+        this.avoided.clear();
+        this.avoidedOrder = this.progress.order();
+        this.avoid(other, ticks);
+        for (Obstacle one : this.animal.sweptBody().bodiesWithin(sight)) {
+            if (one.isStanding() && one.entity() != other.entity()) {
+                this.avoid(one, 0);
+            }
+        }
+        this.tellSearch();
+        this.navigation.askPathRound();
+    }
+
+    /** Returns how long the rest of the path is, in blocks. */
+    private double wayLeft() {
+        Path path = this.navigation.getPath();
+        Vec3 at = this.animal.position();
+        double blocks = 0;
+        for (int i = path.getNextNodeIndex(); i < path.getNodeCount(); i++) {
+            Vec3 next = ProbeGrid.placeOnPath(path, i, this.animal);
+            blocks += next.subtract(at).horizontalDistance();
+            at = next;
+        }
+        return blocks;
+    }
+
+    private void avoid(Obstacle other, double ticks) {
+        double aside = this.animal.sweptBody().halfWidth() + ROOM_BLOCKS;
+        this.avoided.add(
+                new Avoided(
+                        other.entity(),
+                        other.entity().position(),
+                        this.now() + (long) ticks,
+                        other.wayFor(ticks, this.turnBlocks(), aside, this.animal.position())));
+    }
+
+    /** Returns the way that the animal needs to turn aside with its whole trunk, in blocks. */
+    private double turnBlocks() {
+        return Trunk.reach(this.animal) + this.animal.ownMoveControl().limits().radius();
+    }
+
+    private void tellSearch() {
+        this.navigation.goRound(this.avoided.stream().map(Avoided::ground).toList());
+    }
+
+    /**
+     * The searches lead round a body only until it went past, or as long as it stands there, and
+     * not in the next order. Call it before each one.
+     */
+    void forgetWhoLeft() {
+        boolean isOfOldOrder = this.avoidedOrder != this.progress.order();
+        if (this.avoided.removeIf(
+                one -> isOfOldOrder || (this.now() >= one.until && !one.isStillThere()))) {
+            this.tellSearch();
+        }
+    }
+
+    /** Whether a body stays where it is: one that walks, or waits on its way, goes on. */
+    private static boolean isResting(Obstacle other) {
+        return other.isStanding() && orderOf(other.entity()) == Passage.NO_ORDER;
+    }
+
+    /** Whether a body stands at the end of a path. */
+    private boolean isEndIn(AABB place, Path path) {
+        Node end = path.getEndNode();
+        float width = this.animal.getBbWidth();
+        double x = ProbeGrid.nodeCentre(end.x, width);
+        double z = ProbeGrid.nodeCentre(end.z, width);
+        return path.canReach() && place.inflate(width / 2, 1, width / 2).contains(x, end.y, z);
+    }
+
+    // Right before it.
+
+    /**
+     * Returns the first body, vehicle or boat on the next stretch of the path: as far as the animal
+     * needs to turn aside. Null when nothing but blocks can close the way there.
+     *
+     * @param pace how fast the animal walks, in blocks per tick
+     */
+    @Nullable
+    Obstacle nextInWay(Path path, WalkPlanner.Route route, double pace) {
+        Ahead here = new Ahead(this.animal.ownMoveControl().pose(), path.getNextNodeIndex(), 0);
+        return pace > 0 ? this.nextOn(path, route, here, pace, this.turnBlocks(), true) : null;
+    }
+
+    /**
+     * Stands before a body past which no curve leads, or ends the walk there.
+     *
+     * @param met what is on the next stretch of the path ({@link #nextInWay}), or null for nothing
+     * @param path the path in use
+     * @return false when the way failed: nothing is there for which it waits, or the wait is over
+     */
+    boolean stopsBefore(@Nullable Obstacle met, Path path) {
+        Entity other = met == null ? null : met.entity();
+        if (other instanceof LivingEntity
+                && isResting(met)
+                && this.navigation.actAim() == null
+                && this.isEndIn(other.getBoundingBox(), path)) {
+            path.setNextNodeIndex(path.getNodeCount());
+            return true;
+        }
+        if (!this.waitsFor(other)) {
+            return false;
+        }
+        this.nextLook = this.now() + WAIT_LOOK_TICKS;
+        if (other instanceof LivingEntity && this.goesRound(other)) {
+            this.goRound(met, 0, this.turnBlocks());
+        }
+        return true;
+    }
+
+    /** Begins the wait for a body, or goes on with it. */
+    private boolean waitsFor(@Nullable Entity other) {
+        if (!(other instanceof LivingEntity) && !isMovingVehicle(other)) {
+            return false;
+        }
+        Meeting meeting = this.settle(other);
+        if (meeting.isOver(this.now()) || this.hasWaitedLong()) {
+            return false;
+        }
+        this.waited = meeting;
+        this.waitedFor = other;
+        this.pause();
+        return true;
+    }
+
+    /** Lets the clock of the order stand for this tick, and counts it for the present place. */
+    private void pause() {
+        if (!this.isAtWaitPlace()) {
+            this.waitOrder = this.progress.order();
+            this.waitPlace = this.animal.position();
+            this.waitTicks = 0;
+        }
+        // While the other one goes back for it, it waits as long as that takes.
+        this.waitTicks += this.waitTime == this.now() || isBackingOut(this.waitedFor) ? 0 : 1;
+        this.waitTime = this.now();
+        this.progress.pause(this.now());
+    }
+
+    private boolean isAtWaitPlace() {
+        return this.waitOrder == this.progress.order()
+                && this.animal.position().closerThan(this.waitPlace, SAME_PLACE_BLOCKS);
+    }
+
+    /** Whether the order has used up its time to wait at this place. */
+    private boolean hasWaitedLong() {
+        return this.waitTicks >= MOST_WAIT_TICKS && this.isAtWaitPlace();
+    }
+
+    private static boolean isMovingVehicle(@Nullable Entity other) {
+        return other instanceof VehiclePart part
+                && part.vehicle() != null
+                && !part.vehicle().isStanding();
+    }
+
+    /**
+     * Returns whether a way that this closed stays open for the next search: an animal can go, and
+     * the search sees a vehicle itself. It sees no boat.
+     */
+    static boolean leavesWayOpen(@Nullable Obstacle met) {
+        return met != null && (met.isCreature() || met.entity() instanceof VehiclePart);
+    }
+
+    /**
+     * Holds the animal in this tick when it waits.
+     *
+     * @param isStanding whether it stands and the planner has no way on yet
+     * @return true when the animal only stands; false when it walks, or looks for its way on
+     */
+    boolean holds(boolean isStanding) {
+        if (this.waited == null) {
+            return false;
+        }
+        if (!isStanding) {
+            this.end();
+            return false;
+        }
+        if (this.hasWaitedInVain()) {
+            return false;
+        }
+        this.pause();
+        return this.now() < this.nextLook || isBackingOut(this.waitedFor);
+    }
+
+    /**
+     * Begins the wait of an animal that stands and looks for its way past a body that stands too:
+     * the look can take long, and nobody gets on meanwhile.
+     *
+     * @param met what is on the next stretch of the path ({@link #nextInWay}), or null for nothing
+     */
+    void beginWait(@Nullable Obstacle met) {
+        if (this.waited == null && met != null && met.isStanding() && this.waitsFor(met.entity())) {
+            this.nextLook = this.now();
+        }
+    }
+
+    /**
+     * Returns whether the animal still waits, and nobody got on for so long that its way failed.
+     */
+    boolean hasWaitedInVain() {
+        return this.waited != null && (this.waited.isOver(this.now()) || this.hasWaitedLong());
+    }
+
+    /** Ends the wait. What was settled stands. */
+    void end() {
+        this.waited = null;
+        this.waitedFor = null;
+    }
+
+    private static boolean isBackingOut(@Nullable Entity body) {
+        return body instanceof Dinosaur dinosaur
+                && ((FenceAwareNavigation) dinosaur.getNavigation()).isBackingOut();
+    }
+
+    // Who goes first.
+
+    private Meeting settle(Entity met) {
+        Entity body =
+                met instanceof VehiclePart part && part.vehicle() instanceof Entity vehicle
+                        ? vehicle
+                        : met;
+        BlockPos place =
+                BlockPos.containing(this.animal.position().add(body.position()).scale(0.5));
+        boolean hasOrder = orderOf(body) != Passage.NO_ORDER;
+        return this.passage.settle(
+                place,
+                sideOf(this.animal),
+                sideOf(body),
+                hasOrder
+                        ? ((FenceAwareNavigation) ((Dinosaur) body).getNavigation()).passage()
+                        : null,
+                this.now());
+    }
+
+    /** TODO(W18): whether its trunk is inside the passage. */
+    private static Side sideOf(Entity body) {
+        return body instanceof Dinosaur dinosaur
+                ? new Side(
+                        body.getId(),
+                        orderOf(body),
+                        false,
+                        dinosaur.leastNeedShare(),
+                        BodyMass.currentKg(dinosaur))
+                : new Side(body.getId(), Passage.NO_ORDER, false, 1, 0);
+    }
+
+    private static int orderOf(Entity body) {
+        return body instanceof Dinosaur dinosaur && dinosaur.orderProgress().isRunning()
+                ? dinosaur.orderProgress().order()
+                : Passage.NO_ORDER;
+    }
+
+    private long now() {
+        return this.animal.level().getGameTime();
+    }
+}

@@ -278,7 +278,7 @@ public final class SpeedGameTests {
      */
     public static void aTyrannosaurusRunsRoundTheCornerOfALaneAndNeverTouchesTheWall(
             GameTestHelper helper) {
-        List<AABB> walls = placeLane(helper);
+        List<AABB> walls = placeLane(helper, LANE_FIRST_X, LANE_LAST_X, LANE_LAST_Z);
         Walk run =
                 new Walk(
                         helper,
@@ -311,17 +311,68 @@ public final class SpeedGameTests {
                 .thenSucceed();
     }
 
+    /** The free columns of the narrow lane along z, and the last free row of that along x. */
+    private static final int NARROW_FIRST_X = 32;
+
+    private static final int NARROW_LAST_X = 35;
+    private static final int NARROW_LAST_Z = 5;
+
+    /**
+     * The lane is 4 blocks wide. No circle of the run fits round its corner, for that is 8.3 blocks
+     * when the animal does not sprint after prey. The smallest one, 5 blocks, fits from up to 2.35
+     * blocks off the outer wall. The animal starts 2.5 blocks off it and far before the corner. So
+     * it swings out, brakes, cuts through the turn and runs again.
+     */
+    public static void
+            aRunningTyrannosaurusSlowsBeforeACornerNeverTouchesTheWallAndIsAtItsRunAgainAfterIt(
+                    GameTestHelper helper) {
+        List<AABB> walls = placeLane(helper, NARROW_FIRST_X, NARROW_LAST_X, NARROW_LAST_Z);
+        Walk run =
+                new Walk(
+                        helper,
+                        EntityInit.TYRANNOSAURUS_REX.get(),
+                        new BlockPos(START_X, FLOOR_Y, NARROW_LAST_Z - 1));
+        WalkVerdict verdict = WalkVerdict.of(helper, walls);
+        verdict.watch(run.animal);
+        helper.onEachTick(() -> assertTouchesNoWall(helper, run.animal, walls));
+        ChunkLoadWatch.guard(helper);
+        BlockPos goal = new BlockPos(NARROW_LAST_X - 1, FLOOR_Y, 18);
+        Vec3 corner = new Vec3(NARROW_FIRST_X, FLOOR_Y, NARROW_LAST_Z + 1);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> run.sendTo(goal, run.animal.runModifier()))
+                .thenWaitUntil(run::assertRestsAtGoal)
+                .thenExecute(() -> {
+                    double top = run.animal.runBlocksPerTick();
+                    double before = run.greatestStep(place -> place.x < corner.x - 5);
+                    double atCorner = run.leastStep(place -> place.distanceTo(corner) < 3);
+                    double after = run.greatestStep(place -> place.z > corner.z + 3);
+                    String speeds = before + ", " + atCorner + " and " + after;
+                    helper.assertTrue(
+                            before >= AT_SPEED * top && after >= AT_SPEED * top,
+                            "it does not run before and after the corner: " + speeds);
+                    helper.assertTrue(
+                            atCorner < AT_SPEED * top && atCorner > STILL,
+                            "it does not go round slower: " + speeds);
+                })
+                .thenSucceed();
+    }
+
     /**
      * Two walls of 4 blocks on each side of a lane that goes to higher x and then to higher z.
      *
+     * @param firstX the first free column of the lane along z
+     * @param lastX its last free column
+     * @param lastZ the last free row of the lane along x
      * @return the boxes of the walls, relative to the test
      */
-    private static List<AABB> placeLane(GameTestHelper helper) {
+    private static List<AABB> placeLane(GameTestHelper helper, int firstX, int lastX, int lastZ) {
         List<AABB> walls = new ArrayList<>();
-        int outerX = LANE_LAST_X + 1;
+        int outerX = lastX + 1;
         int outerZ = LANE_FIRST_Z - 1;
-        int innerX = LANE_FIRST_X - 1;
-        int innerZ = LANE_LAST_Z + 1;
+        int innerX = firstX - 1;
+        int innerZ = lastZ + 1;
         walls.add(placeWall(helper, 1, outerZ, outerX, outerZ));
         walls.add(placeWall(helper, outerX, outerZ, outerX, LANE_END_Z));
         walls.add(placeWall(helper, 1, innerZ, innerX, innerZ));
@@ -656,7 +707,8 @@ public final class SpeedGameTests {
         BlockPos start = new BlockPos(START_X + 7, FLOOR_Y, 12);
         Walk hunter = new Walk(helper, EntityInit.TYRANNOSAURUS_REX.get(), start);
         Cow prey = preyThatItLooksAt(helper, hunter, 135);
-        prey.setPos(prey.position().add(17, 0, 0));
+        // A body of two blocks comes to the corner of the blocks: there the cow stands.
+        prey.setPos(prey.position().add(17.5, 0, 0.5));
         double[] least = {180};
         double[] swing = new double[1];
         double[] blocksBefore = new double[1];
@@ -667,7 +719,8 @@ public final class SpeedGameTests {
                         () -> {
                             setStamina(hunter.animal, 1F);
                             hunter.sendAlong(
-                                    List.of(start, start.east(10)), hunter.animal.runModifier());
+                                    // As in a chase: to the block of the cow.
+                                    List.of(start, start.east(12)), hunter.animal.runModifier());
                             BrainUtil.setTargetOfEntity(hunter.animal, prey);
                             blocksBefore[0] = hunter.animal.distanceTo(prey);
                         })

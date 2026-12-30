@@ -44,6 +44,9 @@ import org.jetbrains.annotations.Nullable;
  *       keeps its old path, and the next one to that goal waits {@value #FAILED_TICKS} ticks. A
  *       mark stays until its ask. On a path in doubt ({@link #isInDoubt}) the animal walks on until
  *       a block lies right before it.
+ *   <li><b>A way round other animals</b> ({@link #askRound}) goes through the same ask. A path that
+ *       leads through them all the same, as through the only gap, is no better than the old one,
+ *       and the animal keeps that ({@link PathSearch#isBetterRound}).
  *   <li><b>A path that is given up</b> ({@link #giveUp}): a jump on it failed, or it leads into a
  *       danger right before the body. The animal asks at once and past the waits, and it takes what
  *       the search gives, also a path that ends before the goal. While that search is refused it
@@ -112,6 +115,9 @@ final class PathReplan {
 
     /** The path that stayed in use then, or null for none. */
     private @Nullable Path keptPath;
+
+    /** The path that leads into other animals, and that wants a way round them; null for none. */
+    private @Nullable Path pathIntoOthers;
 
     /**
      * Makes the new plans of a navigation.
@@ -202,6 +208,17 @@ final class PathReplan {
         }
     }
 
+    /** Asks for a path round the animals that are in the way ({@link PathSearch#goRound}). */
+    void askRound() {
+        this.pathIntoOthers = this.navigation.isDone() ? null : this.navigation.getPath();
+    }
+
+    private boolean leadsIntoOthers() {
+        return this.pathIntoOthers != null
+                && this.pathIntoOthers == this.navigation.getPath()
+                && !this.navigation.isDone();
+    }
+
     private RouteCorridor corridorOf(Path path) {
         RouteCorridor known = this.corridor;
         if (known != null && path == this.corridorPath) {
@@ -244,7 +261,7 @@ final class PathReplan {
      */
     void tick() {
         boolean isMarked = this.isMarked();
-        if (!this.isWaiting() && !isMarked) {
+        if (!this.isWaiting() && !isMarked && !this.leadsIntoOthers()) {
             this.closeOpenAsk();
             return;
         }
@@ -310,6 +327,7 @@ final class PathReplan {
     void stop() {
         this.givenUp = null;
         this.keptPath = null;
+        this.pathIntoOthers = null;
         this.forgetCorridor();
         this.closeOpenAsk();
     }
@@ -350,12 +368,20 @@ final class PathReplan {
         }
         this.openGoal = null;
         this.lastPlanTime = now;
-        if (!takesAny && !this.leadsToGoal(found)) {
+        this.pathIntoOthers = null;
+        boolean isMarked = this.isMarked();
+        boolean isBetter =
+                this.leadsToGoal(found)
+                        && (isMarked
+                                || this.search.isBetterRound(found, this.navigation.getPath()));
+        if (!takesAny && !isBetter) {
             this.failedGoal = goal;
             this.failedTime = now;
-            this.keptPath = this.navigation.getPath();
-            // The path stays, and so does its corridor. Only a marked path comes here.
-            this.corridor.clearMark();
+            if (isMarked) {
+                this.keptPath = this.navigation.getPath();
+                // The path stays, and so does its corridor.
+                this.corridor.clearMark();
+            }
             return false;
         }
         this.givenUp = null;

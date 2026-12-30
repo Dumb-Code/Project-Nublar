@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.SweptBody;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
@@ -98,7 +99,7 @@ final class SnapRung {
      * Whether a box is free for an animal, with its head room over it, with no other dinosaur and
      * no hazard in it but the patch in which the animal stands, and inside its home. For vanilla's
      * test a dinosaur is no solid body, and two in one place stay there: a push needs a direction.
-     * A player near by is no hindrance.
+     * The trunks of the two stay apart too. A player near by is no hindrance.
      */
     private static boolean mayStand(ServerLevel level, Dinosaur animal, AABB box) {
         BlockFilter filter = animal.blockFilter();
@@ -110,7 +111,8 @@ final class SnapRung {
                 || !BlockReads.isFreeFor(level, animal, room, ThinCover.readAsAir(animal), filter)
                 || !level.getEntitiesOfClass(
                                 Dinosaur.class, box, other -> other != animal && other.isAlive())
-                        .isEmpty()) {
+                        .isEmpty()
+                || !SweptBody.isApartAt(animal, new Vec3(middle.x, box.minY, middle.z))) {
             return false;
         }
         // The box is free, so a fence can only stand beside it. That is no hazard: else a wide body

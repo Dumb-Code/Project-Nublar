@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.gametest;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.dumbcode.projectnublar.api.dinosaur.BodyProfile;
@@ -112,6 +114,41 @@ public final class KnockbackGameTests {
                     helper.assertTrue(pigWay > 0.5, "the same hit moved a pig only " + pigWay);
                     helper.assertTrue(way < 0.05, "the Triceratops moved " + way);
                 });
+    }
+
+    /**
+     * The own step of an animal takes nothing from a push. The ways were measured before the
+     * animals had such a step (F2.2 W10). A hit moves no adult of the three heavier species.
+     */
+    public static void aKnockbackStillMovesItAsFarAsBefore(GameTestHelper helper) {
+        List<Double> before = List.of(0.468, 0.345, 0.482);
+        List<EntityType<? extends Dinosaur>> species =
+                List.of(
+                        EntityInit.VELOCIRAPTOR.get(),
+                        EntityInit.GALLIMIMUS.get(),
+                        EntityInit.DILOPHOSAURUS.get());
+        List<Dinosaur> adults = new ArrayList<>();
+        for (int i = 0; i < species.size(); i++) {
+            BlockPos place = FIRST_POS.south(4 * i);
+            adults.add(atRest(GrowthGameTests.spawn(helper, species.get(i), place, 1)));
+        }
+        List<Vec3> starts = new ArrayList<>();
+        helper.startSequence()
+                .thenExecuteAfter(REST_TICKS, () -> adults.forEach(adult -> starts.add(hit(adult))))
+                .thenExecuteAfter(
+                        THROW_TICKS,
+                        () -> {
+                            for (int i = 0; i < adults.size(); i++) {
+                                double way = adults.get(i).position().distanceTo(starts.get(i));
+                                GrowthGameTests.assertNear(
+                                        helper,
+                                        way,
+                                        before.get(i),
+                                        0.1 * before.get(i),
+                                        "the way of the " + species.get(i));
+                            }
+                        })
+                .thenSucceed();
     }
 
     /**

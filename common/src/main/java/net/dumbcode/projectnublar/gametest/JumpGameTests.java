@@ -379,6 +379,27 @@ public final class JumpGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * The ground goes up by a block at two places before the fence, and there is one column to jump
+     * through. The animal comes from beside it, takes the steps at a slant and straight on, and
+     * turns into its line behind them.
+     */
+    public static void aVelociraptorJumpsFromTheTopOfASteppedSlope(GameTestHelper helper) {
+        fill(helper, LINE_X - 5, LAST, FLOOR_Y, Blocks.STONE.defaultBlockState());
+        fill(helper, LINE_X - 3, LAST, FLOOR_Y + 1, Blocks.STONE.defaultBlockState());
+        setNarrowFence(helper, FLOOR_Y + 2);
+        BlockPos beside = new BlockPos(START.getX(), FLOOR_Y, MIDDLE - 4);
+        BlockPos goal = BEHIND.above(2);
+        Dinosaur raptor = walker(helper, EntityInit.VELOCIRAPTOR.get(), beside, 1);
+        Jumps jumps = new Jumps(helper, raptor);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS, () -> assertWay(helper, raptor, goal))
+                .thenWaitUntil(() -> assertAt(helper, raptor, goal))
+                .thenExecute(() -> jumps.assertCount(1))
+                .thenSucceed();
+    }
+
     /** The water behind the fence is 1 block deep, so the animal wades there. */
     public static void aJumpThatLandsInWaterEndsItsOperationInThatTick(GameTestHelper helper) {
         fill(helper, LINE_X, LINE_X, FLOOR_Y, Blocks.OAK_FENCE.defaultBlockState());
@@ -946,10 +967,14 @@ public final class JumpGameTests {
 
     /** Sets a wall 4 high with an oak fence in the middle column, the one place to jump over. */
     private static void setNarrowFence(GameTestHelper helper) {
+        setNarrowFence(helper, FLOOR_Y);
+    }
+
+    private static void setNarrowFence(GameTestHelper helper, int y) {
         for (int up = 0; up < 4; up++) {
-            fill(helper, LINE_X, LINE_X, FLOOR_Y + up, Blocks.STONE.defaultBlockState());
+            fill(helper, LINE_X, LINE_X, y + up, Blocks.STONE.defaultBlockState());
             BlockState gap = (up == 0 ? Blocks.OAK_FENCE : Blocks.AIR).defaultBlockState();
-            helper.setBlock(new BlockPos(LINE_X, FLOOR_Y + up, MIDDLE), gap);
+            helper.setBlock(new BlockPos(LINE_X, y + up, MIDDLE), gap);
         }
     }
 

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:ablockedwaybackendsinanotherwayornoway",
+  "function": "projectnublar:ablockedwaybackendsinanotherwayornoway",
+  "max_ticks": 9000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

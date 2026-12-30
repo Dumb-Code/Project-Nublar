@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:afirstplacebehinditgivesnostepbackwherethecirclehasroom",
+  "function": "projectnublar:afirstplacebehinditgivesnostepbackwherethecirclehasroom",
+  "max_ticks": 900,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

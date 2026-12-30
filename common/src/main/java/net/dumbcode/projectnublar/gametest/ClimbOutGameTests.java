@@ -44,6 +44,9 @@ public final class ClimbOutGameTests {
 
     private static final Pit POND = new Pit(8, 14, 8, 14);
 
+    /** The circle of an adult Tyrannosaurus is 10 blocks wide, and with its box it needs 11.6. */
+    private static final Pit WIDE_POND = new Pit(3, 14, 5, 17);
+
     /** A part of the raised bank, 4 blocks wide ({@link #raiseBank}). */
     private static final Pit EAST_LOW_PLACE = new Pit(15, 17, 11, 14);
 
@@ -398,29 +401,29 @@ public final class ClimbOutGameTests {
     }
 
     /**
-     * The nearest ledge lies beside the high bank, where its body has no room. The animal is young:
-     * the circle of an adult is 10 blocks wide, and the pond 7.
+     * The nearest ledge lies beside the high bank, where its body has no room. It lies beside the
+     * way of the animal too.
      */
     public static void aSwimmerBesideAHighBankClimbsOutAtTheLowPlace(GameTestHelper helper) {
-        POND.dig(helper, WATER_Y);
-        raiseBank(helper);
+        WIDE_POND.dig(helper, WATER_Y);
+        raiseBank(helper, WIDE_POND);
         EAST_LOW_PLACE.clear(helper);
-        climbsOut(helper, Climber.spawn(helper, MIDDLE.north(2), YOUNG_SIZE));
+        climbsOut(helper, Climber.spawn(helper, MIDDLE.north(2)));
     }
 
     /**
-     * The wall stands in the water, and its end leaves 4 blocks free. The animal is young: the
-     * circle of an adult is 10 blocks wide, and the pond 7. The water is level with the bank.
+     * The wall stands in the water, and its end leaves 7 blocks free. The water is level with the
+     * bank.
      */
     public static void aSwimmerGoesRoundAWallToTheNearestLedge(GameTestHelper helper) {
-        POND.dig(helper, FLOOR_Y - 1);
-        raiseBank(helper);
+        WIDE_POND.dig(helper, FLOOR_Y - 1);
+        raiseBank(helper, WIDE_POND);
         new Pit(15, 17, 8, 10).clear(helper);
-        Pit wall = new Pit(11, 11, 8, 10);
+        Pit wall = new Pit(8, 8, WIDE_POND.firstZ, 10);
         for (int y = WATER_Y - DEPTH + 1; y <= FLOOR_Y + 1; y++) {
             wall.fill(helper, y, 0, Blocks.STONE);
         }
-        climbsOut(helper, Climber.spawn(helper, new BlockPos(8, FLOOR_Y - 2, 11), 0.2));
+        climbsOut(helper, Climber.spawn(helper, new BlockPos(5, FLOOR_Y - 2, 12)));
     }
 
     /** The west bank has 7 ledges under a roof. All of them are nearer than the good one. */
@@ -601,8 +604,8 @@ public final class ClimbOutGameTests {
     }
 
     /**
-     * On its way along the high bank its body has room in the water. The animal is young: the
-     * circle of an adult is 8 blocks wide, and the pond 7.
+     * On its way along the high bank its body has room in the water. Its circle is 8 blocks wide
+     * and the pond 7, so it swims backward for the turn to its exit.
      */
     public static void aTriceratopsOnAPathAlongAHighBankClimbsOut(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
@@ -610,7 +613,7 @@ public final class ClimbOutGameTests {
         raiseBank(helper);
         EAST_LOW_PLACE.clear(helper);
         EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
-        Dinosaur animal = LandPathGameTests.walker(helper, type, MIDDLE.north(2), YOUNG_SIZE);
+        Dinosaur animal = LandPathGameTests.walker(helper, type, MIDDLE.north(2), 1);
         MoveMetrics.noStandingTurn(helper, animal);
         BlockPos goal = new BlockPos(20, FLOOR_Y, 12);
         helper.startSequence()
@@ -877,11 +880,15 @@ public final class ClimbOutGameTests {
         }
     }
 
-    /** Makes the bank of the pond 2 blocks higher, 3 blocks wide on each side: no ledge is left. */
     private static void raiseBank(GameTestHelper helper) {
+        raiseBank(helper, POND);
+    }
+
+    /** Makes the bank of a pond 2 blocks higher, 3 blocks wide on each side: no ledge is left. */
+    private static void raiseBank(GameTestHelper helper, Pit pond) {
         for (int y = FLOOR_Y; y <= FLOOR_Y + 1; y++) {
-            POND.fill(helper, y, 3, Blocks.STONE);
-            POND.fill(helper, y, 0, Blocks.AIR);
+            pond.fill(helper, y, 3, Blocks.STONE);
+            pond.fill(helper, y, 0, Blocks.AIR);
         }
     }
 

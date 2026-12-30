@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.entity.vehicle;
 
+import net.dumbcode.projectnublar.entity.api.ParkVehicle;
+import net.dumbcode.projectnublar.entity.api.VehiclePart;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -35,7 +37,7 @@ import org.jetbrains.annotations.Nullable;
  * takes no place from a packet. It knows its vehicle by a synced id, and on a client it can wait
  * some ticks until that vehicle is there. Game thread only.
  */
-public class VehicleSectionEntity extends Entity {
+public class VehicleSectionEntity extends Entity implements VehiclePart {
     /** A section whose vehicle is gone for this long removes itself. */
     private static final int ORPHAN_TICKS = 20;
 
@@ -81,6 +83,11 @@ public class VehicleSectionEntity extends Entity {
     /** Returns the vehicle, or null while this side does not know it or when it is gone. */
     public @Nullable VehicleEntity parent() {
         return vehicle == null || vehicle.isRemoved() ? null : vehicle;
+    }
+
+    @Override
+    public @Nullable ParkVehicle vehicle() {
+        return parent();
     }
 
     /** Returns the vehicle's name, so that a look at any place of it names the vehicle. */

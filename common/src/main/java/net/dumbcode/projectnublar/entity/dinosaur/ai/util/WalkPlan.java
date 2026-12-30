@@ -31,6 +31,9 @@ final class WalkPlan {
      */
     private static final double PAST_END_BLOCKS = 0.25;
 
+    /** So much deeper than in its look the trunk may touch a corner, in blocks (a guess). */
+    static final double HAIR_BLOCKS = 0.02;
+
     private final WalkPlanner.Body body;
     private final List<Leg> legs = new ArrayList<>();
 
@@ -69,6 +72,9 @@ final class WalkPlan {
         /** Whether the look saw no place farther than this one. */
         private boolean isFarthest;
 
+        /** Whether it holds the turn behind a way back, and the body has not made it yet. */
+        private boolean isExit;
+
         /** The tick until which nothing leads on from here, for a look found nothing. */
         private int closedUntil = Integer.MIN_VALUE;
 
@@ -92,6 +98,7 @@ final class WalkPlan {
             this.endsTheWalk = other.endsTheWalk;
             this.tried = other.tried;
             this.isFarthest = other.isFarthest;
+            this.isExit = other.isExit;
             this.closedUntil = other.closedUntil;
         }
 
@@ -135,6 +142,11 @@ final class WalkPlan {
             this.isFarthest = isFarthest;
         }
 
+        /** Notes that the body goes back for the room of this curve. */
+        void markExit() {
+            this.isExit = true;
+        }
+
         /** Whether a look for a way on from here found nothing a short time ago. */
         boolean isClosed(int tick) {
             return tick < this.closedUntil;
@@ -173,14 +185,24 @@ final class WalkPlan {
         return this.legs.size() == 2 && this.first().curve.wantedSpeed() < 0;
     }
 
+    /** Whether the body is on its way back, or still turns on the curve behind that. */
+    boolean isBackingOut() {
+        return !this.legs.isEmpty()
+                && (this.first().curve.wantedSpeed() < 0 || this.first().isExit);
+    }
+
     /** Whether the body walks a run-up now and the turn behind it ends the plan. */
     boolean endsWithARunUpAndItsTurn() {
         return this.legs.size() == 2 && this.first().isRunUp();
     }
 
-    /** Whether the plan reaches as far as it may. */
+    /** Whether the plan reaches as far as it may. A run-up is a part of the curve behind it. */
     boolean isFull() {
-        return this.legs.size() >= MOST_LEGS;
+        int curves = 0;
+        for (Leg leg : this.legs) {
+            curves += leg.isRunUp ? 0 : 1;
+        }
+        return curves >= MOST_LEGS;
     }
 
     /** Returns the curve that the body walks now. */
@@ -252,6 +274,7 @@ final class WalkPlan {
             runUp.tried = this.last().tried;
             if (this.last().goesOnFromTurn()) {
                 // The run-up holds the turn of the last curve, and so takes its place.
+                runUp.isExit = this.last().isExit;
                 this.legs.removeLast();
             }
             this.legs.add(runUp);
@@ -286,8 +309,13 @@ final class WalkPlan {
 
     /** Takes the last curve back: nothing leads on from its place. */
     void takeBack() {
-        int place = this.legs.removeLast().place;
-        this.last().noteTried(place);
+        Leg taken = this.legs.removeLast();
+        if (taken.place == this.last().place) {
+            // A run-up leads to no place: what was tried behind it was tried behind this curve.
+            this.last().tried |= taken.tried;
+        } else {
+            this.last().noteTried(taken.place);
+        }
     }
 
     /** Puts another curve in place of the one that the body walks, to the same place. */
@@ -304,8 +332,13 @@ final class WalkPlan {
         while (this.legs.size() > 2) {
             this.legs.removeLast();
         }
-        this.first().curve = again(this.first().curve, pose, walk);
-        boolean isThere = this.first().curve != null && this.connect(pose, walk);
+        Curve now = again(this.first().curve, pose, walk);
+        if (this.legs.size() > 1 && this.first().isRunUp() && isWholeCircle(now, walk)) {
+            this.legs.removeFirst();
+            now = again(this.first().curve, pose, walk);
+        }
+        this.first().curve = now;
+        boolean isThere = now != null && this.connect(pose, walk);
         if (!isThere) {
             this.legs.clear();
         }
@@ -336,7 +369,22 @@ final class WalkPlan {
         }
     }
 
-    /** Lets each curve begin where the one before it ends. */
+    /**
+     * Whether a run-up leads to its end only by a circle, or not at all. In the air over a step
+     * nothing turns the body, so it comes down beside its way. The end of a run-up is no place of
+     * the path: the body goes on to the curve behind it.
+     *
+     * @param runUp the rest of a way forward or backward; null for none
+     */
+    private static boolean isWholeCircle(@Nullable Curve runUp, Walk walk) {
+        return runUp == null
+                || Math.abs(endOf(runUp, walk).yaw() - runUp.from().yaw()) > CurveLook.MOST_TURN;
+    }
+
+    /**
+     * Lets each curve begin where the one before it ends. A way back is refused when only a circle
+     * leads to its end: the body can stand a little beside the place from which it was looked for.
+     */
     private boolean connect(Pose pose, Walk walk) {
         Pose from = pose;
         for (int i = 0; i < this.legs.size(); i++) {
@@ -345,7 +393,8 @@ final class WalkPlan {
             if (isWalked || !isAt(from, leg.curve.from())) {
                 leg.curve = again(leg.curve, from, walk);
             }
-            if (leg.curve == null) {
+            boolean isBack = leg.curve != null && leg.curve.wantedSpeed() < 0;
+            if (leg.curve == null || (isBack && isWholeCircle(leg.curve, walk))) {
                 return false;
             }
             from = i == this.legs.size() - 1 ? from : endOf(leg.curve, walk);
@@ -360,6 +409,12 @@ final class WalkPlan {
     void goOn(Pose pose, Walk walk) {
         if (!this.pass(pose, walk) || !this.test(pose, walk)) {
             this.legs.clear();
+            return;
+        }
+        Leg now = this.first();
+        if (now.isExit && CurveLook.hasTurned(now.curve, pose, walk.limits())) {
+            // Out: what is left of its curve is a way like any other, also the turn onto a line.
+            now.isExit = false;
         }
     }
 
@@ -383,41 +438,84 @@ final class WalkPlan {
         return true;
     }
 
-    /** Tests each step inside the braking distance, also on the curves that follow. */
+    /**
+     * Tests the way inside the braking distance, also on the curves that follow. The step of this
+     * tick is a test of its own, and behind it so many steps are one test as an interval of the
+     * body holds. All of it is tested in each tick: not every change of a block is told.
+     */
     private boolean test(Pose pose, Walk walk) {
         int now = 0;
+        int steps = 0;
         Pose at = pose;
         Pose to = CurveStep.along(this.legs.get(now).curve, pose, walk.limits());
         this.planned = to;
         double way = walk.limits().brakingWay(to.speed());
-        while (this.isFree(at, to, this.legs.get(now))) {
+        // Full, so the first step takes no other one with it.
+        double tested = this.body.interval();
+        while (true) {
+            Leg leg = this.legs.get(now);
             way -= Math.abs(to.speed());
+            tested += Math.abs(to.speed());
+            steps++;
             while (now < this.legs.size() - 1 && CurveStep.isAtEnd(this.legs.get(now).curve, to)) {
                 now++;
             }
             Curve curve = this.legs.get(now).curve;
             // Nothing has proven that the curve ends from here, so a stand ends the play too.
-            if (way <= 0 || to.speed() == 0) {
+            boolean isOver = way <= 0 || to.speed() == 0;
+            boolean isAtEnd = !isOver && CurveStep.isAtEnd(curve, to);
+            Pose next = isOver || isAtEnd ? to : CurveStep.along(curve, to, walk.limits());
+            boolean goesOn =
+                    next != to
+                            && leg == this.legs.get(now)
+                            && tested + Math.abs(next.speed()) <= this.body.interval()
+                            && CurveLook.isSameKind(to, next);
+            if (!goesOn) {
+                if (!this.isFree(at, to, leg)
+                        && (steps == 1 || !this.isEachStepFree(at, steps, leg, walk))) {
+                    return false;
+                }
+                at = to;
+                tested = 0;
+                steps = 0;
+            }
+            if (isOver) {
                 return true;
             }
-            if (CurveStep.isAtEnd(curve, to)) {
+            if (isAtEnd) {
                 return this.last().endsTheWalk || way <= PAST_END_BLOCKS;
             }
-            at = to;
-            to = CurveStep.along(curve, at, walk.limits());
+            to = next;
         }
-        return false;
     }
 
     /**
-     * Tests a step of a curve. The room round the trunk is a wish: a body that lost some of it, for
-     * its curve was worked out again or something came near, goes on with none.
+     * Tests a part of a curve step by step. The look cut the curve at other places, and a corner of
+     * a long body reaches some hundredths of a block deeper between two far cuts than on its way.
+     */
+    private boolean isEachStepFree(Pose from, int steps, Leg leg, Walk walk) {
+        Pose at = from;
+        for (int i = 0; i < steps; i++) {
+            Pose to = CurveStep.along(leg.curve, at, walk.limits());
+            if (!this.isFree(at, to, leg)) {
+                return false;
+            }
+            at = to;
+        }
+        return true;
+    }
+
+    /**
+     * Tests a part of a curve. The room round the trunk is a wish: a body that lost some of it, for
+     * its curve was worked out again or something came near, goes on with none. The look cut the
+     * curve into other parts than these: a corner may reach a hair deeper between two of them.
      */
     private boolean isFree(Pose from, Pose to, Leg leg) {
         if (this.body.isFree(from, to, leg.room)) {
             return true;
         }
-        if (leg.room == 0 || !this.body.isFree(from, to, 0)) {
+        if (!(leg.room > 0 && this.body.isFree(from, to, 0))
+                && !this.body.isFree(from, to, -HAIR_BLOCKS)) {
             return false;
         }
         leg.room = 0;
@@ -440,24 +538,22 @@ final class WalkPlan {
 
     /**
      * Returns the rest of a curve with another speed at its end, or null when it has none. It turns
-     * to the same side, for that is the way that was tested: beside a wall it can be the longer
-     * one.
+     * to the same side while that leads there, for that is the way that was tested: beside a wall,
+     * or onto a line, it can be the longer one.
      */
     static @Nullable Curve again(Curve curve, Pose pose, double arriveSpeed, Walk walk) {
-        if (Double.isNaN(curve.lineYaw())) {
-            Curve same =
-                    new Curve(
-                            pose,
-                            curve.placeX(),
-                            curve.placeZ(),
-                            curve.lineYaw(),
-                            curve.wantedSpeed(),
-                            arriveSpeed,
-                            curve.side(),
-                            curve.isSprint());
-            if (CurveStep.arrivalTicks(same, walk.limits()) != Integer.MAX_VALUE) {
-                return same;
-            }
+        Curve same =
+                new Curve(
+                        pose,
+                        curve.placeX(),
+                        curve.placeZ(),
+                        curve.lineYaw(),
+                        curve.wantedSpeed(),
+                        arriveSpeed,
+                        curve.side(),
+                        curve.isSprint());
+        if (CurveStep.arrivalTicks(same, walk.limits()) != Integer.MAX_VALUE) {
+            return same;
         }
         return CurveStep.curveTo(
                 pose,

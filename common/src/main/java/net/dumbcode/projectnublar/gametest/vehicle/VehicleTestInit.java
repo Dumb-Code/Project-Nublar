@@ -1251,6 +1251,16 @@ public final class VehicleTestInit {
         // Paths past and over a parked vehicle (F2.2 W18).
         test("aPathLeadsRoundAParkedJeep", VehiclePathGameTests::aPathLeadsRoundAParkedJeep);
         test(
+                "aHeavyAnimalWalksRoundAParkedJeep",
+                VehiclePathGameTests::aHeavyAnimalWalksRoundAParkedJeep);
+        test(
+                "aJeepPutInTheWayStopsItAndItFindsAnotherWayOrRefuses",
+                VehiclePathGameTests::aJeepPutInTheWayStopsItAndItFindsAnotherWayOrRefuses);
+        test(
+                "aTruckThatDrivesIntoTheWayStopsItAndItFindsAnotherWayOrRefuses",
+                VehiclePathGameTests
+                        ::aTruckThatDrivesIntoTheWayStopsItAndItFindsAnotherWayOrRefuses);
+        test(
                 "aFarGoalIsNoReasonToShoveATruck",
                 VehiclePathGameTests::aFarGoalIsNoReasonToShoveATruck);
         test(

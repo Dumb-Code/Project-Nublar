@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:itbacksoutofadeadendonce",
   "function": "projectnublar:itbacksoutofadeadendonce",
-  "max_ticks": 1500,
+  "max_ticks": 3000,
   "sky_access": true,
   "structure": "projectnublar:herd_field"
 }

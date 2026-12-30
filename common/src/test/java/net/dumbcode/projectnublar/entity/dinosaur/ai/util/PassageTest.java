@@ -149,6 +149,27 @@ class PassageTest {
         assertEquals(Turn.END, withThird.turnOf(LOW_ID, NO_WAY_BACK, 150));
     }
 
+    /** The two settle it from afar, and stand somewhere else when it ends. */
+    @Test
+    void aMeetingEndsWhereTheTwoMetLast() {
+        Meeting meeting = low.settle(PLACE, side(LOW_ID), side(HIGH_ID), high, 0);
+        assertSame(meeting, high.settle(ELSEWHERE, side(HIGH_ID), side(LOW_ID), low, 50));
+
+        assertSame(meeting, low.settle(ELSEWHERE, side(LOW_ID), side(HIGH_ID), high, 100));
+        assertNotSame(meeting, low.settle(PLACE.west(), side(LOW_ID), side(HIGH_ID), high, 100));
+    }
+
+    @Test
+    void whoGetsOnKeepsAllItsMeetingsGoing() {
+        Meeting one = low.settle(PLACE, side(LOW_ID), side(HIGH_ID), high, 0);
+        Meeting other = low.settle(PLACE, side(LOW_ID), side(THIRD_ID), new Passage(), 0);
+        low.noteWay(60);
+
+        assertFalse(one.isOver(159));
+        assertFalse(other.isOver(159));
+        assertTrue(one.isOver(160));
+    }
+
     @Test
     void aBodyWithNoOrderIsWaitedForAsLongAndNobodyBacksOutForIt() {
         Side player = new Side(HIGH_ID, Passage.NO_ORDER, false, 1, 70);

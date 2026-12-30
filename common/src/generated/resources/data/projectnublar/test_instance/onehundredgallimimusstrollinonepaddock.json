@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:onehundredgallimimusstrollinonepaddock",
+  "function": "projectnublar:onehundredgallimimusstrollinonepaddock",
+  "max_ticks": 8000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

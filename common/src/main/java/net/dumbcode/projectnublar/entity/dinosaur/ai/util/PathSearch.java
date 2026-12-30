@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
 import com.google.common.collect.MapMaker;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockReads;
@@ -111,6 +113,12 @@ final class PathSearch {
      */
     private static final float LEAST_GAIN = 24;
 
+    /**
+     * An animal that is in the ground of another one may leave it within so many times half the
+     * width of that ground, and so may a path come to its goal there (a guess).
+     */
+    private static final double LEAVE_HALVES = 1.5;
+
     /** The number of no entity, for a walk to a place. */
     private static final int NO_PREY = -1;
 
@@ -148,6 +156,10 @@ final class PathSearch {
      */
     private final Map<Path, Boolean> lowPaths = new MapMaker().weakKeys().makeMap();
 
+    /** The paths that may lead through a vehicle which the animal pushes away, by identity. */
+    private final Set<Path> shovingPaths =
+            Collections.newSetFromMap(new MapMaker().weakKeys().makeMap());
+
     /** The last search that found no way, or null before the first. */
     private @Nullable Failure failedSearch;
 
@@ -180,6 +192,9 @@ final class PathSearch {
 
     /** The cell that the request goes round, or null for none. */
     private @Nullable BlockPos avoided;
+
+    /** The ground of each body that the request goes round. */
+    private List<TakenWay> taken = List.of();
 
     /** The last path of some ticks ago that it gave back, and the place next to the animal. */
     private @Nullable Path oldPath;
@@ -410,6 +425,7 @@ final class PathSearch {
         boolean mayGiveBack =
                 this.request.kept == null
                         && this.avoided == null
+                        && this.taken.isEmpty()
                         && !this.navigation.waitsForNewPath()
                         && this.isForBodyOf(this.request, this.navigation.getPath())
                         && this.isOpen(this.navigation.getPath());
@@ -869,8 +885,59 @@ final class PathSearch {
         }
         if (second != null) {
             this.markPlaces(second);
+            if (again.shoves()) {
+                this.shovingPaths.add(second);
+            }
         }
         return second;
+    }
+
+    /**
+     * Sets where other bodies are, for the next searches: they go round them when there is another
+     * way.
+     *
+     * @param grounds the ground of each of them
+     */
+    void goRound(List<TakenWay> grounds) {
+        this.taken = grounds;
+        this.evaluator.setTaken(grounds);
+    }
+
+    /**
+     * Returns whether a new path leads round the others: over none of their ground, but where the
+     * animal itself or its goal is in it. Over the ground of one that comes at the animal it may
+     * lead, but not as far as the path in use: two that want through one opening from both sides
+     * can only pass each other beside it.
+     */
+    boolean isBetterRound(Path found, Path inUse) {
+        for (TakenWay ground : this.taken) {
+            int steps = this.stepsOver(ground, found);
+            if (steps > 0 && !(ground.isPassing() && steps < this.stepsOver(ground, inUse))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Returns how many places of a path lie in the ground of another body. */
+    private int stepsOver(TakenWay ground, Path path) {
+        Vec3 end = ProbeGrid.placeOnPath(path, path.getNodeCount() - 1, this.mob);
+        double near = LEAVE_HALVES * ground.half();
+        int steps = 0;
+        for (int i = path.getNextNodeIndex(); i < path.getNodeCount(); i++) {
+            Vec3 place = ProbeGrid.placeOnPath(path, i, this.mob);
+            boolean isTaken =
+                    ground.holds(place.x, place.y, place.z)
+                            && !place.closerThan(this.mob.position(), near)
+                            && !place.closerThan(end, near);
+            steps += isTaken ? 1 : 0;
+        }
+        return steps;
+    }
+
+    /** Returns whether a path may lead through a vehicle: the animal pushes it away (D1161). */
+    boolean isShoving(Path path) {
+        return this.shovingPaths.contains(path);
     }
 
     /**

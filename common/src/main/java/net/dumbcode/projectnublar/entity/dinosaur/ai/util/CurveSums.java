@@ -49,9 +49,17 @@ final class CurveSums {
      * @param easeWay the way on which the bend grows, in blocks
      */
     static boolean isInsideTheCircle(double ahead, double aside, double circle, double easeWay) {
+        return blocksInside(ahead, aside, circle, easeWay)
+                > (1 - INSIDE_SHARE) * circle + END_BLOCKS;
+    }
+
+    /**
+     * Returns how deep a place lies inside the tightest circle of a body, in blocks; below 0 for
+     * one outside of it. The parameters are those of {@link #isInsideTheCircle}.
+     */
+    static double blocksInside(double ahead, double aside, double circle, double easeWay) {
         // While the bend grows the body goes on, so the circle lies half of that way ahead.
-        return Math.hypot(ahead - easeWay / 2, Math.abs(aside) - circle)
-                < INSIDE_SHARE * circle - END_BLOCKS;
+        return circle - Math.hypot(ahead - easeWay / 2, Math.abs(aside) - circle);
     }
 
     /**

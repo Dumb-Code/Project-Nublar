@@ -2728,6 +2728,22 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.standAfterTeleport();
     }
 
+    /** Returns the lowest share of its hunger, thirst and stamina bars, from 0 to 1. The server's only. */
+    public float leastNeedShare() {
+        float hunger = DinoNeedsUtils.getCurrentHunger(this) / DinoNeedsUtils.getMaxHunger(this);
+        float thirst = DinoNeedsUtils.getCurrentThirst(this) / DinoNeedsUtils.getMaxThirst(this);
+        float stamina = DinoNeedsUtils.getCurrentStamina(this) / DinoNeedsUtils.getMaxStamina(this);
+        return Math.min(hunger, Math.min(thirst, stamina));
+    }
+
+    /**
+     * Returns whether this animal walks a path that leads round each vehicle, and not through one that it shoves. The
+     * server's only.
+     */
+    public boolean goesRoundVehicles() {
+        return this.navigation instanceof FenceAwareNavigation own && own.goesRoundVehicles();
+    }
+
     /** Returns the state of the order of this animal: its walk to one goal, with its tries. The server's only. */
     public OrderProgress orderProgress() {
         return ((FenceAwareNavigation) this.navigation).orderProgress();

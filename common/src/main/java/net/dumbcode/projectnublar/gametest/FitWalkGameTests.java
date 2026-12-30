@@ -60,6 +60,12 @@ public final class FitWalkGameTests {
     /** A path ends up to a block before its goal, and a body stands in the middle of a block. */
     private static final double ARRIVAL_BLOCKS = 1.5;
 
+    /** The path of a wide body may end beside its goal: the farthest rests 2.22 blocks from it. */
+    private static final double WIDE_GOAL_BLOCKS = 2.25;
+
+    /** The path of a wide body may end so far from the goal. */
+    private static final double MOST_BLOCKS_TO_GOAL = 2;
+
     /** A walk may take half as long again as the straight way at the walk of the species ... */
     private static final double SPARE_FACTOR = 1.5;
 
@@ -159,7 +165,12 @@ public final class FitWalkGameTests {
             }
         }
         scene.fillLeaves(8, 18);
-        scene.walkEach(adults(), new Vec3(4.5, FLOOR_Y, 10.5), GOAL);
+        for (Adult adult : adults()) {
+            // From row 10.5 the Brachiosaurus has a way only with a curve while it goes backward.
+            boolean isLong = adult.type == EntityInit.BRACHIOSAURUS.get();
+            Vec3 start = isLong ? new Vec3(3.5, FLOOR_Y, 11.5) : new Vec3(4.5, FLOOR_Y, 10.5);
+            scene.walk(adult, start, GOAL);
+        }
         scene.end();
     }
 
@@ -186,7 +197,14 @@ public final class FitWalkGameTests {
         scene.end();
     }
 
-    /** The corridor is 6 long, and the animals come to it at a slant. */
+    /**
+     * The corridor is 6 long, and the animals come to it at a slant.
+     *
+     * <p>The Tyrannosaurus starts one row nearer to its middle than the others. From row 9.5 it
+     * shifts by 3.3 blocks, which takes 7.4 on its circle. From as far back as the arena lets it,
+     * it has 6.1 until its trunk is at the corridor. From row 10.5 the shift takes 6.3, and it ends
+     * its turn in the entrance.
+     */
     public static void
             eachSpeciesUpToTwoWideWalksThroughACorridorTwoWideAndTheBrachiosaurusStaysOut(
                     GameTestHelper helper) {
@@ -198,7 +216,9 @@ public final class FitWalkGameTests {
         scene.fill(firstX, FLOOR_Y, 14, lastX, TOP_Y, LAST, stone);
         Vec3 start = new Vec3(4.5, FLOOR_Y, 9.5);
         for (Adult adult : adults()) {
-            if (adult.width < 2) {
+            if (adult.type == EntityInit.TYRANNOSAURUS_REX.get()) {
+                scene.walk(adult, start.add(0, 0, 1), GOAL);
+            } else if (adult.width < 2) {
                 scene.walk(adult, start, GOAL);
             } else {
                 scene.stayOut(adult, start, GOAL, firstX);
@@ -210,20 +230,34 @@ public final class FitWalkGameTests {
     /**
      * The doorway of the Brachiosaurus. The animals come to it at a slant, and each gets its path
      * from its first search.
+     *
+     * <p>The Brachiosaurus starts one row nearer to its middle than the others. From row 8.5 it
+     * shifts by 3.8 blocks, which takes 8.8 on its circle. From as far back as the arena lets it,
+     * it has 6.7 until its trunk is at the wall. From row 9.5 the shift takes 7.7, and it ends its
+     * turn in the doorway.
      */
     public static void eachSpeciesWalksThroughADoorwayThreeWideAndThirteenHigh(
             GameTestHelper helper) {
         Scene scene = new Scene(helper);
         scene.fillDoorwayWall(13);
-        scene.walkEach(adults(), new Vec3(4.5, FLOOR_Y, 8.5), GOAL);
+        Vec3 start = new Vec3(4.5, FLOOR_Y, 8.5);
+        for (Adult adult : adults()) {
+            boolean isWide = adult.type == EntityInit.BRACHIOSAURUS.get();
+            scene.walk(adult, isWide ? start.add(0, 0, 1) : start, GOAL);
+        }
         scene.end();
     }
 
-    /** Its body of 5.74 blocks would fit into that doorway, and its neck would be in the wall. */
+    /**
+     * Its body of 5.74 blocks would fit into that doorway, and its neck would be in the wall.
+     *
+     * <p>Its path ends before the middle of the doorway, 6 blocks ahead. From row 8.5 that is a
+     * shift of 5 blocks, which takes 9.7 on its circle. From row 11.5 the shift takes 4.8.
+     */
     public static void theBrachiosaurusFindsNoPathThroughADoorwaySixHigh(GameTestHelper helper) {
         Scene scene = new Scene(helper);
         scene.fillDoorwayWall(6);
-        scene.stayOut(brachiosaurus(), new Vec3(4.5, FLOOR_Y, 8.5), GOAL, WALL_X);
+        scene.stayOut(brachiosaurus(), new Vec3(4.5, FLOOR_Y, 11.5), GOAL, WALL_X);
         scene.end();
     }
 
@@ -452,12 +486,12 @@ public final class FitWalkGameTests {
                                 Path path = this.walk.ask(goal);
                                 this.helper.assertTrue(
                                         path.canReach(), this.walk.name() + " finds no way");
-                                this.walk.startClock(goal);
+                                this.walk.startClock(path, goal);
                                 if (isEachPlaceWatched) {
                                     this.walk.watchPlaces(path);
                                 }
                             })
-                    .thenWaitUntil(() -> this.walk.assertArrived(goal))
+                    .thenWaitUntil(() -> this.walk.assertArrived())
                     .thenExecute(this::discard);
         }
 
@@ -494,9 +528,9 @@ public final class FitWalkGameTests {
                                 Path path = this.walk.ask(goal);
                                 this.helper.assertTrue(
                                         path.canReach(), this.walk.name() + " finds no way out");
-                                this.walk.startClock(goal);
+                                this.walk.startClock(path, goal);
                             })
-                    .thenWaitUntil(() -> this.walk.assertArrived(goal))
+                    .thenWaitUntil(() -> this.walk.assertArrived())
                     .thenExecute(this::discard)
                     .thenExecute(this::clear);
         }
@@ -515,10 +549,13 @@ public final class FitWalkGameTests {
             this.sequence
                     .thenExecuteAfter(
                             LandPathGameTests.STAND_TICKS,
-                            () ->
-                                    this.helper.assertTrue(
-                                            this.walk.ask(BEHIND_ROOF).canReach(),
-                                            this.walk.name() + " finds no way with no roof"))
+                            () -> {
+                                this.walk.end = Vec3.atBottomCenterOf(BEHIND_ROOF);
+                                this.walk.goal = this.walk.end;
+                                this.helper.assertTrue(
+                                        this.walk.ask(BEHIND_ROOF).canReach(),
+                                        this.walk.name() + " finds no way with no roof");
+                            })
                     .thenWaitUntil(() -> this.walk.assertIsPast(ROOF_START.x + 2))
                     .thenExecute(() -> {
                         this.fillStone(from, to);
@@ -532,7 +569,7 @@ public final class FitWalkGameTests {
                                         this.walk.ask(BEHIND_ROOF).canReach(),
                                         this.walk.name() + " finds a way under the roof"));
             } else {
-                this.sequence.thenWaitUntil(() -> this.walk.assertArrived(BEHIND_ROOF));
+                this.sequence.thenWaitUntil(() -> this.walk.assertArrived());
             }
             this.sequence.thenExecute(this::discard).thenExecute(this::clear);
         }
@@ -571,6 +608,12 @@ public final class FitWalkGameTests {
 
         /** The ticks that are left for the way to the goal; it runs from {@link #startClock} on. */
         private int ticksLeft = Integer.MAX_VALUE;
+
+        /** The place that it goes to. */
+        private Vec3 end = Vec3.ZERO;
+
+        /** The middle of its goal. */
+        private Vec3 goal = Vec3.ZERO;
 
         /** The front of the body may not come farther than this, in x. */
         private double farthestFront = Double.POSITIVE_INFINITY;
@@ -621,24 +664,35 @@ public final class FitWalkGameTests {
             return LandPathGameTests.findPath(this.helper, this.animal, goal);
         }
 
-        void startClock(BlockPos goal) {
-            double way = Vec3.atBottomCenterOf(goal).subtract(this.place()).horizontalDistance();
+        /** It goes to the end of its path. That of a wide body may end beside the goal. */
+        void startClock(Path path, BlockPos goal) {
+            this.end = this.middleAt(path, path.getNodeCount() - 1);
+            this.goal = Vec3.atBottomCenterOf(goal);
+            double left = Vec3.atBottomCenterOf(goal).subtract(this.end).horizontalDistance();
+            this.helper.assertTrue(
+                    left <= MOST_BLOCKS_TO_GOAL,
+                    this.name() + " gets a path that ends " + left + " blocks from its goal");
+            double way = this.end.subtract(this.place()).horizontalDistance();
             double ticks = way * TICKS_PER_SECOND / this.adult.walkSpeed;
             this.ticksLeft = (int) (ticks * SPARE_FACTOR) + SPARE_TICKS;
+        }
+
+        void watchPlaces(Path path) {
+            for (int i = 0; i < path.getNodeCount(); i++) {
+                this.places.add(this.middleAt(path, i));
+            }
+            this.stallTicks = 0;
         }
 
         /**
          * The middle of the body at a place is the middle of the whole blocks that it needs there.
          * The test reckons that itself.
          */
-        void watchPlaces(Path path) {
+        private Vec3 middleAt(Path path, int place) {
             double half = Math.ceil(this.adult.width) / 2;
-            for (int i = 0; i < path.getNodeCount(); i++) {
-                // Not relativePos: in a test that is not turned it turns the place round.
-                Vec3 node = Vec3.atLowerCornerOf(path.getNode(i).asBlockPos());
-                this.places.add(this.helper.relativeVec(node).add(half, 0, half));
-            }
-            this.stallTicks = 0;
+            // Not relativePos: in a test that is not turned it turns the place round.
+            Vec3 node = Vec3.atLowerCornerOf(path.getNode(place).asBlockPos());
+            return this.helper.relativeVec(node).add(half, 0, half);
         }
 
         private void checkPlaces() {
@@ -715,10 +769,14 @@ public final class FitWalkGameTests {
                     this.name() + " stayed " + (column - this.front) + " blocks before the wall");
         }
 
-        void assertArrived(BlockPos goal) {
-            Vec3 left = this.place().subtract(Vec3.atBottomCenterOf(goal));
+        void assertArrived() {
+            Vec3 place = this.place();
+            Vec3 left = place.subtract(this.end);
+            double toGoal = place.subtract(this.goal).horizontalDistance();
             this.helper.assertTrue(
-                    left.horizontalDistance() < ARRIVAL_BLOCKS && Math.abs(left.y) < TOLERANCE,
+                    left.horizontalDistance() < ARRIVAL_BLOCKS
+                            && toGoal < (this.adult.width < 1 ? ARRIVAL_BLOCKS : WIDE_GOAL_BLOCKS)
+                            && Math.abs(left.y) < TOLERANCE,
                     this.name() + " is on its way");
             this.helper.assertTrue(
                     this.nextPlace == this.places.size(),

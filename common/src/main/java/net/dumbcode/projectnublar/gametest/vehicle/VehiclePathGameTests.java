@@ -2,10 +2,12 @@ package net.dumbcode.projectnublar.gametest.vehicle;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import net.dumbcode.projectnublar.entity.api.ParkedVehicles;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress.Answer;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleLashing;
@@ -18,6 +20,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -28,6 +32,7 @@ import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.tslat.smartbrainlib.util.BrainUtil;
 
 /**
  * The GameTests of the paths past and over a parked vehicle (F2.2, {@link ParkedVehicles}).
@@ -48,6 +53,10 @@ public final class VehiclePathGameTests {
     private static final float SOUTH = 0.0F;
     private static final float NORTH = 180.0F;
     private static final float EAST = -90.0F;
+    private static final float WEST = 90.0F;
+
+    /** So slowly a truck drives into the way of an animal, in blocks per second. */
+    private static final double TRUCK_SPEED = 4.0;
 
     private static final double DECK_LANE = 5.5;
     private static final double DECK_HEIGHT = 1.94;
@@ -165,6 +174,172 @@ public final class VehiclePathGameTests {
             assertKeepsApart(helper, animal, path, jeep, FLOOR);
         }
         return path;
+    }
+
+    /** The way through its Jeep is dearer for each of them, and none moves its Jeep in passing. */
+    public static void aHeavyAnimalWalksRoundAParkedJeep(GameTestHelper helper) {
+        VehicleDriveGameTests.layRoad(helper, TRACK_LENGTH);
+        List<Walker> walkers = new ArrayList<>();
+        for (EntityType<? extends Dinosaur> type : heavySpecies()) {
+            double start = 21.0 * walkers.size() + 2.5;
+            VehicleEntity jeep = VehicleContactGameTests.jeep(helper, start + 9.5, LANE, NORTH);
+            Vec3 parked = jeep.position();
+            helper.onEachTick(() -> {
+                double way = jeep.position().distanceTo(parked);
+                helper.assertTrue(way < NEAR, type + " shoves its Jeep " + way);
+            });
+            walkers.add(new Walker(helper, type, start, LANE, false));
+        }
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, () -> walkers.forEach(Walker::send))
+                .thenWaitUntil(() -> walkers.forEach(Walker::assertArrived))
+                .thenSucceed();
+    }
+
+    // ---- A vehicle comes into the way ----
+
+    /** In the open each light species goes round it. In a lane that it fills the walk ends. */
+    public static void aJeepPutInTheWayStopsItAndItFindsAnotherWayOrRefuses(GameTestHelper helper) {
+        runIntoTheWay(
+                helper,
+                6,
+                walker -> {
+                    Vec3 way = walker.start.add(8.0, 0.0, 0.0);
+                    // The place of a Jeep that looks north is a little behind its middle.
+                    double z = walker.isInLane ? way.z - 0.15 : way.z;
+                    VehicleContactGameTests.jeep(helper, way.x, z, NORTH);
+                });
+    }
+
+    /** In the open it comes from the side, and in the lane it is at once before the animal. */
+    public static void aTruckThatDrivesIntoTheWayStopsItAndItFindsAnotherWayOrRefuses(
+            GameTestHelper helper) {
+        runIntoTheWay(
+                helper,
+                4,
+                walker -> {
+                    Vec3 way = walker.start.add(9.0, 0.0, 0.0);
+                    if (walker.isInLane) {
+                        drive(helper, way.add(2.0, 0.0, 0.0), WEST, 2.0);
+                    } else {
+                        drive(helper, way.add(0.0, 0.0, -5.0), SOUTH, 8.0);
+                    }
+                });
+    }
+
+    /**
+     * Lets each light species walk over open ground and along a closed lane.
+     *
+     * @param rows how wide the lanes are, in blocks
+     * @param block brings the vehicle into the way of an animal that walks toward it
+     */
+    private static void runIntoTheWay(GameTestHelper helper, int rows, Consumer<Walker> block) {
+        List<Walker> walkers = new ArrayList<>();
+        for (EntityType<? extends Dinosaur> type : lightSpecies()) {
+            int north = 4 + 18 * walkers.size();
+            layLane(helper, north, rows);
+            walkers.add(new Walker(helper, type, 4.5, north + 1 + rows / 2.0, true));
+            walkers.add(new Walker(helper, type, 4.5, north + 20.5, false));
+        }
+        helper.onEachTick(() -> {
+            for (Walker walker : walkers) {
+                for (VehicleEntity vehicle : vehicles(helper)) {
+                    Dinosaur animal = walker.animal;
+                    assertApart(helper, animal, animal.position(), vehicle);
+                }
+            }
+        });
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, () -> walkers.forEach(Walker::send))
+                .thenWaitUntil(() -> walkers.forEach(walker -> walker.assertGone(2.0)))
+                .thenExecute(() -> walkers.forEach(block))
+                .thenWaitUntil(() -> walkers.forEach(Walker::assertGoneRoundOrEnded))
+                .thenSucceed();
+    }
+
+    /** A lane from west to east, 24 blocks long inside, with both ends closed. */
+    private static void layLane(GameTestHelper helper, int north, int rows) {
+        int top = FLOOR + 3;
+        fill(
+                helper,
+                new BlockPos(1, FLOOR, north),
+                new BlockPos(26, top, north + rows + 1),
+                Blocks.STONE);
+        fill(
+                helper,
+                new BlockPos(2, FLOOR, north + 1),
+                new BlockPos(25, top, north + rows),
+                Blocks.AIR);
+    }
+
+    /** Puts an empty truck somewhere and lets it drive so many blocks straight on. */
+    private static void drive(GameTestHelper helper, Vec3 from, float yaw, double blocks) {
+        VehicleEntity truck =
+                VehicleDriveGameTests.onRoad(
+                        helper, VehicleKind.TRUCK, from.x, from.z, yaw, TRUCK_SPEED);
+        Vec3 start = truck.position();
+        helper.onEachTick(() -> {
+            boolean isThere = truck.position().distanceTo(start) >= blocks;
+            truck.car().speed = isThere ? 0.0 : TRUCK_SPEED;
+        });
+    }
+
+    /** An animal that walks east, in a lane or in the open. */
+    private static final class Walker {
+        private static final double WALK_BLOCKS = 17.0;
+
+        private final GameTestHelper helper;
+        private final Dinosaur animal;
+        private final Vec3 start;
+        private final Vec3 goal;
+        private final boolean isInLane;
+
+        Walker(
+                GameTestHelper helper,
+                EntityType<? extends Dinosaur> type,
+                double x,
+                double z,
+                boolean isInLane) {
+            this.helper = helper;
+            this.start = new Vec3(x, FLOOR, z);
+            this.animal = dinosaur(helper, type, this.start);
+            this.goal = this.animal.position().add(WALK_BLOCKS, 0.0, 0.0);
+            this.isInLane = isInLane;
+        }
+
+        /** Its walk target keeps the order alive through its tries, as that of a behaviour does. */
+        void send() {
+            BlockPos place = BlockPos.containing(this.goal);
+            Path path = pathTo(this.helper, this.animal, place);
+            this.helper.assertTrue(path.canReach(), this.animal + " has no way to go");
+            BrainUtil.setMemory(
+                    this.animal, MemoryModuleType.WALK_TARGET, new WalkTarget(place, 1.0F, 0));
+            this.animal.getNavigation().moveTo(path, 1.0);
+        }
+
+        void assertGone(double blocks) {
+            double gone = this.helper.relativeVec(this.animal.position()).x - this.start.x;
+            this.helper.assertTrue(gone >= blocks, this.animal + " went only " + gone);
+        }
+
+        void assertArrived() {
+            double away = this.animal.position().distanceTo(this.goal);
+            Answer answer = this.animal.orderProgress().answer();
+            // A wide body ends its walk up to a block and a half beside the middle of the goal.
+            this.helper.assertTrue(
+                    answer == Answer.ARRIVED && away < 2.5,
+                    this.animal + " is " + away + " from its goal, " + answer);
+        }
+
+        void assertGoneRoundOrEnded() {
+            if (this.isInLane) {
+                Answer answer = this.animal.orderProgress().answer();
+                this.helper.assertTrue(
+                        answer == Answer.NO_WAY, this.animal + " goes on in its lane: " + answer);
+            } else {
+                this.assertArrived();
+            }
+        }
     }
 
     /** One search asks for each solid box of eight Jeeps and two trucks, over two cells of it. */

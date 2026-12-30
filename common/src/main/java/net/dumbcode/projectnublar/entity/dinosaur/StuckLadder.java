@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Limits;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.FenceAwareNavigation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.FenceAwareNodeEvaluator;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.LowPose;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress.Answer;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.SweptBody;
@@ -149,6 +150,9 @@ final class StuckLadder {
     /** Whether that is the last search of the order. */
     private boolean isLastAsk;
 
+    /** Whether the last search is for any path, and not only for a low one. */
+    private boolean isLastForAny;
+
     /** Whether the last try brought nothing, so the next one is due. */
     private boolean hasTryFailed;
 
@@ -231,6 +235,9 @@ final class StuckLadder {
         }
         this.noteWay(order, way, now);
         this.runBlocks += Math.abs(way);
+        if (way < 0) {
+            order.noteWentBack();
+        }
         if (this.runEnd != null && this.isRunOver(now)) {
             this.endRun(true);
         }
@@ -496,12 +503,19 @@ final class StuckLadder {
         this.askPath(level);
     }
 
-    /** One more search for an animal that ducks; any other one has no way. */
+    /**
+     * One more search, for an animal that ducks. Any other one has no way, unless its last path
+     * just failed at a corner: that one is closed only now, and a way round it can be open. The
+     * snap sets an animal on an edge, and its first path from there can lead along that edge.
+     */
     private void askLast(ServerLevel level) {
         if (this.isLastAsk) {
             this.endWithNoWay(level);
             return;
         }
+        Path path = this.navigation().getPath();
+        this.isLastForAny =
+                path != null && path.canReach() && this.navigation().hasPathFailed();
         this.navigation().stop();
         this.isLastAsk = true;
         this.asksPath = true;
@@ -518,10 +532,14 @@ final class StuckLadder {
         if (!this.dinosaur.onGround() && !this.dinosaur.isInLiquid()) {
             return;
         }
-        Path path =
-                this.isLastAsk
-                        ? search.searchLast(this.goal)
-                        : search.searchAvoiding(this.goal, this.heldAt);
+        Path path;
+        if (!this.isLastAsk) {
+            path = search.searchAvoiding(this.goal, this.heldAt);
+        } else if (this.isLastForAny) {
+            path = search.createPath(this.goal, 0);
+        } else {
+            path = search.searchLast(this.goal);
+        }
         OrderProgress order = this.dinosaur.orderProgress();
         if (search.lastResult() == SearchResult.REFUSED) {
             this.askedGoal = this.goal;
@@ -605,7 +623,7 @@ final class StuckLadder {
         this.runBlocks = 0;
         this.runEnd = run.end();
         this.runLimit = level.getGameTime() + RUN_TICKS;
-        this.isRunBack = this.isStraightBehind(run.end());
+        this.isRunBack = this.mayGoStraightBackTo(run.end());
     }
 
     /** Returns the ground on which the animal stands, for its steps to each side. */
@@ -620,7 +638,7 @@ final class StuckLadder {
      * circle, on which nothing stands in its way. In a narrow lane it cannot turn into another one.
      */
     private boolean canDriveTo(Vec3 end) {
-        if (this.isStraightBehind(end)) {
+        if (this.mayGoStraightBackTo(end)) {
             return true;
         }
         Pose from = this.control.pose();
@@ -646,22 +664,28 @@ final class StuckLadder {
         return true;
     }
 
-    /** Whether a place lies straight behind the animal, and its first step back is free. */
-    private boolean isStraightBehind(Vec3 end) {
+    /**
+     * Whether a place lies straight behind the animal, and its first step back is free. One that
+     * went backward already goes back no second time, until it has got on.
+     */
+    private boolean mayGoStraightBackTo(Vec3 end) {
         Pose from = this.control.pose();
         double x = end.x - from.x();
         double z = end.z - from.z();
         double ahead = z * Math.cos(from.yaw()) - x * Math.sin(from.yaw());
         double beside = z * Math.sin(from.yaw()) + x * Math.cos(from.yaw());
         double pace = this.control.backPace();
-        if (ahead >= 0 || Math.abs(beside) > RUN_END_BLOCKS || pace == 0) {
+        if (ahead >= 0
+                || Math.abs(beside) > RUN_END_BLOCKS
+                || pace == 0
+                || this.dinosaur.orderProgress().hasGoneBack()) {
             return false;
         }
         double toX = from.x() + pace * Math.sin(from.yaw());
         double toZ = from.z() - pace * Math.cos(from.yaw());
         Pose to = new Pose(toX, toZ, from.yaw(), -pace, 0);
-        return SweptBody.isFree(this.dinosaur, from, to, 0, false)
-                && !SweptBody.meetsBody(this.dinosaur, from, to);
+        return SweptBody.isFree(this.dinosaur, from, to, 0, LowPose.isOpenTo(this.dinosaur))
+                && !SweptBody.meetsBody(this.dinosaur, to);
     }
 
     /**

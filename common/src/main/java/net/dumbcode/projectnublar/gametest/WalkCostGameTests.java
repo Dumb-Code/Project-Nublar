@@ -5,16 +5,24 @@ import it.unimi.dsi.fastutil.ints.IntList;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.ToLongFunction;
+import java.util.stream.LongStream;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.RouteReport;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchResult;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.WalkCount;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.WalkCount.Look;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.WalkCount.Work;
 import net.dumbcode.projectnublar.gametest.WalkMeasureGameTests.Bodies;
 import net.dumbcode.projectnublar.gametest.WalkMeasureGameTests.Body;
 import net.minecraft.core.BlockPos;
@@ -22,6 +30,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -38,6 +47,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>The starts, the journeys and the deadlines are the same in each run, so that doing less does
  * not look like being faster. It judges no number: after its record it fails when a journey of the
  * list has no way for a lone animal, or when an order has no outcome.
+ *
+ * <p>Three more scenes measure 20, 50 and 100 adults of one species that stroll from their own
+ * brains in one paddock. Each scene also writes the work of the walks ({@link WalkCount}).
  *
  * <p>It runs only with the system property {@value #PROPERTY} set to true; without it a test passes
  * at once. Each test needs an open sky and an environment of its own that sets {@code
@@ -125,6 +137,21 @@ public final class WalkCostGameTests {
         run(helper, "gallimimus", List.of("gallimimus"));
     }
 
+    /** 20 adults of one species, each with its own brain. */
+    public static void twentyGallimimusStrollInOnePaddock(GameTestHelper helper) {
+        stroll(helper, 20);
+    }
+
+    /** As {@link #twentyGallimimusStrollInOnePaddock} with 50. */
+    public static void fiftyGallimimusStrollInOnePaddock(GameTestHelper helper) {
+        stroll(helper, 50);
+    }
+
+    /** As {@link #twentyGallimimusStrollInOnePaddock} with 100. */
+    public static void oneHundredGallimimusStrollInOnePaddock(GameTestHelper helper) {
+        stroll(helper, 100);
+    }
+
     private static void run(GameTestHelper helper, String name, List<String> species) {
         if (!Boolean.getBoolean(PROPERTY)) {
             helper.succeed();
@@ -132,9 +159,21 @@ public final class WalkCostGameTests {
         }
         List<Body> bodies = new ArrayList<>();
         for (String id : species) {
-            Bodies.ALL.stream().filter(body -> body.name().equals(id)).forEach(bodies::add);
+            bodies.add(body(id));
         }
         new Scene(helper, name, bodies).run();
+    }
+
+    private static void stroll(GameTestHelper helper, int count) {
+        if (!Boolean.getBoolean(PROPERTY)) {
+            helper.succeed();
+            return;
+        }
+        new Paddock(helper, body("gallimimus"), count).run();
+    }
+
+    private static Body body(String id) {
+        return Bodies.ALL.stream().filter(body -> body.name().equals(id)).findFirst().orElseThrow();
     }
 
     // The arena.
@@ -393,9 +432,7 @@ public final class WalkCostGameTests {
         private final List<Walker> walkers = new ArrayList<>();
         private final Check check;
         private final Map<BlockPos, BlockState> dugUp = new LinkedHashMap<>();
-
-        /** The server time of each tick of the interval, in nanoseconds. */
-        private final long[] tickNanos = new long[INTERVAL_TICKS];
+        private final Meter meter;
 
         /**
          * The ticks that the request of each order waited for its path. All orders are issued in
@@ -419,6 +456,7 @@ public final class WalkCostGameTests {
                 }
             }
             this.check = new Check(helper, bodies, this.walkers);
+            this.meter = new Meter(helper, name);
         }
 
         void run() {
@@ -428,6 +466,7 @@ public final class WalkCostGameTests {
                 this.dugUp.put(pos.immutable(), this.helper.getBlockState(pos));
             }
             TestCleanup.atEnd(this.helper, this::clear);
+            this.meter.start();
             build(this.helper);
             this.helper.onEachTick(this::tick);
         }
@@ -451,22 +490,13 @@ public final class WalkCostGameTests {
                 return;
             }
             int now = this.ticks++ - LandPathGameTests.STAND_TICKS;
-            if (now > 0 && now <= INTERVAL_TICKS) {
-                this.tickNanos[now - 1] = this.lastTickNanos();
-            }
+            this.meter.note(now);
             if (now == INTERVAL_TICKS) {
                 this.endInterval();
             }
             if (now >= 0) {
                 this.tickWalkers(now);
             }
-        }
-
-        /** The time of the tick that runs now is not known yet, so this is that of the last one. */
-        private long lastTickNanos() {
-            MinecraftServer server = this.helper.getLevel().getServer();
-            long[] times = server.getTickTimesNanos();
-            return times[(server.getTickCount() - 1) % times.length];
         }
 
         private void tickWalkers(int now) {
@@ -496,12 +526,11 @@ public final class WalkCostGameTests {
         // The record.
 
         private void report() {
-            long[] nanos = this.tickNanos.clone();
-            Arrays.sort(nanos);
+            long[] nanos = this.meter.sortedTickNanos();
             int[] waited = this.waits.toIntArray();
             Arrays.sort(waited);
             double mean = Arrays.stream(nanos).average().orElseThrow() / NANOS_PER_MILLISECOND;
-            this.log(
+            log(
                     "{\"scene\":\"%s\",\"ticks\":%d,\"tick_ms_mean\":%.3f,\"tick_ms_median\":%.3f,"
                             + "\"tick_ms_p95\":%.3f,\"tick_ms_max\":%.3f,\"ticks_over_50_ms\":%d,"
                             + "\"waits\":%d,\"wait_median\":%d,\"wait_p95\":%d,\"wait_max\":%d}",
@@ -511,7 +540,7 @@ public final class WalkCostGameTests {
                     milliseconds(nanos, 0.5),
                     milliseconds(nanos, 0.95),
                     milliseconds(nanos, 1),
-                    Arrays.stream(nanos).filter(time -> time > 50 * NANOS_PER_MILLISECOND).count(),
+                    ticksOver50(nanos),
                     waited.length,
                     waitAt(waited, 0.5),
                     waitAt(waited, 0.95),
@@ -523,6 +552,7 @@ public final class WalkCostGameTests {
                         .addAll(walker.orders);
             }
             bySpecies.forEach(this::reportOrders);
+            this.meter.report();
             for (int i = 0; i < this.walkers.size(); i++) {
                 this.reportJourneys(i, this.walkers.get(i));
             }
@@ -540,7 +570,7 @@ public final class WalkCostGameTests {
             this.helper.assertTrue(
                     late[Outcome.ACTIVE.ordinal()] == 0,
                     "an order of a " + species + " has no end");
-            this.log(
+            log(
                     "{\"scene\":\"%s\",\"species\":\"%s\",\"issued\":%d,\"arrived\":%d,"
                             + "\"refused\":%d,\"expired\":%d,\"active\":%d,\"then_arrived\":%d,"
                             + "\"then_refused\":%d,\"then_expired\":%d}",
@@ -569,26 +599,264 @@ public final class WalkCostGameTests {
                         .append(order.endedAt - order.issuedAt)
                         .append(']');
             }
-            this.log(
+            log(
                     "{\"scene\":\"%s\",\"animal\":%d,\"species\":\"%s\",\"orders\":[%s]}",
                     this.name, number, walker.body.name(), orders);
         }
+    }
+
+    /**
+     * One paddock: the field with a wall round it, and in it adults of one species with full needs
+     * that go where their own brains send them.
+     */
+    private static final class Paddock {
+        private final GameTestHelper helper;
+        private final Body body;
+        private final int count;
+        private final List<Dinosaur> animals = new ArrayList<>();
+        private final Meter meter;
+        private int ticks;
+
+        /** In how many ticks of an animal it was on its way, all animals together. */
+        private int walkingTicks;
+
+        Paddock(GameTestHelper helper, Body body, int count) {
+            this.helper = helper;
+            this.body = body;
+            this.count = count;
+            this.meter = new Meter(helper, "paddock_" + count);
+        }
+
+        void run() {
+            LandPathGameTests.setMorning(this.helper);
+            TestCleanup.atEnd(this.helper, () -> this.animals.forEach(Dinosaur::discard));
+            this.meter.start();
+            BlockState stone = Blocks.STONE.defaultBlockState();
+            int last = FIELD_BLOCKS - 1;
+            fill(this.helper, 0, 0, last, 0, stone);
+            fill(this.helper, 0, last, last, last, stone);
+            fill(this.helper, 0, 0, 0, last, stone);
+            fill(this.helper, last, 0, last, last, stone);
+            for (int i = 0; i < this.count; i++) {
+                // The same grid as in the cost scene, with even gaps.
+                int number = i * SIDE * SIDE / this.count;
+                BlockPos place = place(number % SIDE, number / SIDE);
+                this.animals.add(WalkScenes.hatch(this.helper, this.body.species().type(), place));
+            }
+            this.helper.onEachTick(this::tick);
+        }
+
+        private void tick() {
+            int now = this.ticks++ - LandPathGameTests.STAND_TICKS;
+            this.meter.note(now);
+            if (now > 0 && now <= INTERVAL_TICKS) {
+                for (Dinosaur animal : this.animals) {
+                    this.walkingTicks += animal.getNavigation().isDone() ? 0 : 1;
+                }
+            }
+            if (now == INTERVAL_TICKS) {
+                this.report();
+                this.helper.succeed();
+            }
+        }
+
+        private void report() {
+            long[] nanos = this.meter.sortedTickNanos();
+            log(
+                    "{\"scene\":\"paddock_%d\",\"ticks\":%d,\"tick_ms_mean\":%.3f,"
+                            + "\"tick_ms_median\":%.3f,\"tick_ms_p95\":%.3f,"
+                            + "\"tick_ms_max\":%.3f,\"ticks_over_50_ms\":%d,"
+                            + "\"walking_share\":%.3f}",
+                    this.count,
+                    INTERVAL_TICKS,
+                    Arrays.stream(nanos).average().orElseThrow() / NANOS_PER_MILLISECOND,
+                    milliseconds(nanos, 0.5),
+                    milliseconds(nanos, 0.95),
+                    milliseconds(nanos, 1),
+                    ticksOver50(nanos),
+                    (double) this.walkingTicks / this.count / INTERVAL_TICKS);
+            this.meter.report();
+        }
+    }
+
+    // The measure.
+
+    /**
+     * The server time and the work of the walks ({@link WalkCount}) in each tick of the interval.
+     */
+    private static final class Meter {
+        private final GameTestHelper helper;
+        private final String scene;
+        private final long[] tickNanos = new long[INTERVAL_TICKS];
+        private final Work[] works = new Work[INTERVAL_TICKS];
+        private final int[] otherEntitySearches = new int[INTERVAL_TICKS];
+        private final List<Look> looks = new ArrayList<>();
+        private long firstGameTime;
+
+        Meter(GameTestHelper helper, String scene) {
+            this.helper = helper;
+            this.scene = scene;
+        }
+
+        /** Turns the counts on until the test is over. Do not call it from a tick of the test. */
+        void start() {
+            WalkCount.enable(true);
+            TestCleanup.atEnd(this.helper, () -> WalkCount.enable(false));
+            TestCleanup.countSearches(this.helper);
+        }
+
+        /**
+         * Notes a tick.
+         *
+         * @param now the ticks since the interval began; what lies outside it is forgotten
+         */
+        void note(int now) {
+            Work work = WalkCount.takeWork();
+            int others = WalkCount.takeOtherEntitySearches();
+            List<Look> ended = WalkCount.takeLooks();
+            if (now <= 0 || now > INTERVAL_TICKS) {
+                return;
+            }
+            if (now == 1) {
+                this.firstGameTime = this.helper.getLevel().getGameTime();
+            }
+            this.tickNanos[now - 1] = this.lastTickNanos();
+            this.works[now - 1] = work;
+            this.otherEntitySearches[now - 1] = others;
+            this.looks.addAll(ended);
+        }
+
+        /** The time of the tick that runs now is not known yet, so this is that of the last one. */
+        private long lastTickNanos() {
+            MinecraftServer server = this.helper.getLevel().getServer();
+            long[] times = server.getTickTimesNanos();
+            return times[(server.getTickCount() - 1) % times.length];
+        }
+
+        long[] sortedTickNanos() {
+            return Arrays.stream(this.tickNanos).sorted().toArray();
+        }
+
+        void report() {
+            long walks = this.sum(Work::walks);
+            this.log(
+                    "\"walks\":%d,\"walk_us_mean\":%.1f,\"walk_share_of_tick\":%.3f",
+                    walks,
+                    this.sum(Work::nanos) / 1.0E3 / walks,
+                    (double) this.sum(Work::nanos) / Arrays.stream(this.tickNanos).sum());
+            this.logPerTick(
+                    "walk_us_of_all",
+                    Arrays.stream(this.works).mapToLong(work -> work.nanos() / 1_000));
+            this.logPerTick("interval_tests", Arrays.stream(this.works).mapToLong(Work::intervals));
+            this.logPerTick(
+                    "interval_tests_of_one",
+                    Arrays.stream(this.works).mapToLong(Work::mostIntervals));
+            this.logPerTick("played_ticks", Arrays.stream(this.works).mapToLong(Work::playedTicks));
+            this.logPerTick("box_tests", Arrays.stream(this.works).mapToLong(Work::boxes));
+            this.logPerTick(
+                    "entity_searches_of_walks",
+                    Arrays.stream(this.works).mapToLong(Work::entitySearches));
+            this.logPerTick(
+                    "entity_searches_of_others",
+                    Arrays.stream(this.otherEntitySearches).asLongStream());
+            this.reportSearches();
+            this.reportLooks();
+        }
+
+        private long sum(ToLongFunction<Work> part) {
+            return Arrays.stream(this.works).mapToLong(part).sum();
+        }
+
+        /** Writes the path searches of each tick, and how many requests were refused. */
+        private void reportSearches() {
+            long[] searches = new long[INTERVAL_TICKS];
+            int refused = 0;
+            for (SearchCount.Search search : SearchCount.searches()) {
+                long tick = search.gameTime() - this.firstGameTime;
+                if (tick < 0 || tick >= INTERVAL_TICKS) {
+                    continue;
+                }
+                if (search.outcome() == SearchCount.Outcome.REFUSED) {
+                    refused++;
+                } else {
+                    searches[(int) tick]++;
+                }
+            }
+            this.logPerTick("path_searches", Arrays.stream(searches));
+            this.log("\"refused_requests\":%d", refused);
+        }
+
+        private void logPerTick(String count, LongStream values) {
+            long[] sorted = values.sorted().toArray();
+            this.log(
+                    "\"per_tick\":\"%s\",\"mean\":%.2f,\"median\":%d,\"p95\":%d,\"max\":%d",
+                    count,
+                    Arrays.stream(sorted).average().orElseThrow(),
+                    at(sorted, 0.5),
+                    at(sorted, 0.95),
+                    at(sorted, 1));
+        }
+
+        /** Writes the numbers of the looks of each species, and its look with the most ticks. */
+        private void reportLooks() {
+            Map<EntityType<?>, List<Look>> bySpecies = new LinkedHashMap<>();
+            for (Look look : this.looks) {
+                bySpecies.computeIfAbsent(look.species(), type -> new ArrayList<>()).add(look);
+            }
+            bySpecies.forEach(this::reportLooksOf);
+        }
+
+        private void reportLooksOf(EntityType<?> species, List<Look> all) {
+            long[] ticks = all.stream().mapToLong(Look::ticks).sorted().toArray();
+            Look longest = Collections.max(all, Comparator.comparingInt(Look::ticks));
+            this.log(
+                    "\"looks_of\":\"%s\",\"looks\":%d,\"ticks_mean\":%.2f,\"ticks_median\":%d,"
+                            + "\"ticks_p95\":%d,\"ticks_max\":%d,\"intervals_mean\":%.1f,"
+                            + "\"intervals_max\":%d,\"boxes_mean\":%.1f,\"boxes_max\":%d,"
+                            + "\"longest_intervals\":%d,\"longest_boxes\":%d",
+                    EntityType.getKey(species).getPath(),
+                    all.size(),
+                    Arrays.stream(ticks).average().orElseThrow(),
+                    at(ticks, 0.5),
+                    at(ticks, 0.95),
+                    at(ticks, 1),
+                    all.stream().mapToInt(Look::intervals).average().orElseThrow(),
+                    all.stream().mapToInt(Look::intervals).max().orElseThrow(),
+                    all.stream().mapToLong(Look::boxes).average().orElseThrow(),
+                    all.stream().mapToLong(Look::boxes).max().orElseThrow(),
+                    longest.intervals(),
+                    longest.boxes());
+        }
 
         private void log(String format, Object... values) {
-            Constants.LOG.info("{} {}", LOG_PREFIX, String.format(Locale.ROOT, format, values));
+            WalkCostGameTests.log(
+                    "{\"scene\":\"%s\",%s}",
+                    this.scene, String.format(Locale.ROOT, format, values));
         }
+    }
 
-        /** Returns the time under which a share of the sorted times lies. */
-        private static double milliseconds(long[] sorted, double share) {
-            return sorted[indexAt(sorted.length, share)] / NANOS_PER_MILLISECOND;
-        }
+    private static void log(String format, Object... values) {
+        Constants.LOG.info("{} {}", LOG_PREFIX, String.format(Locale.ROOT, format, values));
+    }
 
-        private static int waitAt(int[] sorted, double share) {
-            return sorted.length == 0 ? 0 : sorted[indexAt(sorted.length, share)];
-        }
+    /** Returns the time under which a share of the sorted times lies. */
+    private static double milliseconds(long[] sortedNanos, double share) {
+        return at(sortedNanos, share) / NANOS_PER_MILLISECOND;
+    }
 
-        private static int indexAt(int length, double share) {
-            return Math.max(0, Mth.ceil(length * share) - 1);
-        }
+    private static long ticksOver50(long[] nanos) {
+        return Arrays.stream(nanos).filter(time -> time > 50 * NANOS_PER_MILLISECOND).count();
+    }
+
+    private static int waitAt(int[] sorted, double share) {
+        return sorted.length == 0 ? 0 : sorted[indexAt(sorted.length, share)];
+    }
+
+    private static long at(long[] sorted, double share) {
+        return sorted[indexAt(sorted.length, share)];
+    }
+
+    private static int indexAt(int length, double share) {
+        return Math.max(0, Mth.ceil(length * share) - 1);
     }
 }

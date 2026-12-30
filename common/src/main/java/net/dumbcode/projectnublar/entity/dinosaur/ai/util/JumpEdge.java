@@ -65,6 +65,9 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
     /** Two floors this close have one height, in blocks. */
     private static final double SAME_HEIGHT = 0.01;
 
+    /** So much level ground ahead lets a body turn behind its landing, in blocks (a guess). */
+    private static final int TURN_BLOCKS = 3;
+
     /** Two boxes that only touch do not overlap. In blocks. */
     private static final double TOUCH = 1.0E-5;
 
@@ -381,8 +384,40 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
                             && this.isInReach(floor)
                             && isGround(
                                     this.level, this.body.boxAt(ledge, floor), this.body.filter())
+                            && !this.isStairAcross(ledge, floor)
                     ? new JumpEdge(Kind.LEDGE, onFloor(ledge, floor), floor, floor)
                     : null;
+        }
+
+        /**
+         * Whether a ledge is a step of stairs that lead up beside the flight, and has less level
+         * ground ahead than a turn needs. On it the body would face across the stairs with no way
+         * to turn: a body that turns takes no step.
+         */
+        private boolean isStairAcross(BlockPos ledge, double floor) {
+            Direction left = this.side.getCounterClockWise();
+            if (!this.isStepUp(ledge.relative(left, this.columns), floor)
+                    && !this.isStepUp(ledge.relative(left.getOpposite(), this.columns), floor)) {
+                return false;
+            }
+            for (int ahead = 1; ahead <= TURN_BLOCKS; ahead++) {
+                double next = this.floorNear(ledge.relative(this.side, ahead), floor);
+                if (!(Math.abs(next - floor) <= SAME_HEIGHT)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private boolean isStepUp(BlockPos node, double floor) {
+            double rise = this.floorNear(node, floor) - floor;
+            return rise > SAME_HEIGHT && rise <= this.body.step() + SAME_HEIGHT;
+        }
+
+        /** The highest floor under the footprint at a node from a step above a floor down to it. */
+        private double floorNear(BlockPos node, double floor) {
+            return this.floorUnder(
+                    node, Mth.floor(floor + this.body.step()), Mth.floor(floor - SAME_HEIGHT));
         }
 
         /** The highest floor under the footprint at a node between two rows, or NaN for none. */

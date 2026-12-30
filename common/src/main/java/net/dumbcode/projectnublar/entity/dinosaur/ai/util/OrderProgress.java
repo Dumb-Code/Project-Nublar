@@ -108,6 +108,12 @@ public final class OrderProgress {
     private boolean isTimeGranted;
     private boolean isBackOutUsed;
 
+    /** Counts the changes of a block that opened a closed way. */
+    private int openings;
+
+    /** Whether the body went backward since the last award. */
+    private boolean hasGoneBack;
+
     /** The present heading of the body, one of 8. */
     private int heading;
 
@@ -301,6 +307,7 @@ public final class OrderProgress {
         this.detourTicks = 0;
         this.ringTicks = 0;
         this.isBackOutUsed = false;
+        this.hasGoneBack = false;
     }
 
     /**
@@ -467,7 +474,8 @@ public final class OrderProgress {
     /**
      * Asks to back out of a turn that has no way forward: once per award, and never twice in one
      * order for the same corner. The way back and its exit forward are one operation, so an award
-     * inside it permits no second one for that turn.
+     * inside it permits no second one for that turn. The animal then comes in again from elsewhere,
+     * so it has its whole time at its food again.
      *
      * @param corner the corner of the turn
      * @return whether the animal may back out
@@ -477,13 +485,34 @@ public final class OrderProgress {
             return false;
         }
         this.isBackOutUsed = true;
+        this.ringTicks = 0;
         this.backOuts.add(corner.immutable());
         return true;
+    }
+
+    /** Tells that the way back of the last {@link #beginBackOut} is for this corner too. */
+    void noteSameTurn(BlockPos corner) {
+        this.backOuts.add(corner.immutable());
     }
 
     /** Returns the answer that {@link #beginBackOut} would give, and changes nothing. */
     boolean mayBackOut(BlockPos corner) {
         return !this.isBackOutUsed && !this.backOuts.contains(corner);
+    }
+
+    /**
+     * Tells the order that the body moved backward by its own power: out of a turn, or on a free
+     * run straight back. That is its one way back of this award: never back and forth. An order
+     * that begins meanwhile has used its own too.
+     */
+    public void noteWentBack() {
+        this.hasGoneBack = true;
+        this.isBackOutUsed = true;
+    }
+
+    /** Returns whether the body went backward since the last award. */
+    public boolean hasGoneBack() {
+        return this.hasGoneBack;
     }
 
     // The closed ways.
@@ -518,6 +547,11 @@ public final class OrderProgress {
         }
     }
 
+    /** Opens a way again: another animal held the body there, and that can go at any time. */
+    void open(Closure closure) {
+        this.closures.remove(closure);
+    }
+
     /**
      * Returns whether a way is closed.
      *
@@ -548,6 +582,11 @@ public final class OrderProgress {
             }
         }
         return false;
+    }
+
+    /** Returns how often a changed block opened closed ways; it only grows. */
+    int openings() {
+        return this.openings;
     }
 
     /** Returns whether any way is closed. */
@@ -601,7 +640,9 @@ public final class OrderProgress {
      * @param pos the changed block
      */
     public void noteChange(BlockPos pos) {
-        this.closures.removeIf(closure -> closure.tested.intersects(pos));
+        if (this.closures.removeIf(closure -> closure.tested.intersects(pos))) {
+            this.openings++;
+        }
         this.failedRing = null;
     }
 }

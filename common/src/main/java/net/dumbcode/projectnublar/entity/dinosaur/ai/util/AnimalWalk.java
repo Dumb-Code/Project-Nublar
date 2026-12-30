@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
@@ -11,6 +12,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ProbeGrid;
 import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
 import net.dumbcode.projectnublar.entity.dinosaur.Trunk;
 import net.dumbcode.projectnublar.entity.dinosaur.WaterNodes;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.WalkCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Limits;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
 import net.minecraft.core.BlockPos;
@@ -42,6 +44,7 @@ import org.jetbrains.annotations.Nullable;
  *   <li><b>A walk to an act</b> ends where the animal can eat, drink or bite ({@link ActStand}).
  *   <li><b>With no room to turn</b> the animal goes back by the way that it came, once ({@link
  *       BackOut}), and asks a new path when it walks forward again.
+ *   <li><b>Another animal or a player in the way</b>: it goes round or waits ({@link Meetings}).
  * </ul>
  *
  * <p>The server thread only.
@@ -96,6 +99,20 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
     private final ActStand stand;
     private final BackOut backOut = new BackOut(this);
 
+    /** That of the planner on its own way back. */
+    private final BackOut.Headway headway = new BackOut.Headway();
+
+    private final EntryCheck entry = new EntryCheck(this, this::comesTo);
+
+    /** Whether a test asks for the blocks alone, and not for its path. */
+    private boolean asksBlocksOnly;
+
+    /**
+     * The path that came while the planner led the animal out backward; null for none. It was
+     * searched from where the animal was then.
+     */
+    private @Nullable Path pathOnWayOut;
+
     /** The way by which the animal came. */
     private final BackOut.Trail trail = new BackOut.Trail();
 
@@ -105,8 +122,13 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
     /** The last place that the body went past without coming to it. */
     private final CutCorner cutCorner = new CutCorner();
 
+    private final Meetings meetings;
+
     /** The path that the planner walks; null with none. */
     private @Nullable Path path;
+
+    /** The place of the last walk with no path; null before the first one. */
+    private @Nullable Vec3 straightTo;
 
     /** Whether that path is one for the low pose ({@link PathSearch#isLow}). */
     private boolean isLow;
@@ -134,10 +156,19 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
     private int ledgeTick = -1;
 
     /**
-     * What is closed when the animal finds no way out backward: the way through its corner. Null
-     * when it only has no room to face what it wants to act on.
+     * What the way out backward closed: the way through the corner at which the animal has no room.
+     * Null when no block closes one.
      */
     private OrderProgress.@Nullable Closure closedBehind;
+
+    /** Whether it goes out because it has no room to face what it wants to act on. */
+    private boolean isForAct;
+
+    /** Whether the way out backward is for the turn to a ledge, out of water. */
+    private boolean isForLedge;
+
+    /** The path that leads round the closed corner, once the way out has it. */
+    private @Nullable Path wayRound;
 
     /**
      * Makes the walk of an animal. It reads nothing of the animal yet.
@@ -157,6 +188,7 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         this.level = level;
         this.takeOffs = new JumpEdge.TakeOffs(animal, level, evaluator);
         this.stand = new ActStand(animal, this::hasRoomFor);
+        this.meetings = new Meetings(navigation, animal, this.progress);
         this.planner = new WalkPlanner(this, this, this.progress);
     }
 
@@ -166,17 +198,44 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
 
     // The tick.
 
-    /** Leads the animal for one tick: at most one drive of its control. */
+    /**
+     * Leads the animal for one tick: at most one drive of its control. While a test counts the work
+     * ({@link WalkCount}), it also notes what the tick cost.
+     */
     void tick() {
-        this.trail.note(this.pose(), this.limits().radius());
+        if (!WalkCount.isOn()) {
+            this.walk();
+            return;
+        }
+        if (this.planner.looks() == null) {
+            this.planner.recordLooks(true);
+        }
+        long boxesBefore = this.boxTests();
+        WalkCount.begin(this.animal.getType());
+        this.walk();
+        WalkCount.end(this.boxTests() - boxesBefore);
+    }
+
+    /** Hears that a jump or a climb moves the body. It cannot walk back over that. */
+    void noteFlight() {
+        this.trail.clear();
+    }
+
+    private void walk() {
+        Pose now = this.pose();
+        if (this.animal.isInWater()
+                || (this.animal.onGround() && !this.animal.sweptBody().isOverWater(now))) {
+            // After a climb its way begins on the bank, and not at its edge over the water.
+            this.trail.note(now);
+        }
+        this.headway.begin(this.pose());
         Vec3 runEnd = this.control().freeRunEnd();
         if (runEnd != null && this.control().isFreeRunBack()) {
             this.leavePath();
             this.control().noteCalmOrder();
             this.control().noteWalk(runEnd.x, runEnd.y, runEnd.z, WALK_MODIFIER);
             this.planner.tick();
-            // The planner goes backward for the room of one turn only. The control tests each step.
-            this.control().drive(-this.control().backPace(), 0, false);
+            this.goStraightBack();
         } else if (runEnd != null) {
             this.leavePath();
             this.walkStraightTo(runEnd.x, runEnd.y, runEnd.z, WALK_MODIFIER);
@@ -186,7 +245,41 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
             this.leavePath();
             this.planner.tick();
         } else {
-            this.walkPath(this.navigation.getPath());
+            Path path = this.pathFromHere();
+            if (path != null) {
+                this.walkPath(path);
+            }
+        }
+    }
+
+    /**
+     * Returns the path to walk. One that came on the way out backward is searched anew once the
+     * animal is out: null when there is none now.
+     */
+    private @Nullable Path pathFromHere() {
+        if (this.navigation.getPath() == this.pathOnWayOut) {
+            this.navigation.giveUpPath();
+        }
+        this.pathOnWayOut = null;
+        return this.navigation.getPath();
+    }
+
+    /**
+     * Goes on straight back for one tick, as far as nothing is in the way. The planner goes
+     * backward for the room of one turn only. The ladder looked at the lane once and a block at a
+     * time, and since then something can have pushed the body beside it.
+     */
+    private void goStraightBack() {
+        Pose now = this.pose();
+        double pace = this.backPace();
+        Pose next = CurveStep.next(now, -pace, 0, this.limits(), false);
+        boolean mayDuck = LowPose.isOpenTo(this.animal);
+        if (this.mayAimAt(next.x(), next.z())
+                && SweptBody.isFree(this.animal, now, next, 0, mayDuck)
+                && !this.meetsBody(now, next)) {
+            this.drive(-pace, 0, false);
+        } else {
+            this.halt();
         }
     }
 
@@ -195,14 +288,15 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
             return;
         }
         this.failedPath = null;
-        if (path != this.path && !this.takeUp(path)) {
+        if ((path != this.path && !this.takeUp(path)) || !this.mayGoIn(path)) {
             return;
         }
         if (path.getNextNodeIndex() != this.place) {
             this.notePlace(path);
         }
-        if (this.passPoints.takeUpGapAgain(path, this.walker(), this.limits().radius())) {
-            this.planner.lookAnew();
+        int planned = this.planner.plannedPlace();
+        if (this.passPoints.takeUpGapAgain(path, this.walker(), this.limits().radius(), planned)) {
+            this.planner.noteNewLine();
         }
         this.readPassPoints(path);
         if (this.hasOperation()) {
@@ -217,13 +311,32 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         this.control().noteOrder(modifier);
         Vec3 next = ProbeGrid.nextOnPath(path, this.animal);
         this.control().noteWalk(next.x, next.y, next.z, modifier);
-        this.comeInAgain(path);
-        if (this.isBackingOut()) {
+        boolean isStanding = this.keptCurve() == null && this.pose().speed() == 0;
+        if (this.meetings.holds(isStanding)) {
             return;
         }
-        if (this.looksForAWayIn() && !this.progress.pauseAtRing(this.level.getGameTime())) {
-            this.findNoWayIn();
+        if (this.meetings.hasWaitedInVain()) {
+            this.meetings.end();
+            this.giveUp(path);
             return;
+        }
+        if (this.meetings.lookAhead(path, this, this.keptCurve(), this.groundSpeed(modifier))) {
+            this.planner.lookAnew();
+        }
+        this.comeInAgain(path);
+        if (this.isOffItsPath()) {
+            return;
+        }
+        if (this.looksForAWayIn()) {
+            // It is at its food and waits for nobody.
+            this.meetings.end();
+            if (!this.progress.pauseAtRing(this.level.getGameTime())) {
+                this.findNoWayIn();
+                return;
+            }
+        } else if (isStanding) {
+            this.meetings.beginWait(
+                    this.meetings.nextInWay(path, this, this.groundSpeed(modifier)));
         }
         this.planner.tick();
     }
@@ -231,6 +344,7 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
     /** Takes a new path into use. One that the planner refuses is given up. */
     private boolean takeUp(Path path) {
         this.path = path;
+        this.meetings.end();
         this.isLow = this.navigation.isLow(path);
         this.endAtAct(path);
         this.passPoints.findEdges(path, this.walker(), this.limits().radius());
@@ -241,6 +355,7 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         int proposed = Math.min(this.navigation.proposedPlace(path), path.getNodeCount() - 1);
         if (this.planner.adopt(path, proposed)
                 || (proposed > next && this.planner.adopt(path, next))) {
+            this.lookAtEntry(path);
             return true;
         }
         this.stop();
@@ -327,6 +442,7 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
     /** Forgets the path: it ended. */
     void stop() {
         this.path = null;
+        this.meetings.end();
         this.isLow = false;
         this.stand.clear();
         this.passPoints.clear();
@@ -339,12 +455,30 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
      */
     void walkStraightTo(double x, double y, double z, double speedModifier) {
         this.control().noteCalmOrder();
+        this.straightTo = new Vec3(x, y, z);
         this.planner.direct(x, y, z, speedModifier);
     }
 
     /** Returns the state of the order of the animal. */
     OrderProgress orderProgress() {
         return this.progress;
+    }
+
+    /** Tells the others that it met when the animal gets on, forward or backward. */
+    void noteWay() {
+        if (this.control().ownMove() != 0) {
+            this.meetings.passage().noteWay(this.level.getGameTime());
+        }
+    }
+
+    /** Hears that a search for a path begins ({@link Meetings#forgetWhoLeft}). */
+    void forgetWhoLeft() {
+        this.meetings.forgetWhoLeft();
+    }
+
+    /** Returns what the animal settled with the others that it met. */
+    Passage passage() {
+        return this.meetings.passage();
     }
 
     /** Returns the ticks of the kept curves from their starts; 0 for none. */
@@ -464,7 +598,8 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
      */
     private void findNoWayIn() {
         this.progress.ringFailed(this.animal.position());
-        if (!this.beginsWayOut(this.path.getNodePos(Math.max(this.place - 1, 0)), null)) {
+        this.isForAct = this.beginsWayOut(this.path.getNodePos(Math.max(this.place - 1, 0)), null);
+        if (!this.isForAct) {
             this.hasNoWayIn();
         }
     }
@@ -477,6 +612,19 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
     @Override
     public boolean endsAtAct(Path path, int index) {
         return path == this.path && index == path.getNodeCount() - 1 && !this.stand.isNone();
+    }
+
+    @Override
+    public boolean isAsNearAsItsEnd(Path path, Pose pose) {
+        BlockPos goal = path.getTarget();
+        double width = this.animal.getBbWidth();
+        double goalX = ProbeGrid.nodeCentre(goal.getX(), width);
+        double goalZ = ProbeGrid.nodeCentre(goal.getZ(), width);
+        double left =
+                Math.hypot(
+                        this.nodeX(path.getEndNode()) - goalX,
+                        this.nodeZ(path.getEndNode()) - goalZ);
+        return path.canReach() && Math.hypot(pose.x() - goalX, pose.z() - goalZ) < left;
     }
 
     @Override
@@ -500,7 +648,34 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
 
     @Override
     public boolean mayGoBackFor(Path path, int index) {
-        return !this.endsAtAct(path, index) || this.stand.mayGoBack();
+        return !this.isInADeadEnd(path) && (!this.endsAtAct(path, index) || this.stand.mayGoBack());
+    }
+
+    /**
+     * Whether the way leads straight back between two walls that leave no room for the smallest
+     * circle. There the way back is the way itself, up to the first place with room for the whole
+     * turn: that is the job of the way out ({@link BackOut}). Out of water a part of the turn can
+     * be enough.
+     */
+    private boolean isInADeadEnd(Path path) {
+        // The first places can lie beside the body, or before it.
+        int place = Math.min(path.getNextNodeIndex() + TURN_PLACES, path.getNodeCount()) - 1;
+        Vec3 heading = Vec3.directionFromRotation(0, this.animal.getYRot());
+        double x = this.x(path, place) - this.animal.getX();
+        double z = this.z(path, place) - this.animal.getZ();
+        boolean leadsBack = x * heading.x + z * heading.z < -TURN_COS * Math.hypot(x, z);
+        return leadsBack
+                && this.ledgeOn(path) == path.getNodeCount()
+                && this.isClosedBeside(this.limits().radius())
+                && this.isClosedBeside(-this.limits().radius());
+    }
+
+    /** Whether the body cannot move so far to its left; below 0 to its right. */
+    private boolean isClosedBeside(double left) {
+        Pose now = this.pose();
+        double x = now.x() + left * Math.cos(now.yaw());
+        double z = now.z() + left * Math.sin(now.yaw());
+        return !this.isFree(now, new Pose(x, z, now.yaw(), 0, 0), 0);
     }
 
     /**
@@ -571,11 +746,14 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
 
     /**
      * Stands, because no curve leads on along this path: the next try of the order is due ({@link
-     * OrderProgress#wayFailed}), and the stuck steps begin it.
+     * OrderProgress#wayFailed}), and the stuck steps begin it. On a lead or with a rider it is not
+     * stuck: somebody else leads it, and the clock of its order stands.
      */
     private void giveUp(Path failed) {
         this.failedPath = failed;
-        this.progress.wayFailed(this.level.getGameTime());
+        if (!this.animal.isLeashed() && !this.animal.isVehicle()) {
+            this.progress.wayFailed(this.level.getGameTime());
+        }
     }
 
     /** Returns whether the path in use is the one that failed: the animal stands. */
@@ -591,12 +769,18 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
     /**
      * No curve leads on from where the body stands. When the way turns off here, the animal goes
      * backward first ({@link BackOut}), and asks a new path from there. Else the way through this
-     * corner is closed for the order, and a try is due.
+     * corner is closed for the order, and a try is due. Where an animal or a player closes it, it
+     * waits first, and the corner stays open: the other one can go at any time.
      */
     @Override
     public void cornerFailed(OrderProgress.Closure way) {
         Path failed = this.path;
         int next = failed.getNextNodeIndex();
+        double pace = this.groundSpeed(this.speedModifier());
+        Obstacle other = this.meetings.nextInWay(failed, this, pace);
+        if (this.meetings.stopsBefore(other, failed)) {
+            return;
+        }
         if (JumpEdge.isTakeOff(failed, next)) {
             double reachY = this.navigation.getMaxVerticalDistanceToWaypoint();
             if (!this.takeOffs.isLinedUp(failed, this.passPoints.flight(), reachY)) {
@@ -609,17 +793,19 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
             // The next look leads it on as it is.
             return;
         }
-        if (this.isNearLedge(failed)) {
-            // No way leads out over this ledge. The same path again would be no better.
+        boolean isAtLedge = this.isNearLedge(failed);
+        boolean goesBack =
+                !WalkPlanner.isNearAShortEnd(failed)
+                        && this.needsTurn(failed, next)
+                        && this.beginsWayOut(way.corner(), way);
+        this.isForLedge = goesBack && isAtLedge;
+        if (!goesBack && isAtLedge) {
             this.progress.close(way);
-            this.progress.wayFailed(this.level.getGameTime());
-            this.navigation.stop();
-            return;
-        }
-        if (WalkPlanner.isNearAShortEnd(failed)
-                || !this.needsTurn(failed, next)
-                || !this.beginsWayOut(way.corner(), way)) {
-            this.progress.close(way);
+            this.leaveLedge();
+        } else if (!goesBack) {
+            if (!Meetings.leavesWayOpen(other)) {
+                this.progress.close(way);
+            }
             this.giveUp(failed);
         }
     }
@@ -643,6 +829,12 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         return false;
     }
 
+    /** No way leads out over this ledge. The same path again would be no better. */
+    private void leaveLedge() {
+        this.progress.wayFailed(this.level.getGameTime());
+        this.navigation.stop();
+    }
+
     /** Returns the place to which the path leads from here, behind the first turn. */
     private Vec3 farPlace(Path path) {
         double far = ROUND_RADII * this.limits().radius();
@@ -658,28 +850,142 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         return new Vec3(this.x(path, i), 0, this.z(path, i));
     }
 
+    // The way in.
+
+    /**
+     * Looks whether the animal can get out again, when the path leads down over an edge. A hunter
+     * follows its prey anywhere, and out of water leads another search.
+     */
+    private void lookAtEntry(Path path) {
+        this.entry.stop();
+        int last = path.getNodeCount() - 1;
+        Node end = path.getNode(last);
+        if (this.animal.getTarget() != null
+                || this.isOverWater(this.nodeX(end), end.y, this.nodeZ(end))) {
+            return;
+        }
+        for (int i = last; i >= Math.max(1, path.getNextNodeIndex()); i--) {
+            if (this.isPastStepDown(path, i)) {
+                this.entry.begin(path, i);
+                return;
+            }
+        }
+    }
+
+    private boolean isPastStepDown(Path path, int index) {
+        if (!this.isDrop(path, index)) {
+            return false;
+        }
+        double above = this.feetAt(path.getNode(index - 1)).y;
+        return above - this.feetAt(path.getNode(index)).y > this.animal.maxUpStep();
+    }
+
+    /** Whether the animal may go on. Where it could not leave again, that way is closed. */
+    private boolean mayGoIn(Path path) {
+        if (!this.entry.isLooking()) {
+            return true;
+        }
+        this.asksBlocksOnly = true;
+        this.entry.tick();
+        this.asksBlocksOnly = false;
+        if (this.entry.isClosed()) {
+            this.progress.close(this.entry.closure(this.pose()));
+            this.giveUp(path);
+        }
+        return !this.entry.isLooking() && !this.entry.isClosed();
+    }
+
+    /** Returns the pose in which the animal comes to a place behind the first one. */
+    private Pose comesTo(Path path, int index) {
+        double x = this.x(path, index);
+        double z = this.z(path, index);
+        double wayX = x - this.x(path, index - 1);
+        double wayZ = z - this.z(path, index - 1);
+        Pose pose = new Pose(x, z, Math.atan2(-wayX, wayZ), 0, 0);
+        this.animal.sweptBody().noteFeet(pose, this.feetAt(path.getNode(index)).y);
+        return pose;
+    }
+
     // The way out backward.
 
     /**
      * Lets the animal go back by the way that it came, once for each turn of its order.
      *
      * @param corner the corner at which it has no room
-     * @param closed what is closed when no way out is found, or null
+     * @param closed the way through that corner, which is closed from now on; null when no block
+     *     closes one
      * @return false when it may not go back now
      */
     private boolean beginsWayOut(BlockPos corner, OrderProgress.@Nullable Closure closed) {
         if (this.backPace() == 0 || !this.progress.beginBackOut(corner)) {
             return false;
         }
+        this.isForAct = false;
+        this.isForLedge = false;
         this.closedBehind = closed;
+        this.wayRound = null;
         Vec3 far = this.farPlace(this.path);
-        this.backOut.begin(this.trail, far.x, far.z);
+        Pose now = this.pose();
+        boolean isBack =
+                (far.x - now.x()) * Math.sin(now.yaw()) > (far.z - now.z()) * Math.cos(now.yaw());
+        this.backOut.begin(this.trail, from -> this.yawOut(from, isBack ? null : far));
         this.progress.grantTime(this.backOut.workedOutTicks(), this.level.getGameTime());
+        if (closed != null) {
+            // Not again to where it has no room. It asks one other path, and goes back meanwhile.
+            this.progress.close(closed);
+            this.navigation.recomputePath();
+        }
         return true;
     }
 
-    /** Returns whether the animal goes out backward now, or on its curve out: it has the body. */
+    /**
+     * Returns the yaw in which the path round the closed corner leads on from a pose. With none it
+     * is that to a place, or back.
+     */
+    private double yawOut(Pose from, @Nullable Vec3 far) {
+        if (this.wayRound == null) {
+            return far == null
+                    ? from.yaw() + Math.PI
+                    : Math.atan2(from.x() - far.x, far.z - from.z());
+        }
+        int last = this.wayRound.getNodeCount() - 1;
+        int near = 0;
+        double least = Double.POSITIVE_INFINITY;
+        for (int i = 0; i <= last; i++) {
+            double way = this.blocksTo(this.wayRound, i, from);
+            if (way <= least) {
+                near = i;
+                least = way;
+            }
+        }
+        while (near < last
+                && this.blocksTo(this.wayRound, near, from)
+                        < ROUND_RADII * this.limits().radius()) {
+            near++;
+        }
+        return Math.atan2(
+                from.x() - this.x(this.wayRound, near), this.z(this.wayRound, near) - from.z());
+    }
+
+    private double blocksTo(Path path, int index, Pose from) {
+        return Math.hypot(this.x(path, index) - from.x(), this.z(path, index) - from.z());
+    }
+
+    /**
+     * Returns whether the animal goes out backward now, or on its curve out: a way of the planner
+     * or of {@link BackOut} has the body until its end.
+     */
     boolean isBackingOut() {
+        return this.backOut.isRunning() || this.planner.isBackingOut();
+    }
+
+    /** Lets a test hear why the looks of this animal refuse each way. */
+    void tellRefusals(Consumer<String> listener) {
+        this.planner.tellRefusals(listener);
+    }
+
+    /** Returns whether it goes out by the way that it came, and not on a way of the planner. */
+    boolean isOffItsPath() {
         return this.backOut.isRunning();
     }
 
@@ -688,28 +994,66 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         return this.backOut.comesTo(blocks, partBlocks, kind);
     }
 
-    /** Leads the animal out for one tick. The path waits, and so does a new one. */
+    /** Leads the animal out for one tick. A new path waits for the end. */
     void goOut() {
+        if (!this.isOffItsPath()) {
+            this.goOutOnPath();
+            return;
+        }
         if (this.hasOperation()) {
             this.backOut.stop();
             return;
+        }
+        Path waiting = this.navigation.getPath();
+        boolean isNew = waiting != null && waiting != this.path;
+        if (this.wayRound == null && this.closedBehind != null && isNew) {
+            this.wayRound = waiting;
+            this.backOut.noteNewWay();
         }
         BackOut.Answer answer = this.backOut.tick();
         if (this.backOut.isWaiting()) {
             this.progress.pause(this.level.getGameTime());
         }
-        Path waiting = this.navigation.getPath();
         if (answer == BackOut.Answer.GOES_ON || waiting == null) {
             return;
         }
+        if (answer == BackOut.Answer.HELD && this.closedBehind != null) {
+            this.progress.open(this.closedBehind);
+        }
         if (answer == BackOut.Answer.IS_OUT) {
             this.navigation.giveUpPath();
-        } else if (this.closedBehind == null) {
+        } else if (this.isForAct) {
             this.hasNoWayIn();
-        } else {
-            this.progress.close(this.closedBehind);
+        } else if (this.isForLedge) {
+            this.leaveLedge();
+        } else if (this.wayRound == null) {
             this.giveUp(waiting);
         }
+        // Else it tries the way round from where it stands.
+    }
+
+    /** The planner leads it out along the path for which it went back. */
+    private void goOutOnPath() {
+        this.trail.note(this.pose());
+        if (this.headway.isLost(this.pose())) {
+            this.planner.lookAnew();
+        }
+        this.walkPath(this.path);
+        if (this.control().isHeldBackward()) {
+            this.progress.pause(this.level.getGameTime());
+        }
+        Path waiting = this.navigation.getPath();
+        this.pathOnWayOut = waiting == this.path ? null : waiting;
+    }
+
+    @Override
+    public double straightBehind() {
+        return this.trail.straightBehind(this.pose());
+    }
+
+    @Override
+    public void takeBend(double bend) {
+        this.control().takeBend(bend);
     }
 
     @Override
@@ -719,7 +1063,17 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
 
     @Override
     public boolean meetsBody(Pose from, Pose to) {
-        return SweptBody.meetsBody(this.animal, from, to);
+        return SweptBody.meetsBody(this.animal, to);
+    }
+
+    @Override
+    public boolean isStoppedByBody() {
+        return Meetings.leavesWayOpen(this.animal.sweptBody().touched());
+    }
+
+    @Override
+    public boolean leadsIntoWater(Pose from, Pose to) {
+        return this.animal.sweptBody().leadsIntoWater(from, to);
     }
 
     @Override
@@ -781,13 +1135,13 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
     /**
      * As {@link SweptBody#isFree}, and a path that goes round water is not cut short through it.
      * The body still may hang over the water, as at a place of the search. Where the path leads
-     * over an edge that is higher than a step, the body may take that drop along its line. In a
-     * pass point it goes straight. On its way out backward the body leaves the path, and it goes
-     * where it came from.
+     * over an edge that is higher than a step, the body may take that drop along its line, and so
+     * it may on a walk straight to a place. In a pass point it goes straight. On its way out
+     * backward the body leaves the path, and it goes where it came from.
      */
     @Override
     public boolean isFree(Pose from, Pose to, double margin) {
-        if (this.isBackingOut()) {
+        if (this.isOffItsPath() || this.asksBlocksOnly) {
             // One that ducks gets low where it needs to, as it did on its way in.
             boolean mayDuck = LowPose.isOpenTo(this.animal);
             return SweptBody.isFree(this.animal, from, to, margin, mayDuck)
@@ -804,11 +1158,16 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
             Node below = this.path.getNode(drop);
             double yaw = Math.atan2(above.x - below.x, below.z - above.z);
             body.mayDropTo(below.y, yaw);
+        } else if (this.path == null && this.straightTo != null) {
+            // No path says where the ground lies: it goes as deep as the animal may.
+            double yaw =
+                    Math.atan2(
+                            this.animal.getX() - this.straightTo.x,
+                            this.straightTo.z - this.animal.getZ());
+            body.mayDropTo(Double.NEGATIVE_INFINITY, yaw);
         }
         boolean isFree = SweptBody.isFree(this.animal, from, to, margin, this.isLow);
-        if (drop > 0) {
-            body.mayDropTo(SweptBody.NO_DROP, 0);
-        }
+        body.mayDropTo(SweptBody.NO_DROP, 0);
         if (!isFree || this.control().isSwimming()) {
             return isFree && !this.swimsIntoFence(from, to);
         }
@@ -922,6 +1281,12 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
     }
 
     @Override
+    public boolean isOnABank(Pose end) {
+        double above = this.animal.sweptBody().feetAt(end) - this.animal.getY();
+        return this.animal.isInWater() && above > LEVEL_BLOCKS;
+    }
+
+    @Override
     public void resetTested() {
         this.animal.sweptBody().resetTested();
     }
@@ -953,7 +1318,7 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
 
     @Override
     public boolean isInAir() {
-        return !this.animal.onGround() && !this.animal.isInWater() && !this.animal.isInLava();
+        return this.control().isInAir();
     }
 
     /**

@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
@@ -18,6 +19,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.Trunk;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Curve;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Limits;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.Obstacle.Kind;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -644,6 +646,29 @@ class SweptBodyTest {
         return at;
     }
 
+    /** Its rear comes down on the next stair first, and its middle from there. */
+    @Test
+    void aBodyGoesDownAStairWhateverTheLengthOfItsSteps() {
+        this.world.fill(-8, 0, -8, 8, 3, 1, Blocks.STONE);
+        for (int down = 0; down < 4; down++) {
+            BlockState stair =
+                    Blocks.STONE_STAIRS
+                            .defaultBlockState()
+                            .setValue(StairBlock.FACING, Direction.NORTH);
+            this.world.fill(-8, 0, 2 + down, 8, 3 - down, 2 + down, Blocks.STONE);
+            for (int x = -8; x <= 8; x++) {
+                this.world.put(x, 3 - down, 2 + down, stair);
+            }
+        }
+        for (Animal animal : Animal.each(this.world)) {
+            animal.y = 4;
+            for (double step = 0.05; step <= 0.45; step += 0.02) {
+                Pose end = this.walk(new SweptBody(animal), animal.pose(0), step, (int) (8 / step));
+                assertTrue(end.z() > 8, "width " + animal.width + " in steps of " + step);
+            }
+        }
+    }
+
     @Test
     void aStepAboveItsStepHeightIsNot() {
         this.world.fill(-8, 0, 3, 8, 0, 12, Blocks.STONE);
@@ -1196,6 +1221,114 @@ class SweptBodyTest {
         assertFalse(body.isFree(animal.pose(0), onBank, 0), "the bank is too high");
     }
 
+    // The other bodies and the vehicles.
+
+    /** Straight on too: the front of its trunk is 2 blocks before its middle. */
+    @Test
+    void anotherBodyStopsTheTrunkAndTheMovementBox() {
+        Animal animal = Animal.triceratops(this.world, 0.5, 0.5);
+        SweptBody body = new SweptBody(animal);
+        double front = 1.17 + 1.67 / 2;
+        animal.obstacles = List.of(standing(boxAt(0.5, 5), 0));
+
+        assertTrue(this.goesTo(body, 5 - 0.5 - front - TINY));
+        assertTrue(this.goesTo(body, 5 - 0.5 - front + 0.09), "a light touch");
+        assertFalse(this.goesTo(body, 5 - 0.5 - front + 0.11));
+        assertEquals(animal.obstacles.getFirst(), body.touched());
+
+        animal.obstacles = List.of(standing(boxAt(0.5, 5).move(0, 4, 0), 0));
+        assertTrue(this.goesTo(body, 5), "it goes under it");
+        assertNull(body.touched());
+
+        animal.obstacles = List.of(standing(boxAt(0.5, -2), 0));
+        Pose back = new Pose(0.5, -1, 0, -0.1, 0);
+        assertTrue(body.isFree(animal.pose(0), back, 0), "a walk backward waits for it itself");
+    }
+
+    @Test
+    void whoIsInAnotherBodyGoesNoDeeper() {
+        Animal animal = Animal.triceratops(this.world, 0.5, 0.5);
+        SweptBody body = new SweptBody(animal);
+        // The rear of the other one is 1.5 blocks before its middle, and its own front 2.
+        animal.obstacles = List.of(standing(boxAt(0.5, 2.5), 0.505));
+
+        assertFalse(this.goesTo(body, 0.6));
+        assertTrue(this.goesTo(body, 0.4));
+    }
+
+    /** After 20 ticks another one that comes is 2 blocks nearer. */
+    @Test
+    void aBodyThatWalksIsWhereItWillBe() {
+        Animal animal = Animal.triceratops(this.world, 0.5, 0.5);
+        SweptBody body = new SweptBody(animal);
+        animal.ticks = 20;
+        double front = 1.17 + 1.67 / 2;
+
+        animal.obstacles = List.of(walking(boxAt(0.5, 6), -0.1));
+        assertTrue(this.goesTo(body, 4 - 0.5 - front - 0.15));
+        assertFalse(this.goesTo(body, 4 - 0.5 - front - 0.05), "it keeps some room");
+
+        animal.obstacles = List.of(walking(boxAt(0.5, 4), 0.1));
+        assertTrue(this.goesTo(body, 6 - 0.5 - front - 0.15), "it follows the other one");
+        assertFalse(this.goesTo(body, 6 - 0.5 - front - 0.05));
+        assertTrue(
+                body.meetsBody(new Pose(0.5, 6 - 0.5 - front + 0.15, 0, 0, 0), 20, 0)
+                        && !body.meetsBody(new Pose(0.5, 6 - 0.5 - front + 0.05, 0, 0, 0), 20, 0),
+                "the look ahead asks no more than a light touch");
+    }
+
+    /** Of a hole 3 blocks long that a hood covers, 1 block over the ground at both sides. */
+    @Test
+    void theTopOfAVehicleIsGround() {
+        this.world.fill(-8, -1, 3, 8, -1, 5, Blocks.AIR);
+        Animal animal = Animal.triceratops(this.world, 0.5, 0.5);
+        SweptBody body = new SweptBody(animal);
+        AABB hood = new AABB(-2, -1, 3, 3, 0.9, 6);
+        animal.obstacles = List.of(solid(hood.move(0, -0.9, 0)));
+        assertTrue(this.goesTo(body, 9), "level over it");
+
+        animal.obstacles = List.of(solid(hood));
+        assertTrue(this.goesTo(body, 9), "a step up and down again");
+        Pose on = new Pose(0.5, 4.5, 0, 0, 0);
+        assertTrue(body.isFree(animal.pose(0), on, 0));
+        assertEquals(0.9, body.feetAt(on), TINY);
+
+        animal.obstacles = List.of(solid(hood.move(0, 0.2, 0)));
+        assertFalse(this.goesTo(body, 9), "too high for a step");
+        assertEquals(animal.obstacles.getFirst(), body.touched());
+
+        animal.drop = 0;
+        animal.obstacles = List.of();
+        assertFalse(this.goesTo(body, 9), "a hole with no vehicle in it");
+    }
+
+    private boolean goesTo(SweptBody body, double z) {
+        return body.isFree(new Pose(0.5, 0.5, 0, 0, 0), new Pose(0.5, z, 0, 0, 0), 0);
+    }
+
+    /** A box 1 block wide and 2 high with the middle of its feet at a place. */
+    private static AABB boxAt(double x, double z) {
+        return new AABB(x - 0.5, 0, z - 0.5, x + 0.5, 2, z + 0.5);
+    }
+
+    private static Obstacle standing(AABB box, double depth) {
+        return new Obstacle(null, List.of(box), Kind.ROUND, Onward.NOWHERE, depth);
+    }
+
+    private static Obstacle walking(AABB box, double speedZ) {
+        return new Obstacle(
+                null,
+                List.of(box),
+                Kind.ROUND,
+                Onward.straight(0, speedZ),
+                Double.NEGATIVE_INFINITY);
+    }
+
+    private static Obstacle solid(AABB box) {
+        return new Obstacle(
+                null, List.of(box), Kind.SOLID, Onward.NOWHERE, Double.NEGATIVE_INFINITY);
+    }
+
     // The tested space.
 
     /** A block that fills the gap has to open the way again, and it lies under the feet. */
@@ -1243,9 +1376,14 @@ class SweptBodyTest {
         private double highestLedge = Double.NaN;
         BodySpine spine;
         private boolean swims;
+        private List<Obstacle> obstacles = List.of();
+        private double ticks;
 
         /** It swims from this z on. */
         private double waterFrom = Double.POSITIVE_INFINITY;
+
+        /** It swims before this z too. */
+        double waterBefore = Double.NEGATIVE_INFINITY;
 
         private BlockFilter filter = BlockFilter.VANILLA;
         private Predicate<BlockState> covers = state -> false;
@@ -1294,6 +1432,16 @@ class SweptBodyTest {
         @Override
         public CollisionGetter level() {
             return this.world;
+        }
+
+        @Override
+        public List<Obstacle> obstaclesIn(AABB space) {
+            return this.obstacles;
+        }
+
+        @Override
+        public double ticksTo(Pose pose) {
+            return this.ticks;
         }
 
         @Override
@@ -1388,7 +1536,7 @@ class SweptBodyTest {
 
         @Override
         public boolean swimsAt(double x, double y, double z) {
-            return this.swims || z >= this.waterFrom;
+            return this.swims || z >= this.waterFrom || z < this.waterBefore;
         }
     }
 

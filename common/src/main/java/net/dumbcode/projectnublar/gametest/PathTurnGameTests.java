@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -168,7 +169,7 @@ public final class PathTurnGameTests {
             sequence.thenExecute(() -> fillHalfWall(helper, middle, side, Blocks.STONE));
             for (EntityType<? extends Dinosaur> type : species) {
                 Turn turn = new Turn(helper, type);
-                sequence.thenExecute(() -> turn.start(middle.relative(way, -4).relative(side, 2)))
+                sequence.thenExecute(() -> turn.start(startAtHalfWall(type, middle, way)))
                         .thenExecuteAfter(
                                 LandPathGameTests.STAND_TICKS,
                                 () ->
@@ -203,7 +204,9 @@ public final class PathTurnGameTests {
             sequence.thenExecute(
                             () -> {
                                 fillHalfWall(helper, middle, side, Blocks.STONE);
-                                turn.start(middle.relative(way, -4).relative(side, 2));
+                                turn.start(
+                                        startAtHalfWall(
+                                                EntityInit.BRACHIOSAURUS.get(), middle, way));
                             })
                     .thenExecuteAfter(
                             LandPathGameTests.STAND_TICKS,
@@ -325,6 +328,26 @@ public final class PathTurnGameTests {
         sequence.thenSucceed();
     }
 
+    /**
+     * Returns where an animal starts, 4 blocks before the wall and 2 beside its end. It faces east.
+     *
+     * <p>The arena is too small for two starts of the Brachiosaurus, whose circle is 12 wide.
+     * Facing away from its goal it needs 13.7 blocks beside it for its half turn with the trunk,
+     * and has 12.5 there. Behind it the wall leaves 2.3 blocks: a curve backward turns it by 23
+     * degrees, and it still lacks 0.2 blocks. So it starts 2 blocks farther from the end.
+     *
+     * <p>Facing the wall it needs 6.0 blocks behind it for the curve round the end, has 6.2, and
+     * would still pass its goal half a block beside: it starts 2 blocks farther back, so that 4 are
+     * enough.
+     */
+    private static BlockPos startAtHalfWall(
+            EntityType<? extends Dinosaur> type, BlockPos middle, Direction way) {
+        boolean isWide = type == EntityInit.BRACHIOSAURUS.get();
+        int before = isWide && way == Direction.EAST ? 6 : 4;
+        int beside = isWide && way == Direction.WEST ? 4 : 2;
+        return middle.relative(way, -before).relative(way.getClockWise(), beside);
+    }
+
     /** A wall 4 blocks high from the middle of the arena to one side of it. */
     private static void fillHalfWall(
             GameTestHelper helper, BlockPos middle, Direction side, Block block) {
@@ -339,17 +362,26 @@ public final class PathTurnGameTests {
     private static final class Turn {
         private static final double CHASE_SPEED = 1.5;
 
+        /** The ticks that a hunter may take to one place of its path. */
+        private static final int PLACE_TICKS = 60;
+
         /**
-         * The ticks that a hunter may take to one place of its path. The slowest needs 240: the
-         * Brachiosaurus goes backward once before the wall and comes round its end on one curve.
+         * As {@link #PLACE_TICKS}, for the species that need longer to come round the end of a
+         * wall: 93, 126, 186 and 196 ticks. The Brachiosaurus goes backward once before it.
          */
-        private static final int PLACE_TICKS = 300;
+        private static final Map<EntityType<?>, Integer> LONG_PLACE_TICKS =
+                Map.of(
+                        EntityInit.DILOPHOSAURUS.get(), 105,
+                        EntityInit.TYRANNOSAURUS_REX.get(), 140,
+                        EntityInit.TRICERATOPS.get(), 205,
+                        EntityInit.BRACHIOSAURUS.get(), 215);
 
         /** Once and a half round: the most that an animal may turn on its way to one place. */
         private static final int PLACE_DEGREES = 540;
 
         private final GameTestHelper helper;
         private final EntityType<? extends Dinosaur> type;
+        private final int placeTicks;
         private @Nullable Dinosaur animal;
         private @Nullable Cow prey;
         private @Nullable Path path;
@@ -363,6 +395,7 @@ public final class PathTurnGameTests {
         Turn(GameTestHelper helper, EntityType<? extends Dinosaur> type) {
             this.helper = helper;
             this.type = type;
+            this.placeTicks = LONG_PLACE_TICKS.getOrDefault(type, PLACE_TICKS);
         }
 
         void start(BlockPos place) {
@@ -386,11 +419,11 @@ public final class PathTurnGameTests {
         /** Whether it is at the end of its path, and took no place too long. */
         void assertArrivesInTime() {
             // Once above the limit it stays there, so that the test fails with this message.
-            if (this.ticksAtPlace <= PLACE_TICKS) {
+            if (this.ticksAtPlace <= this.placeTicks) {
                 this.watchPlace();
             }
             this.helper.assertTrue(
-                    this.ticksAtPlace <= PLACE_TICKS,
+                    this.ticksAtPlace <= this.placeTicks,
                     this.type + " takes too long to place " + this.nextPlace + " of its path");
             this.helper.assertTrue(this.path.isDone(), this.type + " is still on its way");
         }

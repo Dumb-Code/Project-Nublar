@@ -173,6 +173,12 @@ final class PassPoints {
         }
     }
 
+    /**
+     * A swimmer lines up so much farther from its ledge, in blocks (a guess): a curve ends up to
+     * half a step past its place. Right at the ledge only some paces had the room there.
+     */
+    private static final double SWIM_STEP = 0.05;
+
     /** What a line leads through. */
     private enum Kind {
         INTO_WATER,
@@ -215,7 +221,9 @@ final class PassPoints {
             if (isDeep(path, i + 1) != isWayOut
                     && !JumpEdge.isTakeOff(path, i)
                     && !isAtDoor(path, i, 2 * body.trunkReach + 1)) {
-                Straight straight = lineUp(path, i, yawBehind(path, i), body, 2 * body.trunkReach);
+                double yaw = yawBehind(path, i);
+                double beforeLedge = isWayOut ? SWIM_STEP : 0;
+                Straight straight = lineUp(path, i, yaw, body, beforeLedge, 2 * body.trunkReach);
                 this.add(i, straight, isWayOut ? Kind.OUT_OF_WATER : Kind.INTO_WATER, body, radius);
             }
         }
@@ -249,13 +257,17 @@ final class PassPoints {
 
     /**
      * Takes the line of a gap that was given up into use again, once, when the body has gone on by
-     * the radius of its circle: it may have the room now that it did not have there.
+     * the radius of its circle: it may have the room now that it did not have there. A way that
+     * already leads through the gap needs no line: it can lie beside the middle of the gap.
      *
+     * @param planned the last place to which the way in use leads, or -1 for none
      * @return whether there is a line now that was not there before
      */
-    boolean takeUpGapAgain(Path path, Walker body, double radius) {
+    boolean takeUpGapAgain(Path path, Walker body, double radius, int planned) {
         Edge gap = this.givenUpGap;
-        if (gap == null || body.feet.distanceTo(this.givenUpAt) < radius) {
+        if (gap == null
+                || gap.place <= planned
+                || body.feet.distanceTo(this.givenUpAt) < radius) {
             return false;
         }
         this.givenUpGap = null;
@@ -288,15 +300,21 @@ final class PassPoints {
         this.takeOff = last;
         this.flight =
                 JumpEdge.isTakeOff(path, last)
-                        ? lineUp(path, last, JumpEdge.flightYaw(path, last), body, 0)
+                        ? lineUp(path, last, JumpEdge.flightYaw(path, last), body, 0, 0)
                         : null;
     }
 
-    /** Returns the straight way from the line-up before a place to so far past it. */
-    private static Straight lineUp(Path path, int place, double yaw, Walker body, double past) {
+    /**
+     * Returns the straight way from the line-up before a place to so far past it.
+     *
+     * @param more how much farther before the place it begins than the trunk and its room need
+     */
+    private static Straight lineUp(
+            Path path, int place, double yaw, Walker body, double more, double past) {
         double x = ProbeGrid.nodeCentre(path.getNode(place).x, body.width);
         double z = ProbeGrid.nodeCentre(path.getNode(place).z, body.width);
-        double needed = body.trunkReach + CurveLook.ROOM - BlockReads.cells(body.width) / 2.0;
+        double room = body.trunkReach + CurveLook.ROOM + more;
+        double needed = room - BlockReads.cells(body.width) / 2.0;
         double before = Math.max(0, needed);
         return new Straight(
                 x + before * Math.sin(yaw), z - before * Math.cos(yaw), yaw, before + past);

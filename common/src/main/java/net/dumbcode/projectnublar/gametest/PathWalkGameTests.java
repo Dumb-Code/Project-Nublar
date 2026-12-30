@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
@@ -1279,11 +1280,15 @@ public final class PathWalkGameTests {
 
     /** One animal with no behaviours that a test sends on a path, and what it did in each tick. */
     private static final class Walk {
+        /** An animal on a path that gets nowhere for so long stalls (D388). */
+        private static final int STALL_TICKS = 20;
+
         /**
-         * An animal on a path that gets nowhere for so long stalls (D388). A Brachiosaurus that
-         * must go backward for the room of its turn needs 15 ticks for the first quarter block.
+         * As {@link #STALL_TICKS}, for the species that go backward once for the room of a turn:
+         * with the braking before it and the first quarter block they need 24 and 29 ticks.
          */
-        private static final int STALL_TICKS = 25;
+        private static final Map<EntityType<?>, Integer> WAY_BACK_TICKS =
+                Map.of(EntityInit.GALLIMIMUS.get(), 25, EntityInit.BRACHIOSAURUS.get(), 30);
 
         /** An animal gets somewhere when it is this far from where its count began, in blocks. */
         private static final double STALL_BLOCKS = 0.25;
@@ -1309,12 +1314,6 @@ public final class PathWalkGameTests {
 
         private Vec3 stallPlace = Vec3.ZERO;
         private int stallTicks;
-
-        /** Its own signed step in the last tick, the ticks of its last braking, its ways back. */
-        private double lastStep;
-
-        private int brakingTicks;
-        private int waysBack;
 
         /** The heights at which it stood on the ground, relative to the test. */
         private final TreeSet<Double> heights = new TreeSet<>();
@@ -1479,31 +1478,12 @@ public final class PathWalkGameTests {
                     || place.subtract(this.stallPlace).horizontalDistance() >= STALL_BLOCKS) {
                 this.stallPlace = place;
                 this.stallTicks = 0;
-                this.brakingTicks = 0;
-                this.lastStep = this.animal.ownMoveControl().ownMove();
                 return;
             }
             this.stallTicks++;
-            this.leaveOutTheWayBack();
+            int most = WAY_BACK_TICKS.getOrDefault(this.animal.getType(), STALL_TICKS);
             this.helper.assertTrue(
-                    this.stallTicks <= STALL_TICKS,
-                    this.name() + " stalls on its path at " + place);
-        }
-
-        /** Its one planned way back is no stall, and neither is the braking before it. */
-        private void leaveOutTheWayBack() {
-            double step = this.animal.ownMoveControl().ownMove();
-            if (step < 0 && this.lastStep >= 0) {
-                this.waysBack++;
-                this.stallTicks -= this.waysBack == 1 ? this.brakingTicks : 0;
-            }
-            if (step < 0 && this.waysBack == 1) {
-                this.stallTicks--;
-            }
-            if (step > 0) {
-                this.brakingTicks = step < this.lastStep ? this.brakingTicks + 1 : 0;
-            }
-            this.lastStep = step;
+                    this.stallTicks <= most, this.name() + " stalls on its path at " + place);
         }
 
         /** Whether its walk is over, behind a column. */

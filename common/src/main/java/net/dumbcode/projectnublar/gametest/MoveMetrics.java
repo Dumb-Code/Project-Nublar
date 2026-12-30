@@ -354,6 +354,11 @@ final class MoveMetrics {
         private double walkSpeed;
         private int startTicks;
         private int brakingTicks;
+
+        /** The ticks in which it may stand and look before it sets off, and whether it has. */
+        private int lookTicks;
+
+        private boolean hasSetOff;
         private double startDistance;
         private int ticks;
 
@@ -411,6 +416,8 @@ final class MoveMetrics {
             this.walkSpeed = walkSpeed;
             this.startTicks = startTicks;
             this.brakingTicks = brakingTicks;
+            this.lookTicks = 0;
+            this.hasSetOff = false;
             this.startDistance = this.goalDistance();
             this.ticks = 0;
             this.stops.clear();
@@ -426,6 +433,16 @@ final class MoveMetrics {
             this.acrossZ = Math.sin(Math.toRadians(this.yaw));
             this.leastAcross = this.across();
             this.mostAcross = this.leastAcross;
+        }
+
+        /**
+         * The animal of this order stands and may look for its way first. These ticks are no stop
+         * on its way: its start begins when it sets off.
+         *
+         * @param ticks the most ticks of that look
+         */
+        void mayLookFirst(int ticks) {
+            this.lookTicks = ticks;
         }
 
         /**
@@ -507,7 +524,11 @@ final class MoveMetrics {
             this.walked += this.moved;
             this.turned += Math.abs(turn);
             double distance = this.goalDistance();
-            if (this.ticks > this.startTicks && ownMove < this.walkSpeed * STOP_SHARE) {
+            boolean stands = ownMove < this.walkSpeed * STOP_SHARE;
+            this.hasSetOff |= !stands;
+            if (!this.hasSetOff && this.ticks <= this.lookTicks) {
+                this.startTicks++;
+            } else if (stands && this.ticks > this.startTicks) {
                 this.stops.set(this.ticks);
             }
             this.countSide(turn);
@@ -627,8 +648,9 @@ final class MoveMetrics {
      *
      * @param ticks the time of the soonest one, with the speeding up and the braking
      * @param turnDegrees the turn that a way needs, in degrees
+     * @param soonestTurn the turn of the soonest one, in degrees
      */
-    record Feasible(int ticks, double turnDegrees) {
+    record Feasible(int ticks, double turnDegrees, double soonestTurn) {
         /** The bend grows and goes back over this share of the radius each (design, "Turn"). */
         private static final double EASE_RADII = 0.4;
 
@@ -642,6 +664,14 @@ final class MoveMetrics {
         private static final double STRAIGHT_RADII = 4;
 
         private static final double DEGREES_OF_RADIAN = 180 / Math.PI;
+
+        /** A walk to a goal behind it may turn so much more than it needs, in degrees (check 9). */
+        private static final double SPARE_TURN = 90;
+
+        /** The soonest curve to a goal beside a body is long already: so much more (a guess). */
+        private static final double SPARE_CURVE_TURN = 30;
+
+        private static final double WHOLE_TURN = 360;
 
         /** A goal right behind a body needs a half turn, whatever the curve to it turns. */
         private static final double HALF_TURN = 180;
@@ -666,7 +696,8 @@ final class MoveMetrics {
                 double to = i == bends ? 0 : bendSpeed;
                 ticks += stretchTicks(stretches[i], from, to, limits, speed);
             }
-            return new Feasible(Mth.ceil(ticks), bends * bendDegrees);
+            double turn = bends * bendDegrees;
+            return new Feasible(Mth.ceil(ticks), turn, turn);
         }
 
         /** As {@link #alongBends}, for lines of one length from bend to bend. */
@@ -725,6 +756,7 @@ final class MoveMetrics {
         static @Nullable Feasible toPlace(
                 double ahead, double beside, CurveStep.Limits limits, double speed) {
             int soonest = Integer.MAX_VALUE;
+            double soonestTurn = 0;
             double leastTurn = ahead < 0 && beside == 0 ? HALF_TURN : Double.POSITIVE_INFINITY;
             for (double share : SPEED_SHARES) {
                 double pace = Math.max(speed * share, limits.slowestPace());
@@ -738,12 +770,26 @@ final class MoveMetrics {
                     }
                     Feasible now = curve(pose, ticks, ahead, beside, limits, pace);
                     if (now != null) {
+                        soonestTurn = now.ticks < soonest ? now.turnDegrees : soonestTurn;
                         soonest = Math.min(soonest, now.ticks);
                         leastTurn = Math.min(leastTurn, now.turnDegrees);
                     }
                 }
             }
-            return soonest == Integer.MAX_VALUE ? null : new Feasible(soonest, leastTurn);
+            return soonest == Integer.MAX_VALUE
+                    ? null
+                    : new Feasible(soonest, leastTurn, soonestTurn);
+        }
+
+        /**
+         * Returns the most that a walk to a place may turn, in degrees. A place beside the body
+         * lies inside its smallest circle, so there the soonest curve counts and not the least
+         * turn. It is always less than a whole turn.
+         */
+        double mostTurn() {
+            return this.turnDegrees == HALF_TURN
+                    ? HALF_TURN + SPARE_TURN
+                    : Math.min(this.soonestTurn + SPARE_CURVE_TURN, WHOLE_TURN);
         }
 
         private static @Nullable Feasible curve(
@@ -766,7 +812,8 @@ final class MoveMetrics {
                 turned += Math.abs(next.yaw() - pose.yaw());
                 pose = next;
             }
-            return new Feasible(ticksBefore + ticks, turned * DEGREES_OF_RADIAN);
+            double turn = turned * DEGREES_OF_RADIAN;
+            return new Feasible(ticksBefore + ticks, turn, turn);
         }
     }
 }

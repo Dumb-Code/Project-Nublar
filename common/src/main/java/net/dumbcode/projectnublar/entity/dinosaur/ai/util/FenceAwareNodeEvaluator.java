@@ -9,6 +9,7 @@ import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -134,6 +135,8 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     private static final float ESCAPE_PRICE = 16;
     /** The price of a way over the cell that a search avoids, or beside it. */
     private static final float AVOIDED_PRICE = 16;
+    /** The price of each step on the ground of another body, in blocks of way: the animal leaves it soon (a guess). */
+    private static final float TAKEN_PRICE = 8;
 
     /**
      * The three electric blocks. The search tests each block that the body covers at each place, and a lookup in
@@ -195,6 +198,8 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     private boolean isDucked;
     /** The cell that the next search goes round, or null for none. */
     private @Nullable BlockPos avoided;
+    /** The ground of other bodies. */
+    private List<TakenWay> taken = List.of();
     /** At how many nodes the search looked for neighbours. */
     private int visitedNodes;
     /** Whether the last search came to a swim node, so that it had the limit of the path finder. */
@@ -415,6 +420,11 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         this.avoided = cell;
     }
 
+    /** Sets the ground of other bodies, which the next searches leave when there is another way. */
+    void setTaken(List<TakenWay> grounds) {
+        this.taken = grounds;
+    }
+
     /** Returns what the steps of a search cost besides their length, for the path finder. */
     TollPathFinder.StepPrices stepPrices() {
         return this.steps;
@@ -442,7 +452,17 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     private float priceOf(Node from, Node to) {
         float corner = this.mob instanceof Dinosaur dinosaur
                 ? CornerCost.stepCost(dinosaur, this.currentContext.level(), from.cameFrom, from, to) : 0;
-        return this.avoided != null && entersAvoided(from, to, this.avoided) ? corner + AVOIDED_PRICE : corner;
+        float price = this.isTaken(to) ? corner + TAKEN_PRICE : corner;
+        return this.avoided != null && entersAvoided(from, to, this.avoided) ? price + AVOIDED_PRICE : price;
+    }
+
+    private boolean isTaken(Node node) {
+        for (TakenWay ground : this.taken) {
+            if (ground.holds(this.middle(node.x), node.y, this.middle(node.z))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

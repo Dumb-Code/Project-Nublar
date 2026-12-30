@@ -97,6 +97,9 @@ public final class ActReachGameTests {
     /** It gets a new path and leaves it in this time. A second ring takes hundreds of ticks. */
     private static final int SECOND_RING_TICKS = 20;
 
+    /** All places round the food in the pen take longer than this: twice a wait for a mate. */
+    private static final int RING_TICKS = 200;
+
     /** No animal strolls in this time, longer than any test. */
     private static final int NO_STROLL_TICKS = 100_000;
 
@@ -415,10 +418,6 @@ public final class ActReachGameTests {
      */
     public static void withNoWayRoundItsFoodItStepsAsideNext(GameTestHelper helper) {
         Scene scene = new Scene(helper);
-        BlockPos food = FIELD_MIDDLE;
-        scene.blocks
-                .fill(food.offset(-5, 0, -5), food.offset(5, 5, 5), Blocks.STONE)
-                .fill(food.offset(-4, 0, -4), food.offset(4, 5, 4), Blocks.AIR);
         int[] triesLeft = {OrderProgress.TRIES};
         int[] newPathTicks = new int[1];
         helper.onEachTick(() -> {
@@ -428,16 +427,7 @@ public final class ActReachGameTests {
             }
         });
         helper.startSequence()
-                .thenExecute(() -> {
-                    Vec3 place = Vec3.atBottomCenterOf(food);
-                    scene.load(
-                            Goal.FEEDER,
-                            EntityInit.TYRANNOSAURUS_REX.get(),
-                            food.east(PEN_BLOCKS_BESIDE_FOOD),
-                            place);
-                    scene.blocks.openFeeder(food, Items.BEEF);
-                    scene.know(MemoryModuleTypeInit.HAS_FOUND_FEEDER.get(), food);
-                })
+                .thenExecute(() -> scene.startInPen(EntityInit.TYRANNOSAURUS_REX.get(), 4))
                 .thenWaitUntil(() ->
                         helper.assertTrue(
                                 triesLeft[0] < OrderProgress.TRIES - 1, "it does not step aside"))
@@ -445,6 +435,44 @@ public final class ActReachGameTests {
                     helper.assertTrue(
                             newPathTicks[0] <= SECOND_RING_TICKS,
                             "it stood at its food for " + newPathTicks[0] + " ticks more");
+                    scene.end();
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The same with a mate that rests at the feeder. The animal looks for a place and does not wait
+     * for that one, so it takes the time that all the places need.
+     */
+    public static void withAMateAtItsFoodItTriesAllPlacesRoundIt(GameTestHelper helper) {
+        Scene scene = new Scene(helper);
+        int[] ringTicks = new int[1];
+        helper.onEachTick(() -> {
+            if (scene.animal != null && scene.animal.orderProgress().isRunning()) {
+                boolean isFirstRing =
+                        scene.animal.orderProgress().triesLeft() == OrderProgress.TRIES;
+                ringTicks[0] += isFirstRing ? 1 : 0;
+            }
+        });
+        helper.startSequence()
+                .thenExecute(() -> {
+                    scene.startInPen(EntityInit.BRACHIOSAURUS.get(), 6);
+                    Dinosaur mate =
+                            LandPathGameTests.walker(
+                                    helper, EntityInit.GALLIMIMUS.get(), FIELD_MIDDLE, 1);
+                    Vec3 place = Vec3.atBottomCenterOf(FIELD_MIDDLE).add(0, 0, -4);
+                    mate.setPos(helper.absoluteVec(place));
+                })
+                .thenWaitUntil(() -> {
+                    OrderProgress order = scene.animal.orderProgress();
+                    helper.assertTrue(
+                            order.isRunning() && order.triesLeft() < OrderProgress.TRIES,
+                            "it still tries its places");
+                })
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            ringTicks[0] > RING_TICKS,
+                            "it tried its places for only " + ringTicks[0] + " ticks");
                     scene.end();
                 })
                 .thenSucceed();
@@ -720,6 +748,31 @@ public final class ActReachGameTests {
             item.setPos(this.goalPlace);
             this.thing = item;
             BrainUtil.setMemory(this.animal, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM, item);
+        }
+
+        /**
+         * A large animal stands at its feeder in the middle of a pen with walls and looks away from
+         * it. No curve leads to a place from which it can eat.
+         *
+         * @param blocks how far the free ground reaches from the feeder to each side
+         */
+        void startInPen(EntityType<? extends Dinosaur> type, int blocks) {
+            BlockPos food = FIELD_MIDDLE;
+            int wall = blocks + 1;
+            this.blocks
+                    .fill(food.offset(-wall, 0, -wall), food.offset(wall, 5, wall), Blocks.STONE)
+                    .fill(
+                            food.offset(-blocks, 0, -blocks),
+                            food.offset(blocks, 5, blocks),
+                            Blocks.AIR);
+            this.load(
+                    Goal.FEEDER,
+                    type,
+                    food.east(PEN_BLOCKS_BESIDE_FOOD),
+                    Vec3.atBottomCenterOf(food));
+            boolean eatsMeat = MEAT_EATERS.contains(type);
+            this.blocks.openFeeder(food, eatsMeat ? Items.BEEF : Items.WHEAT);
+            this.know(MemoryModuleTypeInit.HAS_FOUND_FEEDER.get(), food);
         }
 
         /** A long pond, or food with a long wall behind it, lies in reach of a large animal. */

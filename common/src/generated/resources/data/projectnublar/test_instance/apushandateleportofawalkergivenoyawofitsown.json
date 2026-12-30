@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:apushandateleportofawalkergivenoyawofitsown",
+  "function": "projectnublar:apushandateleportofawalkergivenoyawofitsown",
+  "max_ticks": 150,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

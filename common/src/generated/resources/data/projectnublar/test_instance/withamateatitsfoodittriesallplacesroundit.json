@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:withamateatitsfoodittriesallplacesroundit",
+  "function": "projectnublar:withamateatitsfoodittriesallplacesroundit",
+  "max_ticks": 1200,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

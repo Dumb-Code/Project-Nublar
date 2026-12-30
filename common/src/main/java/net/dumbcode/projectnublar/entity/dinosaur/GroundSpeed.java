@@ -17,8 +17,7 @@ package net.dumbcode.projectnublar.entity.dinosaur;
  * {@code 2.16 s^2}, 2 % slower for the same modifier.) Vanilla's {@code PathNavigation.doStuckDetection}
  * squares the speed for the same reason.
  * <p>
- * Every slow-down factor is meant for the ground speed, so the modifier takes its square root
- * ({@link #modifierFactor}). The client plays the walk animation only while the synced velocity (the stored
+ * The client plays the walk animation only while the synced velocity (the stored
  * one, {@code 0.546 d}) has {@code (|vx| + |vz|) / 2 >= 0.005} ({@code DinosaurRenderer}), so a walking
  * animal is never driven below {@link #MIN_WALK_BLOCKS_PER_TICK}, whatever its own speed is
  * ({@link #minWalkModifier}).
@@ -109,11 +108,6 @@ public final class GroundSpeed {
             return 0D;
         }
         return Math.sqrt(groundSpeed / BLOCKS_PER_SPEED_SQUARED) / attribute;
-    }
-
-    /** The factor on the modifier that scales the ground speed by {@code groundSpeedFactor}: its square root. */
-    static double modifierFactor(double groundSpeedFactor) {
-        return Math.sqrt(groundSpeedFactor);
     }
 
     /** The horizontal velocity stored (and sent to the client) after a move of {@code groundSpeed} blocks. */

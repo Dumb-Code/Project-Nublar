@@ -101,6 +101,9 @@ public final class LeafBreakGameTests {
 
     private static final double TOLERANCE = 1.0E-3;
 
+    /** A body touches a block that it reaches into so far, in blocks, as in the game. */
+    private static final double TOUCH_BLOCKS = 1.0E-7;
+
     /** Start of the drop rolls. With it 100 leaves give some drops. */
     private static final long DROP_SEED = 20_261_224L;
 
@@ -1057,7 +1060,7 @@ public final class LeafBreakGameTests {
 
         /** Returns whether its box is in a leaf in which it was not before. */
         private boolean touchLeaves() {
-            AABB body = this.animal.getBoundingBox().deflate(TOLERANCE);
+            AABB body = this.animal.getBoundingBox().deflate(TOUCH_BLOCKS);
             boolean isNew = false;
             for (int x = Mth.floor(body.minX); x <= Mth.floor(body.maxX); x++) {
                 for (int y = Mth.floor(body.minY); y <= Mth.floor(body.maxY); y++) {

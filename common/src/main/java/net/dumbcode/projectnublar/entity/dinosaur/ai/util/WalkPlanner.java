@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
 import java.util.Objects;
+import java.util.function.Consumer;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLook.Places;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLook.Walk;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Curve;
@@ -29,8 +30,9 @@ final class WalkPlanner {
     static final int TESTS_PER_TICK = 64;
 
     /**
-     * The ticks of curves that a look plays in one tick, with no block read (a guess: some 0.3 ms).
-     * A play that began is finished, so one tick can go over it by one curve.
+     * The ticks of curves onto a line that a look plays in one tick, with no block read: some 0.6
+     * ms. Three ticks of any other curve count as one. A play that began is finished, so one tick
+     * can go over it by one curve.
      */
     static final int PLAYS_PER_TICK = 1500;
 
@@ -75,6 +77,19 @@ final class WalkPlanner {
 
     /** For so long a body stands at most to look on from the exits of its ways back (a guess). */
     private static final int MOST_EXIT_TICKS = 8;
+
+    /** A slow way that costs so many ticks more is worth a look for a run-up (a guess). */
+    private static final int SLOW_TICKS = 100;
+
+    /** After so long a stand it does not look on from them at all (a guess). */
+    private static final int MOST_STAND_TICKS = 16;
+
+    /**
+     * For so long a body that has a short way stands at most to look for a better one (a guess). A
+     * Velociraptor or a Brachiosaurus finds a way back out of a narrow place within some 40 ticks;
+     * on winding stairs a body would look for longer and find none.
+     */
+    private static final int MOST_SHORT_WAY_TICKS = 60;
 
     /** A blocked body slides back to its lane from at most so far beside it, in blocks (D388). */
     private static final double LANE_BLOCKS = 0.25;
@@ -151,6 +166,9 @@ final class WalkPlanner {
 
     private int exitTicks;
 
+    /** The ticks for which the body stands now with no way. */
+    private int standTicks;
+
     /** Whether the plan begins with a way back, or with the curve behind one. */
     private boolean isComingOut;
 
@@ -171,6 +189,9 @@ final class WalkPlanner {
 
     private int triedBase;
 
+    /** The last place of the bend before which it looked for the outer side; -1 for none. */
+    private int wideBend = -1;
+
     /** Whether a standing body moves to the middle of its lane, tick by tick. */
     private boolean isSliding;
 
@@ -181,6 +202,11 @@ final class WalkPlanner {
     private @Nullable Pose failedAt;
 
     private int failedTick;
+
+    /** The order of that corner, and how often a changed block had opened a way until then. */
+    private int failedOrder;
+
+    private int failedOpenings;
 
     /** What the kept curve and the look stand on. When it changes, both are dropped. */
     private Walk walk;
@@ -210,8 +236,12 @@ final class WalkPlanner {
         this.plan = new WalkPlan(body);
     }
 
-    /** A way straight back and the curve behind it. */
-    private record WayBack(WalkPlan.Leg back, WalkPlan.Leg exit) {}
+    /** A way straight back, or a run-up or none, and the curve behind it. */
+    private record WayBack(WalkPlan.@Nullable Leg back, WalkPlan.Leg exit) {
+        private boolean goesBack() {
+            return this.back != null && this.back.curve().wantedSpeed() < 0;
+        }
+    }
 
     /** What a look is for. */
     private enum Purpose {
@@ -223,6 +253,8 @@ final class WalkPlanner {
         WAY_ON,
         /** Another way in place of the kept one: nothing leads on from that. */
         OTHER,
+        /** Onto the outer side of the lane, before a bend that is too tight from where it runs. */
+        OUTSIDE,
         /** None: it tests the rest of a way that is in doubt. */
         RECHECK
     }
@@ -247,6 +279,15 @@ final class WalkPlanner {
          */
         boolean isFree(Pose from, Pose to, double margin);
 
+        /**
+         * Returns whether a swimmer would stand on a bank.
+         *
+         * @param end the pose at the end of a way that was tested
+         */
+        default boolean isOnABank(Pose end) {
+            return false;
+        }
+
         /** Forgets the tested space. The box tests that were made count on. */
         void resetTested();
 
@@ -270,6 +311,14 @@ final class WalkPlanner {
          * blocks per tick; 0 when it may not.
          */
         double backPace();
+
+        /**
+         * Returns how far the way by which the body came lies straight behind it, in blocks. With a
+         * bend in it a way straight back leads into a wall, or past where it can turn.
+         */
+        default double straightBehind() {
+            return Double.POSITIVE_INFINITY;
+        }
 
         /** Returns whether a block stopped the last move, or the body lies in one. */
         boolean isBlocked();
@@ -402,6 +451,15 @@ final class WalkPlanner {
             return false;
         }
 
+        /**
+         * Returns whether a body is as near to the goal of a path as the end of the path is. The
+         * search takes any place near the goal for the end, also one beside the way, and there is
+         * no room for a turn to it.
+         */
+        default boolean isAsNearAsItsEnd(Path path, Pose pose) {
+            return false;
+        }
+
         /** Returns whether the animal can act where it stands. */
         default boolean canAct() {
             return false;
@@ -455,6 +513,9 @@ final class WalkPlanner {
      */
     boolean adopt(Path path, int proposedIndex) {
         Objects.checkIndex(proposedIndex, path.getNodeCount());
+        if (path != this.path && this.isBackingOut()) {
+            return false;
+        }
         int first = path == this.path ? path.getNextNodeIndex() : 0;
         PathPlaces places = new PathPlaces(path);
         int index = Math.min(proposedIndex, places.passPointFrom(first));
@@ -465,6 +526,7 @@ final class WalkPlanner {
             return false;
         }
         if (path != this.path || index != first) {
+            this.wideBend = path == this.path ? this.wideBend : -1;
             path.setNextNodeIndex(index);
             this.path = path;
             this.pathPlaces = places;
@@ -504,9 +566,27 @@ final class WalkPlanner {
         this.dropCurve();
     }
 
+    /**
+     * The path has a line more on which the body goes through a gap. The body goes on along its
+     * plan, and the next look leads it onto that line. One that runs began without it.
+     */
+    void noteNewLine() {
+        if (this.plan.isEmpty()) {
+            this.dropCurve();
+        } else if (!this.isChoosingOnTheWay()) {
+            this.look.stop();
+        }
+    }
+
+    /** Returns the last place of the path to which its plan leads, or -1 for none. */
+    int plannedPlace() {
+        return this.hasPath() && !this.plan.isEmpty() ? this.plan.last().place() : -1;
+    }
+
     /** Forgets the path: the walk is over. */
     void stop() {
         this.path = null;
+        this.standTicks = 0;
         this.dropCurve();
     }
 
@@ -570,6 +650,7 @@ final class WalkPlanner {
         }
         this.choosePlaces(this.hasPath() ? null : request, pose);
         if (this.direct == null ? !this.hasPath() : this.direct.isReached(pose)) {
+            this.standTicks = 0;
             this.dropCurve();
             return;
         }
@@ -585,6 +666,8 @@ final class WalkPlanner {
         }
         if (this.walk.speed() > 0) {
             this.checkPlan(pose);
+            boolean standsWithNoWay = pose.speed() == 0 && this.plan.isEmpty();
+            this.standTicks = standsWithNoWay ? this.standTicks + 1 : 0;
             if (this.direct != null && (this.nearer != null || request.isStanding())) {
                 this.brakeToItsEnd(pose);
             }
@@ -664,8 +747,9 @@ final class WalkPlanner {
     }
 
     /**
-     * Drops the curve and the look when the pace, the order, the body or its line changed. Only a
-     * new pace does not end a way backward: the body would go forward again to where it came from.
+     * Drops the curve and the look when the pace, the order, the body or its line changed. A way
+     * out backward goes on to its end: the body would go forward again to where it came from. Only
+     * what keeps it from going backward ends it.
      */
     private void dropWhatChanged(Pose pose) {
         Walk now =
@@ -677,10 +761,13 @@ final class WalkPlanner {
                                         this.plan.last().line(),
                                         this.places.lineYaw(this.plan.last().place()))
                                 != 0;
+        boolean isBackingOut = this.isBackingOut();
         double backPace = this.goesBackward() ? this.body.backPace() : 0;
-        if (this.progress.order() != this.order || hasLineMoved) {
+        boolean isHeld = this.goesBackward() && backPace == 0;
+        if (isHeld || (!isBackingOut && (this.progress.order() != this.order || hasLineMoved))) {
             this.dropCurve();
-        } else if (now != this.walk && (backPace == 0 || now.speed() == 0)) {
+        } else if (now != this.walk
+                && (now.speed() == 0 || !(isBackingOut || this.goesBackward()))) {
             this.dropCurve();
         } else if (now != this.walk) {
             this.plan.changePaces(now.speed(), backPace);
@@ -692,7 +779,7 @@ final class WalkPlanner {
 
     /** Goes on along the plan from where the body is now, while a look tests the rest of it. */
     private void workOutAgain(Pose pose, Walk walk) {
-        this.look.stop();
+        this.endChoice();
         this.firstStretch = null;
         if (this.plan.workOutAgain(pose, walk)) {
             this.purpose = Purpose.RECHECK;
@@ -817,6 +904,14 @@ final class WalkPlanner {
         return this.isTakeOff(path, next) && this.isThere(path, next, pose);
     }
 
+    /**
+     * Returns whether the body goes back for the room of its turn, or is on that turn: its way ends
+     * before it takes up a new path or another order. A walk straight to a place has no such way.
+     */
+    boolean isBackingOut() {
+        return this.direct == null && this.plan.isBackingOut();
+    }
+
     private boolean goesBackward() {
         return !this.plan.isEmpty() && this.plan.first().curve().wantedSpeed() < 0;
     }
@@ -843,9 +938,14 @@ final class WalkPlanner {
                     && isOnLine(pose, this.route.x(path, index), this.route.z(path, index), line);
         }
         double reach = this.route.reach(path, index);
-        return (Math.abs(x) < reach && Math.abs(z) < reach)
-                || (index == path.getNodeCount() - 1
-                        && Math.hypot(x, z) <= this.route.stopDistance());
+        if (index < path.getNodeCount() - 1) {
+            return Math.abs(x) < reach && Math.abs(z) < reach;
+        }
+        // Vanilla's box would end the walk at its corner, where the body is not in reach yet.
+        double left = Math.hypot(x, z);
+        return left < reach
+                || left <= this.route.stopDistance()
+                || this.route.isAsNearAsItsEnd(path, pose);
     }
 
     /** Whether a body is on the line through a place, and faces along it. */
@@ -991,8 +1091,24 @@ final class WalkPlanner {
 
     /** Goes on with the look, or begins one, and takes its result. */
     private void look(Pose pose) {
+        if (this.isChoosingOnTheWay() && !this.hasWayLeftToChoose(pose)) {
+            this.endChoice();
+        }
+        if (this.bestWayBack != null && this.plan.isEmpty()) {
+            this.exitTicks++;
+            boolean isLong = this.exitTicks > MOST_EXIT_TICKS || this.standTicks > MOST_STAND_TICKS;
+            if (isLong && this.look.from().equals(pose)) {
+                // It does not stand for longer: it goes backward, and looks on from other exits.
+                this.takeWayBack(this.bestWayBack, pose);
+            }
+        }
         if (this.wayBack != null) {
             this.lookOnFromTheExit(pose);
+            return;
+        }
+        if (this.mustTakeShortWay()) {
+            this.look.stop();
+            this.takeShortWay(pose);
             return;
         }
         if (this.plan.isEmpty() && this.purpose != Purpose.RECHECK && this.purpose != Purpose.ANY) {
@@ -1006,7 +1122,8 @@ final class WalkPlanner {
                 return;
             }
             this.beginLook(pose);
-        } else if (this.purpose != Purpose.WAY_ON || this.plan.isOnLast()) {
+        } else if (!this.isChoosingOnTheWay()
+                && (this.purpose != Purpose.WAY_ON || this.plan.isOnLast())) {
             this.look.walkedTo(pose);
         }
         // A look that is through early leaves the rest of its work to the one that follows it.
@@ -1068,12 +1185,13 @@ final class WalkPlanner {
 
     /**
      * Whether the body may go backward for its next turn: once, until it has got on along its way
-     * ({@link OrderProgress#beginBackOut}).
+     * ({@link OrderProgress#beginBackOut}). It does not go backward to stand nearer to a place that
+     * it cannot reach, on a path or straight to it.
      */
     private boolean mayGoBack() {
         return this.direct == null
-                ? !isNearAShortEnd(this.path) && this.progress.mayBackOut(this.corner(this.path))
-                : !this.hasGoneBack;
+                ? !this.stopsShort() && this.progress.mayBackOut(this.corner(this.path))
+                : !this.hasGoneBack && this.nearer == null;
     }
 
     /**
@@ -1085,9 +1203,22 @@ final class WalkPlanner {
                 && path.getNodeCount() - path.getNextNodeIndex() <= CurveLook.PLACES_AHEAD;
     }
 
+    /**
+     * Whether the path ends short soon, and not at an act: from there the animal reaches its food,
+     * also when that lies before a wall where its body has no room.
+     */
+    private boolean stopsShort() {
+        return isNearAShortEnd(this.path)
+                && !this.route.endsAtAct(this.path, this.path.getNodeCount() - 1);
+    }
+
     private void noteWayBack() {
         if (this.direct == null) {
             this.progress.beginBackOut(this.corner(this.path));
+            // It is one turn up to the end of the exit: no second way back for a part of it.
+            for (int i = this.path.getNextNodeIndex(); i < this.plan.last().place(); i++) {
+                this.progress.noteSameTurn(this.path.getNodePos(i));
+            }
         } else {
             this.hasGoneBack = true;
         }
@@ -1101,8 +1232,14 @@ final class WalkPlanner {
     private void beginLook(Purpose why, Pose pose, boolean hasRunUps) {
         this.purpose = why;
         this.look.setMayGoBack(why == Purpose.ANY && this.mayGoBack());
-        int first = this.nextPlace();
+        // In place of a way that leads on so far no nearer one will do: it would only stop there.
+        int first = why == Purpose.OTHER ? this.plan.last().place() + 1 : this.nextPlace();
         int last = this.places.passPointFrom(first);
+        if (hasRunUps) {
+            // A swimmer with no curve out goes back for its ledge. A look at all ways back for the
+            // places behind that takes longer than it tries to get out.
+            last = this.places.ledgeFrom(first, last);
+        }
         this.look.begin(this.places, first, last, pose, this.walk, null, hasRunUps);
         this.avoidFailedCorner();
         if (why == Purpose.SOONER) {
@@ -1131,9 +1268,13 @@ final class WalkPlanner {
         this.purpose = Purpose.WAY_ON;
         this.look.setMayGoBack(false);
         WalkPlan.Leg end = this.plan.last();
-        int first = Math.max(end.place() + 1, this.nextPlace());
-        int last = this.places.passPointFrom(first);
         boolean isFromItsEnd = !end.goesOnFromTurn();
+        // On the outer side of the lane it goes on only through the turn that it swings wide for.
+        boolean isOutside = this.isOnTheOuterSide(end);
+        int behind = (isOutside ? this.wideBend : end.place()) + 1;
+        // The bend can last up to the goal.
+        int first = Math.max(Math.min(behind, this.places.count() - 1), this.nextPlace());
+        int last = this.places.passPointFrom(first);
         Pose from = this.plan.isOnLast() ? pose : end.curve().from();
         if (isFromItsEnd) {
             from = WalkPlan.endOf(end.curve(), this.walk);
@@ -1142,8 +1283,11 @@ final class WalkPlanner {
         this.look.begin(this.places, first, last, from, this.walk, kept, true);
         this.avoidFailedCorner();
         this.look.leaveOut(end.tried(), end.place() + 1, false);
+        if (!isOutside && this.maySwingWide()) {
+            this.look.onlyWithRoom();
+        }
         // Near a short end no way back will come, so straight on is as good now as after a stop.
-        boolean hasNoWayBack = this.direct == null && isNearAShortEnd(this.path);
+        boolean hasNoWayBack = this.direct == null && this.stopsShort();
         if (!hasNoWayBack && !this.isNearItsEnd(pose)) {
             this.look.noLastChoice();
         }
@@ -1163,64 +1307,133 @@ final class WalkPlanner {
         if (this.purpose == Purpose.RECHECK || this.look.foundPlace() < this.nextPlace()) {
             return;
         }
-        int place = this.look.foundPlace();
+        if (this.isChoosingOnTheWay() && !this.look.goesBack()) {
+            this.endChoice();
+            return;
+        }
         double room = this.look.margin();
-        WalkPlan.Leg found = new WalkPlan.Leg(this.look.found(), this.places, place, room, false);
+        WalkPlan.Leg found =
+                new WalkPlan.Leg(
+                        this.look.found(), this.places, this.look.foundPlace(), room, false);
         found.setFarthest(this.look.isFarthest());
-        if (this.purpose == Purpose.ANY && !this.look.hasRunUps() && this.isShort(found, pose)) {
-            this.shortWay = found;
-            this.beginLook(Purpose.ANY, pose, true);
-            return;
+        if (this.look.goesBack()) {
+            found.markExit();
         }
-        if (this.purpose == Purpose.ANY && this.mustGiveUpGap(found, pose)) {
-            this.beginLook(Purpose.ANY, pose, false);
-            return;
-        }
-        if (this.purpose == Purpose.ANY && this.missesLine(found, pose) && !this.lookedStanding()) {
-            // It brakes, and goes backward from its stand.
-            this.shortWay = null;
+        if (this.purpose == Purpose.ANY && this.mustLookFurther(found, pose)) {
             return;
         }
         this.isAtDeadEnd = false;
-        if (this.shortWay != null && place < this.shortWay.place()) {
-            if (this.look.goesBack()) {
-                // Another way back may still lead farther.
-                this.look.refuseFound();
-            } else {
-                this.takeShortWay(pose);
-            }
+        if (this.shortWay != null && this.isNoBetter(found, pose)) {
             return;
         }
         Curve way = this.look.foundRunUp();
-        boolean isOn = this.purpose == Purpose.WAY_ON;
-        int before = isOn ? this.plan.last().place() : this.nextPlace() - 1;
-        WalkPlan.Leg runUp =
-                way == null ? null : new WalkPlan.Leg(way, this.places, before, room, true);
-        if (runUp != null && this.look.goesBack() && !found.isFarthest()) {
+        int before =
+                this.purpose == Purpose.WAY_ON ? this.plan.last().place() : this.nextPlace() - 1;
+        this.takeWay(
+                way == null ? null : new WalkPlan.Leg(way, this.places, before, room, true),
+                found,
+                pose);
+        if (this.purpose == Purpose.WAY_ON && !this.plan.isEmpty() && this.look.endsAtTheBend()) {
+            this.lookForTheOuterSide(pose);
+        }
+    }
+
+    /**
+     * Returns whether another look must follow a found way before the body may go: with ways back,
+     * without the gap that it can not take, or from its stand.
+     */
+    private boolean mustLookFurther(WalkPlan.Leg found, Pose pose) {
+        if (!this.look.hasRunUps() && this.isShort(found, pose)) {
+            this.shortWay = found;
+            this.beginLook(Purpose.ANY, pose, true);
+            return true;
+        }
+        if (this.mustGiveUpGap(found, pose)) {
+            this.beginLook(Purpose.ANY, pose, false);
+            return true;
+        }
+        if (this.missesLine(found, pose) && !this.lookedStanding()) {
+            // It brakes, and goes backward from its stand.
+            this.shortWay = null;
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Compares a found way with the short one of the look before. When it leads no farther, the
+     * look goes on, or the body takes the short way.
+     */
+    private boolean isNoBetter(WalkPlan.Leg found, Pose pose) {
+        // To the same place with less room round the body it is no better, if it is no faster.
+        boolean isTighter =
+                found.place() == this.shortWay.place()
+                        && found.room() < this.shortWay.room()
+                        && found.curve().wantedSpeed() <= this.shortWay.curve().wantedSpeed()
+                        && !this.look.goesBack();
+        if (found.place() >= this.shortWay.place() && !isTighter) {
+            return false;
+        }
+        if (this.look.hasWaysBack() && !isTighter) {
+            // Another way, or a way back, may still lead farther.
+            this.look.refuseItsKind();
+        } else {
+            this.takeShortWay(pose);
+        }
+        return true;
+    }
+
+    /** Puts a found way into the plan, or lets the look go on when the body can not go there. */
+    private void takeWay(WalkPlan.@Nullable Leg runUp, WalkPlan.Leg found, Pose pose) {
+        if (this.isChoosingOnTheWay() && !this.canStillEndAt(runUp, pose)) {
+            this.look.refuseItsKind();
+            return;
+        }
+        boolean isShortBeforeAWayBack = this.look.hasWaysBack() && this.isShort(found, pose);
+        if (!found.isFarthest() && (this.look.goesBack() || isShortBeforeAWayBack)) {
             this.beginExitLook(new WayBack(runUp, found));
             return;
         }
-        if (isOn) {
-            if (!this.plan.extend(runUp, found, pose, this.walk) && !this.plan.isEmpty()) {
-                this.closeWayOn();
-            }
-        } else {
-            this.tried = this.purpose == Purpose.OTHER ? this.tried : 0;
-            if (this.plan.replace(runUp, found, pose, this.walk)) {
-                this.isComingOut = this.look.goesBack();
-                if (this.isComingOut) {
-                    this.noteWayBack();
-                }
-            } else if (this.purpose == Purpose.ANY && pose.speed() == 0) {
-                // Step by step it is not free: the next look would only find it again.
-                this.look.refuseFound();
-                return;
-            }
+        if (!this.putIntoPlan(runUp, found, pose)) {
+            // Step by step it is not free: the next look would only find it again.
+            this.look.refuseFound();
+            return;
         }
         this.shortWay = null;
         this.bestWayBack = null;
         // Until a way on is found, the body must be able to stand there.
         this.brakeWhenNear(pose);
+    }
+
+    /**
+     * Puts the way of a finished look into the plan, at its end or in its place.
+     *
+     * @return false when its first steps are not free, for a body that stands and has no other way
+     */
+    private boolean putIntoPlan(WalkPlan.@Nullable Leg runUp, WalkPlan.Leg found, Pose pose) {
+        if (this.purpose == Purpose.WAY_ON) {
+            if (this.plan.isOnLast() && this.isOnTheOuterSide(this.plan.last())) {
+                // It braked for the end of its line while the look ran. The turn that was found
+                // begins there with the speed from before that.
+                Curve line = this.plan.last().curve();
+                double speed = this.look.from().speed();
+                Curve faster = WalkPlan.again(line, line.from(), speed, this.walk);
+                this.plan.change(faster == null ? line : faster);
+            }
+            if (!this.plan.extend(runUp, found, pose, this.walk) && !this.plan.isEmpty()) {
+                this.closeWayOn();
+            }
+            return true;
+        }
+        this.tried = this.purpose == Purpose.OTHER ? this.tried : 0;
+        if (!this.plan.replace(runUp, found, pose, this.walk)) {
+            return this.purpose != Purpose.ANY || pose.speed() != 0;
+        }
+        this.isComingOut = this.look.goesBack();
+        if (this.isComingOut) {
+            this.noteWayBack();
+        }
+        return true;
     }
 
     /**
@@ -1244,27 +1457,50 @@ final class WalkPlanner {
     }
 
     private void lookOnFromTheExit(Pose pose) {
-        if (!this.look.from().equals(pose)) {
+        boolean isOnTheWay = this.isChoosingOnTheWay();
+        if (!isOnTheWay && !this.look.from().equals(pose)) {
             // Something moved the body: its ways begin elsewhere now.
             this.dropCurve();
             return;
         }
-        this.exitTicks++;
         this.exitLook.startTick();
         this.exitLook.goOn();
-        boolean isOver = this.exitTicks >= MOST_EXIT_TICKS;
-        if (this.exitLook.isRunning() && !isOver) {
+        if (!this.exitLook.isRunning() && this.leadsOn(this.wayBack.exit().curve())) {
+            this.takeWayBack(this.wayBack, pose);
+            this.endChoice();
             return;
         }
-        WayBack checked = this.wayBack;
-        this.wayBack = null;
-        if (!this.exitLook.isRunning() && this.leadsOn(checked.exit().curve())) {
-            this.takeWayBack(checked, pose);
-        } else if (isOver) {
-            this.takeWayBack(this.bestWayBack, pose);
-        } else {
-            this.look.refuseFound();
+        if (!this.exitLook.isRunning()) {
+            this.wayBack = null;
+            this.look.refuseItsKind();
         }
+    }
+
+    /** Whether the body goes backward already and still looks for an exit that leads on. */
+    private boolean isChoosingOnTheWay() {
+        return this.bestWayBack != null && !this.plan.isEmpty();
+    }
+
+    /** Whether the way back that the body walks goes on for longer than it needs to brake. */
+    private boolean hasWayLeftToChoose(Pose pose) {
+        return this.goesBackward() && this.canStillEndAt(this.plan.first(), pose);
+    }
+
+    /** Whether a way straight back ends where the body can still come to rest. */
+    private boolean canStillEndAt(WalkPlan.@Nullable Leg back, Pose pose) {
+        if (back == null) {
+            return false;
+        }
+        double x = back.curve().placeX() - pose.x();
+        double z = back.curve().placeZ() - pose.z();
+        double behind = x * Math.sin(pose.yaw()) - z * Math.cos(pose.yaw());
+        return behind > this.walk.limits().brakingWay(Math.abs(pose.speed()));
+    }
+
+    private void endChoice() {
+        this.wayBack = null;
+        this.bestWayBack = null;
+        this.look.stop();
     }
 
     /** Whether the look from the exit found a way that leads on farther than to the next bend. */
@@ -1279,20 +1515,30 @@ final class WalkPlanner {
     }
 
     private void takeWayBack(WayBack way, Pose pose) {
-        this.look.stop();
         this.shortWay = null;
-        this.bestWayBack = null;
         if (this.plan.replace(way.back(), way.exit(), pose, this.walk)) {
-            this.isComingOut = true;
-            this.noteWayBack();
+            this.isComingOut = way.goesBack();
+            if (this.isComingOut) {
+                this.noteWayBack();
+            }
             this.brakeWhenNear(pose);
-        } else {
+        } else if (this.plan.isEmpty()) {
+            this.endChoice();
             this.reportCorner(pose);
         }
     }
 
     /** Takes the short way of the first look: no way with a run-up leads farther. */
     private void takeShortWay(Pose pose) {
+        boolean stops = this.plan.isEmpty() && pose.speed() <= this.walk.limits().brake();
+        if (stops && !this.lookedStanding() && this.mayGoBack()) {
+            // It came to its stand while the look ran, or does so in this tick: from there it may
+            // go backward too.
+            if (pose.speed() == 0) {
+                this.beginLook(Purpose.ANY, pose, true);
+            }
+            return;
+        }
         WalkPlan.Leg way = this.shortWay;
         this.shortWay = null;
         this.bestWayBack = null;
@@ -1307,17 +1553,22 @@ final class WalkPlanner {
      * Whether a way ends so near that there is no room to plan on from it. Then a run-up may lead
      * farther, and the short way is taken only when none does. So is one that does not lead onto
      * the line of a pass point near the body, for from its end there is less room to line up, and
-     * one that leads onto it only at a creep.
+     * one that leads onto it only at a creep, and a long one that is slower than its circle allows.
      */
     private boolean isShort(WalkPlan.Leg found, Pose pose) {
         if (this.direct != null) {
             return false;
         }
-        if (found.isFarthest()) {
-            return !Double.isNaN(found.line())
-                    && found.curve().wantedSpeed() < this.walk.paceOnCircle();
-        }
         Limits limits = this.walk.limits();
+        double share = found.curve().wantedSpeed() / this.walk.paceOnCircle();
+        boolean isSlow = share < 1;
+        if (isSlow && (1 - share) * CurveStep.arrivalTicks(found.curve(), limits) > SLOW_TICKS) {
+            // A few steps straight on first, and it goes round at its pace.
+            return true;
+        }
+        if (found.isFarthest()) {
+            return !Double.isNaN(found.line()) && isSlow;
+        }
         int last = this.places.passPointFrom(found.place());
         if (!Double.isNaN(this.places.lineYaw(last))) {
             double x = this.places.x(last) - pose.x();
@@ -1344,6 +1595,14 @@ final class WalkPlanner {
                 && this.lookedStanding()
                 && !found.isFarthest()
                 && this.route.giveUpGap();
+    }
+
+    /** Whether it has stood long enough for a better way than the short one that it has. */
+    private boolean mustTakeShortWay() {
+        return this.shortWay != null
+                && this.bestWayBack == null
+                && this.standTicks > MOST_SHORT_WAY_TICKS
+                && this.lookedStanding();
     }
 
     /** Whether the body stood when the look began: only then the look has ways back. */
@@ -1373,7 +1632,9 @@ final class WalkPlanner {
             // The real look begins in the next tick.
             case RECHECK -> this.dropCurve();
             case ANY -> {
-                if (!this.look.hasRunUps()) {
+                if (this.isChoosingOnTheWay()) {
+                    this.endChoice();
+                } else if (!this.look.hasRunUps()) {
                     this.beginLook(Purpose.ANY, pose, true);
                 } else if (this.shortWay != null && this.mustGiveUpGap(this.shortWay, pose)) {
                     this.beginLook(Purpose.ANY, pose, false);
@@ -1386,6 +1647,7 @@ final class WalkPlanner {
                     this.takeShortWay(pose);
                 } else if (this.bestWayBack != null) {
                     this.takeWayBack(this.bestWayBack, pose);
+                    this.endChoice();
                 } else if (this.direct == null
                         && pose.speed() == 0
                         && this.look.from().isSameStand(pose)) {
@@ -1403,7 +1665,14 @@ final class WalkPlanner {
                 }
             }
             case SOONER -> this.plan.last().setFarthest(this.look.ends(this.plan.last().place()));
-            case WAY_ON -> this.nothingLeadsOn(pose);
+            case WAY_ON -> {
+                if (!this.look.isOnlyWithRoom() || !this.lookForTheOuterSide(pose)) {
+                    this.nothingLeadsOn(pose);
+                }
+            }
+            case OUTSIDE -> {
+                // The next look for a way on tries the turn from where the body runs.
+            }
             case OTHER -> {
                 this.closeWayOn();
                 this.brakeWhenNear(pose);
@@ -1435,6 +1704,41 @@ final class WalkPlanner {
             this.closeWayOn();
             this.beginLook(Purpose.OTHER, pose, false);
         }
+    }
+
+    /**
+     * Lets an animal that runs to a tight bend keep to the outer side of the lane, and cut through
+     * the turn from there: once for each bend, when no way with room leads farther than to it.
+     *
+     * @return whether a look for that began
+     */
+    private boolean lookForTheOuterSide(Pose pose) {
+        if (!this.maySwingWide()) {
+            return false;
+        }
+        int bend = this.look.nextBend();
+        this.wideBend = this.look.endOfBend(bend);
+        this.purpose = Purpose.OUTSIDE;
+        this.look.beginOutside(this.places, this.nextPlace(), bend, pose, this.walk);
+        return true;
+    }
+
+    /**
+     * Whether it runs to a bend of a level lane. A calm walk is no faster than its smallest circle
+     * allows, and on wide ground there is no side to keep to.
+     */
+    private boolean maySwingWide() {
+        boolean runs = this.walk.isSprint() || this.walk.speed() > this.walk.paceOnCircle();
+        if (!runs || !this.look.isLevel()) {
+            return false;
+        }
+        int bend = this.look.nextBend();
+        return bend > this.wideBend && this.look.isInALane(bend);
+    }
+
+    /** Whether a way ends on a line before the bend for which the body goes to the outer side. */
+    private boolean isOnTheOuterSide(WalkPlan.Leg way) {
+        return !way.goesOnFromTurn() && this.wideBend > way.place();
     }
 
     /** Looks for no way on from the last curve for a short time: a look found none. */
@@ -1470,8 +1774,18 @@ final class WalkPlanner {
      * went backward from there for the room of its turn, and has to go farther.
      */
     private void avoidFailedCorner() {
-        if (this.failedAt != null && this.ticks - this.failedTick <= FAILED_TICKS) {
+        this.forgetOldCorner();
+        if (this.failedAt != null) {
             this.look.avoid(this.failedAt);
+        }
+    }
+
+    /** A corner counts as failed for its own order, for a time and until a block there changes. */
+    private void forgetOldCorner() {
+        if (this.failedOrder != this.progress.order()
+                || this.failedOpenings != this.progress.openings()
+                || this.ticks - this.failedTick > FAILED_TICKS) {
+            this.failedAt = null;
         }
     }
 
@@ -1485,12 +1799,13 @@ final class WalkPlanner {
             return;
         }
         this.shortWay = null;
-        if (this.failedAt == null
-                || this.ticks - this.failedTick > FAILED_TICKS
-                || isBeyond(pose, this.failedAt)) {
+        this.forgetOldCorner();
+        if (this.failedAt == null || isBeyond(pose, this.failedAt)) {
             this.failedAt = pose;
         }
         this.failedTick = this.ticks;
+        this.failedOrder = this.progress.order();
+        this.failedOpenings = this.progress.openings();
         Path failed = this.path;
         int next = failed.getNextNodeIndex();
         boolean isPassPoint = !Double.isNaN(this.route.lineYaw(failed, next));
@@ -1549,6 +1864,13 @@ final class WalkPlanner {
      */
     void recordLooks(boolean isOn) {
         this.look.recordLooks(isOn);
+        this.exitLook.recordLooks(isOn);
+    }
+
+    /** As {@link #recordLooks}, and a test hears why each way is refused. */
+    void tellRefusals(Consumer<String> listener) {
+        this.look.tellRefusals(listener);
+        this.exitLook.tellRefusals(listener);
     }
 
     /** Returns the record of the looks; null while it is off. */

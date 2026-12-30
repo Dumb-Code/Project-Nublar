@@ -48,9 +48,6 @@ public final class MassRules {
     private static final double MAX_TURN_DEGREES = 30.0;
     private static final double PERCENT = 100.0;
 
-    /** The speed-up per degree of top turn: 2 degrees per tick at a top turn of 10. */
-    private static final double SPEED_UP_PER_TURN = 0.2;
-
     private MassRules() {
         throw new AssertionError();
     }
@@ -342,15 +339,5 @@ public final class MassRules {
         double ageRate = hatchlingRate + (adultRate - hatchlingRate) * fraction;
         double geneFactor = 1 + spread * Math.clamp(agilityPercent / PERCENT, -1.0, 1.0);
         return Math.clamp(ageRate * geneFactor, MIN_TURN_DEGREES, MAX_TURN_DEGREES);
-    }
-
-    /**
-     * Returns how much a turn speeds up and brakes in each tick: a fifth of the top turn.
-     *
-     * @param maxTurn the top turn, in degrees per tick
-     * @return the change of the turn rate, in degrees per tick, each tick
-     */
-    public static float turnSpeedUp(double maxTurn) {
-        return (float) (SPEED_UP_PER_TURN * maxTurn);
     }
 }

@@ -159,12 +159,17 @@ public final class WaterFenceGameTests {
         return firstPost;
     }
 
+    /**
+     * It faces the far fence, with room for its circle of 2 blocks before it. Two blocks before a
+     * fence it would stay there: no animal goes backward to stand nearer to a goal that it cannot
+     * reach.
+     */
     private static Prisoner adultPrisoner(GameTestHelper helper) {
         int middle = LandPathGameTests.MIDDLE_ROW;
         return new Prisoner(
                 helper,
                 1,
-                new BlockPos(PEN_LAST - 2, WATER_Y, PEN_LAST - 2),
+                new BlockPos(PEN_FIRST + 2, WATER_Y, PEN_LAST - 2),
                 new BlockPos(20, WATER_Y, middle),
                 new BlockPos(middle, WATER_Y, 20));
     }

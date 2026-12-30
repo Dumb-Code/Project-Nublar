@@ -13,7 +13,8 @@ import org.jetbrains.annotations.Nullable;
  * a quarter turn looks to -x. It is never wrapped here. Speeds are in blocks per tick, ways in
  * blocks, bends in 1/blocks.
  *
- * <p>Pure and stateless. No method makes an object other than the one that it returns.
+ * <p>Pure and stateless. A call makes no object but the one that it returns and, for a curve onto a
+ * line, one {@link LineTurn} for all its ticks.
  */
 public final class CurveStep {
 
@@ -201,11 +202,96 @@ public final class CurveStep {
         private double ahead(double x, double z, double course) {
             return (this.placeX - x) * alongX(course) + (this.placeZ - z) * alongZ(course);
         }
+    }
 
-        /** Returns how far to the right of a place the line lies, in blocks; below 0: left. */
-        private double lineToTheRight(double x, double z) {
-            return this.ahead(x, z, this.course(this.lineYaw) + QUARTER);
+    /**
+     * The line of a curve, as the directions along it and to the right of it. They hold on the
+     * whole way, so they are worked out once.
+     */
+    private record Line(double alongX, double alongZ, double rightX, double rightZ) {
+        /** Returns the line of a curve, or null for one with no line. */
+        static @Nullable Line of(Curve curve) {
+            if (!curve.hasLine()) {
+                return null;
+            }
+            double end = curve.course(curve.lineYaw);
+            return new Line(
+                    CurveStep.alongX(end),
+                    CurveStep.alongZ(end),
+                    CurveStep.alongX(end + QUARTER),
+                    CurveStep.alongZ(end + QUARTER));
         }
+    }
+
+    /**
+     * The turn onto the line of a curve: its circle on each side of the line. It holds on the whole
+     * way too.
+     *
+     * @param radius the radius of that turn at the wanted speed, in blocks
+     * @param ease half the way over which its bend grows, and goes back, in blocks
+     * @param runOut the way from where its circle touches the line to the place, in blocks. An
+     *     eased turn ends half its easing way behind that point. One step more is left there, so
+     *     that a fast body is along the line when it comes to the place, not a tick later
+     * @param rightX the middle of the circle on the right of the line
+     * @param rightZ the middle of the circle on the right of the line
+     * @param leftX the middle of the circle on the left of the line
+     * @param leftZ the middle of the circle on the left of the line
+     */
+    private record LineTurn(
+            Line line,
+            double radius,
+            double ease,
+            double runOut,
+            double rightX,
+            double rightZ,
+            double leftX,
+            double leftZ) {
+        /** Returns the turn onto the line of a curve, or null for one with no line. */
+        static @Nullable LineTurn of(Curve curve, Limits limits) {
+            Line line = Line.of(curve);
+            if (line == null) {
+                return null;
+            }
+            double end = curve.course(curve.lineYaw);
+            double radius = LINE_ROOM / fullBend(curve, limits);
+            double ease = 1 / (2 * limits.easing() * radius);
+            double runOut = ease + Math.abs(curve.wantedSpeed);
+            double touchX = curve.placeX - runOut * line.alongX;
+            double touchZ = curve.placeZ - runOut * line.alongZ;
+            return new LineTurn(
+                    line,
+                    radius,
+                    ease,
+                    runOut,
+                    touchX + radius * line.rightX,
+                    touchZ + radius * line.rightZ,
+                    touchX + radius * CurveStep.alongX(end - QUARTER),
+                    touchZ + radius * CurveStep.alongZ(end - QUARTER));
+        }
+
+        /** Returns the side of the turn: a body on the right of the line turns to the right. */
+        int side(Curve curve, double x, double z) {
+            return toTheRight(curve, this.line, x, z) < 0 ? 1 : -1;
+        }
+
+        double toX(int side, double x) {
+            return (side > 0 ? this.rightX : this.leftX) - x;
+        }
+
+        double toZ(int side, double z) {
+            return (side > 0 ? this.rightZ : this.leftZ) - z;
+        }
+
+        /** Returns the course past the circle, whose middle lies so far away. */
+        double course(int side, double toX, double toZ, double distance) {
+            double aside = Math.min(1, this.radius / distance);
+            return courseTo(toX, toZ) - side * Math.asin(aside);
+        }
+    }
+
+    /** Returns how far to the right of a place the line of a curve lies, in blocks. */
+    private static double toTheRight(Curve curve, Line line, double x, double z) {
+        return (curve.placeX - x) * line.rightX + (curve.placeZ - z) * line.rightZ;
     }
 
     /**
@@ -233,8 +319,9 @@ public final class CurveStep {
      * @param limits what the body can do
      */
     public static Pose along(Curve curve, Pose now, Limits limits) {
-        double speed = curveSpeed(curve, now.x, now.z, now.yaw, now.speed, limits);
-        double bend = curveBend(curve, now.x, now.z, now.yaw, speed, now.bend, limits);
+        LineTurn turn = LineTurn.of(curve, limits);
+        double speed = curveSpeed(curve, turn, now.x, now.z, now.yaw, now.speed, limits);
+        double bend = curveBend(curve, turn, now.x, now.z, now.yaw, speed, now.bend, limits);
         return moved(now, speed, bend);
     }
 
@@ -270,14 +357,24 @@ public final class CurveStep {
         }
 
         Curve curve =
-                new Curve(from, placeX, placeZ, lineYaw, wantedSpeed, arriveSpeed, 1, isSprint);
-        curve = onItsSide(curve, limits);
+                onItsSide(
+                        new Curve(
+                                from,
+                                placeX,
+                                placeZ,
+                                lineYaw,
+                                wantedSpeed,
+                                arriveSpeed,
+                                1,
+                                isSprint),
+                        limits);
         return arrivalTicks(curve, limits) == Integer.MAX_VALUE ? null : curve;
     }
 
     /**
      * Returns the curve of a calm or a fast walk onto a line whose first turn goes to the other
-     * side than that of {@link #curveTo}: the long way round.
+     * side than that of {@link #curveTo}: the long way round. It is not played, so it may turn too
+     * far or miss its line ({@link #arrivalTicks}).
      *
      * @param from the pose of the body
      * @param placeX the place where it ends, in blocks
@@ -286,9 +383,8 @@ public final class CurveStep {
      * @param speed the speed on the whole curve, in blocks per tick, above 0
      * @param limits what the body can do
      * @param isSprint whether the top rate of turn holds, not the calm one
-     * @return the curve, or null when it would turn more than 350° or miss its line
      */
-    static @Nullable Curve longWayOnto(
+    static Curve longWayOnto(
             Pose from,
             double placeX,
             double placeZ,
@@ -297,15 +393,15 @@ public final class CurveStep {
             Limits limits,
             boolean isSprint) {
         Curve curve = new Curve(from, placeX, placeZ, lineYaw, speed, speed, 1, isSprint);
-        curve = onItsSide(curve, limits).toOtherSide();
-        return arrivalTicks(curve, limits) == Integer.MAX_VALUE ? null : curve;
+        return onItsSide(curve, limits).toOtherSide();
     }
 
     /** Returns a curve of side 1, or the one of side -1 when its way lies there. */
-    private static Curve onItsSide(Curve curve, Limits limits) {
+    static Curve onItsSide(Curve curve, Limits limits) {
         Pose from = curve.from;
         // The course to take does not depend on the side of the curve, so side 1 may ask for it.
-        double turn = wrap(wayCourse(curve, from.x, from.z, limits) - curve.course(from.yaw));
+        double way = wayCourse(curve, LineTurn.of(curve, limits), from.x, from.z);
+        double turn = wrap(way - curve.course(from.yaw));
         return turn >= 0 ? curve : curve.toOtherSide();
     }
 
@@ -323,7 +419,7 @@ public final class CurveStep {
     static double wayOntoLine(
             Pose from, double placeX, double placeZ, double lineYaw, double speed, Limits limits) {
         Curve curve = new Curve(from, placeX, placeZ, lineYaw, speed, 0, 1, false);
-        return curveWay(onItsSide(curve, limits), from.x, from.z, from.yaw, limits);
+        return wayLeft(onItsSide(curve, limits), from, limits);
     }
 
     /**
@@ -340,11 +436,35 @@ public final class CurveStep {
      *     get there
      */
     public static int arrivalTicks(Curve curve, Limits limits) {
+        return arrivalTicks(curve, limits, null);
+    }
+
+    /** Follows a play tick by tick ({@link #arrivalTicks(Curve, Limits, Steps)}). */
+    @FunctionalInterface
+    interface Steps {
+        /**
+         * Takes the pose after the next tick, the same one that {@link #along} gives.
+         *
+         * @return false to end the play here
+         */
+        boolean goesOn(double x, double z, double yaw, double speed, double bend);
+    }
+
+    /**
+     * Returns the ticks of a curve, as {@link #arrivalTicks(Curve, Limits)}, and shows each pose on
+     * the way.
+     *
+     * @param steps gets the poses; null for none
+     * @return the ticks to the end, or up to where the play was ended
+     */
+    static int arrivalTicks(Curve curve, Limits limits, @Nullable Steps steps) {
         double x = curve.from.x;
         double z = curve.from.z;
         double yaw = curve.from.yaw;
         double speed = curve.from.speed;
         double bend = curve.from.bend;
+        LineTurn onto = LineTurn.of(curve, limits);
+        Line line = onto == null ? null : onto.line;
 
         // The straight way, two whole circles, and to brake and come back: no curve is longer.
         double wayLeft =
@@ -358,9 +478,9 @@ public final class CurveStep {
                         + (Math.abs(speed) + Math.abs(curve.wantedSpeed)) / limits.brake
                         + Math.abs(curve.wantedSpeed) / limits.speedUp;
         int ticks = 0;
-        while (!isAtEnd(curve, x, z, yaw, speed)) {
-            speed = curveSpeed(curve, x, z, yaw, speed, limits);
-            bend = curveBend(curve, x, z, yaw, speed, bend, limits);
+        while (!isAtEnd(curve, line, x, z, yaw, speed)) {
+            speed = curveSpeed(curve, onto, x, z, yaw, speed, limits);
+            bend = curveBend(curve, onto, x, z, yaw, speed, bend, limits);
             double turn = Math.abs(speed) * bend;
             wayLeft -= Math.abs(speed);
             turnLeft -= Math.abs(turn);
@@ -372,6 +492,9 @@ public final class CurveStep {
             z += speed * alongZ(yaw + turn / 2);
             yaw += turn;
             ticks++;
+            if (steps != null && !steps.goesOn(x, z, yaw, speed, bend)) {
+                return ticks;
+            }
         }
         return ticks;
     }
@@ -406,26 +529,32 @@ public final class CurveStep {
      * @param now the pose of the body
      */
     public static boolean isAtEnd(Curve curve, Pose now) {
-        return isAtEnd(curve, now.x, now.z, now.yaw, now.speed);
+        return isAtEnd(curve, Line.of(curve), now.x, now.z, now.yaw, now.speed);
     }
 
-    private static boolean isAtEnd(Curve curve, double x, double z, double yaw, double speed) {
+    private static boolean isAtEnd(
+            Curve curve, @Nullable Line line, double x, double z, double yaw, double speed) {
         double step = Math.abs(speed);
-        if (!curve.hasLine()) {
+        if (line == null) {
             double distance = curve.distance(x, z);
             return distance <= step / 2
                     || (distance <= NEAR_BLOCKS
                             && curve.ahead(x, z, curve.course(yaw)) <= step / 2);
         }
-        double ahead = curve.ahead(x, z, curve.course(curve.lineYaw));
+        double ahead = ahead(curve, line, x, z);
         return ahead <= step / 2
                 && ahead >= -Math.max(NEAR_BLOCKS, step)
-                && isLinedUp(curve, x, z, yaw);
+                && isLinedUp(curve, line, x, z, yaw);
+    }
+
+    /** Returns how far the place of a curve lies ahead along its line, in blocks. */
+    private static double ahead(Curve curve, Line line, double x, double z) {
+        return (curve.placeX - x) * line.alongX + (curve.placeZ - z) * line.alongZ;
     }
 
     /** Returns whether a body is on the line of a curve and along it. */
-    private static boolean isLinedUp(Curve curve, double x, double z, double yaw) {
-        return Math.abs(curve.lineToTheRight(x, z)) <= LINE_BLOCKS
+    private static boolean isLinedUp(Curve curve, Line line, double x, double z, double yaw) {
+        return Math.abs(toTheRight(curve, line, x, z)) <= LINE_BLOCKS
                 && Math.abs(wrap(curve.lineYaw - yaw)) <= LINE_ANGLE;
     }
 
@@ -434,7 +563,7 @@ public final class CurveStep {
      * done.
      */
     static double wayLeft(Curve curve, Pose now, Limits limits) {
-        return curveWay(curve, now.x, now.z, now.yaw, limits);
+        return curveWay(curve, LineTurn.of(curve, limits), now.x, now.z, now.yaw, limits);
     }
 
     private static Pose moved(Pose now, double speed, double bend) {
@@ -477,7 +606,13 @@ public final class CurveStep {
 
     /** Returns the speed of the next tick of a curve. */
     private static double curveSpeed(
-            Curve curve, double x, double z, double yaw, double speed, Limits limits) {
+            Curve curve,
+            @Nullable LineTurn onto,
+            double x,
+            double z,
+            double yaw,
+            double speed,
+            Limits limits) {
         double wanted = Math.abs(curve.wantedSpeed);
         double arrive = Math.abs(curve.arriveSpeed);
         if (arrive < wanted) {
@@ -488,7 +623,7 @@ public final class CurveStep {
             // left is shorter than the straight line to where the body may stop. So it never
             // creeps to a stand before that.
             double straight = curve.distance(x, z) - NEAR_BLOCKS;
-            double way = Math.max(curveWay(curve, x, z, yaw, limits), straight);
+            double way = Math.max(curveWay(curve, onto, x, z, yaw, limits), straight);
             double root = half * half + arrive * (arrive - limits.brake) + 2 * limits.brake * way;
             wanted = Math.min(wanted, Math.max(arrive, Math.sqrt(Math.max(0, root)) - half));
         }
@@ -497,15 +632,22 @@ public final class CurveStep {
 
     /** Returns the bend of the next tick of a curve, whose new speed is given. */
     private static double curveBend(
-            Curve curve, double x, double z, double yaw, double speed, double bend, Limits limits) {
+            Curve curve,
+            @Nullable LineTurn onto,
+            double x,
+            double z,
+            double yaw,
+            double speed,
+            double bend,
+            Limits limits) {
         double wanted;
         if (speed * curve.wantedSpeed < 0) {
             // Still in the old direction, before the change: it keeps to its side.
             wanted = bend;
-        } else if (isOnLineTurn(curve, x, z, yaw, limits)) {
-            wanted = bendOntoLine(curve, x, z, yaw, speed, bend, limits);
+        } else if (onto != null && isOnLineTurn(curve, onto, x, z, yaw)) {
+            wanted = bendOntoLine(curve, onto, x, z, yaw, speed, bend, limits);
         } else {
-            wanted = bendToWay(curve, x, z, yaw, speed, bend, limits);
+            wanted = bendToWay(curve, onto, x, z, yaw, speed, bend, limits);
         }
         return nextBend(bend, wanted, speed, limits, curve.isSprint);
     }
@@ -515,7 +657,14 @@ public final class CurveStep {
      * with the body headed along the way.
      */
     private static double bendToWay(
-            Curve curve, double x, double z, double yaw, double speed, double bend, Limits limits) {
+            Curve curve,
+            @Nullable LineTurn onto,
+            double x,
+            double z,
+            double yaw,
+            double speed,
+            double bend,
+            Limits limits) {
         double distance = curve.distance(x, z);
         if (!curve.hasLine() && distance <= NEAR_BLOCKS) {
             return 0;
@@ -530,10 +679,7 @@ public final class CurveStep {
         double shownWay = Math.min(easeWay, distance / 2);
         double way =
                 wayCourse(
-                        curve,
-                        x + shownWay * alongX(middle),
-                        z + shownWay * alongZ(middle),
-                        limits);
+                        curve, onto, x + shownWay * alongX(middle), z + shownWay * alongZ(middle));
 
         double turn = easeTurn + curve.side * turnTo(curve.side, way - course - easeTurn);
         if (Math.abs(wrap(turn)) <= ROUNDING_TURN) {
@@ -556,78 +702,41 @@ public final class CurveStep {
      * Returns the course to take from a place: at the place of the curve, or with a line, past the
      * circle of the turn onto it, so that this turn ends a step before the place.
      */
-    private static double wayCourse(Curve curve, double x, double z, Limits limits) {
-        if (!curve.hasLine()) {
+    private static double wayCourse(Curve curve, @Nullable LineTurn onto, double x, double z) {
+        if (onto == null) {
             return courseTo(curve.placeX - x, curve.placeZ - z);
         }
-        double toX = lineCircleX(curve, x, z, limits) - x;
-        double toZ = lineCircleZ(curve, x, z, limits) - z;
-        double aside = Math.min(1, lineRadius(curve, limits) / Math.hypot(toX, toZ));
-        return courseTo(toX, toZ) - lineSide(curve, x, z) * Math.asin(aside);
-    }
-
-    /** Returns the straight way from a place to the turn onto the line, in blocks; 0 inside it. */
-    private static double wayToLineTurn(Curve curve, double x, double z, Limits limits) {
-        double distance =
-                Math.hypot(
-                        lineCircleX(curve, x, z, limits) - x, lineCircleZ(curve, x, z, limits) - z);
-        return tangent(distance, lineRadius(curve, limits));
-    }
-
-    /** Returns the side of the turn onto the line: a body on the right of it turns to the right. */
-    private static int lineSide(Curve curve, double x, double z) {
-        return curve.lineToTheRight(x, z) < 0 ? 1 : -1;
-    }
-
-    /** Returns the radius of the turn onto the line at the wanted speed, in blocks. */
-    private static double lineRadius(Curve curve, Limits limits) {
-        return LINE_ROOM / fullBend(curve, limits);
-    }
-
-    /** Returns half the way over which the bend of that turn grows, and goes back, in blocks. */
-    private static double lineEase(Curve curve, Limits limits) {
-        return 1 / (2 * limits.easing() * lineRadius(curve, limits));
-    }
-
-    /**
-     * Returns the way from where the circle of that turn touches the line to the place, in blocks.
-     * An eased turn ends half its easing way behind that point. One step more is left there, so
-     * that a fast body is along the line when it comes to the place, not a tick later.
-     */
-    private static double lineRunOut(Curve curve, Limits limits) {
-        return lineEase(curve, limits) + Math.abs(curve.wantedSpeed);
-    }
-
-    private static double lineCircleX(Curve curve, double x, double z, Limits limits) {
-        double end = curve.course(curve.lineYaw);
-        return curve.placeX
-                - lineRunOut(curve, limits) * alongX(end)
-                + lineRadius(curve, limits) * alongX(end + lineSide(curve, x, z) * QUARTER);
-    }
-
-    private static double lineCircleZ(Curve curve, double x, double z, Limits limits) {
-        double end = curve.course(curve.lineYaw);
-        return curve.placeZ
-                - lineRunOut(curve, limits) * alongZ(end)
-                + lineRadius(curve, limits) * alongZ(end + lineSide(curve, x, z) * QUARTER);
+        int side = onto.side(curve, x, z);
+        double toX = onto.toX(side, x);
+        double toZ = onto.toZ(side, z);
+        return onto.course(side, toX, toZ, Math.hypot(toX, toZ));
     }
 
     /** Returns whether the body has come to its turn onto the line and is headed along it. */
     private static boolean isOnLineTurn(
-            Curve curve, double x, double z, double yaw, Limits limits) {
-        if (!curve.hasLine()
-                || wayToLineTurn(curve, x, z, limits)
-                        > lineEase(curve, limits) + Math.abs(curve.wantedSpeed)) {
+            Curve curve, LineTurn onto, double x, double z, double yaw) {
+        int side = onto.side(curve, x, z);
+        double toX = onto.toX(side, x);
+        double toZ = onto.toZ(side, z);
+        double distance = Math.hypot(toX, toZ);
+        if (tangent(distance, onto.radius) > onto.runOut) {
             return false;
         }
-        double error = wrap(wayCourse(curve, x, z, limits) - curve.course(yaw));
+        double error = wrap(onto.course(side, toX, toZ, distance) - curve.course(yaw));
         return Math.abs(error) <= ON_LINE_TURN;
     }
 
     /** Returns the bend with which the turn from here ends on the line. */
     private static double bendOntoLine(
-            Curve curve, double x, double z, double yaw, double speed, double bend, Limits limits) {
-        int side = lineSide(curve, x, z);
+            Curve curve,
+            LineTurn onto,
+            double x,
+            double z,
+            double yaw,
+            double speed,
+            double bend,
+            Limits limits) {
+        int side = onto.side(curve, x, z);
         double turn = turnTo(side, curve.lineYaw - yaw);
         double last = bendForTurn(Math.abs(turn), speed, limits);
         if (turn <= 0) {
@@ -635,7 +744,7 @@ public final class CurveStep {
             return -side * last;
         }
 
-        double aside = Math.abs(curve.lineToTheRight(x, z));
+        double aside = Math.abs(toTheRight(curve, onto.line, x, z));
         double now = bend * side;
         double most =
                 Math.min(
@@ -671,27 +780,27 @@ public final class CurveStep {
     }
 
     /** Returns the way left to the end of a curve, in blocks; exact once the first turn is done. */
-    private static double curveWay(Curve curve, double x, double z, double yaw, Limits limits) {
+    private static double curveWay(
+            Curve curve, @Nullable LineTurn onto, double x, double z, double yaw, Limits limits) {
         double distance = curve.distance(x, z);
-        if (!curve.hasLine()) {
-            return turnWay(curve, x, z, yaw, distance, limits);
+        if (onto == null) {
+            return turnWay(curve, null, x, z, yaw, distance, limits);
         }
-        if (isLinedUp(curve, x, z, yaw)) {
+        if (isLinedUp(curve, onto.line, x, z, yaw)) {
             // What the body is beside its line is no way that is left.
-            return Math.max(0, curve.ahead(x, z, curve.course(curve.lineYaw)));
+            return Math.max(0, ahead(curve, onto.line, x, z));
         }
-        if (isOnLineTurn(curve, x, z, yaw, limits)) {
-            double half = Math.abs(turnTo(lineSide(curve, x, z), curve.lineYaw - yaw)) / 2;
+        int side = onto.side(curve, x, z);
+        if (isOnLineTurn(curve, onto, x, z, yaw)) {
+            double half = Math.abs(turnTo(side, curve.lineYaw - yaw)) / 2;
             return half == 0 ? distance : distance * half / Math.sin(half);
         }
 
-        double lineTurn =
-                turnTo(
-                        lineSide(curve, x, z),
-                        curve.course(curve.lineYaw) - wayCourse(curve, x, z, limits));
-        return turnWay(curve, x, z, yaw, wayToLineTurn(curve, x, z, limits), limits)
-                + lineRadius(curve, limits) * Math.abs(lineTurn)
-                + lineRunOut(curve, limits);
+        double toTurn = tangent(Math.hypot(onto.toX(side, x), onto.toZ(side, z)), onto.radius);
+        double lineTurn = turnTo(side, curve.course(curve.lineYaw) - wayCourse(curve, onto, x, z));
+        return turnWay(curve, onto, x, z, yaw, toTurn, limits)
+                + onto.radius * Math.abs(lineTurn)
+                + onto.runOut;
     }
 
     /**
@@ -700,9 +809,15 @@ public final class CurveStep {
      * @param stretch the length of the straight way from where the body is now
      */
     private static double turnWay(
-            Curve curve, double x, double z, double yaw, double stretch, Limits limits) {
+            Curve curve,
+            @Nullable LineTurn onto,
+            double x,
+            double z,
+            double yaw,
+            double stretch,
+            Limits limits) {
         double course = curve.course(yaw);
-        double way = wayCourse(curve, x, z, limits);
+        double way = wayCourse(curve, onto, x, z);
         if (Math.abs(wrap(way - course)) <= STRAIGHT_ERROR) {
             return stretch;
         }
@@ -715,6 +830,19 @@ public final class CurveStep {
         double straight = tangent(Math.hypot(toX, toZ), radius);
         double leave = courseTo(toX, toZ) + curve.side * Math.atan2(radius, straight);
         return radius * Math.abs(turnTo(curve.side, leave - course)) + straight;
+    }
+
+    /**
+     * Returns the turn from the heading of a body to the straight way behind the first turn of its
+     * curve, in radians. With a line that way ends at the turn onto it.
+     *
+     * @param curve the curve
+     * @param now the pose of the body, on that first turn
+     * @param limits what the body can do
+     */
+    static double firstTurnLeft(Curve curve, Pose now, Limits limits) {
+        double way = wayCourse(curve, LineTurn.of(curve, limits), now.x, now.z);
+        return Math.abs(wrap(way - curve.course(now.yaw)));
     }
 
     private static double fullBend(Curve curve, Limits limits) {

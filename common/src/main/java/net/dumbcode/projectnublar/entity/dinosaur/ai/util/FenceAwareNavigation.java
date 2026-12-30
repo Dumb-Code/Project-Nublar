@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
+import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
@@ -8,6 +10,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.DinoMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PathCosts;
+import net.dumbcode.projectnublar.entity.dinosaur.ProbeGrid;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.RouteReport;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
@@ -235,6 +238,7 @@ public class FenceAwareNavigation extends GroundPathNavigation
     @Override
     protected @Nullable Path createPath(
             Set<BlockPos> targets, int radiusOffset, boolean above, int reachRange, float maxPathLength) {
+        this.walk.forgetWhoLeft();
         return this.search.createPath(targets, radiusOffset, above, reachRange, maxPathLength);
     }
 
@@ -303,6 +307,20 @@ public class FenceAwareNavigation extends GroundPathNavigation
         return false;
     }
 
+    /**
+     * Lets the next searches lead round the places where other bodies are.
+     *
+     * @param taken the ground of each of them
+     */
+    void goRound(List<TakenWay> taken) {
+        this.search.goRound(taken);
+    }
+
+    /** Asks one new path that leads round them. With none the animal goes on along its own. */
+    void askPathRound() {
+        this.replan.askRound();
+    }
+
     /** Marks the path in use. It runs no search: the animal asks one new path at its next tick. */
     @Override
     public void recomputePath() {
@@ -365,6 +383,17 @@ public class FenceAwareNavigation extends GroundPathNavigation
     }
 
     /**
+     * Goes to a place in the world, as an animal on a lead does, with the middle of the body.
+     * The goal of a path is the first cell of the body: with that at the place a wide animal walks
+     * half its width beside its leader, and into the post of a gate.
+     */
+    @Override
+    public boolean moveTo(double x, double y, double z, double speedModifier) {
+        double middle = ProbeGrid.nodeCentre(0, this.mob.getBbWidth()) - 0.5;
+        return super.moveTo(x - middle, y, z - middle, speedModifier);
+    }
+
+    /**
      * Vanilla takes the path in use away when it gets no new one. A lead asks for a way in each tick, so an animal on
      * a lead stood still whenever its search was refused. After a refusal it keeps its path.
      */
@@ -394,6 +423,11 @@ public class FenceAwareNavigation extends GroundPathNavigation
         return this.search.isLow(path);
     }
 
+    /** Returns whether the animal walks a path that leads round each vehicle, and not through one that it shoves. */
+    public boolean goesRoundVehicles() {
+        return !this.isDone() && !this.search.isShoving(this.path);
+    }
+
     /** Returns the path in use when it is one for the low pose ({@link #isLow}), else null. */
     @Nullable Path lowPath() {
         return this.isDone() || !this.search.isLow(this.path) ? null : this.path;
@@ -407,17 +441,22 @@ public class FenceAwareNavigation extends GroundPathNavigation
      * run either: the clock of the order bounds each walk ({@link OrderProgress}).
      *
      * <p>While the body climbs out of the water or jumps the path waits: no place is reached, and
-     * no walk is stuck. It also waits while the animal goes out backward ({@link BackOut}). An
-     * animal that gave its path up stands until it has a new one.
+     * no walk is stuck. It also waits while the animal goes out backward ({@link BackOut}). A new
+     * path that is asked for on that way, as round the corner at which it had no room or through a
+     * fence that opened, waits for the end of it. An animal that gave its path up stands until it
+     * has a new one.
      */
     @Override
     public void tick() {
         this.search.tick();
         if (this.isInAir()) {
+            this.walk.noteFlight();
             return;
         }
+        this.walk.noteWay();
         if (this.walk.isBackingOut()) {
             this.tick++;
+            this.replan.tick();
             this.walk.goOut();
             return;
         }
@@ -458,14 +497,34 @@ public class FenceAwareNavigation extends GroundPathNavigation
         return this.walk.isBackingOut();
     }
 
+    /** Lets a test hear why the planner of this animal refuses each way, from now on. */
+    public void tellRefusals(Consumer<String> listener) {
+        this.walk.tellRefusals(listener);
+    }
+
+    /** Returns {@link AnimalWalk#isOffItsPath}. */
+    boolean isOffItsPath() {
+        return this.walk.isOffItsPath();
+    }
+
     /** Returns {@link BackOut#comesTo}. */
     boolean comesToOnItsWayOut(double blocks, double partBlocks, Predicate<CurveStep.Pose> kind) {
         return this.walk.comesToOnItsWayOut(blocks, partBlocks, kind);
     }
 
+    /** Returns what the animal settled with the others that it met. */
+    Passage passage() {
+        return this.walk.passage();
+    }
+
     /** Returns the ticks of the curves that the planner keeps, from their starts; 0 for none. */
     public int curveTicks() {
         return this.walk.curveTicks();
+    }
+
+    /** Returns whether the path in use failed: no curve leads on along it, and its corner is closed. */
+    public boolean hasPathFailed() {
+        return this.walk.hasPathFailed();
     }
 
     /**

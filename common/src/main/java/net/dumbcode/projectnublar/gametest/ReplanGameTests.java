@@ -462,8 +462,12 @@ public final class ReplanGameTests {
 
     /**
      * The mound of stone beside the fence is the step from which the animal can jump over it. The
-     * power is no reason to go round. West of the mound it has the room for its circle: it takes
-     * off straight over the fence.
+     * power is no reason to go round.
+     *
+     * <p>The land begins farther west than in the other tests. The animal comes from 5 rows beside
+     * the line of its jump. On its smallest circle of 2 blocks an S-curve over that needs 4 blocks,
+     * and even one quarter turn needs 2. It ends before the mound, for a body that turns climbs no
+     * full block. The other land has 2 columns there, so 1.7 blocks for the middle of the body.
      */
     public static void withThePowerOnARaptorAtALowFenceWithATakeOffStepJumpsItAndDoesNotGoRound(
             GameTestHelper helper) {

@@ -120,6 +120,9 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
     /** Whether the step of the last tick was one toward a goal, or beside prey. */
     private boolean isWalking;
 
+    /** Whether another body stopped the step backward of the last tick. */
+    private boolean isHeldBackward;
+
     /** Whether a move with its own timing takes each speed at once ({@link #setSpeedExempt}). */
     private boolean isExempt;
 
@@ -199,6 +202,21 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
         this.wantedSpeed = wantedSpeed;
         this.wantedBend = wantedBend;
         this.isSprint = isSprint;
+    }
+
+    /**
+     * Gives a body that stands the bend of its next step. A walk begins straight on, but one back
+     * along the way that it came begins with the bend that the body had there.
+     *
+     * @param bend the bend, in 1/blocks
+     */
+    public void takeBend(double bend) {
+        this.walk.takeBend(bend);
+    }
+
+    /** Returns whether another body behind it stopped its step backward in the last tick. */
+    public boolean isHeldBackward() {
+        return this.isHeldBackward;
     }
 
     /** Stands at once in this tick: not even the next step of the braking is free. */
@@ -611,6 +629,11 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
         this.mob.orderProgress().end(Answer.ARRIVED);
     }
 
+    /** Ends the order: who gave it sees no way there. The next one begins with all its ways. */
+    public void endOrderWithNoWay() {
+        this.mob.orderProgress().end(Answer.NO_WAY);
+    }
+
     /**
      * Returns whether the last order ended with "no way".
      *
@@ -719,6 +742,7 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
     private void chooseStep(boolean isDriven) {
         Pose pose = this.pose();
         this.isWalking = false;
+        this.isHeldBackward = false;
         if (this.lyingDown() || this.mob.isPassenger() || (isDriven && this.isHalted)) {
             this.stand();
             return;
@@ -737,7 +761,9 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
         }
         Pose planned = CurveStep.next(pose, speed, bend, this.limits(), this.isSprint);
         if (planned.speed() < 0 && !this.swims()) {
-            if (!this.mayGoBackward() || SweptBody.meetsBody(this.mob, pose, planned)) {
+            boolean mayGo = this.mayGoBackward();
+            this.isHeldBackward = mayGo && SweptBody.meetsBody(this.mob, planned);
+            if (!mayGo || this.isHeldBackward) {
                 this.stand();
                 return;
             }
@@ -782,7 +808,7 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
     }
 
     /** Whether the body falls: it can neither push itself on nor turn. */
-    private boolean isInAir() {
+    public boolean isInAir() {
         return !this.mob.onGround() && !this.swims();
     }
 
@@ -1057,6 +1083,12 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
             }
         }
 
+        void takeBend(double bend) {
+            if (this.speed == 0) {
+                this.bend = bend;
+            }
+        }
+
         /** Takes the step of this tick away, and all speed. */
         void stand() {
             this.planned = null;
@@ -1094,7 +1126,9 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
             double way = ownWay(this.step(), outside, made);
             Pose after;
             if (this.isInAir) {
-                after = new Pose(x, z, this.before.yaw(), way, this.before.bend());
+                // Down a step backward it still goes backward.
+                double speed = Math.copySign(way, this.planned.speed());
+                after = new Pose(x, z, this.before.yaw(), speed, this.before.bend());
             } else {
                 after = CurveStep.after(this.before, this.planned, way, x, z, limits);
                 this.ownMove = Math.copySign(way, this.planned.speed());
