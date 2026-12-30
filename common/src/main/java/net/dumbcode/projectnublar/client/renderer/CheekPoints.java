@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.client.renderer;
 
+import static java.util.Map.entry;
+
 import java.util.Map;
 import org.jetbrains.annotations.Nullable;
 
@@ -19,27 +21,42 @@ import org.jetbrains.annotations.Nullable;
  * @param lips how the edges meet the lips
  */
 record CheekPoints(float jointIn, Point top, Point bottom, Point middle, Lips lips) {
-    /** By the name of the model file. */
+    /**
+     * By the name of the model file. The last three are not in the mod yet; a model that takes the
+     * place of another one must bring its points along under the name that it gets.
+     */
     private static final Map<String, CheekPoints> BY_MODEL =
-            Map.of(
-                    "tyrannosaurus_rex",
-                    of(0.11F, 0.29F, 6.58F, 0, 6.88F, -0.1F, -0.92F, Lips.COVER),
-                    "tyrannosaurus_rex_male",
-                    of(0.31F, 0.1F, 6.22F, 0.05F, 6.89F, -0.33F, -0.37F, Lips.COVER),
-                    "velociraptor",
-                    of(0, 0.29F, 3.87F, 0, 4.35F, 0, -0.46F, Lips.COVER),
-                    "velociraptor_sorna",
-                    of(0, 0.19F, 4.55F, 0.19F, 4.55F, -0.13F, -0.5F, Lips.COVER),
-                    "dilophosaurus",
-                    of(0.16F, 0.16F, 3.8F, 0.16F, 3.8F, 0, -0.42F, Lips.COVER),
-                    "triceratops",
-                    of(0.23F, 0.23F, 9.91F, 0.23F, 9.45F, 0, -0.12F, Lips.COVER),
-                    "gallimimus",
-                    of(0, 0.14F, 0.96F, 0.1F, 0.99F, 0, -0.09F, Lips.MEET),
-                    "brachiosaurus",
-                    of(0.22F, 0.21F, 1.72F, 0.23F, 1.88F, 0, -0.14F, Lips.MEET),
-                    "brachiosaurus_sorna",
-                    of(0.14F, 0.14F, 1.8F, 0.09F, 1.95F, -0.06F, -0.11F, Lips.MEET));
+            Map.ofEntries(
+                    entry(
+                            "tyrannosaurus_rex",
+                            of(0.11F, 0.29F, 6.58F, 0, 6.88F, -0.1F, -0.92F, Lips.COVER)),
+                    entry(
+                            "tyrannosaurus_rex_male",
+                            of(0.31F, 0.1F, 6.22F, 0.05F, 6.89F, -0.33F, -0.37F, Lips.COVER)),
+                    entry("velociraptor", of(0, 0.29F, 3.87F, 0, 4.35F, 0, -0.46F, Lips.COVER)),
+                    entry(
+                            "velociraptor_sorna",
+                            of(0, 0.19F, 4.55F, 0.19F, 4.55F, -0.13F, -0.5F, Lips.COVER)),
+                    entry(
+                            "dilophosaurus",
+                            of(0.16F, 0.16F, 3.8F, 0.16F, 3.8F, 0, -0.42F, Lips.COVER)),
+                    entry(
+                            "triceratops",
+                            of(0.23F, 0.23F, 9.91F, 0.23F, 9.45F, 0, -0.12F, Lips.COVER)),
+                    entry("gallimimus", of(0, 0.14F, 0.96F, 0.1F, 0.99F, 0, -0.09F, Lips.MEET)),
+                    entry(
+                            "brachiosaurus",
+                            of(0.22F, 0.21F, 1.72F, 0.23F, 1.88F, 0, -0.14F, Lips.MEET)),
+                    entry(
+                            "brachiosaurus_sorna",
+                            of(0.14F, 0.14F, 1.8F, 0.09F, 1.95F, -0.06F, -0.11F, Lips.MEET)),
+                    entry(
+                            "parasaurolophus",
+                            of(0.03F, 0.34F, 3.85F, 0.04F, 3.85F, 0, -0.3F, Lips.COVER)),
+                    entry("brachiosaurus_v2", of(0, 0, 2.53F, 0, 2.48F, 0, -0.12F, Lips.MEET)),
+                    entry(
+                            "brachiosaurus_sorna_v2",
+                            of(0.06F, 0.07F, 1.8F, 0.04F, 1.81F, 0, -0.12F, Lips.MEET)));
 
     /** The part of the mouth that the skin of a new model covers, from the joint to the snout. */
     private static final float DEFAULT_REACH = 0.36F;
