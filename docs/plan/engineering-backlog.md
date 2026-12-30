@@ -4,7 +4,7 @@ Mirror of the shared page sub-tab "Engineering backlog" under "Beta and Release 
 
 This page is the master backlog for the Beta and Release 1 of Project Nublar. It sets the milestones, the work packages, their scope and their order.
 
-- **In game:** a playable Beta of Project Nublar runs on Fabric and NeoForge for Minecraft 26.2. Release 1 follows and adds plants and five species.
+- **In game:** a playable Beta of Project Nublar runs on Fabric and NeoForge for Minecraft 26.2. Release 1 follows and adds plants and four species.
 - **Page status:** draft for the lead's review, rebuilt by milestone.
 - **Master copy:** the "Engineering backlog" tab of the shared Codebase Analysis page. This file mirrors it. The overview tab holds Beta at a glance, the gameplay loop, the player journey and the species roster. The Art list tab tracks every art asset.
 
@@ -267,11 +267,11 @@ A reviewer (a human, or a fresh agent that did not write the code) checks:
 | --- | --- | --- | --- |
 | M0. Port and foundation | One codebase on 26.2, both loaders, config and species data. No new gameplay | M0.P0, M0.P1, M0.P2, M0.B00 | All 1.20.1 features work on 26.2 on both loaders |
 | M1. Fossil to egg | Survival path from fossil to hatched baby. All four machines complete | F1.1 to F1.15, with F1.4b, F1.4c, F1.4d and F1.5b | A fresh survival world reaches a hatched baby on each loader |
-| M2. Dinosaurs | Six species live, grow, eat, drink, rest, socialise and breed | F2.1 to F2.25 | A paddock of each species runs a full growth cycle |
+| M2. Dinosaurs | Seven species live, grow, eat, drink, rest, socialise and breed | F2.1 to F2.25, F2.28 | A paddock of each species runs a full growth cycle |
 | M3. Park | Fences, power grid, feeders and their recipes, hidden power cables | F3.1 to F3.8 | A powered park of fenced paddocks with feeders holds its animals |
 | M4. World and vehicles | Digsites, villagers, illager sites, maps, vehicles, cages | F4.1 to F4.6 | A map leads to a digsite. A Ford Explorer runs a tour |
 | Beta hardening | Performance, cleanup, other-mod compatibility, balance, release | BH.1 performance, BH.2 other-mod compatibility, BH.3 balance and release | Outside testers play the full loop. The Beta jars ship |
-| Release 1 | Plants and wood, five species (with the Pteranodon), their fossils, taming | R01 to R08 | Each R package passes its acceptance |
+| Release 1 | Plants and wood, four species (with the Pteranodon), their fossils, taming | R01 to R08 | Each R package passes its acceptance |
 
 - **Package numbers are the build order.** A package never waits for a later number. Each package lists every package that it waits for in "Depends on", and the plan tracker build stops on a wait for a later number.
 - F4.7 (guns) is parked outside this order until the lead decides D08.
@@ -858,7 +858,7 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 - Depth per species comes from `SpeciesData` (table below). The Dilophosaurus is the only Beta fossil in deepslate.
 - Species share: an equal share for each species valid at the place.
 - Period rarity: Cretaceous 2.95, Jurassic 2.8. The Dilophosaurus uses the Jurassic rarity, 2.8.
-- Every species has a pelvis piece, with weight 35 and maximum 1. The T. rex pelvis has its own sprite. The other five species share one pelvis sprite, which uses the T. rex pelvis art as a placeholder until the artist draws a generic pelvis (D446). Hand and foot stay T. rex only.
+- Every species has a pelvis piece, with weight 35 and maximum 1. The T. rex pelvis has its own sprite. The other six species share one pelvis sprite, which uses the T. rex pelvis art as a placeholder until the artist draws a generic pelvis (D446). Hand and foot stay T. rex only.
 - Every species has a tail piece. The shared tail overlay is `MOD/textures/block/fossil_overlay/common/generic/{fresh,fragmented,fossilized}/tail.png`.
 - Fossil blocks for all six Beta species, made in code: the host stone with the fossil overlay.
   - A species has a block only for each piece whose sprite exists, in this repo or in the assets repo `Dumb-Code/ProjectNublar-Assets`. The species-to-piece table is in spec F1.1.
@@ -4163,7 +4163,7 @@ The time away needs none. The spawn egg sprites, the doors and the vehicle HUD a
 
 ## M2. Dinosaurs
 
-**Goal:** six species live, grow, eat, drink, rest, socialise and breed. Each has its own models, skins, animations, sounds and effects.
+**Goal:** seven species live, grow, eat, drink, rest, socialise and breed. Each has its own models, skins, animations, sounds and effects.
 
 **Exit gate (playtest):**
 
@@ -5098,7 +5098,7 @@ F2.4 makes each animal render its own genome, with complete Beta skin sets and a
   - Name glow files without the `_e` suffix, for ETF.
 - Eyeshine (D812): the eyes of every species glow through the same glow layer (all six since F1.15, PT27), at full opacity, as vanilla's `SpiderEyesLayer` does with `RenderTypes.eyes`.
   - At species load, code builds the eyeshine mask per species and gender from the existing `eyes` layer: iris texels take the species' eyeshine colour, dark pupil texels (highest channel 44 or less) that colour × 0.55, and light highlight texels (lowest channel 220 or more) stay white. Only the eye's own faces draw. No new texture.
-  - The species file holds `eyeshine.colour` and `eyeshine.pupil` (0.55). Green-yellow (200, 240, 60) for the Tyrannosaurus and the Dilophosaurus, amber gold (255, 185, 60) for the Velociraptor, orange-red (255, 90, 30) for the Triceratops, light green (150, 255, 170) for the Brachiosaurus and light blue (150, 215, 255) for the Gallimimus. A species without the key has no eyeshine.
+  - The species file holds `eyeshine.colour` and `eyeshine.pupil` (0.55). No two species share a colour (D1243): green-yellow (200, 240, 60) for the Tyrannosaurus, mustard (217, 217, 58) for the Dilophosaurus, amber gold (255, 185, 60) for the Velociraptor, orange-red (255, 90, 30) for the Triceratops, light green (150, 255, 170) for the Brachiosaurus, light blue (150, 215, 255) for the Gallimimus and pale lemon (228, 240, 106) for the Parasaurolophus. A species without the key has no eyeshine.
   - The mask is skipped while the eyelids are closed (blink, sleep, death).
 - Closed eyes: every species has an eyelid layer. An animal that shows a pigment condition gets lids in its own colours.
 - Render scale: the base height of the animal's skin set (its override, else the species' `base_height_blocks`) ÷ the measured height of the model that the set draws, computed once per model at each species load. The saved size roll (`CloneVariation.sizeFactor`) multiplies it (D795, BD-30).
@@ -5891,7 +5891,7 @@ What needs each added clip:
 - The Velociraptor Sorna model plays its own 21-clip Sorna list, with head shake. F2.4 put its clips and those of the Sorna Brachiosaurus in the mod. The artist still makes the missing ones (Art list → Velociraptor, Brachiosaurus).
 - A clip from another species, a clip with 0 bones, or a byte copy counts as missing. The Art list names each such placeholder. Each one gets its own clip before this package is done.
 - In development, a get-up with no clip plays plain idle. Beta ships each species' get-up clip.
-- Nesting: only the T. rex and the Velociraptor play a nesting clip. The other four species play an idle clip while the female builds her nest.
+- Nesting: only the T. rex and the Velociraptor play a nesting clip. The other five species play an idle clip while the female builds her nest.
 
 ##### Clip wiring
 
@@ -7914,7 +7914,7 @@ Special genes are a choice gene. Slots: 1 at 50 %, 2 at 75 % and 3 at 100 % DNA.
 | --- | --- | --- |
 | Poison | Every Dilophosaurus carries it from hatch | Cave spider, bee |
 | Gender swapping (and the lone female, D872) | n/a | Vanilla frog |
-| Bioluminescence | All six | Glow squid |
+| Bioluminescence | All seven | Glow squid |
 | Lysine contingency | All six | Chicken. Soy does not exist in Beta |
 | Hyper intelligence | Every Velociraptor carries it from hatch | Camel, parrot, wolf, fox, mule |
 | Thermal detection | T. rex, Velociraptor, Dilophosaurus | Bat (D870), salmon, squid, glow squid, frog |
@@ -8947,20 +8947,20 @@ F2.28 brings in two animals whose art is ready: the new model of the Nublar Brac
 
 - Model `models/parasaurolophus_adult.bbmodel`: 81 bones, 80 cubes, three crest shapes (Walkeri, Tubicen, Cyrtocristatus) as bones of their own. Height 2.5 blocks and length 5.8 blocks at scale 1.
 - 34 clips. Walk on four legs, walk on two legs, run, two idles, the change from four legs to two and back, eat low, eat high, drink, lie down, sleep, get up, two attacks, death, two calls, flinch, sneeze, yawn, looks, sniffs, head and body shake, swim. The snout reaches the ground in `eat` and `drink`.
-- Four skin sets with layers for both sexes: JP, JP3, JW and TLW. The JW set has glow masks for each crest.
-- 31 sounds, raw and cooked meat, a skull in four qualities, a paddock sign.
+- Four skin sets with layers for both sexes: JP, JP3, JW and TLW. The JW set has glow masks for each crest. They are the art of the bioluminescence gene (F2.20).
+- 31 sounds, raw and cooked meat, a skull in four qualities, a paddock sign. The mod has 13 of the sounds: breath, herd call, hurt and death. The call, roar, growl, snarl and bite come with F2.15 (D1243).
 - Missing: hatchling sounds, a DNA species icon, a ground nest clip, a limp clip, a startled clip. The egg is the normal egg model with its own tint (D1239).
 - The JP male showcase picture for the Walkeri crest lacks its crest. The skin comes from the layer files, which are whole.
 - A second model, `models/parasaurolophus_adult_jwd.bbmodel`, has 20 clips and other head bones.
 
 #### Parasaurolophus: scope
 
-- [ ] Export the model and the clips with the GeckoLib plugin. Clip names follow `AnimationChoice`. Measure the strides, the step table, the body box, the spine, the waterline and the preview size on the model.
-- [ ] Species file, diet, fossil set, digsite entries, spawn eggs, meat, loot, tags, recipes, advancement and language lines, as for each Beta species.
-- [ ] Two gaits: it walks on four legs or on two. No other species does this. The rule is D1238.
-- [ ] The four skin sets, with eyelids, pigment tables and palettes (F2.4 tools). Mixed looks and Sequencer picks follow D809 to D811. One crest shape shows at a time (D1238).
-- [ ] The cheek skin (D1235) fits its head. Its cheeks are boxes (`cheek1`, `cheek2`), not `cheekLeft` and `cheekRight`. The cheek skin package adds support for that, for `parasaurolophus_adult` only.
-- [ ] Every place that says six species says seven: the tests, the spawn and group limits, the fossil weights per period and the pages of the plan.
+- [x] Export the model and the clips with the GeckoLib plugin. Clip names follow `AnimationChoice`. Measure the strides, the step table, the body box, the spine, the waterline and the preview size on the model.
+- [x] Species file, diet, fossil set, digsite entries, spawn eggs, meat, loot, tags, recipes, advancement and language lines, as for each Beta species.
+- [x] Two gaits: it walks on four legs or on two. No other species does this. The rule is D1238.
+- [x] The four skin sets, with eyelids, pigment tables and palettes (F2.4 tools). Mixed looks and Sequencer picks follow D809 to D811. One crest shape shows at a time (D1238). Each pigment condition keeps the belly, the stripes and the bright marks apart. The red and yellow patch on the neck of the JP female is two layers, so a player can pick both colours (D1243).
+- [x] The cheek skin (D1235) fits its head. Its cheeks are boxes (`cheek1`, `cheek2`), not `cheekLeft` and `cheekRight`. The cheek skin package adds support for that, for `parasaurolophus_adult` only.
+- [x] Every place that says six species says seven: the tests, the spawn and group limits, the fossil weights per period and the pages of the plan.
 
 #### Parasaurolophus: its values (D1239)
 
@@ -8970,8 +8970,12 @@ F2.28 brings in two animals whose art is ready: the new model of the Nublar Brac
 | Health, and the time from almost dead to full | 100, 30 minutes (tune) |
 | Walk and run | 1.8 and 6.0 blocks per second (tune) |
 | Damage of a hit | 6 |
+| Defense, hunger, thirst | 7, 70, 61 |
+| Eggs | 15 to 25 in a nest, and 20 % of them hatch. In the lab 85 % hatch. Pale olive shell |
+| Smallest turning circle | 3.5 blocks at a run, 2 blocks at a walk (tune) |
 | Wild herd | 5 to 10 animals, 7 to 10 blocks apart when they graze |
 | Growth | 46 Minecraft days |
+| Eyes in the dark | Pale lemon (228, 240, 106) |
 | Fossils | Late Cretaceous, about y 50 to 73. Desert 75 %, badlands 75 %, plains 35 %, forest 60 %, taiga 60 %, hills 15 %, swamp 30 %, river 15 %, caves 15 % (tune) |
 | Skins by fossil biome | TLW: plains, desert. JP3: forest, swamp, taiga. JW: badlands, caves. JP: hills, river and a tie (tune) |
 | Crest by fossil biome | Walkeri: forest, taiga, hills, river, caves. Tubicen: desert, badlands. Cyrtocristatus: plains, swamp (tune) |
@@ -8979,8 +8983,10 @@ F2.28 brings in two animals whose art is ready: the new model of the Nublar Brac
 #### Parasaurolophus: its behaviour (D1238)
 
 - **Four legs:** it stands, grazes and walks on four.
-- **Two legs:** it goes up on two to run or flee, to look around, to reach high leaves, and on some of its calm walks.
-- **Crest:** the fossil biome that gave most of the DNA decides it. At 100 % DNA the player picks it in the Sequencer. An egg laid by an animal takes the crest of a parent.
+- **Two legs:** it goes up on two to run or flee, to look around, to reach high leaves, and on 1 in 4 of its calm walks (tune).
+- **Crest:** the fossil biome that gave most of the DNA decides it. At 100 % DNA the player picks it in the Sequencer. An egg laid by an animal takes the crest of a parent. With the option for full species names, the animal has the name of its crest: Walkeri, Tubicen or Cyrtocristatus.
+- **Herd call:** the leader calls when the herd sets off. The call is heard 96 blocks away. F2.15 looks at it again.
+- **Fences:** it breaks any unpowered fence, as the Triceratops does (D536). F3.2 builds this for all species.
 - **Danger:** the first one that sees a hunter calls. The others look up, then the herd runs. One with no way out hits back. With young in danger the nearest adult stands up and hits the hunter, then runs after the herd. The call also puts Gallimimus and Triceratops nearby on alert.
 - The warning call, the adults that stand up for young and the alert of other species are built with the herds and packs of all species, not here. Until then it flees and fights when cornered, as the Gallimimus does.
 
@@ -9370,7 +9376,7 @@ F3.2 makes the electric fence play like the original 1.12.2 fence on both loader
   - It ignores live wires.
   - Today ai runs `BreakFenceBehaviour` for a starving carnivore that wants prey outside the enclosure. Remove the starvation trigger.
   - **Who breaks (D536):** the species data field `fence_break` is `all`, `low` or `none`. The original rule had the Tyrannosaurus only.
-    - `all`: Tyrannosaurus, Triceratops, Brachiosaurus. They break the wires of both posts.
+    - `all`: Tyrannosaurus, Triceratops, Brachiosaurus, Parasaurolophus. They break the wires of both posts.
     - `low`: Velociraptor, Dilophosaurus. They break only the wires of Low Security posts. They never walk to a High Security fence to break it.
     - `none`: Gallimimus.
     - A later species gets `all` when it is about the size of a Triceratops or larger, and `low` when it is smaller. Its species data sets the value.
@@ -11329,7 +11335,7 @@ BH.3 tunes the balance with outside players and publishes the Beta.
 
 ## Release 1
 
-**Goal:** plants and wood sets, the petrified tree, and five species not in Beta (the four Release Plan species and the Pteranodon, D484), with their fossils and digsites. R03 to R05 add taming, the owner tools and riding.
+**Goal:** plants and wood sets, the petrified tree, and four species not in Beta (three Release Plan species and the Pteranodon, D484), with their fossils and digsites. R03 to R05 add taming, the owner tools and riding.
 
 **Exit gate (playtest):** each R package passes its acceptance on both loaders.
 
@@ -13747,6 +13753,7 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1239 | F2.28 | The numbers of the Parasaurolophus | Answered 2026-12-29 (lead): 4 to 4.5 blocks high, with the Cyrtocristatus crest 4.5 to 5, and some animals outside these ranges, 100 health and 30 minutes to heal, walk 1.8 and run 6.0, herds of 5 to 10 at 7 to 10 blocks, 6 damage, 46 days to grow, fossils in all nine biome groups, the normal egg model. Height, health, speeds, fossils and skins by biome are start values for the playtest | Answered |
 | D1240 | F2.1, F2.4 | How tall are the Triceratops and the Tyrannosaurus? | Answered 2026-12-29 (lead): Triceratops 3 to 4 blocks at the top of the frill, Tyrannosaurus 4 to 6 as in the films, "with allowance for some individuals to fall below or above those ranges". Start values: the size roll gives 2.9 to 4.1 and 3.8 to 6.2 blocks, so about one in six is outside | Answered |
 | D1241 | F2.4, F1.5 | What are the looks of a species called? | Answered 2026-12-29 (lead): by species names where one fits, "to have a bit of scientific grounding". Brachiosaurus: Nublar is Altithorax, Sorna is Brancai. Velociraptor: Nublar is Mongoliensis, Sorna is Galtuul (named in PNAS, December 2026). Triceratops: straight and upturned horns (`horn4`, `horn2`) are Horridus, curved horns (`horn1`, `horn3`) Prorsus. Every other look keeps the name of its set, because too few valid species names fit: Nublar and Sorna for the skins of the Triceratops, JP and JPTG for the Dilophosaurus, JP and JW for the Gallimimus. They stay looks of one animal, and no saved id changes | Answered |
+| D1243 | F2.28, F2.4, F2.15, F2.20, F3.2 | What did the build of the Parasaurolophus leave open? | Answered 2026-12-29 (lead): defense 7, hunger 70, thirst 61, 20 % of the nest eggs hatch and 85 % in the lab, a pale olive egg. Each species has an eyeshine of its own: pale lemon for the Parasaurolophus, and mustard for the Dilophosaurus, which had the colour of the Tyrannosaurus. It breaks any unpowered fence. Its herd call is heard 96 blocks away. Its other calls and its attack sounds wait for the sounds package. The full name follows the crest. The neck patch of the JP female can be recoloured. The glow marks of the JW set belong to the bioluminescence gene | Answered |
 
 ## Change log
 
@@ -13943,3 +13950,4 @@ An entry before 2026-12-22 that says "old" before a package number means the old
 - **2026-12-24 (F2.2 done):** What the build leaves open stands under "Carried from F2.2" in F2.6, F2.10, F2.12, F2.13, F2.18, BH.1 and BH.2.
 - **2026-12-24 (lead: answers during the build of F2.4):** D1120 to D1143. Piebald has four patterns and vitiligo two, a second condition adds its colour on top of the first, the Dilophosaurus has two skin sets, every male Sorna clone has head quills, and herds draw at more than 100 fps at 1440p on Fancy. F2.4 is in `m1/fossil-to-egg`.
 - **2026-12-29 (lead: Pteranodon wings):** D1218, D1219. Code draws the wing skin of the JP3 Pteranodon between its bones, so the wing folds as one sheet. The skin has straight edges and packs in when the wing folds. A gene picks whether it attaches at the ankle or at the body, with the rules of the Triceratops horn set.
+- **2026-12-29 (lead: Parasaurolophus):** D1236, D1238, D1239 and D1243. It is the seventh Beta species and is in `m1/fossil-to-egg`. F2.28 stays open for the two missing Brachiosaurus clips and the playtest. Release 1 keeps four new species.

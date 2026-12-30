@@ -33,7 +33,8 @@
     "F2.2": {"all": "Done", "note": "Marked done 2026-12-24 (the lead's standing rule: only their playtest is open). Built on m1/f2.2 by Claude 2: 32 of 32 tasks (docs/superpowers/plans/2026-12-23-f2.2-herd-travel.md), handed back 2026-12-24 (docs/superpowers/handoffs/2026-12-24-f2.2-hand-back.md). The Codex review ran and its findings are fixed (docs/superpowers/handoffs/2026-12-24-f2.2-codex-findings.md); merged into m1/fossil-to-egg on 2026-12-24. Open after the mark: the lead's playtest, a look at a NeoForge client, turn clips for four species (artist, F2.10)"},
     "F2.4": {"all": "Done", "note": "Marked done by the lead 2026-12-24. Built on m1/f2.4 by Claude 2: 31 of 31 tasks (docs/superpowers/plans/2026-12-23-f2.4-appearance.md), handed back 2026-12-24 (docs/superpowers/handoffs/2026-12-24-f2.4-hand-back.md). The Codex review ran and its findings are fixed (docs/superpowers/handoffs/2026-12-24-f2.4-codex-findings.md); the shader pack test passed; the herds draw at more than 100 fps at 1440p on Fancy (docs/performance-baseline.md); merged into m1/fossil-to-egg on 2026-12-24 (the lead's go). Open after the mark: the lead's in-game list, a look at a NeoForge client, the arm quills of the male raptors (artist), the clips of the Sorna models (F2.10)"},
     "F2.13": {"note": "Built early on 2026-12-24 (the lead: \"Build it now\"): the fast search for water and feeders and the spread of the sensor scans (docs/superpowers/plans/2026-12-24-herd-search.md). 140 walking dinosaurs went from 638 ms to 22 ms for a server tick at 95 %. The rest of the package has not started"},
-    "F2.15": {"note": "Sound tool paused after Task 13 until the plan reaches the sound work (lead, 2026-11-06)"}
+    "F2.15": {"note": "Sound tool paused after Task 13 until the plan reaches the sound work (lead, 2026-11-06)"},
+    "F2.28": {"note": "Merged into m1/fossil-to-egg and pushed on 2026-12-29. The Nublar Brachiosaurus has its V2 model, and the Parasaurolophus is the seventh species: clips on four and two legs, four skin sets, three crests, pigment conditions, eggs, fossils, meat and 13 sounds. Open: the real drink and get-up clips of the Brachiosaurus, and the playtest. Nobody has seen the Parasaurolophus in the game yet, and the client tests did not run"}
   },
   "plans": [
     {"package": "M0.P0", "label": "T", "path": "docs/superpowers/plans/2026-10-19-m0.p0-branch-integration.md", "default": "Done"},
@@ -130,6 +131,9 @@
     "F1.3-T17": {"status": "Done", "note": "Built by F1.4 (its Task 7, overlap O1); taken with the merge"},
     "F1.3-T18": {"status": "Done", "note": "Built by F1.4 (its Tasks 13 and 16, overlap O2); taken with the merge"},
     "F1.1-T02": {"status": "Done", "note": "Done (63bda5f). The Poor look stays as built; the later variants were dropped"},
-    "F1.4b-T08": {"status": "Done", "note": "Run twice: default world 2.47 to 5.79 fossil blocks per chunk, air-touching chunks 1 to 3 of 100, Brachiosaurus 0.42 to 3.09; the lead then set D553 (2 in 10)"}
+    "F1.4b-T08": {"status": "Done", "note": "Run twice: default world 2.47 to 5.79 fossil blocks per chunk, air-touching chunks 1 to 3 of 100, Brachiosaurus 0.42 to 3.09; the lead then set D553 (2 in 10)"},
+    "F2.28-A01": {"status": "Done", "note": "All pass on 2026-12-29"},
+    "F2.28-A02": {"status": "Done", "note": "The lead saw them on 2026-12-29"},
+    "F2.28-A04": {"status": "In progress", "note": "The server tests of the species core run with seven species, and one runs the crest from the egg to the adult. The client tests did not run"}
   }
 }
