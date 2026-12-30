@@ -5949,6 +5949,19 @@ What needs each added clip:
   - Its documents cover Bedrock only. Its clips are untested in Blockbench and GeckoLib.
   - Use it only for a clip that needs Blender tools, for example IK.
 
+#### Scope: drawn throat, chest and belly (D1242)
+
+**In game:** no gap opens between the boxes under a dinosaur when it bends, roars or lies down. The model still looks like boxes, with the lines between them.
+
+- [ ] Code draws the throat, chest, belly and tail underside of all seven species, on all ten models, in place of the plain boxes. The plate under the shoulders is included where a model has one. Each box keeps its paint and its shape at rest. Where two boxes meet, they share one edge.
+  - The throat goes into the head at the front and into the chest at the rear, and follows the neck between them. The throat of the Dilophosaurus follows its own clip keys.
+  - The throat boxes on the jaw run from the jaw into the throat.
+  - Chest and belly keep their clip keys, so the breathing stays. The rear end of the tail part follows `tail1`.
+  - Paint keeps its true pixel size.
+- [ ] Each part can be switched off per species, in every clip or in one clip. The plain boxes then show. Nothing jumps when one clip blends into the next.
+- It is built the same way as the cheeks (D1235), in `DrawnBones` and `PosedBody`.
+- The look of the Tyrannosaurus throat is not final.
+
 #### Scope: clip quality and joints
 
 ##### Quality bar
@@ -6032,6 +6045,9 @@ See Art list → each species (every clip and sound row), and Dinosaur effects. 
 - The clip-file unit test passes for all six species. No new or changed clip, and no code layer, bends a joint past its bend budget.
 - A Gallimimus that speeds up from a walk to a run changes gait smoothly, with its feet in step and no jump in one frame (a clip in the PR, both loaders) (D411).
 - The clip check passes for all six species. A walking Gallimimus's planted feet do not slide forward when they land.
+- Unit test over every clip of every species: two drawn boxes that touch at rest still touch in every pose, and no corner has a bad value. At rest, each drawn box is the artist's box. (D1242)
+- A Tyrannosaurus roars, drinks and lies down with no gap between throat, chest and belly. With the throat switched off for `roar`, the artist's boxes show in that clip only, and nothing jumps at its start and end. (D1242)
+- The performance round with 20 dinosaurs in view is no slower than before, within the spread of the runs. (D1242)
 - Unit test: every footstep key in every walk and run clip names a foot of that species (D409).
 - With a test pack `"call": "roar"`, a Brachiosaurus call plays `roar` for its 190 ticks on the server and the client. A reload that removes the alias during that call keeps it on `roar` to its end, and the next call plays `call` (81 ticks). An alias to a clip that no model of the species has fails the file (D744).
 - Unit test through the F2.5 client event route: a loop clip's marker fires once per loop, also when one frame covers 15 ticks. A tick-0 event fires on a new start, but not for a player who starts tracking later. The same pose state applied twice fires nothing more. A walk frame that lasts 3 ticks across a footstep key plays one footstep and one dust burst (C5; BD-36, row B117b).
@@ -11868,7 +11884,7 @@ R08 adds the Pteranodon, the first animal that flies.
   - It is a choice gene in the Sequencer, like the Triceratops horn set. It changes the look only.
   - It follows the horn set rules. The list opens at 75 % Pteranodon DNA, a pick uses one edit slot, a clone with no pick gets either one with equal chance, and a bred young takes it from a random parent.
   - Folding comes first. A ripple with speed and wind is a later addition.
-  - The wing skin and the cheek skins (D1235) are the only exceptions to the rule that all models are cuboids. The rest of the Pteranodon stays cuboid.
+  - The wing skin, the cheek skins (D1235) and the drawn throat, chest and belly (D1242) are the only exceptions to the rule that all models are cuboids. The rest of the Pteranodon stays cuboid.
   - Reference: the Book of Dragons panels between four bones. Nublar writes its own code and adds no library.
 - Flight references, once the clips exist: JurassiCraft 3.1.0 Ludodactylus flight for take-off checks, the landing-spot scan and banking (D392). Ice and Fire CE flight stamina: a climb costs more, a descent gives some back, and a tired animal flies again only when fully rested. The values are in `research_notes/Ice and Fire CE and Jupiter review/iaf_ce_changes_and_skipped_systems.md` (D434).
 - Dive splash (Dino VFX, D484): it uses the F2.14 water splash system. Its trigger is set in the flight design, once the dive clip exists (D392). No splash art exists yet.
@@ -13753,6 +13769,7 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1239 | F2.28 | The numbers of the Parasaurolophus | Answered 2026-12-29 (lead): 4 to 4.5 blocks high, with the Cyrtocristatus crest 4.5 to 5, and some animals outside these ranges, 100 health and 30 minutes to heal, walk 1.8 and run 6.0, herds of 5 to 10 at 7 to 10 blocks, 6 damage, 46 days to grow, fossils in all nine biome groups, the normal egg model. Height, health, speeds, fossils and skins by biome are start values for the playtest | Answered |
 | D1240 | F2.1, F2.4 | How tall are the Triceratops and the Tyrannosaurus? | Answered 2026-12-29 (lead): Triceratops 3 to 4 blocks at the top of the frill, Tyrannosaurus 4 to 6 as in the films, "with allowance for some individuals to fall below or above those ranges". Start values: the size roll gives 2.9 to 4.1 and 3.8 to 6.2 blocks, so about one in six is outside | Answered |
 | D1241 | F2.4, F1.5 | What are the looks of a species called? | Answered 2026-12-29 (lead): by species names where one fits, "to have a bit of scientific grounding". Brachiosaurus: Nublar is Altithorax, Sorna is Brancai. Velociraptor: Nublar is Mongoliensis, Sorna is Galtuul (named in PNAS, December 2026). Triceratops: straight and upturned horns (`horn4`, `horn2`) are Horridus, curved horns (`horn1`, `horn3`) Prorsus. Every other look keeps the name of its set, because too few valid species names fit: Nublar and Sorna for the skins of the Triceratops, JP and JPTG for the Dilophosaurus, JP and JW for the Gallimimus. They stay looks of one animal, and no saved id changes | Answered |
+| D1242 | F2.10 | How do the throat, chest and belly boxes stay joined when a dinosaur moves? | Answered 2026-12-29 (lead): code draws them on every dinosaur in the mod, as with the wing skin (D1218). The lines between the boxes stay. Parts can be switched off one by one and per clip. The look of the Tyrannosaurus throat is not final | Answered |
 | D1243 | F2.28, F2.4, F2.15, F2.20, F3.2 | What did the build of the Parasaurolophus leave open? | Answered 2026-12-29 (lead): defense 7, hunger 70, thirst 61, 20 % of the nest eggs hatch and 85 % in the lab, a pale olive egg. Each species has an eyeshine of its own: pale lemon for the Parasaurolophus, and mustard for the Dilophosaurus, which had the colour of the Tyrannosaurus. It breaks any unpowered fence. Its herd call is heard 96 blocks away. Its other calls and its attack sounds wait for the sounds package. The full name follows the crest. The neck patch of the JP female can be recoloured. The glow marks of the JW set belong to the bioluminescence gene | Answered |
 
 ## Change log
