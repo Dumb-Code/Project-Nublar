@@ -83,6 +83,7 @@
     {"package": "F1.15", "letters": "TEML", "path": "docs/superpowers/plans/2026-12-26-f1.15-part-1-lab-eggs-machines.md", "default": "Done"},
     {"package": "F1.15", "letters": "D", "path": "docs/superpowers/plans/2026-12-26-f1.15-part-2-dinosaurs.md", "default": "Done"},
     {"package": "F1.15", "letters": "V", "path": "docs/superpowers/plans/2026-12-26-f1.15-part-3-vehicles.md", "default": "Done"},
+    {"package": "F2.2", "letters": "WPA", "path": "docs/superpowers/plans/2026-12-27-f2.2-walking-and-pathfinding.md", "default": "Done"},
     {"package": "F2.15", "label": "SND", "path": "docs/superpowers/plans/2026-11-05-sound-pipeline.md", "default": "Paused",
      "ranges": [{"from": 1, "to": 13, "status": "Done"}]},
     {"package": "F1.13", "label": "T", "path": "docs/superpowers/plans/2026-12-21-f1.13-geckolib-5.5.8.md", "default": "To do",

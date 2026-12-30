@@ -105,12 +105,12 @@ Status words:
 
 | Thing | Done | To check in game | Ready to import | Needs export or conversion | Placeholder or missing | Shared, to confirm | Only if the lead approves (not counted) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Tyrannosaurus | 16 | 38 | 1 | 5 | 29 | 0 | 1 |
-| Velociraptor | 29 | 63 | 12 | 3 | 24 | 0 | 1 |
-| Dilophosaurus | 32 | 45 | 8 | 3 | 20 | 0 | 1 |
-| Triceratops | 37 | 27 | 7 | 6 | 25 | 3 | 0 |
-| Brachiosaurus | 2 | 62 | 7 | 0 | 23 | 7 | 0 |
-| Gallimimus | 29 | 14 | 8 | 4 | 34 | 11 | 0 |
+| Tyrannosaurus | 16 | 38 | 1 | 4 | 29 | 0 | 1 |
+| Velociraptor | 29 | 62 | 12 | 3 | 24 | 0 | 1 |
+| Dilophosaurus | 32 | 45 | 8 | 3 | 19 | 0 | 1 |
+| Triceratops | 37 | 27 | 7 | 6 | 24 | 3 | 0 |
+| Brachiosaurus | 2 | 61 | 7 | 0 | 23 | 7 | 0 |
+| Gallimimus | 29 | 14 | 8 | 4 | 33 | 11 | 0 |
 | Parasaurolophus | 0 | 149 | 6 | 0 | 16 | 0 | 0 |
 | Dinosaur effects | 0 | 1 | 0 | 0 | 40 | 0 | 0 |
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
@@ -127,15 +127,15 @@ Status words:
 | Fences | 6 | 0 | 12 | 3 | 14 | 0 | 0 |
 | Feeders | 3 | 0 | 0 | 10 | 20 | 0 | 0 |
 | Digsites and villagers | 0 | 0 | 1 | 0 | 7 | 0 | 0 |
-| Vehicles | 0 | 28 | 1 | 3 | 25 | 0 | 0 |
+| Vehicles | 0 | 29 | 1 | 3 | 25 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **208** | **543** | **80** | **47** | **357** | **26** | **3** |
+| **Total (without guns)** | **208** | **542** | **80** | **46** | **354** | **26** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
-- **Counted rows:** 1261 (guns not included).
-- **Work left:** 1027 rows (357 to make, 47 to export or convert, 80 to import, 543 to check in game), plus 26 shared files for the artist to confirm.
+- **Counted rows:** 1256 (guns not included).
+- **Work left:** 1022 rows (354 to make, 46 to export or convert, 80 to import, 542 to check in game), plus 26 shared files for the artist to confirm.
 - **Done:** 208.
-- **Not counted:** 3 rows that wait on the lead, 68 rows with no art needed, 51 rows not in Beta (20 of them in the Release 1 part: 8 groups and the 12 R04 rows).
+- **Not counted:** 3 rows that wait on the lead, 74 rows with no art needed, 51 rows not in Beta (20 of them in the Release 1 part: 8 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
 

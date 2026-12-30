@@ -70,7 +70,7 @@ def group_of(status, thing):
         return BLOCKED
     if s.startswith("not in beta"):
         return NOT_BETA
-    if s.startswith("no art needed"):
+    if s.startswith(("no art needed", "not needed")):
         return NO_ART
     if "only if" in s or "lead approves" in s or "lead decides" in s:
         return LEAD
