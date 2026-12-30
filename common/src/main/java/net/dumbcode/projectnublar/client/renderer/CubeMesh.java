@@ -53,6 +53,9 @@ final class CubeMesh {
     private static final int FLAT_Y = 2;
     private static final int FLAT_Z = 4;
 
+    /** The mesh of a bone that draws nothing. */
+    static final CubeMesh EMPTY = new CubeMesh(new Builder(_ -> false));
+
     /** The points of the bone that is drawn now, in the space of the pose. */
     private static float[] turned = new float[0];
 

@@ -17,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -24,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import net.dumbcode.projectnublar.Constants;
@@ -44,6 +46,7 @@ import net.dumbcode.projectnublar.client.renderer.mask.SparseLayer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector3f;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -77,6 +80,9 @@ class SkinAssetTest {
     private static final Set<String> EYELIDS_OF_THE_ARTIST = Set.of("gallimimus", "triceratops");
 
     private static final int SKIN = 1024;
+
+    /** A side of a cheek box that is shorter is a rim, in units of the model file. */
+    private static final float THINNEST_CHEEK = 0.5F;
 
     /** The digest of each picture in the texture folders, by its path. */
     private static Map<String, Integer> pictures;
@@ -333,6 +339,70 @@ class SkinAssetTest {
         assertEquals(List.of(), stray);
         // The lids, the layers for another model and the sets that code cut.
         assertTrue(seen.size() > 80, "only " + seen.size() + " layers");
+    }
+
+    /**
+     * Code stretches the paint of a cheek over the open mouth ({@code CheekSkin}), so a clear texel
+     * there is a hole in the animal.
+     */
+    @Test
+    void theCheeksOfEverySkinHaveNoClearTexel() throws IOException {
+        Map<String, BitSet> painted = new TreeMap<>();
+        Map<String, Identifier> models = new HashMap<>();
+        for (Asset asset : assets) {
+            if (asset.model() != null || !pictures.containsKey(asset.file())) {
+                continue;
+            }
+            SparseLayer layer = layer(asset.file());
+            BitSet texels = painted.computeIfAbsent(asset.skin(), _ -> new BitSet());
+            for (int i = 0; i < layer.size(); i++) {
+                texels.set(layer.index(i));
+            }
+            models.put(asset.skin(), drawnModel(asset));
+        }
+
+        List<String> holes = new ArrayList<>();
+        for (Map.Entry<String, BitSet> skin : painted.entrySet()) {
+            BitSet cheeks = cheekTexels(surface(models.get(skin.getKey())));
+            assertTrue(!cheeks.isEmpty(), skin.getKey() + " has no cheek");
+            cheeks.andNot(skin.getValue());
+            if (!cheeks.isEmpty()) {
+                holes.add(skin.getKey() + ": " + cheeks.cardinality() + " clear texels");
+            }
+        }
+        assertEquals(List.of(), holes);
+        assertEquals(22, painted.size());
+    }
+
+    /** The texels of the two sides of each cheek bone. Its rims are thinner than a texel. */
+    private static BitSet cheekTexels(ModelSurface surface) {
+        BitSet texels = new BitSet();
+        for (ModelSurface.Face face : surface.faces()) {
+            float[] corners = face.corners();
+            boolean isRim =
+                    distance(corners, 0, 1) < THINNEST_CHEEK
+                            || distance(corners, 1, 2) < THINNEST_CHEEK;
+            if (!isRim && Set.of("cheekLeft", "cheekRight").contains(face.bone())) {
+                for (int v = Math.min(face.v0(), face.v1());
+                        v < Math.max(face.v0(), face.v1());
+                        v++) {
+                    texels.set(
+                            v * SKIN + Math.min(face.u0(), face.u1()),
+                            v * SKIN + Math.max(face.u0(), face.u1()));
+                }
+            }
+        }
+        return texels;
+    }
+
+    private static float distance(float[] corners, int from, int to) {
+        return Vector3f.distance(
+                corners[3 * from],
+                corners[3 * from + 1],
+                corners[3 * from + 2],
+                corners[3 * to],
+                corners[3 * to + 1],
+                corners[3 * to + 2]);
     }
 
     /** The eyeshine is made in the game from the eyes layer of each set. */

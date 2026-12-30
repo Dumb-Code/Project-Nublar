@@ -90,6 +90,9 @@ final class PosedBody implements BoneSnapshots, DrawnSkin.PoseWork {
     private final boolean[] isDrawn;
     private final boolean[] isClosed;
 
+    /** The cheek skins, in the order of {@link DrawnBones#cheeks}. */
+    private final CheekPose[] cheeks;
+
     private final PoseStack.Pose root = new PoseStack.Pose();
     private final Quaternionf turn = new Quaternionf();
     private final float[] turned;
@@ -131,6 +134,10 @@ final class PosedBody implements BoneSnapshots, DrawnSkin.PoseWork {
         this.isMoved = new boolean[count];
         this.isDrawn = new boolean[count];
         this.isClosed = new boolean[count];
+        this.cheeks = new CheekPose[bones.cheeks().size()];
+        for (int i = 0; i < this.cheeks.length; i++) {
+            this.cheeks[i] = new CheekPose(bones.cheeks().get(i));
+        }
         this.turned = new float[mostPoints];
         this.block = BufferUtils.createByteBuffer(bones.vertices() * EntityVertices.BYTES);
     }
@@ -476,6 +483,9 @@ final class PosedBody implements BoneSnapshots, DrawnSkin.PoseWork {
             // An error is not caught: the game stops with it, on whichever thread it comes.
             if (!isPosed) {
                 Arrays.fill(this.isDrawn, false);
+                for (CheekPose cheek : this.cheeks) {
+                    cheek.clear();
+                }
                 this.written = 0;
             }
         }
@@ -494,6 +504,18 @@ final class PosedBody implements BoneSnapshots, DrawnSkin.PoseWork {
                 PoseStack.Pose place = this.places[bone];
                 place.set(parent == DrawnBones.NONE ? this.root : this.places[parent]);
                 place(place, this.bones.all().get(bone), moved);
+            }
+        }
+        poseCheeks();
+    }
+
+    private void poseCheeks() {
+        for (int i = 0; i < this.cheeks.length; i++) {
+            CheekSkin skin = this.bones.cheeks().get(i);
+            if (this.isDrawn[skin.cheek()]) {
+                this.cheeks[i].pose(this.places[skin.skull()], this.places[skin.jaw()]);
+            } else {
+                this.cheeks[i].clear();
             }
         }
     }
@@ -560,6 +582,14 @@ final class PosedBody implements BoneSnapshots, DrawnSkin.PoseWork {
                                         this.solid,
                                         this.bones.firstFaceOf(bone));
             }
+        }
+        for (CheekPose cheek : this.cheeks) {
+            this.written +=
+                    cheek.put(
+                            start + (long) this.written * EntityVertices.BYTES,
+                            this.light,
+                            this.overlay,
+                            abgr);
         }
     }
 
@@ -630,6 +660,12 @@ final class PosedBody implements BoneSnapshots, DrawnSkin.PoseWork {
             if (this.isDrawn[bone]
                     && (mask == null || mask.draws(this.bones.all().get(bone).name()))) {
                 this.bones.meshOf(bone).write(this.places[bone], buffer, light, overlay, colour);
+            }
+        }
+        for (int i = 0; i < this.cheeks.length; i++) {
+            String cheek = this.bones.all().get(this.bones.cheeks().get(i).cheek()).name();
+            if (mask == null || mask.draws(cheek)) {
+                this.cheeks[i].write(buffer, light, overlay, colour);
             }
         }
     }
