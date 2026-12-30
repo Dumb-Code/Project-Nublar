@@ -8,9 +8,11 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "common/src/main/resources/assets/projectnublar"
 TX, MODELS = ART / "textures/entity", ART / "geckolib/models/entity"
-# Layers in drawing order, as the game stacks them, without eyelids. A Triceratops shows one horn layer.
+# Layers in drawing order, as the game stacks them, without eyelids. A Triceratops shows one horn layer, and a
+# Parasaurolophus one crest layer.
 TRIKE_F = "base belly osteoderms toes mouth nostrils eyes horn1".split()
 TRIKE_M = "base midtone darkercolor pattern head brown spots toes mouth eyesockets nostrils eyes horn1".split()
+CRESTS = "crest_walkeri crest_tubicen crest_cyrtocristatus".split()
 SKINS = {
     ("tyrannosaurus_rex", "", "male"): "base belly yellow back pattern feet mouth teeth eyes nostrils claws".split(),
     ("tyrannosaurus_rex", "", "female"): "base belly back pattern mouth teeth eyes nostrils claws".split(),
@@ -34,6 +36,14 @@ SKINS = {
     ("dilophosaurus", "", "male"): "base back belly pattern red mouth nostrils teeth eyes frills frillsred claws".split(),
     ("dilophosaurus", "jptg", "female"): "base back belly pattern whiteoutline mouth nostrils teeth eyes frills frillsgreen frillsred claws".split(),
     ("dilophosaurus", "jptg", "male"): "base back belly pattern whiteoutline mouth nostrils teeth eyes frills frillsgreen frillsred claws".split(),
+    ("parasaurolophus", "", "female"): "base greenback purpleback color crest_walkeri stripes feet belly mouth eyes nostrils toes".split(),
+    ("parasaurolophus", "", "male"): "base greenback blackback crest_walkeri stripes belly mouth eyes nostrils toes".split(),
+    ("parasaurolophus", "jp3", "female"): "base belly spots stripes black-stripe tan-stripe red crest_walkeri mouth claws eyes nostrils".split(),
+    ("parasaurolophus", "jp3", "male"): "base dark-spots belly leg-stripes black-stripe tan-stripe red crest_walkeri mouth claws eyes nostrils".split(),
+    ("parasaurolophus", "jw", "female"): "base back belly stripes crest_walkeri mouth eyes nostrils toes".split(),
+    ("parasaurolophus", "jw", "male"): "base back belly stripes crest_walkeri mouth eyes nostrils toes".split(),
+    ("parasaurolophus", "tlw", "female"): "base tan-tail stripe-yellow tan dark-yellow back-striping brown claws crest_walkeri mouth eyesockets eyes nostrils".split(),
+    ("parasaurolophus", "tlw", "male"): "base tan feet yellow red brown claws crest_walkeri mouth eyes nostrils".split(),
 }
 
 

@@ -1,4 +1,4 @@
-"""Make the 11 spawn egg sprites from the artist's six grey ones.
+"""Make the 15 spawn egg sprites from the artist's six grey ones.
 
 Run python tools/eggs/make_spawn_eggs.py from the repository root. It needs Pillow.
 
@@ -30,6 +30,11 @@ EGGS = [
     ("brachiosaurus_sorna", "brushed", "#73784D", "#662E25"),
     ("gallimimus", "dotted", "#3F5D89", "#DB4620"),
     ("gallimimus_jw", "dotted", "#CB995F", "#6D4D3B"),
+    # Not on the page: the pattern of the other large plant eaters, and two colours of the skins.
+    ("parasaurolophus", "brushed", "#888F47", "#50506A"),
+    ("parasaurolophus_tlw", "brushed", "#D3AE80", "#4D2E10"),
+    ("parasaurolophus_jp3", "brushed", "#958C66", "#441212"),
+    ("parasaurolophus_jw", "brushed", "#A57B4A", "#662E39"),
 ]
 
 

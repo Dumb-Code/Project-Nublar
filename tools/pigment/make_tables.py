@@ -47,6 +47,10 @@ ABUNDANT = {
     ("dilophosaurus", "", "female"): ["pattern"], ("dilophosaurus", "", "male"): ["pattern"],
     ("dilophosaurus", "jptg", "female"): ["pattern"], ("dilophosaurus", "jptg", "male"): ["pattern"],
     ("brachiosaurus", "sorna", "female"): ["stripes"], ("brachiosaurus", "sorna", "male"): ["stripes"],
+    ("parasaurolophus", "", "female"): ["stripes"], ("parasaurolophus", "", "male"): ["stripes"],
+    ("parasaurolophus", "jp3", "female"): ["black-stripe", "stripes"], ("parasaurolophus", "jp3", "male"): ["black-stripe", "leg-stripes"],
+    ("parasaurolophus", "jw", "female"): ["stripes"], ("parasaurolophus", "jw", "male"): ["stripes"],
+    ("parasaurolophus", "tlw", "female"): ["brown", "back-striping"], ("parasaurolophus", "tlw", "male"): ["brown"],
 }  # fmt: skip
 
 
@@ -187,12 +191,18 @@ def trike_colour(old, name, role, middle, shift):
     return np.array([middle[0] + shift, *centre[0, 1:]])
 
 
-# The part of the approved Tyrannosaurus colours that each layer of these two species takes.
+# The part of the approved Tyrannosaurus colours that each layer of these species takes.
 LIKE = {
     "velociraptor": dict(base="base", belly="belly", back="back", yellow="yellow", stripes="pattern", head="pattern", feet="feet",
                          red="back", blue="yellow", eyesockets="back", quills="pattern", crest="back"),
     "dilophosaurus": dict(base="base", belly="belly", back="back", pattern="pattern", whiteoutline="belly", red="yellow",
                           frills="yellow", frillsgreen="back", frillswhite="belly", frillsred="base"),
+    "parasaurolophus": {
+        "greenback": "back", "purpleback": "back", "blackback": "back", "color": "yellow", "stripes": "pattern", "toes": "claws",
+        "dark-spots": "pattern", "spots": "pattern", "leg-stripes": "pattern", "black-stripe": "pattern", "tan-stripe": "yellow", "red": "back",
+        "tan-tail": "back", "tan": "back", "dark-yellow": "back", "yellow": "back", "stripe-yellow": "pattern", "back-striping": "pattern",
+        "brown": "pattern", "eyesockets": "back", **dict.fromkeys(sp.CRESTS, "pattern"),
+    },
 }  # fmt: skip
 SPREAD, MOST = 0.018, 14  # a layer is split until no paint's a and b lie farther than this from its middle, or into fourteen
 
@@ -223,7 +233,7 @@ def seen_texels(key, layers):
     for name, rgba in reversed(layers.items()):
         drawn = (rgba[..., 3] >= 26) & (mask if name != "crest" else True)
         out[name] = drawn & ~above if (drawn & ~above).any() else drawn
-        if name != "crest":  # it lies on the other model
+        if name != "crest" and name not in sp.CRESTS[1:]:  # it lies on the other model; an animal draws one of the three
             above |= rgba[..., 3] >= 250
     return out
 
@@ -257,12 +267,16 @@ def like_rex(key):
     like = dict(LIKE[key[0]])
     if key[1] == "jptg":
         like["frills"] = "belly"
+    many = []  # layers whose paint runs through many colours
+    if key == ("parasaurolophus", "", "male"):  # his crest files are his whole orange head
+        many = sp.CRESTS
+        like |= dict.fromkeys(many, "yellow")
     seen = seen_texels(key, layers)
     tones = sorted(("pattern", "back", "base", "yellow", "belly"), key=lambda r: his[r][0])
     skin = {n: like.get(n, n) in tones or like.get(n, n) == "feet" for n in layers}
     frill = [n for n in layers if n.startswith("frills") or (n == "red" and key == ("dilophosaurus", "", "male"))]  # and his crest
-    split = {n: paints_in(rgba[seen[n]][:, :3], own[n], *((0.01, 24) if n in frill else ())) if skin[n] and n != "quills" else own[n][None] for n, rgba in layers.items() if n != "eyes"}
-    lenders = [n for n in split if skin[n] and n not in (*frill, "crest", "quills")]
+    split = {n: paints_in(rgba[seen[n]][:, :3], own[n], *((0.01, 24) if n in (*frill, *many) else ())) if skin[n] and n != "quills" else own[n][None] for n, rgba in layers.items() if n != "eyes"}
+    lenders = [n for n in split if skin[n] and n not in (*frill, "crest", "quills", *sp.CRESTS)]
     ends = {}  # the lightness of the dark rim and of the bright field; the crest has its own
     for group in ([n for n in frill if n.startswith("frills")], [n for n in frill if not n.startswith("frills")]):
         if group:
@@ -303,15 +317,18 @@ def like_rex(key):
 
 
 def with_fitted(key, layers):
-    """The raptor's crest and quill layers that are fitted to the other model."""
+    """The raptor's crest and quill layers that are fitted to the other model, or the other two crests of the Parasaurolophus."""
     species, texture_set, sex = key
+    if species == "parasaurolophus":
+        names = [m for n in layers for m in (sp.CRESTS if n == sp.CRESTS[0] else [n])]
+        return {n: layers[n] if n in layers else sp.read(sp.layer_file(*key, n)) for n in names}
     if species != "velociraptor":
         return layers
     folder = sp.TX / "velociraptor" / (f"sorna/on_velociraptor/{sex}" if texture_set else f"on_velociraptor_sorna/{sex}")
     return layers | {"crest": sp.read(folder / "crest.png")}
 
 
-SOURCES = {"velociraptor": like_rex, "dilophosaurus": like_rex, "tyrannosaurus_rex": rex, "brachiosaurus": brachio, "gallimimus": galli, "triceratops": trike}
+SOURCES = {"velociraptor": like_rex, "dilophosaurus": like_rex, "parasaurolophus": like_rex, "tyrannosaurus_rex": rex, "brachiosaurus": brachio, "gallimimus": galli, "triceratops": trike}
 
 
 # ---- the table ----
@@ -419,21 +436,34 @@ def make_skin(key):
         # A lid follows the paint beside the eye: in each look the lid and its crease are made from that paint's new colour.
         like, paint, tones = lid_layer(key, layers)
         names, now = ["eyelids", "lid_crease"], step.oklab(paint / 255.0)
-        table["eyelids"] = {"role": names[0], "middle": rounded(tones[0]), "parts": [{"role": n, "middle": rounded(t), "nearest": True} for n, t in zip(names[1:], tones[1:])]}
+        table["eyelids"] = {"role": names[0], "middle": rounded(tones[0])}
+        if len(tones) > 1:
+            table["eyelids"]["parts"] = [{"role": n, "middle": rounded(t), "nearest": True} for n, t in zip(names[1:], tones[1:])]
         for name, condition in CONDITIONS.items():
             after = step.oklab(step.recolour(skin, like, paint[None], [condition])[0] / 255.0)
-            made = [on_skin(after)[n] for n in ".#"]
+            if len(tones) > 1:
+                made = [on_skin(after)[n] for n in ".#"]
+            else:  # a lid of the artist keeps its step from the skin
+                made = step.less_chroma(np.array([[after[0] * tones[0][0] / now[0], *after[1:]]]))
             for role, tone, new in zip(names, tones, made):
                 if name in ("albinism", "amelanism", "ino"):  # no black pigment: the lid is half as far from the skin
                     new = np.array([(new[0] + after[0]) / 2, *new[1:]])
                 skin["looks"][condition][role] = rounded(new)
+    if key == ("parasaurolophus", "", "male"):
+        # In a mixed look a paint moves to the one of the same role in the other set. None of the dark crests has the
+        # paints of this orange head, so its roles have names of their own and it keeps its colours.
+        own_role = lambda role: f"orange_{role}" if role.startswith("crest_") else role  # noqa: E731
+        for paint in (p for e in table.values() for p in (e, *e.get("parts", []))):
+            paint["role"] = own_role(paint["role"])
+        skin["looks"] = {name: {own_role(role): v for role, v in roles.items()} for name, roles in skin["looks"].items()}
     skin["no_patch"] = [n for n in table if n.startswith(NO_PATCH)]
     skin["abundant_layers"] = ABUNDANT.get(key) or [{"": {"female": "osteoderms", "male": "pattern"}, "sorna": {"female": "darkgreen", "male": "darkgreen"}}[texture_set][sex]]
     return skin
 
 
 def lid_layer(key, layers):
-    """(the layer of the paint beside the eye, that paint, the lid's and its crease's colour in OKLab)."""
+    """(the layer of the paint beside the eye, that paint, the lid's and its crease's colour in OKLab). A lid of the artist
+    has more shades and moves as one: it gives its middle colour alone."""
     eye = layers["eyes"][..., 3] >= 128
     group = next(g for g in sorted(blobs(eye), key=min) if len(g) in (21, 25))
     paint = skin_beside(sp.stack({n: v for n, v in layers.items() if n not in ("eyes", "eyelids", "crest")}), eye, group)
@@ -447,6 +477,8 @@ def lid_layer(key, layers):
                 found[name] = min(found.get(name, 999), int(np.abs(texel.astype(int) - paint).max()))
             above |= rgba[..., 3] >= 250
     lab = [step.oklab(np.array(texel) / 255.0) for texel in {tuple(layers["eyelids"][y, x][:3]) for y, x in group}]
+    if len(lab) > 2:
+        return min(found, key=found.get), paint, [middle(np.array([layers["eyelids"][y, x][:3] for y, x in group]))]
     crease, lid = sorted(lab, key=lambda c: c[0])
     return min(found, key=found.get), paint, [lid, crease]
 

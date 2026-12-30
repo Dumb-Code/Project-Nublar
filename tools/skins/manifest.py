@@ -18,6 +18,7 @@ from surface import load_faces, uv_mask  # noqa: E402
 FILE = sp.ROOT / "docs/art/f2.4-art-manifest.md"
 CUT = "cut by code from the artist's skin"
 AGENT = {("velociraptor", "sorna", "female"): CUT, ("velociraptor", "sorna", "male"): CUT, ("dilophosaurus", "jptg", "female"): CUT, ("dilophosaurus", "jptg", "male"): CUT, ("dilophosaurus", "", "male"): "cut by code from the artist's JWD skin"}
+LIDS_OF_THE_ARTIST = {("gallimimus", ""), ("gallimimus", "jw"), ("triceratops", ""), ("triceratops", "sorna"), ("parasaurolophus", "jp3"), ("parasaurolophus", "tlw")}
 MARK = "<!-- tables -->"
 
 
@@ -26,6 +27,8 @@ def kind(layer):
         return "eyelids"
     if layer.startswith("horn"):
         return "horn"
+    if layer in sp.CRESTS:
+        return "crest"
     return "detail (fixed)" if layer in DETAILS else "colour"
 
 
@@ -42,7 +45,7 @@ def main():
         species, texture_set, sex = key
         mask = uv_mask(load_faces(sp.model_file(*key)))
         lines += ["", f"### {species}, {SETS_TEXT[texture_set]}, {sex}", "", f"Model: `{sp.model_file(*key).name.split('.')[0]}`", "", "| # | Layer | File | Role | Shared | Made by |", "| --- | --- | --- | --- | --- | --- |"]
-        names = [n for n in sp.SKINS[key] if not n.startswith("horn")] + horns(species)
+        names = [m for n in sp.SKINS[key] if not n.startswith("horn") for m in (sp.CRESTS if n == sp.CRESTS[0] else [n])] + horns(species)
         rows = [(n, sp.layer_file(*key, n)) for n in names]
         lid = sp.layer_file(*key, "eyelids")
         if lid.exists():
@@ -60,7 +63,7 @@ def main():
             stray = int(((image[..., 3] > 0) & ~where).sum())
             if stray:
                 print(path.relative_to(sp.ROOT).as_posix(), "stray texels:", stray)
-            made = "an agent" if on or (layer == "eyelids" and species not in ("gallimimus", "triceratops")) else AGENT.get(key, "the artist")
+            made = "an agent" if on or (layer == "eyelids" and key[:2] not in LIDS_OF_THE_ARTIST) else AGENT.get(key, "the artist")
             tracked.add(path)
             lines.append(f"| {n} | {layer} | `{path.relative_to(sp.TX).as_posix()}` | {kind(layer.split(' ')[0])} | {'yes' if path.parent.name == 'shared' else 'no'} | {made} |")
     head = FILE.read_text(encoding="utf8").split(MARK)[0] if FILE.exists() else ""
