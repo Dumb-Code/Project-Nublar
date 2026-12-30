@@ -1,0 +1,9 @@
+# views.py set out.png : named groups of views
+import json,sys,subprocess
+G={'wing':[(1,[100,5,150,[-10,34,4]],'Female','Ankle'),(1,[120,5,150,[-10,34,4]],'Female','Body'),(1,[80,2,130,[-10,30,4]],'Female','Ankle'),(.6,[120,20,200,[-10,34,4]],'Female','Ankle'),(0,[180,60,300,[0,28,14]],'Female','Ankle'),(1,[100,5,150,[-10,34,4]],'Male','Body')],
+'holes':[(1,[30,50,110,[0,28,6]],'Female','Ankle'),(1,[180,-55,110,[0,28,6]],'Female','Ankle'),(1,[150,-55,110,[0,28,6]],'Female','Body'),(.5,[210,-15,110,[0,28,6]],'Female','Body'),(1,[150,50,110,[0,28,6]],'Female','Ankle'),(1,[60,15,110,[0,28,6]],'Female','Ankle')],
+'film':[(1,[205,4,120,[0,34,2]],'Female','Body'),(1,[255,10,120,[-8,28,2]],'Female','Body'),(1,[232,14,150,[-6,34,4]],'Female','Body'),(1,[100,5,150,[-10,34,4]],'Female','Body'),(1,[180,8,165,[0,40,0]],'Male','Body'),(1,[255,10,120,[-8,28,2]],'Female','Ankle')],
+'open':[(0,[0,72,95,[0,28,4]],'Female','Body'),(0,[0,72,95,[0,28,4]],'Male','Body'),(0,[180,-60,95,[0,28,4]],'Female','Body'),(.6,[215,30,150,[-6,30,6]],'Female','Body'),(1,[208,58,130,[0,32,-2]],'Female','Body'),(1,[200,8,120,[-4,32,0]],'Female','Body')],
+'light':[(1,[208,58,130,[0,32,-2]],'Female','Body'),(1,[150,58,130,[0,32,-2]],'Female','Ankle'),(1,[255,10,125,[-8,30,4]],'Female','Body'),(1,[110,12,125,[8,34,4]],'Female','Body'),(.6,[215,30,170,[-6,30,6]],'Female','Body'),(1,[190,-20,130,[0,34,0]],'Female','Body')],
+'top':[(1,[180,80,90,[0,30,8]],'Female','Ankle'),(1,[180,80,90,[0,30,8]],'Female','Body'),(1,[20,45,90,[0,30,8]],'Female','Ankle'),(1,[20,45,90,[0,30,8]],'Female','Body'),(0,[180,80,110,[0,30,8]],'Female','Ankle'),(0,[180,80,110,[0,30,8]],'Female','Body')]}
+subprocess.run([sys.executable,'.cache/pteranodon-wing/shot.py',sys.argv[2]]+[json.dumps(dict(t=t,cam=c,skin=s,attach=a)) for t,c,s,a in G[sys.argv[1]]],check=True)
