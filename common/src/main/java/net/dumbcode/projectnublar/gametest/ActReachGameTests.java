@@ -97,8 +97,10 @@ public final class ActReachGameTests {
     /** It gets a new path and leaves it in this time. A second ring takes hundreds of ticks. */
     private static final int SECOND_RING_TICKS = 20;
 
-    /** All places round the food in the pen take longer than this: twice a wait for a mate. */
-    private static final int RING_TICKS = 200;
+    /**
+     * All places round the food in the pen take longer than this (196 to 205); a wait takes 100.
+     */
+    private static final int RING_TICKS = 150;
 
     /** No animal strolls in this time, longer than any test. */
     private static final int NO_STROLL_TICKS = 100_000;

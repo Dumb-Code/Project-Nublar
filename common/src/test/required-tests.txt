@@ -4681,6 +4681,10 @@ net.dumbcode.projectnublar.entity.dinosaur.DinosaurFieldsTest#noRowNamesAFieldTh
 net.dumbcode.projectnublar.entity.dinosaur.DinosaurFieldsTest#theScanStartsAtEverySpecies
 net.dumbcode.projectnublar.entity.dinosaur.DinosaurPartTest#aBodyHasOneSliceForEachFourBlocksOfItsHeight
 net.dumbcode.projectnublar.entity.dinosaur.DinosaurPartTest#aHeightOutOfADamagedSaveMakesNoEndlessRowOfSlices
+net.dumbcode.projectnublar.entity.dinosaur.FootStepsTest#aRunIsAlwaysFasterThanTheLimit
+net.dumbcode.projectnublar.entity.dinosaur.FootStepsTest#aWalkCloseToTheRunHasItsLimitInTheMiddle
+net.dumbcode.projectnublar.entity.dinosaur.FootStepsTest#aWalkFarBelowTheRunKeepsItsMargin
+net.dumbcode.projectnublar.entity.dinosaur.FootStepsTest#theFastestStrollIsNoRun
 net.dumbcode.projectnublar.entity.dinosaur.GenomeEffectsTest#aFactorGivesItsPercent
 net.dumbcode.projectnublar.entity.dinosaur.GenomeEffectsTest#aFortyPercentImmunityGivesSixtyPercentOfThePoisonTime
 net.dumbcode.projectnublar.entity.dinosaur.GenomeEffectsTest#aGeneOfZeroKeepsTheSpeciesBase
@@ -4934,6 +4938,7 @@ net.dumbcode.projectnublar.entity.dinosaur.ai.task.GrazeScanTest#aFailedPlantIsP
 net.dumbcode.projectnublar.entity.dinosaur.ai.task.GrazeScanTest#aHalfGrownAnimalReachesHalfAsHigh
 net.dumbcode.projectnublar.entity.dinosaur.ai.task.GrazeScanTest#aHundredAnimalsOnOneTickStayInsideTheAllowance
 net.dumbcode.projectnublar.entity.dinosaur.ai.task.GrazeScanTest#aLookReadsAtMostTwoHundredBlocks
+net.dumbcode.projectnublar.entity.dinosaur.ai.task.GrazeScanTest#aWalkForNothingCountsAsOneToThreeLooks
 net.dumbcode.projectnublar.entity.dinosaur.ai.task.GrazeScanTest#noBlockOutsideTheReachIsRead
 net.dumbcode.projectnublar.entity.dinosaur.ai.task.GrazeScanTest#theLookForTheNextPlantReadsAtMostSixtyFour
 net.dumbcode.projectnublar.entity.dinosaur.ai.task.GrazeScanTest#theNearestColumnComesFirstAfterALookForNothing
@@ -5035,6 +5040,7 @@ net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aFarGapInAWallI
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aLastPlaceAtAnotherHeightFailsItsCorner
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aLineUpComesBeforeTheNearerPlaces
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aNearDirectPlaceThatTremblesIsWalkedTo
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aShortcutThroughALongGapIsTakenWhenAllOfItIsTested
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aTickNeverTakesMoreThanItsIntervalTests
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aWayBackTakesNoMoreThanTheTestsOfATick
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aWayOnThatIsClosedIsLookedForOnce
@@ -5197,14 +5203,17 @@ net.dumbcode.projectnublar.entity.dinosaur.ai.util.PassageTest#aMeetingEndsWhere
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.PassageTest#aMeetingThatIsOverStaysOverForTheOrder
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.PassageTest#aWayBackThatGetsOnIsNeverTimedOut
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.PassageTest#afterThePassageWasClearTheSameTwoSettleAnew
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.PassageTest#beforeBothHaveLeftThePlaceTheyAreNotPast
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.PassageTest#itIsSettledOnceForAPlaceAndAnOrder
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.PassageTest#theMeetingEndsForBothAfter100TicksInWhichNobodyGetsOn
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.PassageTest#theOneInsideGoes
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.PassageTest#thenTheHeavier
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.PassageTest#thenTheLowerId
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.PassageTest#thenTheOneInMoreNeed
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.PassageTest#twoThatLeaveThePlaceOnTheirOwnSidesAreNotPast
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.PassageTest#twoThatPassedEachOtherNeverSettleItAgainAtTheSamePassage
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.PassageTest#twoThatPassedEachOtherSettleAnewAtTheNextPassage
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.PassageTest#twoThatWalkSideBySideAfterTheyPassedEachOtherSettleAnew
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.PassageTest#whatIsSettledIsKnownToBothAndNothingElse
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.PassageTest#whereAMeetingIsOverAThirdAnimalIsWaitedForAnew
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.PassageTest#whoGetsOnKeepsAllItsMeetingsGoing
@@ -5213,6 +5222,13 @@ net.dumbcode.projectnublar.entity.dinosaur.ai.util.PathReplanTest#afterOneThatFo
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.PathReplanTest#bothWaitsCount
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.PathReplanTest#theFirstNewPathIsAskedAtOnce
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.PathReplanTest#theNextOneIsAskedTwentyOneTicksLater
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.QueueWaitTest#aQueueThatStandsStillEndsTheWaitAfter200Ticks
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.QueueWaitTest#allWaitsAtOnePlaceTogetherEndAfter1200Ticks
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.QueueWaitTest#anotherPlaceAndAnotherOrderHaveTheirOwnTime
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.QueueWaitTest#moreThanOneCallInATickCountsOnce
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.QueueWaitTest#onlyTheSameOneGotOn
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.QueueWaitTest#whenAnotherOneIsInTheWayTheWaitBeginsAnew
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.QueueWaitTest#whenTheOneInTheWayGetsOnByABlockTheWaitBeginsAnew
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.RouteCorridorTest#aBlockAboveOrBelowTheRouteCountsByItsHeight
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.RouteCorridorTest#aBlockBesideAPlaceThatTheAnimalWalkedPastDoesNotMarkIt
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.RouteCorridorTest#aBlockBesideEachPlaceBeforeTheAnimalMarksIt
@@ -5305,10 +5321,12 @@ net.dumbcode.projectnublar.entity.dinosaur.ai.util.TollPathFinderTest#eachChange
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.TollPathFinderTest#theLengthLimitGrowsByTwoTolls
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlanTest#aBodyBesideItsRunUpGoesBackToItsWay
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlanTest#aBodyThatCameDownPastItsRunUpGoesOnToThePlaceBehindIt
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlanTest#aCornerInsideOneIntervalOfTheLookDropsNoCurve
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlanTest#aPushOnTheLongWayRoundTurnsItNotToTheOtherSide
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlanTest#aRunUpThatIsTakenBackLeavesWhatWasTriedBehindIt
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlanTest#aShortWayBackBesideTheBodyIsNotTaken
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlanTest#onceItsTurnIsOverItIsOut
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlanTest#theTicksThatAreLeftAreThoseOfTheRestOfTheCurve
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlannerTest#aBlockOnTheCurveDropsIt
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlannerTest#aBlockedBodySlidesIntoItsLaneAndDoesNotTurn
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlannerTest#aBodyBesideItsLineGoesBackOnceAndLinesUp
@@ -5348,6 +5366,7 @@ net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlannerTest#aWayBackIsWal
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlannerTest#anOperationHasTheBody
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlannerTest#itAsksForTheNextBendBeforeItLeavesTheLast
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlannerTest#itBrakesForWhatStandsBehindAPassPoint
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlannerTest#itDoesNotBrakeForAWallBehindTheTurnThatFollowsAPassPoint
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlannerTest#itDrivesOncePerTick
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlannerTest#itGoesBackwardForAnEndOnlyWhenItMay
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlannerTest#itStandsAtTheStopDistanceAndKeepsUpWithPrey
@@ -6199,7 +6218,9 @@ net.dumbcode.projectnublar.entity.vehicle.rule.WinchRuleTest#aFastVehicleInTheAi
 net.dumbcode.projectnublar.entity.vehicle.rule.WinchRuleTest#aFasterVehicleAheadSlowsTheJeepBeforeTheCableIsTight
 net.dumbcode.projectnublar.entity.vehicle.rule.WinchRuleTest#aHookAtNinetyDegreesPullsAsBefore
 net.dumbcode.projectnublar.entity.vehicle.rule.WinchRuleTest#aHookBelowTheEdgeOfADeepBankLeavesTheCarHanging
+net.dumbcode.projectnublar.entity.vehicle.rule.WinchRuleTest#aJeepAsFastAsTheOtherIsNotSlowed
 net.dumbcode.projectnublar.entity.vehicle.rule.WinchRuleTest#aJeepThatComesToTheBankAtASlantIsLiftedAndDoesNotCreepAlongIt
+net.dumbcode.projectnublar.entity.vehicle.rule.WinchRuleTest#aJeepThatFallsBackALittleGetsSlowWithNoJump
 net.dumbcode.projectnublar.entity.vehicle.rule.WinchRuleTest#aLowHookLiftsACarOverABankOfTwoBlocks
 net.dumbcode.projectnublar.entity.vehicle.rule.WinchRuleTest#aLowTreeTrunkLiftsACarOverATwoBlockBankToo
 net.dumbcode.projectnublar.entity.vehicle.rule.WinchRuleTest#aPlaceBeyondTheHookedEndCounts
@@ -6216,6 +6237,7 @@ net.dumbcode.projectnublar.entity.vehicle.rule.WinchRuleTest#afterADragTheVehicl
 net.dumbcode.projectnublar.entity.vehicle.rule.WinchRuleTest#afterItHasComeToItsHookTheEngineWaitsForANewPress
 net.dumbcode.projectnublar.entity.vehicle.rule.WinchRuleTest#anAnimalInTheWayDoesNotBeginALift
 net.dumbcode.projectnublar.entity.vehicle.rule.WinchRuleTest#anAnimalInTheWayDoesNotLiftTheCarFurther
+net.dumbcode.projectnublar.entity.vehicle.rule.WinchRuleTest#atTheEndOfTheCableTheLimitIsHard
 net.dumbcode.projectnublar.entity.vehicle.rule.WinchRuleTest#hookedAtTheTailItComesTailFirst
 net.dumbcode.projectnublar.entity.vehicle.rule.WinchRuleTest#noPullWithoutGas
 net.dumbcode.projectnublar.entity.vehicle.rule.WinchRuleTest#onAVehicleTheCableHoldsTheJeepFourBlocksLater

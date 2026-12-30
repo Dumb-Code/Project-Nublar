@@ -4127,7 +4127,7 @@ Vehicles:
 - [x] PT38: no rain or other weather particles under the Jeep's soft top or in the truck's cab.
 - [x] PT39: the doors move, and they are parts of their own: a Jeep door and a truck door. A vehicle drives without them (D1216).
 - [x] PT40: a dashboard on the screen in the style of car games, one design for the Jeep and one for the truck, and live instruments inside the vehicle, in blocks per second (approved mock-up `docs/mockups/f1.15/vehicle-hud/`, D1217).
-- [ ] PT41: animals and dinosaurs ride along and walk onto vehicles, and a Jeep drives onto the truck's flatbed and is fixed there.
+- [x] PT41: animals and dinosaurs ride along and walk onto vehicles, and a Jeep drives onto the truck's flatbed and is fixed there.
 - [x] PT42: a stopped vehicle does not move at all while Space is held.
 - [x] PT43: a player can get back into a Jeep that stands on a downward slope.
 - [x] PT44: the creative tab has the three Jeeps and the truck, fully assembled.
@@ -4157,7 +4157,7 @@ Not in F1.15: PT21 (F2.2 builds the paces from amble to run that the lead approv
 #### Still open (2026-12-29)
 
 - PT34: the vehicle and its driver keep a steady light. The lit road ahead still goes up and down by about 10 % (Jeep) and 7 % (truck) at top speed. The lead accepted that (D1230).
-- PT41: animals ride along and a Jeep goes onto the flatbed. Animals do not yet walk onto a parked vehicle by themselves: F2.2 takes that with its paths.
+- PT41: animals ride along and a Jeep goes onto the flatbed. Since F2.2 animals walk onto or round a parked vehicle by themselves.
 - Frame rate: 8 vehicles at night past 30 walking dinosaurs run at 98 fps in the round of 2026-12-29 (1440p, every setting at its most). The lead accepted it for 0.0.37. BH.1 looks for the cause.
 - Known limits: PT8, an egg finds a new direction where the bed has room (see F1.8). PT51, no dye on the inside of a vehicle, on truck wheels and on the spare wheel's hub.
 
@@ -4814,7 +4814,7 @@ Built by 2026-12-24, with herd code around it. Check each line again when that c
 - [x] An animal that stands on purpose does not count as stuck: while it eats, drinks or attacks. Each later package adds its own standing acts to this list: the warning, the spit and the fence break. (audit 874)
 - [x] The game hitches less when a large dinosaur sets off. The per-search column cache serves every block look-up of a path search, for every dinosaur. For an adult Brachiosaurus that means about 16,000 look-ups in place of about 236,000 (counted in the code, not measured). (audit 877)
 - [x] A player can sidestep a charging T. rex. At its run each species has a smallest turning circle. Radius in blocks: Tyrannosaurus 5, Velociraptor 2, Dilophosaurus 2.5, Gallimimus 2.5, Triceratops 4, Brachiosaurus 6. The allowed turn per tick is the ground speed ÷ that radius, and never more than the top rate of D965. The circle acts at every pace (lead, 2026-12-27). All values are start values for playtest. (audit 878)
-- [ ] An animal walks up onto a parked truck or past it by itself. Its path search knows no vehicle today: an animal goes onto the deck only when its way leads there, and it stops in front of a parked vehicle (F1.15, V20, PT41)
+- [x] An animal walks up onto a parked truck or past it by itself (F1.15, V20, PT41)
 - [ ] Three herd tests fail in some runs since F1.15, on either loader, and pass in others: `aherdoffiftywalksthestrip` (48 or 49 of 50 animals in the lane at one time), `apackthatfindsacarcassbehindarivergatherstherebeforeitsjourneyends` (the leader waits 7.28 blocks from the river, not 8 or more) and `bothherdscomethroughwhenoneisheldinthegapfor450ticks`. The cause is unknown (F1.15 review, 2026-12-29)
 
 #### Config (defaults)
