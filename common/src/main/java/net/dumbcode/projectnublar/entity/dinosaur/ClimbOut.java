@@ -91,6 +91,11 @@ public final class ClimbOut implements BodyMove {
         return animal.waterColumn().waterTopY() + animal.maxUpStep();
     }
 
+    /** The highest ledge for a kick from where the animal is now. */
+    static double highestLedge(Dinosaur animal) {
+        return Math.min(highestFeet(animal), animal.getY() + MAX_LIFT);
+    }
+
     /**
      * Returns whether a kick toward a place is long enough to bring the body over a ledge. The way
      * is longer for one that goes at an angle to the edge.
@@ -104,7 +109,7 @@ public final class ClimbOut implements BodyMove {
     }
 
     static boolean isInReach(AABB box, BlockPos ledge, Vec3 direction) {
-        AABB over = box.move(direction.scale(KICK_REACH)).deflate(TOUCH);
+        AABB over = afterKick(box, direction);
         return over.intersects(
                 ledge.getX(),
                 over.minY,
@@ -112,6 +117,11 @@ public final class ClimbOut implements BodyMove {
                 ledge.getX() + 1,
                 over.maxY,
                 ledge.getZ() + 1);
+    }
+
+    /** Returns a box after the longest level move of a kick. */
+    static AABB afterKick(AABB box, Vec3 direction) {
+        return box.move(direction.scale(KICK_REACH)).deflate(TOUCH);
     }
 
     /** The level direction from an animal to a place, 1 long. */
@@ -128,15 +138,13 @@ public final class ClimbOut implements BodyMove {
      * @return whether the kick runs now
      */
     static boolean tryKick(Dinosaur animal, BlockPos ledge, Vec3 aim) {
-        if (!(animal.getMoveControl() instanceof HerdMoveControl control)) {
-            return false;
-        }
         Kick kick = plan(animal, highestFeet(animal), aim);
         if (kick == null && ledge.getY() < animal.waterColumn().waterTopY()) {
             // Under a low bridge the body has no room that high, but it can have room on the shelf.
             kick = plan(animal, ledge.getY(), aim);
         }
-        return kick != null && control.request(MoveOperation.CLIMB_OUT, new ClimbOut(kick));
+        return kick != null
+                && animal.ownMoveControl().request(MoveOperation.CLIMB_OUT, new ClimbOut(kick));
     }
 
     /** The body climbs with its neck and its head, but it stands by the width of its hitbox. */

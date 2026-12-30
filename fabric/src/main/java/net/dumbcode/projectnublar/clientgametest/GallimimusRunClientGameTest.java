@@ -67,11 +67,8 @@ public final class GallimimusRunClientGameTest implements FabricClientGameTest {
                             animal.getNavigation().moveTo(way, animal.runModifier());
                         });
                 scene.waitForClient(
-                        id,
-                        animal -> AnimalScene.clips(animal).contains("run"),
-                        RUN_START_TICKS,
-                        "it runs");
-                // The legs need some ticks to blend from the walk.
+                        id, animal -> AnimalScene.runShare(animal) > 0, RUN_START_TICKS, "it runs");
+                // The run clip needs some ticks to come in.
                 context.waitTicks(SETTLE_TICKS);
                 scene.input.command("tick freeze");
                 context.waitFor(client -> client.level.tickRateManager().isFrozen());
@@ -84,11 +81,13 @@ public final class GallimimusRunClientGameTest implements FabricClientGameTest {
         }
     }
 
-    /** Requires the run clip in a new pose, and pictures the rear half of the animal. */
+    /** Requires the legs in a new pose, and pictures the rear half of the animal. */
     private static DrawnAnimal photographRun(
             AnimalScene scene, UUID id, int picture, @Nullable DrawnAnimal before) {
         String name = "f114_p46_run_" + picture;
-        require(scene.onClient(id, AnimalScene::clips).contains("run"), name + ": no run clip");
+        require(
+                scene.onClient(id, AnimalScene::clips).contains(AnimalScene.GAIT),
+                name + ": the legs stand");
         DrawnAnimal drawn =
                 scene.onClient(id, animal -> DrawnAnimal.of(Minecraft.getInstance(), animal, 1));
         require(

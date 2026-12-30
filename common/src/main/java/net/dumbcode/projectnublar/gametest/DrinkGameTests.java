@@ -308,14 +308,15 @@ public final class DrinkGameTests {
 
     /**
      * When half of the clip has played, something turns the animal round. It stands at its water,
-     * with its back to it, and gets nothing for the half round. The look back takes longer than the
-     * test watches it.
+     * with its back to it, and gets nothing for the half round. The curve back in takes longer than
+     * the test watches it.
      */
     public static void aStoppedDrinkPaysNothingInATickInWhichItCannotAct(GameTestHelper helper) {
         eachSpecies(
                 helper,
                 (steps, drinker) ->
-                        steps.thenExecute(() -> drinker.standsAtThePool(VERY_THIRSTY_PERCENT))
+                        steps.thenExecute(() ->
+                                        drinker.standsWhereTheTestTurnsIt(VERY_THIRSTY_PERCENT))
                                 .thenWaitUntil(drinker::assertIsInMidRound)
                                 .thenExecute(drinker::turnsAway)
                                 .thenExecuteAfter(1, drinker::assertDrankNothing)
@@ -567,6 +568,7 @@ public final class DrinkGameTests {
         animal.addEffect(
                 new MobEffectInstance(
                         MobEffects.FIRE_RESISTANCE, MobEffectInstance.INFINITE_DURATION));
+        MoveMetrics.noStandingTurn(helper, animal);
         Vec3 place = animal.position();
         helper.onEachTick(() -> animal.setPos(place));
         return animal;
@@ -695,7 +697,13 @@ public final class DrinkGameTests {
 
         /** It cannot walk, so only the clock of its drink counts. */
         void standsAtThePool(float thirstPercent) {
-            appears(thirstPercent, BESIDE_POOL);
+            standsWhereTheTestTurnsIt(thirstPercent);
+            MoveMetrics.noStandingTurn(this.helper, this.animal);
+        }
+
+        /** As {@link #standsAtThePool}, with no watch of its turns. */
+        void standsWhereTheTestTurnsIt(float thirstPercent) {
+            isPut(thirstPercent, BESIDE_POOL);
             WalkScenes.face(this.animal, Direction.EAST.toYRot());
             this.held = this.animal.position();
         }
@@ -706,12 +714,19 @@ public final class DrinkGameTests {
             this.animal.setPos(this.held);
         }
 
+        /** It faces the pool: beside a Brachiosaurus that lies inside its smallest circle. */
         void walksToThePool(float thirstPercent) {
             appears(thirstPercent, ON_ITS_WAY);
+            WalkScenes.face(this.animal, Direction.EAST.toYRot());
+        }
+
+        void appears(float thirstPercent, BlockPos pos) {
+            isPut(thirstPercent, pos);
+            MoveMetrics.noStandingTurn(this.helper, this.animal);
         }
 
         /** Each species starts in the morning, before the sleep windows. */
-        void appears(float thirstPercent, BlockPos pos) {
+        private void isPut(float thirstPercent, BlockPos pos) {
             this.helper.setTime(MORNING);
             this.animal = load(this.helper, this.numbers.type.get(), thirstPercent, pos);
             this.last = this.animal.position();
@@ -812,10 +827,8 @@ public final class DrinkGameTests {
             assertStoppedWith(pointsOf(this.clipTicks / 2), 1.5 * pointsOf(1), "half a sip");
         }
 
-        /** Its body and its head: a body alone would follow the head back to the water at once. */
         void turnsAway() {
-            this.animal.setYBodyRot(Direction.WEST.toYRot());
-            this.animal.setYHeadRot(Direction.WEST.toYRot());
+            WalkScenes.turnTo(this.animal, Direction.WEST.toYRot());
         }
 
         void assertDrankNothing() {

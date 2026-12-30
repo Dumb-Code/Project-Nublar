@@ -13,9 +13,7 @@ import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
 import net.dumbcode.projectnublar.block.FencePower;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFence;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
-import net.dumbcode.projectnublar.entity.dinosaur.BendBrake;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount.Outcome;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.MoveOperation;
@@ -464,13 +462,15 @@ public final class ReplanGameTests {
 
     /**
      * The mound of stone beside the fence is the step from which the animal can jump over it. The
-     * power is no reason to go round.
+     * power is no reason to go round. West of the mound it has the room for its circle: it takes
+     * off straight over the fence.
      */
     public static void withThePowerOnARaptorAtALowFenceWithATakeOffStepJumpsItAndDoesNotGoRound(
             GameTestHelper helper) {
         placeFence(helper, FIRST_POST, LAST_POST);
         fill(helper, FENCE_X - 2, FENCE_X - 1, 1, 7, 8, Blocks.STONE);
-        Walker walker = beforeTheFence(helper);
+        closeLand(helper, 1, LAND_LAST_X, FIRST_ROW, LAND_LAST_Z);
+        Walker walker = new Walker(helper, EntityInit.VELOCIRAPTOR.get(), BEFORE_FENCE);
         Power power = new Power(helper, FIRST_POST, LAST_POST);
         helper.onEachTick(() -> power.set(300));
         JumpGameTests.failWhenHurt(helper, walker.animal);
@@ -1002,11 +1002,12 @@ public final class ReplanGameTests {
                         STAND_TICKS,
                         () -> {
                             walker.walkTo(floor(20, row));
+                            WalkScenes.letSprintAfterPrey(helper, raptor, floor(20, row));
                             raptor.getNavigation().setSpeedModifier(raptor.runModifier());
                         })
                 .thenWaitUntil(() -> {
                     double x = LandPathGameTests.relative(helper, raptor).x;
-                    double speed = BendBrake.speedOf(raptor);
+                    double speed = raptor.ownMoveControl().pose().speed();
                     helper.assertTrue(
                             x > 10.5 && speed > 2 * raptor.walkBlocksPerTick(),
                             "it does not run yet, at x " + x + " with " + speed);
@@ -1050,7 +1051,7 @@ public final class ReplanGameTests {
     /** The first block column to the east that the animal does not reach when it brakes now. */
     private static int firstFreeColumn(GameTestHelper helper, Dinosaur animal) {
         double nose = LandPathGameTests.relative(helper, animal).x + animal.getBbWidth() / 2;
-        double rest = BendBrake.rollBlocks(animal) + BendBrake.speedOf(animal);
+        double rest = PathWalkGameTests.restBlocks(animal);
         return Mth.ceil(nose + rest);
     }
 
@@ -1072,7 +1073,8 @@ public final class ReplanGameTests {
         Walker walker = new Walker(helper, EntityInit.VELOCIRAPTOR.get(), floor(3, row));
         Dinosaur raptor = walker.animal;
         Crowd crowd = new Crowd(helper, 150);
-        int restTicks = 40;
+        // At its walk of 0.11 blocks per tick it goes on to the last place before the ditch.
+        int restTicks = 40 + spareBlocks * 10;
         Vec3[] stands = new Vec3[1];
         Runnable walksOnTheFloor =
                 () -> {
@@ -1224,7 +1226,7 @@ public final class ReplanGameTests {
     }
 
     private static boolean isJumping(Dinosaur animal) {
-        return ((HerdMoveControl) animal.getMoveControl()).moveOperation() == MoveOperation.JUMP;
+        return animal.ownMoveControl().moveOperation() == MoveOperation.JUMP;
     }
 
     /** How many searches of the animals ran in each tick in which one ran. */

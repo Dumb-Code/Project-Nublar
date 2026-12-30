@@ -272,10 +272,7 @@ public final class YoungGuard {
 
     /** Notes the middle and the way of each jump of an animal that has young. */
     private void followJump(Dinosaur adult) {
-        MoveOperation operation =
-                adult.getMoveControl() instanceof HerdMoveControl control
-                        ? control.moveOperation()
-                        : MoveOperation.NONE;
+        MoveOperation operation = adult.ownMoveControl().moveOperation();
         this.followStep(adult, operation == MoveOperation.NONE);
         if (operation == MoveOperation.JUMP) {
             this.jumpStart = this.jumpStart == null ? adult.position() : this.jumpStart;

@@ -108,10 +108,9 @@ public final class LoneAnimalGameTests {
             CompoundTag needs = DrinkGameTests.savedNeeds(HALF_PERCENT);
             needs.putFloat(MealGameTests.HUNGER_BAR_KEY, HALF_PERCENT);
             BlockPos place = new BlockPos(x + 10, FLOOR_Y, z + 27);
-            days.add(
-                    new Day(
-                            helper,
-                            WalkScenes.loadDinosaur(helper, species.type.get(), needs, place)));
+            Dinosaur animal = WalkScenes.loadDinosaur(helper, species.type.get(), needs, place);
+            MoveMetrics.noStandingTurn(helper, animal);
+            days.add(new Day(helper, animal));
         }
         blocks.startSequence()
                 .thenExecuteFor(DAY_TICKS, () -> days.forEach(Day::watch))
@@ -199,6 +198,7 @@ public final class LoneAnimalGameTests {
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
         Dinosaur adult = BabyGameTests.still(helper, type, 1, BabyGameTests.at(8.5, 12.5));
         Dinosaur young = BabyGameTests.walker(helper, type, 0.3, BabyGameTests.at(4.5, 12.5));
+        MoveMetrics.noStandingTurn(helper, young);
         double startX = young.getX();
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
@@ -282,6 +282,7 @@ public final class LoneAnimalGameTests {
     private static Dinosaur spawnMate(GameTestHelper helper, BlockPos place) {
         Dinosaur mate = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), place, 1);
         mate.setNoAi(false);
+        MoveMetrics.noStandingTurn(helper, mate);
         return mate;
     }
 
@@ -294,6 +295,7 @@ public final class LoneAnimalGameTests {
         BabyGameTests.prepare(helper);
         EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
         Dinosaur young = BabyGameTests.walker(helper, type, 0.4, BabyGameTests.at(8.5, 12.5));
+        MoveMetrics.noStandingTurn(helper, young);
         ResourceKey<Level> here = helper.getLevel().dimension();
         Dinosaur[] adult = {BabyGameTests.still(helper, type, 1, BabyGameTests.at(13.5, 12.5))};
         helper.startSequence()

@@ -191,6 +191,40 @@ class DeckPlaceTest {
         assertEquals(-0.05, place.stepLeft(), 0.001);
     }
 
+    /** On the way down his body goes on from the yaw with which it was drawn. */
+    /** The game drew him with the rounded yaw of a packet, and the word has the exact one. */
+    @Test
+    void theFirstWordTurnsNobodyByTheStepOfAPacket() {
+        place.tell(7, true, -8.0, 0.0, DECK);
+        place.tellYaw(37.9F);
+        place.startBody(36.5625F);
+        for (int tick = 0; tick < 5; tick++) {
+            place.turnWith(0.0F);
+            assertEquals(36.5625F, place.bodyYaw(), 0.001F, "tick " + tick);
+            ride(1);
+        }
+    }
+
+    @Test
+    void whoLeavesTurnsSmoothlyToHisRealYaw() {
+        place.tell(7, true, -8.0, 0.0, DECK);
+        place.tellYaw(-30.0F);
+        place.startBody(140.0F);
+        place.turnWith(170.0F);
+        ride(1);
+        assertEquals(140.0F, place.bodyYaw(), 0.001F, "on the truck");
+        float real = 130.0F;
+        float before = place.bodyYaw();
+        while (place.leave(late())) {
+            place.turnBack(real);
+            assertEquals(before, place.oldBodyYaw(), "the yaw before");
+            assertTrue(place.bodyYaw() < before && place.bodyYaw() >= real, "no way back");
+            assertTrue(before - place.bodyYaw() < 4.0F, "it jumps to " + place.bodyYaw());
+            before = place.bodyYaw();
+        }
+        assertEquals(real, before, 0.1F);
+    }
+
     /** Whoever has just got on takes no part in the turns before. */
     @Test
     void theTurnOfTheTruckCountsFromTheSecondTickOnIt() {

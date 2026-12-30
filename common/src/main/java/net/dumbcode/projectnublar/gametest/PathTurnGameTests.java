@@ -292,7 +292,12 @@ public final class PathTurnGameTests {
             int width = Mth.ceil(type.getWidth());
             BlockPos goal = new BlockPos(row - width, LandPathGameTests.FLOOR_Y, row);
             Dinosaur[] animal = new Dinosaur[1];
-            sequence.thenExecute(() -> animal[0] = LandPathGameTests.walker(helper, type, ledge, 1))
+            sequence.thenExecute(
+                            () -> {
+                                animal[0] = LandPathGameTests.walker(helper, type, ledge, 1);
+                                Vec3 place = animal[0].position();
+                                animal[0].snapTo(place, Direction.WEST.toYRot(), 0);
+                            })
                     .thenExecuteAfter(
                             LandPathGameTests.STAND_TICKS,
                             () -> {
@@ -334,8 +339,11 @@ public final class PathTurnGameTests {
     private static final class Turn {
         private static final double CHASE_SPEED = 1.5;
 
-        /** The ticks that a hunter may take to one place of its path. */
-        private static final int PLACE_TICKS = 60;
+        /**
+         * The ticks that a hunter may take to one place of its path. The slowest needs 240: the
+         * Brachiosaurus goes backward once before the wall and comes round its end on one curve.
+         */
+        private static final int PLACE_TICKS = 300;
 
         /** Once and a half round: the most that an animal may turn on its way to one place. */
         private static final int PLACE_DEGREES = 540;
@@ -349,6 +357,8 @@ public final class PathTurnGameTests {
         private int ticksAtPlace;
         private float yaw;
         private double degreesAtPlace;
+        private boolean wasBackward;
+        private int backwardStarts;
 
         Turn(GameTestHelper helper, EntityType<? extends Dinosaur> type) {
             this.helper = helper;
@@ -398,6 +408,9 @@ public final class PathTurnGameTests {
         }
 
         private void watchPlace() {
+            // Before the counts go on, so that the test fails with this message.
+            this.helper.assertTrue(
+                    this.backwardStarts <= 1, this.type + " goes backward a second time");
             int place = this.path.getNextNodeIndex();
             boolean isSame = place == this.nextPlace;
             float now = this.animal.getYRot();
@@ -406,6 +419,9 @@ public final class PathTurnGameTests {
                     isSame ? this.degreesAtPlace + Mth.degreesDifferenceAbs(this.yaw, now) : 0;
             this.nextPlace = place;
             this.yaw = now;
+            boolean isBackward = this.animal.getEntityData().get(Dinosaur.REVERSING);
+            this.backwardStarts += isBackward && !this.wasBackward ? 1 : 0;
+            this.wasBackward = isBackward;
         }
 
         void end() {

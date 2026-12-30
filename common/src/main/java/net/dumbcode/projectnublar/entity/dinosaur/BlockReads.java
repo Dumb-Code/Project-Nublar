@@ -1,11 +1,14 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 import java.util.List;
+import java.util.function.BiPredicate;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -14,6 +17,7 @@ import net.minecraft.world.level.BlockCollisions;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.CollisionGetter;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
@@ -158,6 +162,30 @@ public final class BlockReads {
     }
 
     /**
+     * Returns whether an area lies in land that is loaded: no look ahead may load any. It loads no
+     * chunk itself.
+     *
+     * @param level the blocks
+     * @param minX the lowest x, in blocks
+     * @param minZ the lowest z, in blocks
+     * @param maxX the highest x, in blocks
+     * @param maxZ the highest z, in blocks
+     */
+    public static boolean isLoaded(
+            CollisionGetter level, double minX, double minZ, double maxX, double maxZ) {
+        int lastX = SectionPos.blockToSectionCoord(maxX);
+        int lastZ = SectionPos.blockToSectionCoord(maxZ);
+        for (int x = SectionPos.blockToSectionCoord(minX); x <= lastX; x++) {
+            for (int z = SectionPos.blockToSectionCoord(minZ); z <= lastZ; z++) {
+                if (level.getChunkForCollisions(x, z) == null) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
      * Returns whether a box stands on ground with its whole footprint: under each block column that
      * it covers lies a collision shape at most one step ({@link BodyFit#STEP_HEIGHT}) below its
      * bottom. A fluid is no ground here. It does not test whether the box itself is free.
@@ -213,14 +241,15 @@ public final class BlockReads {
      * @param filter what blocks are for the body
      */
     public static boolean touchesHazard(BlockGetter level, AABB box, BlockFilter filter) {
-        return touchesBlock(level, box, BlockReads::isAvoidedByPaths, filter);
+        return touchesBlock(level, box, (cell, state) -> hazardOf(state) != null, filter);
     }
 
     /**
-     * Returns whether a body that goes on into a box comes to a hazard that is new to it. A body
-     * that touches a hazard already may go on through more of them, because it must get out. But
-     * from water, a rail or the cell of a fence, which do it no harm, it does not go into what
-     * hurts it, such as fire. The boxes are as in {@link #touchesHazard(BlockGetter, AABB)}.
+     * Returns whether a body that goes on into a box comes to a hazard that is new to it (F2.2,
+     * rule 11). A body that touches a hazard already may go on through that patch ({@link
+     * HazardPatch}), because it must get out, and may enter no other: not the next one of the same
+     * kind, and none of another kind. The boxes are as in {@link #touchesHazard(BlockGetter,
+     * AABB)}.
      *
      * @param level the blocks to read, all in loaded chunks
      * @param body the box of the body now
@@ -229,15 +258,12 @@ public final class BlockReads {
      */
     public static boolean entersHazard(
             BlockGetter level, AABB body, AABB ahead, BlockFilter filter) {
-        return touchesHazard(level, ahead, filter)
-                && (!touchesHazard(level, body, filter)
-                        || (touchesBlock(level, ahead, BlockReads::isHarmful, filter)
-                                && !touchesBlock(level, body, BlockReads::isHarmful, filter)));
+        return entersHazard(level, body, ahead, filter, BlockReads::hazardOf);
     }
 
     /**
      * Returns whether a body that goes on into a box comes to a block that hurts it, such as fire,
-     * lava, a cactus or powder snow, and touches none yet. It is the part of {@link #entersHazard}
+     * lava, a cactus or powder snow, and that is new to it. It is the part of {@link #entersHazard}
      * that the path search refuses too: water, rails, honey and the cell of an open gate are ways
      * for it. The boxes are as in {@link #touchesHazard(BlockGetter, AABB)}.
      *
@@ -247,16 +273,128 @@ public final class BlockReads {
      * @param filter what blocks are for the body
      */
     public static boolean entersHarm(BlockGetter level, AABB body, AABB ahead, BlockFilter filter) {
-        return touchesBlock(level, ahead, BlockReads::isHarmful, filter)
-                && !touchesBlock(level, body, BlockReads::isHarmful, filter);
+        return entersHazard(level, body, ahead, filter, BlockReads::harmOf);
     }
 
-    /** Whether a block hurts a body that touches it or stands on it. */
-    private static boolean isHarmful(BlockState state) {
-        return NodeEvaluator.isBurningBlock(state)
-                || state.is(Blocks.CACTUS)
-                || state.is(Blocks.SWEET_BERRY_BUSH)
-                || state.is(Blocks.POWDER_SNOW);
+    /**
+     * Returns whether a body that goes on into a box comes to a hazard that is new to it, as {@link
+     * #entersHazard(BlockGetter, AABB, AABB, BlockFilter)}, where only some kinds count.
+     *
+     * @param kindOf gives the hazard that a block is, or null for a block that does not count
+     */
+    static boolean entersHazard(
+            BlockGetter level,
+            AABB body,
+            AABB ahead,
+            BlockFilter filter,
+            Function<BlockState, @Nullable Hazard> kindOf) {
+        return touchesBlock(level, ahead, (cell, state) -> kindOf.apply(state) != null, filter)
+                && entersHazard(level, patchAt(level, body, filter, kindOf), ahead, filter, kindOf);
+    }
+
+    private static boolean entersHazard(
+            BlockGetter level,
+            HazardPatch patch,
+            AABB ahead,
+            BlockFilter filter,
+            Function<BlockState, @Nullable Hazard> kindOf) {
+        return touchesBlock(
+                level,
+                ahead,
+                (cell, state) -> kindOf.apply(state) != null && !patch.holds(cell),
+                filter);
+    }
+
+    /**
+     * Returns whether a body in a box comes to a block that hurts it and that is new to it, for a
+     * reader that keeps the patch, such as a path search.
+     *
+     * @param level the blocks to read
+     * @param patch the patch in which the body stands ({@link #harmAt})
+     * @param ahead the box where it goes
+     * @param filter what blocks are for the body
+     */
+    public static boolean entersHarm(
+            BlockGetter level, HazardPatch patch, AABB ahead, BlockFilter filter) {
+        return entersHazard(level, patch, ahead, filter, BlockReads::harmOf);
+    }
+
+    /**
+     * Returns the hazards that hurt a body where it stands, each with the whole patch.
+     *
+     * @param level the blocks to read
+     * @param body the box of the body
+     * @param filter what blocks are for the body
+     */
+    public static HazardPatch harmAt(BlockGetter level, AABB body, BlockFilter filter) {
+        return patchAt(level, body, filter, BlockReads::harmOf);
+    }
+
+    private static HazardPatch patchAt(
+            BlockGetter level,
+            AABB body,
+            BlockFilter filter,
+            Function<BlockState, @Nullable Hazard> kindOf) {
+        HazardPatch patch = new HazardPatch(level, kindOf);
+        touchesBlock(
+                level,
+                body,
+                (cell, state) -> {
+                    Hazard kind = kindOf.apply(state);
+                    if (kind != null) {
+                        patch.add(cell, kind);
+                    }
+                    return false;
+                },
+                filter);
+        return patch;
+    }
+
+    /**
+     * Returns the kind of the hazard that a block is, or null for a block that a path takes at no
+     * price. A block with water in it, such as a waterlogged fence, counts by its own kind.
+     */
+    public static @Nullable Hazard hazardOf(BlockState state) {
+        if (state.isAir()) {
+            return null;
+        }
+        Hazard harm = harmOf(state);
+        if (harm != null) {
+            return harm;
+        }
+        if (isFenceLike(state)) {
+            return Hazard.FENCE;
+        }
+        if (state.is(Blocks.HONEY_BLOCK)) {
+            return Hazard.HONEY;
+        }
+        if (state.is(BlockTags.RAILS)) {
+            return Hazard.RAIL;
+        }
+        if (state.getFluidState().isEmpty()) {
+            return null;
+        }
+        return WaterSpots.isWater(state) ? Hazard.WATER : Hazard.FLUID;
+    }
+
+    /** The part of {@link #hazardOf} that hurts a body which touches it or stands on it. */
+    private static @Nullable Hazard harmOf(BlockState state) {
+        if (state.isAir()) {
+            return null;
+        }
+        if (state.is(Blocks.LAVA)) {
+            return Hazard.LAVA;
+        }
+        if (NodeEvaluator.isBurningBlock(state)) {
+            return Hazard.FIRE;
+        }
+        if (state.is(Blocks.CACTUS)) {
+            return Hazard.CACTUS;
+        }
+        if (state.is(Blocks.SWEET_BERRY_BUSH)) {
+            return Hazard.BERRY_BUSH;
+        }
+        return state.is(Blocks.POWDER_SNOW) ? Hazard.POWDER_SNOW : null;
     }
 
     /**
@@ -278,13 +416,41 @@ public final class BlockReads {
         return touchesBlock(
                 level,
                 box,
-                state ->
-                        WaterSpots.isWater(state) ? isAvoidedBlock(state) : isAvoidedByPaths(state),
+                (cell, state) -> {
+                    Hazard kind = hazardOf(state);
+                    return kind != null && kind != Hazard.WATER;
+                },
                 filter);
     }
 
+    /**
+     * Returns whether a cell of a box holds a post or a wire of an electric fence. The path search
+     * takes no swimmer through such a cell, also where the thin wire leaves room for the body.
+     *
+     * @param level the blocks to read, all in loaded chunks
+     */
+    public static boolean hasElectricFence(BlockGetter level, AABB box) {
+        BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+        for (int bx = Mth.floor(box.minX); bx < Mth.ceil(box.maxX); bx++) {
+            for (int bz = Mth.floor(box.minZ); bz < Mth.ceil(box.maxZ); bz++) {
+                for (int by = Mth.floor(box.minY); by < Mth.ceil(box.maxY); by++) {
+                    BlockState state = level.getBlockState(cell.set(bx, by, bz));
+                    if (state.is(BlockInit.ELECTRIC_FENCE.get())
+                            || state.is(BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get())
+                            || state.is(BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get())) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     private static boolean touchesBlock(
-            BlockGetter level, AABB box, Predicate<BlockState> isAvoided, BlockFilter filter) {
+            BlockGetter level,
+            AABB box,
+            BiPredicate<BlockPos, BlockState> isAvoided,
+            BlockFilter filter) {
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
         int feet = Mth.floor(box.minY + BodyFit.EPSILON);
         for (int bx = Mth.floor(box.minX + BodyFit.EPSILON);
@@ -297,7 +463,7 @@ public final class BlockReads {
                         by > feet - BodyFit.NODE_GROUND_ROWS;
                         by--) {
                     BlockState state = level.getBlockState(cell.set(bx, by, bz));
-                    if (isAvoided.test(state)) {
+                    if (isAvoided.test(cell, state)) {
                         return true;
                     }
                     if (by <= feet && !shape(level, cell, state, filter).isEmpty()) {
@@ -309,18 +475,6 @@ public final class BlockReads {
         return false;
     }
 
-    private static boolean isAvoidedByPaths(BlockState state) {
-        return !state.isAir() && (!state.getFluidState().isEmpty() || isAvoidedBlock(state));
-    }
-
-    /** The part of {@link #isAvoidedByPaths} that is no fluid. */
-    private static boolean isAvoidedBlock(BlockState state) {
-        return isHazardBlock(state)
-                || NodeEvaluator.isBurningBlock(state)
-                || state.is(Blocks.HONEY_BLOCK)
-                || state.is(BlockTags.RAILS);
-    }
-
     /**
      * Returns whether a block is a fence, a wall, a fence gate (open or closed), an electric fence
      * post or a wire. {@code FenceAwareNodeEvaluator.isFenceLike} is the same test for code outside
@@ -330,7 +484,10 @@ public final class BlockReads {
      * @param pos the place of the block
      */
     public static boolean isFenceLike(BlockGetter level, BlockPos pos) {
-        BlockState state = level.getBlockState(pos);
+        return isFenceLike(level.getBlockState(pos));
+    }
+
+    private static boolean isFenceLike(BlockState state) {
         return state.is(BlockTags.FENCES)
                 || state.is(BlockTags.WALLS)
                 || state.is(BlockTags.FENCE_GATES)
@@ -562,22 +719,19 @@ public final class BlockReads {
         return readAsAir.test(state) && WaterSpots.isWater(level.getBlockState(pos.below()));
     }
 
+    /**
+     * Whether a place with a block in it is no place to stand, to graze or to rest: each fluid, and
+     * each hazard but honey, a rail, a lit campfire and a cauldron of lava.
+     */
     static boolean isHazard(BlockState state) {
-        return !state.getFluidState().isEmpty() || isHazardBlock(state);
-    }
-
-    /** The hazards of {@link #isHazard} that are no fluid. */
-    private static boolean isHazardBlock(BlockState state) {
-        return state.is(BlockTags.FIRE)
-                || state.is(Blocks.CACTUS)
-                || state.is(Blocks.MAGMA_BLOCK)
-                || state.is(Blocks.SWEET_BERRY_BUSH)
-                || state.is(Blocks.POWDER_SNOW)
-                || state.is(BlockTags.FENCES)
-                || state.is(BlockTags.WALLS)
-                || state.is(BlockTags.FENCE_GATES)
-                || state.is(BlockInit.ELECTRIC_FENCE.get())
-                || state.is(BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get())
-                || state.is(BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get());
+        if (!state.getFluidState().isEmpty()) {
+            return true;
+        }
+        Hazard kind = hazardOf(state);
+        return kind != null
+                && kind != Hazard.HONEY
+                && kind != Hazard.RAIL
+                && !CampfireBlock.isLitCampfire(state)
+                && !state.is(Blocks.LAVA_CAULDRON);
     }
 }

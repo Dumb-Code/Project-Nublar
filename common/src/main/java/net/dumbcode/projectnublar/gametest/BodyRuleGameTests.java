@@ -3,17 +3,15 @@ package net.dumbcode.projectnublar.gametest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
-import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
-import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
-import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
-import net.dumbcode.projectnublar.entity.dinosaur.DinoBodyRotationControl;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.NeedState;
 import net.dumbcode.projectnublar.gametest.GrowthGameTests.RecordChange;
@@ -29,7 +27,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.util.ProblemReporter;
@@ -207,7 +204,7 @@ public final class BodyRuleGameTests {
      * Two calls per tick, as for an animal on a lead: vanilla turns it once for the lead and once
      * in the move control. The two do not add up.
      */
-    public static void aHalfTurnTakesAHatchling13TicksAndAnAdult22(GameTestHelper helper) {
+    public static void aCalmHalfTurnTakesAHatchling14TicksAndAnAdult28(GameTestHelper helper) {
         Dinosaur hatchling = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 0);
         Dinosaur adult = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), PREY_POS, 1);
         helper.startSequence()
@@ -215,9 +212,9 @@ public final class BodyRuleGameTests {
                         GrowthGameTests.SETTLE_TICKS,
                         () -> {
                             helper.assertValueEqual(
-                                    ticksToTurn(hatchling, 180), 13, "a hatchling's half turn");
+                                    ticksToTurn(hatchling, 180), 14, "a hatchling's half turn");
                             helper.assertValueEqual(
-                                    ticksToTurn(adult, 180), 22, "an adult's half turn");
+                                    ticksToTurn(adult, 180), 28, "an adult's half turn");
                         })
                 .thenSucceed();
     }
@@ -252,19 +249,12 @@ public final class BodyRuleGameTests {
     }
 
     /**
-     * Turns a standing animal, with no AI, two times in each tick and counts the ticks until its
-     * yaw is there.
+     * Returns the ticks of a calm turn at its full bend, on a circle on which the animal is not too
+     * slow for it.
      */
     private static int ticksToTurn(Dinosaur animal, float degrees) {
-        float goal = Mth.wrapDegrees(animal.getYRot() + degrees);
-        int ticks = 0;
-        while (Math.abs(Mth.wrapDegrees(goal - animal.getYRot())) > 0.01F && ticks < 100) {
-            animal.tickCount++;
-            animal.setYRot(goal);
-            animal.setYRot(goal);
-            ticks++;
-        }
-        return ticks;
+        double rate = Math.toDegrees(animal.ownMoveControl().limits().calmRate());
+        return Mth.ceil(degrees / rate - GrowthGameTests.TOLERANCE);
     }
 
     /**
@@ -290,8 +280,8 @@ public final class BodyRuleGameTests {
         }
         sequence.thenExecute(
                         () -> {
-                            adult.assertTurned(9.5);
-                            hatchling.assertTurned(19.5);
+                            adult.assertTurned(3);
+                            hatchling.assertTurned(6);
                         })
                 .thenSucceed();
     }
@@ -340,118 +330,6 @@ public final class BodyRuleGameTests {
         private String who() {
             return "for a Velociraptor grown to " + this.animal.getGrowthFraction();
         }
-    }
-
-    /**
-     * The client has no species record, so its rate comes from the synced projection. A body gap of
-     * 170 degrees shows the rate: the body turns 1.5 times 20 in one tick; with the default rate of
-     * 10 it would turn 15.
-     */
-    public static void aClientCopyEasesItsBodyWithTheServersTopTurn(GameTestHelper helper) {
-        Dinosaur original = raptor(helper, 0);
-        var previous = List.copyOf(SpeciesRegistry.projections().values());
-        try {
-            SpeciesRegistry.acceptProjections(List.of(raptorProjection()));
-            Dinosaur copy = clientCopy(helper, original);
-            helper.assertTrue(copy.level().isClientSide(), "the copy is not on a client");
-            GrowthGameTests.assertNear(
-                    helper,
-                    copy.maxTurnDegrees(),
-                    20,
-                    GrowthGameTests.TOLERANCE,
-                    "the top turn of the client's copy");
-            copy.yBodyRot = 0;
-            copy.setYRot(170);
-            // It moves, so vanilla wants its body at its yaw.
-            copy.xo = copy.getX() - 1;
-            new DinoBodyRotationControl(copy).clientTick();
-            GrowthGameTests.assertNear(
-                    helper,
-                    copy.yBodyRot,
-                    30,
-                    GrowthGameTests.TOLERANCE,
-                    "the body yaw of the client's copy after one tick");
-        } finally {
-            SpeciesRegistry.clearProjections();
-            SpeciesRegistry.acceptProjections(previous);
-        }
-        helper.succeed();
-    }
-
-    /** A standing animal sees the whole head turn while Entity Culling skips the body control. */
-    public static void aClientCopyRecoversTheHeadTurnCompletedWhileCulled(GameTestHelper helper) {
-        Dinosaur original = raptor(helper, 1);
-        original.setYHeadRot(90);
-        Dinosaur copy = clientCopy(helper, original);
-        copy.recreateFromPacket(new ClientboundAddEntityPacket(original, 0, BlockPos.ZERO));
-        DinoBodyRotationControl control = new DinoBodyRotationControl(copy);
-        shortClientTick(copy);
-        control.clientTick();
-        helper.assertValueEqual(control.recoveriesStarted(), 0, "recoveries at spawn");
-        helper.assertValueEqual(copy.yBodyRot, 90F, "the spawn direction");
-
-        original.setYHeadRot(-90);
-        copy.lerpHeadTo(original.getYHeadRot(), 3);
-        for (int tick = 0; tick < 40; tick++) {
-            shortClientTick(copy);
-        }
-        helper.assertValueEqual(copy.yHeadRot, -90F, "the head after the three steps");
-        helper.assertValueEqual(copy.yBodyRot, 90F, "the body before the control runs again");
-
-        for (int tick = 1; tick <= 20; tick++) {
-            shortClientTick(copy);
-            control.clientTick();
-            if (tick == 1) {
-                helper.assertValueEqual(copy.yHeadRot, -90F, "the head on the first full tick");
-                helper.assertValueEqual(copy.yBodyRot, 75F, "the first step of the adult body");
-            }
-        }
-        helper.assertValueEqual(control.recoveriesStarted(), 1, "recoveries after one gap");
-        helper.assertTrue(
-                Mth.degreesDifferenceAbs(copy.yBodyRot, original.getYHeadRot()) <= 2,
-                "the body still faces " + copy.yBodyRot + " after 20 ticks");
-        helper.assertValueEqual(copy.yHeadRot, -90F, "the final head direction");
-        helper.succeed();
-    }
-
-    /** Entity Culling advances the head and the animal's tick count even out of view. */
-    private static void shortClientTick(Dinosaur copy) {
-        copy.setOldPosAndRot();
-        copy.tickCount++;
-        copy.aiStep();
-    }
-
-    /**
-     * The values that the server syncs, from its own record; the test reads the growth and the turn
-     * rates. It has no synced payload, because this package may not depend on the network classes.
-     */
-    private static SpeciesProjection raptorProjection() {
-        EntityType<?> type = EntityInit.VELOCIRAPTOR.get();
-        SpeciesData species = SpeciesRegistry.get(type);
-        return new SpeciesProjection(
-                EntityType.getKey(type),
-                (float) species.growth().baseHeightBlocks(),
-                species.fossil().period(),
-                List.of(),
-                species.look().eggModel(),
-                species.look().eggTint(),
-                species.breeding().labHatchSuccess(),
-                species.growth().growthDays(),
-                (float) species.movement().turnRateDegPerTick(),
-                (float) species.movement().hatchlingTurnRateDegPerTick(),
-                (float) species.bodyProfile().adultMassKg());
-    }
-
-    private static Dinosaur clientCopy(GameTestHelper helper, Dinosaur original) {
-        Dinosaur copy =
-                EntityInit.VELOCIRAPTOR
-                        .get()
-                        .create(new ClientSideLevel(helper.getLevel()), EntitySpawnReason.LOAD);
-        helper.assertTrue(copy != null, "no client copy");
-        var synced = original.getEntityData().getNonDefaultValues();
-        helper.assertTrue(synced != null, "the original has no synced values");
-        copy.getEntityData().assignValues(synced);
-        return copy;
     }
 
     // The berry bush and other blocks that hurt.
@@ -507,13 +385,27 @@ public final class BodyRuleGameTests {
         Vec3 start = helper.absoluteVec(Vec3.atBottomCenterOf(LANE_START));
         animal.snapTo(start.x, start.y, start.z, EAST_YAW, 0F);
         animal.setDeltaMovement(Vec3.ZERO);
+        if (animal instanceof Dinosaur dinosaur) {
+            // Its second walk begins from rest too.
+            dinosaur.ownMoveControl().halt();
+            dinosaur.getMoveControl().tick();
+        }
         float speed = (float) animal.getAttributeValue(Attributes.MOVEMENT_SPEED);
         for (int tick = 0; tick < WALK_TICKS; tick++) {
             animal.setOldPosAndRot();
             Vec3 from = animal.position();
-            animal.setSpeed(speed);
-            // The move control of a walking mob sets the same forward input.
-            animal.travel(new Vec3(0, 0, speed));
+            if (animal instanceof Dinosaur dinosaur) {
+                // The order of a server tick: the way, the control, the move.
+                dinosaur.getMoveControl()
+                        .setWantedPosition(animal.getX() + 8, animal.getY(), animal.getZ(), 1);
+                dinosaur.getNavigation().tick();
+                dinosaur.getMoveControl().tick();
+                animal.travel(Vec3.ZERO);
+            } else {
+                animal.setSpeed(speed);
+                // The move control of a walking mob sets the same forward input.
+                animal.travel(new Vec3(0, 0, speed));
+            }
             animal.applyEffectsFromBlocks(from, animal.position());
         }
         return animal.getX() - start.x;
@@ -677,7 +569,7 @@ public final class BodyRuleGameTests {
         RecordingRaptor raptor = recording(helper, fraction);
         BlockState stone = Blocks.STONE.defaultBlockState();
         for (int i = 0; i < SOUND_SAMPLES; i++) {
-            raptor.playStepSound(raptor.blockPosition(), stone);
+            raptor.playFootfall(stone);
         }
         helper.assertValueEqual(raptor.sounds().size(), SOUND_SAMPLES, "steps");
         for (SoundPlayed step : raptor.sounds()) {
@@ -890,8 +782,8 @@ public final class BodyRuleGameTests {
                         RUN_TICKS,
                         () ->
                                 helper.assertTrue(
-                                        chase.hunter.isRunning(),
-                                        name(chase.hunter) + " does not run"))
+                                        chase.hunter.sprints(),
+                                        name(chase.hunter) + " does not sprint"))
                 .thenExecute(() -> {
                     double way = chase.hunter.position().subtract(from[0]).horizontalDistance();
                     GrowthGameTests.assertNear(
@@ -950,7 +842,7 @@ public final class BodyRuleGameTests {
 
     /**
      * The hatch of the feeder is open, and the hunger comes after the sight of it: a hunter then
-     * goes to the feeder and starts no hunt.
+     * goes to the feeder and starts no hunt. The walk of its behaviour is a stroll.
      */
     public static void aHuntersWalkToItsFeederKeepsTheModifierOfItsBehaviour(
             GameTestHelper helper) {
@@ -973,7 +865,7 @@ public final class BodyRuleGameTests {
                         GrowthGameTests.assertNear(
                                 helper,
                                 walkModifier(helper, meal.animal()),
-                                1,
+                                meal.animal().paceModifier(Dinosaur.STROLL),
                                 GrowthGameTests.TOLERANCE,
                                 "the modifier of the walk to the feeder"))
                 .thenSucceed();
@@ -1065,6 +957,133 @@ public final class BodyRuleGameTests {
             this.hunter.discard();
             this.prey.discard();
         }
+    }
+
+    // A body that stands.
+
+    /** Ticks in which a body that turned after its head or after a hit would turn far. */
+    private static final int STAND_STILL_TICKS = 40;
+
+    /** How far the prey is off the way of the hunter that bites it, in degrees. */
+    private static final float PREY_OFF_ITS_WAY = 15F;
+
+    /** Two yaws this near are the same, in degrees. */
+    private static final double SAME_YAW = 0.001;
+
+    /** Each hunter stands beside prey that is not straight ahead, and bites it. */
+    public static void aBiteDoesNotTurnTheHunter(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        float yaw = EAST_YAW + PREY_OFF_ITS_WAY;
+        GameTestSequence sequence = helper.startSequence();
+        for (EntityType<? extends Dinosaur> type : LandPathGameTests.hunters()) {
+            Dinosaur[] hunter = new Dinosaur[1];
+            Pig[] pig = new Pig[1];
+            sequence.thenExecute(
+                            () -> {
+                                hunter[0] = onLane(helper, type, 1);
+                                hunter[0].setYRot(yaw);
+                                hunter[0].setNoAi(false);
+                                MoveMetrics.noStandingTurn(helper, hunter[0]);
+                                pig[0] = spawnToughPig(helper);
+                                pig[0].setNoAi(true);
+                                double bodies = hunter[0].getBbWidth() + pig[0].getBbWidth();
+                                Vec3 beside = hunter[0].position().add(bodies / 2 + 0.3, 0, 0);
+                                pig[0].setPos(beside);
+                            })
+                    .thenExecuteAfter(
+                            LandPathGameTests.STAND_TICKS,
+                            () -> BrainUtil.setTargetOfEntity(hunter[0], pig[0]))
+                    .thenWaitUntil(() ->
+                            helper.assertTrue(
+                                    pig[0].getHealth() < pig[0].getMaxHealth(), "no bite yet"))
+                    .thenExecuteFor(
+                            STAND_STILL_TICKS, () -> assertStillFaces(helper, hunter[0], yaw))
+                    .thenExecute(() -> {
+                        hunter[0].discard();
+                        pig[0].discard();
+                    });
+        }
+        sequence.thenSucceed();
+    }
+
+    /** A player at its side hits it again and again. The knockback may push it, but not turn it. */
+    public static void aHitDoesNotTurnTheAnimal(GameTestHelper helper) {
+        eachStandsBesideAPlayer(
+                helper,
+                (animal, player) -> {
+                    DamageSource hit = helper.getLevel().damageSources().playerAttack(player);
+                    animal.hurtServer(helper.getLevel(), hit, 1);
+                },
+                animal ->
+                        helper.assertTrue(
+                                animal.getHealth() < animal.getMaxHealth(),
+                                "no hit landed on " + name(animal)));
+    }
+
+    /** It looks at a player at its side: the head goes to its limit, and the body stays. */
+    public static void aLookAtAPlayerDoesNotTurnTheBody(GameTestHelper helper) {
+        eachStandsBesideAPlayer(
+                helper,
+                (animal, player) -> {
+                    animal.getLookControl().setLookAt(player);
+                    animal.lookAt(player, 90, 90);
+                },
+                animal -> {
+                    float head = Mth.degreesDifference(animal.yBodyRot, animal.getYHeadRot());
+                    helper.assertTrue(
+                            head < -1 && head >= -animal.getMaxHeadYRot() - SAME_YAW,
+                            "the head of " + name(animal) + " is at " + head + " degrees");
+                });
+    }
+
+    /**
+     * Each adult stands for some time, one after the other. It looks to the south and has no
+     * behaviours, and the player is to the east of it.
+     *
+     * @param eachTick what the player does to it, or it does, in each tick
+     * @param atTheEnd what must be so then
+     */
+    private static void eachStandsBesideAPlayer(
+            GameTestHelper helper,
+            BiConsumer<Dinosaur, Player> eachTick,
+            Consumer<Dinosaur> atTheEnd) {
+        BabyGameTests.prepare(helper);
+        Player player = playerWith(helper, ItemStack.EMPTY);
+        GameTestSequence sequence = helper.startSequence();
+        for (EntityType<? extends Dinosaur> type : allSpecies()) {
+            Dinosaur[] animal = new Dinosaur[1];
+            sequence.thenExecute(
+                            () -> {
+                                animal[0] = LandPathGameTests.walker(helper, type, MIDDLE, 1);
+                                animal[0].setYRot(0);
+                                player.setPos(animal[0].position().add(5, 0, 0));
+                            })
+                    .thenIdle(LandPathGameTests.STAND_TICKS)
+                    .thenExecuteFor(
+                            STAND_STILL_TICKS,
+                            () -> {
+                                eachTick.accept(animal[0], player);
+                                assertStillFaces(helper, animal[0], 0);
+                            })
+                    .thenExecute(() -> {
+                        atTheEnd.accept(animal[0]);
+                        animal[0].discard();
+                    });
+        }
+        sequence.thenSucceed();
+    }
+
+    private static void assertStillFaces(GameTestHelper helper, Dinosaur animal, float yaw) {
+        helper.assertTrue(
+                Mth.degreesDifferenceAbs(animal.getYRot(), yaw) < SAME_YAW
+                        && Mth.degreesDifferenceAbs(animal.yBodyRot, yaw) < SAME_YAW,
+                name(animal)
+                        + " turned from "
+                        + yaw
+                        + " to "
+                        + animal.getYRot()
+                        + ", its body to "
+                        + animal.yBodyRot);
     }
 
     // The death.

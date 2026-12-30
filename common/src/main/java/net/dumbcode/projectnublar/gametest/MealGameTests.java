@@ -406,9 +406,12 @@ public final class MealGameTests {
                 .thenWaitUntil(eater::assertHasEaten)
                 .thenExecuteFor(LONG_STAY_TICKS - 20, staysThere)
                 .thenExecute(
-                        record.step(() ->
-                                TestSwimmer.makeThirsty(
-                                        eater.animal, helper.absolutePos(POOL_AT_FEEDER))))
+                        record.step(() -> {
+                            // The water is beside it, so it has to walk a curve to face it.
+                            eater.held = null;
+                            TestSwimmer.makeThirsty(
+                                    eater.animal, helper.absolutePos(POOL_AT_FEEDER));
+                        }))
                 .thenWaitUntil(() ->
                         helper.assertTrue(
                                 DinoNeedsUtils.isThirstFull(eater.animal)

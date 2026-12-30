@@ -377,7 +377,7 @@ class IdleRhythmTest {
                     }
                 };
         Identifier id = Constants.modLoc(model);
-        ModelClips clips = ModelClips.of(null, id, id, files);
+        ModelClips clips = ModelClips.of(null, id, files);
         RawAnimation calm = clips.mainIdle();
         List<Act> acts = new ArrayList<>();
         RawAnimation playing = calm;

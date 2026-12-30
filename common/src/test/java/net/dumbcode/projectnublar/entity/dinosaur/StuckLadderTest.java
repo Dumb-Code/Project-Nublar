@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.Predicate;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.entity.dinosaur.StuckLadder.Ground;
 import net.dumbcode.projectnublar.entity.dinosaur.StuckLadder.Run;
@@ -29,6 +30,9 @@ class StuckLadderTest {
     private static final double NO_GROUND = Double.NaN;
     private static final Vec3 HERE = new Vec3(0.5, 0, 0.5);
 
+    /** A body with room to turn into each direction. */
+    private static final Predicate<Vec3> ANYWHERE = end -> true;
+
     /** As wide and as high as a Velociraptor. */
     private static final double HALF_WIDTH = 0.335;
 
@@ -37,15 +41,6 @@ class StuckLadderTest {
     @BeforeAll
     static void bootstrap() {
         TestBootstrap.ensure();
-    }
-
-    /** Also in open ground, where it walks on slowly: it is no block that holds it back. */
-    @Test
-    void anAnimalWithAPartOfItsTurnLeftIsNotHeldByBlocks() {
-        assertTrue(StuckLadder.waitsForItsTurn(TurnGate.Verdict.WALK_SLOWER));
-        assertTrue(StuckLadder.waitsForItsTurn(TurnGate.Verdict.STEP_TURN));
-        assertTrue(StuckLadder.waitsForItsTurn(TurnGate.Verdict.REVERSE));
-        assertFalse(StuckLadder.waitsForItsTurn(TurnGate.Verdict.WALK));
     }
 
     /** 3 steps east, 5 south and 4 to the north-west. */
@@ -64,7 +59,7 @@ class StuckLadderTest {
                     return isEast || isSouth || isNorthWest ? from.y : NO_GROUND;
                 };
         for (int draw = 0; draw < 20; draw++) {
-            Run run = StuckLadder.longestRun(ground, HERE, RandomSource.create(draw));
+            Run run = StuckLadder.longestRun(ground, ANYWHERE, HERE, RandomSource.create(draw));
             assertEquals(5, run.steps());
             assertEquals(HERE.x, run.end().x, EXACT);
             assertEquals(HERE.z + 5, run.end().z, EXACT);
@@ -75,7 +70,7 @@ class StuckLadderTest {
     void aRunHasAtMostEightStepsAndFollowsTheGround() {
         Ground stairs =
                 (from, x, z) -> z > HERE.z && Math.abs(x - HERE.x) < EXACT ? from.y + 1 : NO_GROUND;
-        Run run = StuckLadder.longestRun(stairs, HERE, RandomSource.create(1));
+        Run run = StuckLadder.longestRun(stairs, ANYWHERE, HERE, RandomSource.create(1));
         assertEquals(8, run.steps());
         assertEquals(8, run.end().y, EXACT);
     }
@@ -88,12 +83,14 @@ class StuckLadderTest {
                         Math.abs(Math.hypot(x - from.x, z - from.z) - 1) < EXACT
                                 ? from.y
                                 : NO_GROUND;
-        assertEquals(8, StuckLadder.longestRun(ground, HERE, RandomSource.create(1)).steps());
+        Run run = StuckLadder.longestRun(ground, ANYWHERE, HERE, RandomSource.create(1));
+        assertEquals(8, run.steps());
     }
 
     @Test
     void withNoWayAtAllTheRunHasNoStep() {
-        Run run = StuckLadder.longestRun((from, x, z) -> NO_GROUND, HERE, RandomSource.create(1));
+        RandomSource random = RandomSource.create(1);
+        Run run = StuckLadder.longestRun((from, x, z) -> NO_GROUND, ANYWHERE, HERE, random);
         assertEquals(0, run.steps());
         assertEquals(HERE, run.end());
     }
@@ -105,7 +102,7 @@ class StuckLadderTest {
         int[] picks = new int[8];
         for (int draw = 0; draw < 4000; draw++) {
             Vec3 way =
-                    StuckLadder.longestRun((from, x, z) -> from.y, HERE, random)
+                    StuckLadder.longestRun((from, x, z) -> from.y, ANYWHERE, HERE, random)
                             .end()
                             .subtract(HERE);
             assertEquals(8, way.horizontalDistance(), EXACT, "a step is a block long");
@@ -113,6 +110,35 @@ class StuckLadderTest {
         }
         for (int count : picks) {
             assertEquals(500, count, 120);
+        }
+    }
+
+    /** All 8 directions are free, and the body goes only to an end in the east. */
+    @Test
+    void aRunToWhichTheBodyCannotDriveIsNotPicked() {
+        Predicate<Vec3> isEast = end -> end.x > HERE.x + 7;
+        for (int draw = 0; draw < 20; draw++) {
+            RandomSource random = RandomSource.create(draw);
+            Run run = StuckLadder.longestRun((from, x, z) -> from.y, isEast, HERE, random);
+            assertEquals(HERE.add(8, 0, 0), run.end());
+        }
+        RandomSource random = RandomSource.create(1);
+        Predicate<Vec3> nowhere = end -> false;
+        assertEquals(
+                0, StuckLadder.longestRun((from, x, z) -> from.y, nowhere, HERE, random).steps());
+    }
+
+    /** A hole of a block, then with one side open for a step, and then for two. */
+    @Test
+    void twoFreeStepsToOneSideAreAWayOut() {
+        for (int steps = 0; steps <= 2; steps++) {
+            double reach = steps + 0.5;
+            Ground ground =
+                    (from, x, z) ->
+                            Math.abs(x - HERE.x) < EXACT && z < HERE.z && HERE.z - z < reach
+                                    ? from.y
+                                    : NO_GROUND;
+            assertEquals(steps == 2, StuckLadder.hasWayOut(ground, HERE), steps + " steps");
         }
     }
 
@@ -124,7 +150,7 @@ class StuckLadderTest {
         for (int draw = 0; draw < 200; draw++) {
             Run run =
                     StuckLadder.longestRun(
-                            lanesWith(cactus), HERE, RandomSource.create(draw * 7919L));
+                            lanesWith(cactus), ANYWHERE, HERE, RandomSource.create(draw * 7919L));
             assertEquals(8, run.steps());
             ends.add(run.end().x);
         }
@@ -133,7 +159,7 @@ class StuckLadderTest {
         ends.clear();
         for (int draw = 0; draw < 200; draw++) {
             RandomSource random = RandomSource.create(draw * 7919L);
-            ends.add(StuckLadder.longestRun(lanesWith(null), HERE, random).end().x);
+            ends.add(StuckLadder.longestRun(lanesWith(null), ANYWHERE, HERE, random).end().x);
         }
         assertEquals(Set.of(HERE.x - 8, HERE.x + 8), ends, "with no cactus both lanes are taken");
     }
@@ -142,8 +168,9 @@ class StuckLadderTest {
     void aStepGoesDownAtMostTwoBlocks() {
         AABB box = boxAt(3.5, 0, 0.5);
         BlockGetter air = EmptyBlockGetter.INSTANCE;
-        assertTrue(StuckLadder.isStepSafe(air, box, 2, BlockFilter.VANILLA));
-        assertFalse(StuckLadder.isStepSafe(air, box, 2.5, BlockFilter.VANILLA));
+        AABB before = boxAt(2.5, 0, 0.5);
+        assertTrue(StuckLadder.isStepSafe(air, before, box, 2, BlockFilter.VANILLA));
+        assertFalse(StuckLadder.isStepSafe(air, before, box, 2.5, BlockFilter.VANILLA));
     }
 
     /**
@@ -160,8 +187,10 @@ class StuckLadderTest {
             BlockGetter blocks = new OneCactus(BlockPos.containing(HERE.add(cactus)));
             Vec3 start = HERE.add(from);
             Vec3 end = HERE.add(to);
+            AABB first = boxAt(start.x, 0, start.z);
             AABB last = boxAt(end.x, 0, end.z);
-            assertTrue(StuckLadder.isStepSafe(blocks, last, 0, BlockFilter.VANILLA), "its end");
+            assertTrue(
+                    StuckLadder.isStepSafe(blocks, first, last, 0, BlockFilter.VANILLA), "its end");
             assertTrue(StuckLadder.cutsHazard(blocks, raptor(), start, end), "turn " + turn);
             assertFalse(StuckLadder.cutsHazard(EmptyBlockGetter.INSTANCE, raptor(), start, end));
             // The next step leads away from the cactus.
@@ -192,7 +221,11 @@ class StuckLadderTest {
         return (from, x, z) ->
                 Math.abs(z - HERE.z) < EXACT
                                 && StuckLadder.isStepSafe(
-                                        blocks, boxAt(x, from.y, z), from.y, BlockFilter.VANILLA)
+                                        blocks,
+                                        boxAt(from.x, from.y, from.z),
+                                        boxAt(x, from.y, z),
+                                        from.y,
+                                        BlockFilter.VANILLA)
                         ? from.y
                         : NO_GROUND;
     }

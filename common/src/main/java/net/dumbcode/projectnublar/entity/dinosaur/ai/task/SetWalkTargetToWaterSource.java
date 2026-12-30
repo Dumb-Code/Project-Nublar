@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.core.BlockPos;
@@ -30,11 +29,8 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
 
 
     protected BiPredicate<E, BlockPos> predicate = (entity, block) -> true;
-    protected BiFunction<E, BlockPos, Float> speedMod = (owner, pos) -> 1f;
-    protected BiFunction<E, BlockPos, Integer> closeEnoughDist = (entity, pos) -> 4;
-
-    /** Water this far below the feet is out of drinking reach from its edge. */
-    private static final int DEEP_BLOCKS = 3;
+    protected BiFunction<E, BlockPos, Float> speedMod =
+            (owner, pos) -> owner.paceModifier(Dinosaur.STROLL);
 
     /** The wait between two walks of an animal that finds no way, as for a calf that follows. */
     private static final int NO_WAY_COOLDOWN_TICKS = 40;
@@ -71,12 +67,6 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
         return this;
     }
 
-    public SetWalkTargetToWaterSource<E> closeEnoughWhen(final BiFunction<E, BlockPos, Integer> function) {
-        this.closeEnoughDist = function;
-
-        return this;
-    }
-
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E entity) {
         this.target = WaterSpots.keepIfWater(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
@@ -90,8 +80,7 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
             // In reach is not walked to: it drinks.
             return false;
         }
-        if (this.walkTry.hasFailed(entity, this.target)
-                && !ActReach.needsTurnOnly(entity, this.aim)) {
+        if (this.walkTry.hasFailed(entity, this.target)) {
             entity.failedGoals().addWater(level, this.target, level.getGameTime());
             NeedLook.end(entity, this.target);
             // The sensor's next scan finds another water.
@@ -103,26 +92,9 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
 
     @Override
     protected void start(E entity) {
-        this.walkTry.walk(
-                entity,
-                this.target,
-                new WalkTarget(
-                        this.target,
-                        this.speedMod.apply(entity, this.target),
-                        this.closeEnough(entity)));
-        NeedWalkNavigation.name(entity, this.target);
+        this.walkTry.walk(entity, this.target,
+                new WalkTarget(this.target, this.speedMod.apply(entity, this.target), 0), this.aim);
         BrainUtil.setMemory(entity, MemoryModuleType.LOOK_TARGET, new BlockPosTracker(this.target));
-    }
-
-    /**
-     * The distance at which the walk ends, in steps along the axes ({@link WalkTry#closeEnough}).
-     * An animal goes no step nearer to water {@value #DEEP_BLOCKS} or more blocks below its feet:
-     * that would be a jump into deep water.
-     */
-    private int closeEnough(E entity) {
-        int wanted = this.closeEnoughDist.apply(entity, this.target);
-        boolean isDeep = entity.blockPosition().getY() - this.target.getY() >= DEEP_BLOCKS;
-        return isDeep ? wanted : WalkTry.closeEnough(entity, this.aim, wanted);
     }
 
     @Override

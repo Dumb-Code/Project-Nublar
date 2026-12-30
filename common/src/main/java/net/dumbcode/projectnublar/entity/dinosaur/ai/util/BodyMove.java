@@ -1,7 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
+import net.dumbcode.projectnublar.entity.dinosaur.DinoMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -11,7 +11,7 @@ import org.jetbrains.annotations.Nullable;
  */
 public interface BodyMove {
     /**
-     * Chooses the motion of this tick. {@link HerdMoveControl} calls it once per control tick.
+     * Chooses the motion of this tick. {@link DinoMoveControl} calls it once per control tick.
      *
      * @param animal the animal that moves
      * @return the exact motion, in blocks; {@code null} ends the operation

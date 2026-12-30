@@ -2,7 +2,6 @@ package net.dumbcode.projectnublar.gametest;
 
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.MoveOperation;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -26,9 +25,6 @@ import net.tslat.smartbrainlib.util.BrainUtil;
 public final class YoungFollowGameTests {
     private static final int FLOOR_Y = BabyGameTests.FLOOR_Y;
     private static final int MIDDLE_ROW = LandPathGameTests.MIDDLE_ROW;
-
-    /** Ticks in which a young has looked for an adult: its senses look each 20 ticks. */
-    private static final int LOOK_TICKS = 25;
 
     /** Ticks in which a young that may walk has started, and one that may not has not. */
     private static final int STAY_TICKS = 100;
@@ -108,11 +104,12 @@ public final class YoungFollowGameTests {
         Dinosaur stranger = BabyGameTests.still(helper, type, 1, BabyGameTests.at(3.5, 18.5));
         Dinosaur baby = BabyGameTests.calfOf(helper, parent, 0, BabyGameTests.at(3.5, 12.5));
         ChunkLoadWatch.guard(helper);
-        helper.onEachTick(() -> BabyGameTests.assertDoesNotFollow(helper, baby, stranger));
+        helper.onEachTick(() -> {
+            BabyGameTests.assertDoesNotFollow(helper, baby, stranger);
+            helper.assertFalse(baby.hasLineOfSight(parent), "it sees its parent");
+        });
+        // It runs to the wall in 23 ticks, so its walk is looked for from the first one on.
         helper.startSequence()
-                .thenExecuteFor(
-                        LOOK_TICKS,
-                        () -> helper.assertFalse(baby.hasLineOfSight(parent), "it sees its parent"))
                 .thenWaitUntil(() -> BabyGameTests.assertFollows(helper, baby, parent))
                 .thenIdle(STAY_TICKS)
                 .thenSucceed();
@@ -455,8 +452,7 @@ public final class YoungFollowGameTests {
         }
 
         boolean jumps() {
-            return this.adult.getMoveControl() instanceof HerdMoveControl control
-                    && control.moveOperation() == MoveOperation.JUMP;
+            return this.adult.ownMoveControl().moveOperation() == MoveOperation.JUMP;
         }
 
         void assertDoesNotJump() {

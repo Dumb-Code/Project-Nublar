@@ -6,6 +6,7 @@ import it.unimi.dsi.fastutil.objects.ObjectIterator;
 import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.entity.api.ParkVehicle;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarSpace;
@@ -216,7 +217,8 @@ public final class VehicleContacts {
         return rise > INSIDE_FROM && rise <= creature.maxUpStep();
     }
 
-    private static boolean isWall(LivingEntity creature) {
+    /** Returns whether a creature is so heavy that it is a wall for vehicles. */
+    static boolean isWall(LivingEntity creature) {
         return resistance(creature) >= NublarConfig.vehicles().pushFullResistance();
     }
 
@@ -235,7 +237,7 @@ public final class VehicleContacts {
      */
     public static void tick(VehicleEntity vehicle) {
         endContacts(vehicle);
-        if (vehicle.isVehicle() || isHeld(vehicle)) {
+        if (isFixed(vehicle)) {
             vehicle.contacts.pusher = NOBODY;
             return;
         }
@@ -245,6 +247,11 @@ public final class VehicleContacts {
         if ((vehicle.tickCount + vehicle.getId()) % ANIMAL_PUSH_TICKS == 0) {
             pushByAnimal(vehicle, hits);
         }
+    }
+
+    /** Returns {@link ParkVehicle#isFixed}. */
+    static boolean isFixed(VehicleEntity vehicle) {
+        return vehicle.isVehicle() || isHeld(vehicle);
     }
 
     private static boolean isHeld(VehicleEntity vehicle) {
@@ -365,10 +372,7 @@ public final class VehicleContacts {
             return;
         }
 
-        PushClass.Limits limits =
-                new PushClass.Limits(
-                        NublarConfig.vehicles().pushFullResistance(),
-                        NublarConfig.vehicles().pushNudgeMinWidth());
+        PushClass.Limits limits = limits();
         double speed = 0.0;
         float yaw = 0.0F;
         for (int i = 0; i < near.size(); i++) {
@@ -388,6 +392,19 @@ public final class VehicleContacts {
         if (speed > 0.0) {
             joltAlong(parked, yaw, speed * ANIMAL_PUSH_TICKS / TICKS_PER_SECOND);
         }
+    }
+
+    /** Returns {@link ParkVehicle#givesWayTo}, by the same numbers as the push itself. */
+    static boolean givesWayTo(VehicleEntity vehicle, LivingEntity animal) {
+        return !isFixed(vehicle)
+                && classOf(animal, vehicle, limits()) == PushClass.HEAVY
+                && PushClass.HEAVY.speed(vehicle.kind().handling().hits()) > 0.0;
+    }
+
+    private static PushClass.Limits limits() {
+        return new PushClass.Limits(
+                NublarConfig.vehicles().pushFullResistance(),
+                NublarConfig.vehicles().pushNudgeMinWidth());
     }
 
     private static PushClass classOf(
@@ -410,6 +427,8 @@ public final class VehicleContacts {
     /** An animal that the vehicle holds still walks: it is on a path. */
     private static boolean walks(LivingEntity animal) {
         return (animal instanceof Mob mob && mob.getNavigation().isInProgress())
+                // The motion of a dinosaur holds only what pushed it.
+                || (animal instanceof Dinosaur dinosaur && dinosaur.ownMoveControl().isWalking())
                 || animal.getDeltaMovement().horizontalDistanceSqr() > WALKS_FROM * WALKS_FROM;
     }
 

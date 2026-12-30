@@ -11,6 +11,8 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
@@ -50,7 +52,7 @@ public class Eat<E extends Dinosaur> extends RoundMeal<E> {
             this.moveAim(item.position());
         } else {
             this.foodItem = item;
-            this.setAim(item.position(), slack -> animal -> isNear(animal, item, slack));
+            this.setAim(item.position(), slack -> (animal, feet) -> isNear(animal, feet, item, slack));
         }
         return !dinosaur.isInterrupted() && this.canBegin(dinosaur);
     }
@@ -65,12 +67,16 @@ public class Eat<E extends Dinosaur> extends RoundMeal<E> {
 
     /** Returns an item, which can move ({@link Aim#at}), as the aim of an animal that eats it. */
     static Aim aimOf(ItemEntity item) {
-        return new Aim(item.position(), animal -> isNear(animal, item, 0), ActReach.HALF_ANGLE);
+        return new Aim(
+                item.position(),
+                (animal, feet) -> isNear(animal, feet, item, 0),
+                ActReach.HALF_ANGLE);
     }
 
-    private static boolean isNear(Dinosaur dinosaur, ItemEntity item, double slack) {
+    private static boolean isNear(Dinosaur dinosaur, Vec3 feet, ItemEntity item, double slack) {
         double reach = REACH_BLOCKS + slack;
-        return dinosaur.bodyBoxInWorld().distanceToSqr(item.position()) <= reach * reach;
+        AABB body = dinosaur.bodyBox().makeBoundingBox(feet);
+        return body.distanceToSqr(item.position()) <= reach * reach;
     }
 
     /** An item can burn, and a data pack reload can take the food out of the diet, or the whole diet away. */

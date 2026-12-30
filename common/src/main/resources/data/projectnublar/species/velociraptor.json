@@ -90,13 +90,12 @@
     }
   },
   "movement": {
-    "_basis": "walk_speed and run_speed: D960 and D969, in blocks per second; the lead changed the run speeds on 2026-12-22 (audit finding 881). hatchling_turn_rate_deg_per_tick: D965, the lead's decision of 2026-12-21. two_block_jump: D754. turn_rate_deg_per_tick absent: the default 10. walk_to_run_switch_speed absent: no value yet (F2.3). turn_radius_blocks: D1100 and D1111 (audit finding 878), a start value for the playtest. walk_turn_radius_blocks: F2.2 (2026-12-24), with it the animal turns at its top rate at its walk and on the spot, as before F2.2: small and nimble. path_node_cap: 200 for all six species, the start value of F2.2. leaves: D1105, leaves never stop a dinosaur, and this species does not break them. pace, heights, gait: the F2.2 design, an adult as the lead approved it on 2026-12-27; speeds in blocks per second, lengths in blocks, a shift of 1 is one step cycle. pace.calm_half_turn_seconds: on the smallest circle. heights.walk: measured on the model and its clips. gait.feet_settle_seconds: how long after a stop the legs go back. gait_by_model: the model of the Sorna set. Guesses, not measured on the approved motion: its strides of 3.2 and 5.8 blocks times the scale at which the game draws it, 0.597, with the shifts and the settling time of the species. jumps_with_gene: D47 and D575, a +30 % jump gene clears the 3-block fence.",
+    "_basis": "walk_speed and run_speed: D960 and D969, in blocks per second; the lead changed the run speeds on 2026-12-22 (audit finding 881). hatchling_turn_rate_deg_per_tick: D965, the lead's decision of 2026-12-21. two_block_jump: D754. turn_rate_deg_per_tick absent: the default 10. turn_radius_blocks: D1100 and D1111 (audit finding 878), a start value for the playtest. path_node_cap: 200 for all six species, the start value of F2.2. leaves: D1105, leaves never stop a dinosaur, and this species does not break them. pace, heights, gait: the F2.2 design, an adult as the lead approved it on 2026-12-27; speeds in blocks per second, lengths in blocks, a shift of 1 is one step cycle. pace.calm_half_turn_seconds: on the smallest circle. heights.walk: measured on the model and its clips. gait.feet_settle_seconds: how long after a stop the legs go back. gait_by_model: the model of the Sorna set. Guesses, not measured on the approved motion: its strides of 3.2 and 5.8 blocks times the scale at which the game draws it, 0.597, with the shifts and the settling time of the species. jumps_with_gene: D47 and D575, a +30 % jump gene clears the 3-block fence.",
     "walk_speed": 2.2,
     "run_speed": 7.5,
     "hatchling_turn_rate_deg_per_tick": 20,
     "two_block_jump": true,
     "turn_radius_blocks": 2,
-    "walk_turn_radius_blocks": 0.63,
     "path_node_cap": 200,
     "leaves": {
       "mode": "pass"

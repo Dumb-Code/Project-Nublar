@@ -44,7 +44,7 @@ public interface BlockFilter {
     enum Pace {
         /** It stands or walks. */
         CALM,
-        /** It runs. */
+        /** It sprints. */
         RUNNING,
         /** It charges. */
         CHARGING
@@ -109,12 +109,17 @@ public interface BlockFilter {
             return this.filter;
         }
 
-        /** The pace; a run counts only for a species that breaks leaves. */
+        /** Not a stop, not a push and not the way back. */
+        private boolean sprintsForward() {
+            return this.animal.sprints() && this.animal.ownMoveControl().ownMove() > 0;
+        }
+
+        /** The pace; a sprint counts only for a species that breaks leaves. */
         private Pace paceNow(LeafRule leaves) {
             if (this.animal.isCharging()) {
                 return Pace.CHARGING;
             }
-            return leaves.mode() == LeafRule.Mode.BREAK && this.animal.isRunning()
+            return leaves.mode() == LeafRule.Mode.BREAK && this.sprintsForward()
                     ? Pace.RUNNING
                     : Pace.CALM;
         }

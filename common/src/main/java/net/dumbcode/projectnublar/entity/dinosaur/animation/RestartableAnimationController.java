@@ -17,7 +17,6 @@ import com.geckolib.cache.animation.BoneAnimation;
 import com.geckolib.cache.animation.Keyframe;
 import com.geckolib.cache.animation.KeyframeStack;
 import com.geckolib.constant.dataticket.DataTicket;
-import com.geckolib.loading.math.MathValue;
 import com.geckolib.loading.math.MolangQueries.Actor;
 import com.geckolib.loading.math.value.Constant;
 import com.geckolib.model.GeoModel;
@@ -90,20 +89,9 @@ import java.util.Set;
  * walk ended with a twitch into the walk. So the controller drops that pose when the ease-in is
  * over.
  * <p>
- * Leg clips (F2.2): through an ease-in GeckoLib holds the new clip on its first frame
- * ({@code AnimationTimeline.createAnimationPoint}, 5.5.8 source), so an animal that starts to walk slid on still legs
- * for the transition ticks. A handler that calls {@link #runUnderBlend} lets the clip run on under its ease-in from the
- * first frame, at a rate of its own; the ease-in keeps its length. When it ends, the clip goes on from where it is.
- * A clip whose handler does not call it waits on its first frame, as before.
- * <p>
- * Pace of the legs (F2.2): GeckoLib moves a clip on by the time since the last frame times the speed that the handler
- * gave on that last frame. So a change of the speed came one frame late, and a frame across the start of a tick used
- * the speed of the old tick for all of its time. A handler that calls {@link #followLegs} lets the clip go on each
- * frame exactly as far as its {@link LegClock} went since the last one, also under the ease-in.
- * <p>
- * Long ease-ins (F2.2): a walk from a stand eases in over more ticks than its gait holds
- * ({@link Stance#blendTicks}), so a stop, a switch or a hand-over can cut it. When the legs step
- * faster than the clip was made for, such an ease-in gets shorter ({@link #blendSpeed}).
+ * Soft ease-ins (F2.2): GeckoLib blends into a clip with the easing of the key that it goes to. A controller that is
+ * made with an easing gives its ease-in a copy of the new clip whose keys have it. The clip itself keeps its keys:
+ * with an easing in them GeckoLib makes an object for each axis of each bone on every frame.
  * <p>
  * A stop of this controller must go through {@code reset()} or {@link #blendToRest}: after a bare
  * {@code STOP} GeckoLib 5.5.8 takes the same clip again, and this class would not see that start.
@@ -128,12 +116,6 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
      */
     private static final RawAnimation REST_BLEND = RawAnimation.begin().thenWait(1);
 
-    /** The ease-in of a clip with a {@link LegClock}. */
-    private static final EasingType LEG_BLEND = EasingType.EASE_IN_OUT_SINE;
-
-    /** The shortest ease-in of a leg clip, in ticks. */
-    private static final double SHORTEST_LEG_BLEND_TICKS = DinoAnimator.MOVEMENT_TRANSITION_TICKS;
-
     /**
      * True in the first frame that draws an animal of the world again, after at least one frame that did not. The
      * renderer sets it before GeckoLib takes the state of the clips. An animal on a screen or of a carcass never has
@@ -154,9 +136,12 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
         WHOLE_POSE,
         /** Only the bones the new clip moves: the other controller keeps playing or blending the others. */
         SHARED_BONES,
-        /** A bite out of a run takes the shared bones as they were on the last frame. */
+        /** The same bones as the last frame showed them: an action that cuts into a walk (an attack, a flinch). */
         PREVIOUS_SHARED_BONES
     }
+
+    /** Whether an ease-in starts and ends softly; else it is even. */
+    private final boolean isSoft;
 
     /**
      * Set when a hand-over or a clip that replaces a clip starts, until GeckoLib loaded the new
@@ -164,10 +149,10 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
      */
     private @Nullable HandOver handOverBones;
     /**
-     * With {@link #handOverBones}: the controller that can show more bones of the new clip ({@link
-     * #joinBones}); {@code null} for none.
+     * With {@link #handOverBones}: a frame of the other controller, which can show more bones of the
+     * new clip ({@link #joinBones}); {@code null} for none.
      */
-    private @Nullable RestartableAnimationController<?> boneGiver;
+    private @Nullable ControllerState otherFrame;
     /**
      * The state of the last frame, for a clip that cuts a blend (class comment); {@code null} when
      * nothing played.
@@ -181,20 +166,6 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
     private @Nullable AnimationPoint firstPoint;
     /** GeckoLib's own point while showing a substitute, given back before each frame step. */
     private @Nullable AnimationPoint clipPoint;
-    /** The clip and time on the last frame. GeckoLib can reuse the key indices. */
-    private @Nullable AnimationPoint previousPoint;
-    /** The rate that {@link #runUnderBlend} gave on this frame; 0 for none. */
-    private double rateUnderBlend;
-    /** The clock that {@link #followLegs} gave on this frame; {@code null} for none. */
-    private @Nullable LegClock legClock;
-    /** Where the clock was on the last frame that moved the clip. */
-    private double legTicks;
-    /** Set when a clip that runs under its ease-in starts, until GeckoLib loaded it. */
-    private boolean startsUnderBlend;
-    /** The part of the clip after which a leg clip starts ({@link #followLegs}). */
-    private double startPhase;
-    /** The clip that runs on under its ease-in now; {@code null} for none. */
-    private @Nullable RunningClip runningClip;
     /** The age of the state that the clip shows, in seconds, or {@link #NOT_HELD}. */
     private double stateSeconds = NOT_HELD;
     /** Set by {@link #takeUpState} for the next frame. */
@@ -204,7 +175,19 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
      * Same as {@link AnimationController#AnimationController(String, int, AnimationStateHandler)}.
      */
     public RestartableAnimationController(String name, int transitionTicks, AnimationStateHandler<T> handler) {
+        this(name, transitionTicks, handler, false);
+    }
+
+    /**
+     * Makes a controller as {@link #RestartableAnimationController(String, int, AnimationStateHandler)} does.
+     *
+     * @param isSoft whether an ease-in starts and ends softly, so that a leg that goes into the walk has no corner in
+     *     its speed; else it is even
+     */
+    RestartableAnimationController(String name, int transitionTicks, AnimationStateHandler<T> handler,
+            boolean isSoft) {
         super(name, transitionTicks, handler);
+        this.isSoft = isSoft;
     }
 
     /**
@@ -264,7 +247,7 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
             return;
         }
         this.handOverBones = null;
-        this.boneGiver = null;
+        this.otherFrame = null;
         this.easeInPoint = null;
         // A cut on the first frame of a loop can make the raw time-zero point the next blend's
         // source.
@@ -274,8 +257,6 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
         }
         this.firstPoint = null;
         this.clipPoint = null;
-        this.runningClip = null;
-        this.startsUnderBlend = this.rateUnderBlend > 0D;
         if (isBlend(this.shownFrame) && (previous != REST_BLEND || blendsFromFadingPose())) {
             this.transitionFromPoint = poseOf(this.shownFrame);
         }
@@ -286,13 +267,14 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
             // needs no rest keys: GeckoLib fades every bone it lacks.
             if (animation != REST_BLEND) {
                 this.handOverBones = HandOver.WHOLE_POSE;
-                this.boneGiver = bones == HandOver.WHOLE_POSE ? null : giver;
+                this.otherFrame = giver == null ? null : giver.frameToJoin(bones);
             }
             return;
         }
         AnimationPoint pose = giver == null ? null : giver.handOverPose(bones);
         if (pose == null) {
             this.transitionFromPoint = REST;
+            this.handOverBones = this.isSoft ? HandOver.WHOLE_POSE : null;
             return;
         }
         // Copied in checkControllerState, once GeckoLib loaded the new clip, before the giver moves on.
@@ -314,31 +296,15 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
     }
 
     /**
-     * Returns the speed of a long ease-in of a leg clip: 1 up to the pace that the clip was made for, and above it as
-     * fast as the legs step, but never so fast that the ease-in is shorter than a short one.
-     *
-     * @param legRate    the rate at which the leg clip plays
-     * @param blendTicks the length of the ease-in at speed 1
-     */
-    static double blendSpeed(double legRate, double blendTicks) {
-        return Math.clamp(legRate, 1D, Math.max(1D, blendTicks / SHORTEST_LEG_BLEND_TICKS));
-    }
-
-    /**
-     * How much of a clip with a {@link LegClock} showed on the last frame, 0 to 1: less than 1 only
-     * in its ease-in.
+     * How much of the clip that plays showed on the last frame, 0 to 1: less than 1 only in its
+     * ease-in.
      */
     double easedInShare() {
-        if (!isBlend(this.shownFrame) || this.runningClip == null
-                || this.runningClip.blend != LEG_BLEND) {
+        if (!isBlend(this.shownFrame) || this.currentRawAnimation == REST_BLEND) {
             return 1D;
         }
-        return (1D - Math.cos(Math.PI * partOf(this.shownFrame))) / 2D;
-    }
-
-    /** The time at which the clip is, also in the handler of a frame inside its ease-in. */
-    double clipTime() {
-        return this.runningClip == null ? getCurrentAnimationTime() : this.runningClip.time();
+        double part = partOf(this.shownFrame);
+        return this.isSoft ? (1D - Math.cos(Math.PI * part)) / 2D : part;
     }
 
     /**
@@ -347,36 +313,6 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
      */
     protected boolean blendsFromFadingPose() {
         return true;
-    }
-
-    /**
-     * Lets the clip of this frame run on under its ease-in (class comment, leg clips). The state handler calls it on
-     * every frame on which a leg clip plays, before {@code setAnimation}. It changes nothing once the ease-in is over:
-     * then the clip plays at the controller's speed.
-     * <p>
-     * Through the ease-in {@link #getCurrentAnimationTime} gives the time at which the clip is.
-     *
-     * @param rate the speed of the clip under the ease-in, above 0: 1 plays it as made. The ease-in itself plays at 1,
-     *     whatever speed the handler gives the controller
-     */
-    public void runUnderBlend(double rate) {
-        this.rateUnderBlend = rate;
-    }
-
-    /**
-     * Lets the leg clip of this frame go with a clock, from this frame to the next one that the game draws (class
-     * comment, pace of the legs). The state handler calls it as {@link #runUnderBlend}, which it includes. The speed
-     * that the handler gives the controller then counts only for the ease-in of a clip that does not run under it.
-     * The ease-in of such a clip starts and ends softly; the one of every other clip is even.
-     *
-     * @param clock      how far the clip is meant to be
-     * @param startPhase where in the clip its legs begin when it starts on this frame: 0 for its first frame, 0.5 for
-     *     its middle
-     */
-    void followLegs(LegClock clock, double startPhase) {
-        this.legClock = clock;
-        this.startPhase = startPhase;
-        runUnderBlend(clock.rate());
     }
 
     /**
@@ -465,39 +401,21 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
      * GeckoLib's frame step (class comment). GeckoLib gets its own point back before each step, so it
      * can reuse its key indices: only the displayed point changes, and the timeline and the keyframe
      * events keep their times. After the step come the points of a new blend ({@link
-     * #copyHandOverPoints}), a clip that runs under its ease-in ({@link #runUnderBlend}) and the
-     * displayed point ({@link #showStartPose}). A frame that takes up a state goes to its time ({@link
-     * #showPresentPose}); a clip that starts there needs the guard of its first sample too.
+     * #copyHandOverPoints}) and the displayed point ({@link #showStartPose}). A frame that takes up a
+     * state goes to its time ({@link #showPresentPose}); a clip that starts there needs the guard of
+     * its first sample too.
      */
     @Override
     protected boolean checkControllerState(T animatable, GeoRenderState renderState, AnimatableManager<T> manager,
             GeoModel<T> model) {
-        // The point in an ease-in reads the running clip, which moves on in this step.
-        this.previousPoint = this.runningClip == null ? this.animationPoint : this.runningClip.point();
         if (this.animationPoint != null && this.clipPoint != null) {
             this.animationPoint = this.clipPoint;
         }
-        LegClock clock = this.legClock;
-        double lastRate = clock == null ? this.rateUnderBlend : rateSinceLastFrame(clock, renderState);
-        this.legClock = null;
-        this.startPhase = 0D;
-        this.rateUnderBlend = 0D;
-        if (this.runningClip != null) {
-            double blendTicks = this.timeline == null ? 0D : 20D * this.timeline.stages()[0].endTime();
-            setAnimationSpeed(clock == null ? 1D : blendSpeed(clock.rate(), blendTicks));
-        } else if (clock != null) {
-            setAnimationSpeed(lastRate);
-        }
-        double lastTime = this.timelineTime;
-        double lastSpeed = this.animationSpeed;
         AnimationTimeline lastTimeline = this.timeline;
         boolean animating = super.checkControllerState(animatable, renderState, manager, model);
         this.clipPoint = null;
         if (this.animationPoint != null && this.timeline != lastTimeline) {
             this.firstPoint = firstPostPoint(this.animationPoint);
-        }
-        if (clock == null && this.legClock != null) {
-            this.legTicks = this.legClock.at(renderState.getPartialTick());
         }
         boolean isTakenUp = this.takesUpState && this.stateSeconds != NOT_HELD;
         this.takesUpState = false;
@@ -507,71 +425,14 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
             return isAnimatingBones();
         }
         copyHandOverPoints();
-        if (this.startsUnderBlend) {
-            startRunningClip();
-        } else if (this.runningClip != null && lastSpeed > 0D) {
-            // GeckoLib moved the timeline on by the time of the frame times the controller's speed.
-            moveRunningClip(Math.max(0D, this.timelineTime - lastTime) / lastSpeed * lastRate);
-        }
         showStartPose();
         return animating;
     }
 
     /**
-     * Returns the speed with which GeckoLib moves the clip as far on this frame as the clock went since the last frame.
-     * A frame on which GeckoLib counts no time moves nothing: the next frame makes up for it.
-     */
-    private double rateSinceLastFrame(LegClock clock, GeoRenderState renderState) {
-        double ageTicks = renderState.getAnimatableAge() - this.lastAnimatableAge;
-        if (ageTicks <= 0D || renderState.getPartialTick() == 1F) {
-            return 0D;
-        }
-        double now = clock.at(renderState.getPartialTick());
-        double rate = (now - this.legTicks) / ageTicks;
-        this.legTicks = now;
-        return rate;
-    }
-
-    /** On the frame a clip starts that runs under its ease-in: its ease-in point reads the running clip. */
-    private void startRunningClip() {
-        this.startsUnderBlend = false;
-        if (this.animationPoint == null) {
-            return;
-        }
-        // A leg that goes into the walk has no corner in its speed.
-        EasingType blend = this.legClock == null ? EasingType.LINEAR : LEG_BLEND;
-        AnimationPoint start = this.firstPoint == null ? this.animationPoint : this.firstPoint;
-        this.runningClip = new RunningClip(start, blend);
-        this.runningClip.moveOn(this.startPhase * this.animationPoint.animation().length());
-        this.easeInPoint = AnimationPoint.createFor(this.runningClip.asEaseIn(), null, this.animationPoint.loopType(),
-                this.runningClip.time());
-    }
-
-    /**
-     * Moves the running clip on. On the frame after the ease-in it puts the timeline to the time of the clip, which
-     * GeckoLib would start from its first frame there.
-     *
-     * @param seconds how far the clip moves on this frame
-     */
-    private void moveRunningClip(double seconds) {
-        this.runningClip.moveOn(seconds);
-        if (isInFirstStage()) {
-            this.easeInPoint = this.easeInPoint.createNext(this.runningClip.time());
-            return;
-        }
-        if (this.timeline != null && this.animationPoint != null && this.timelineTime >= 0D) {
-            this.timelineTime = this.timeline.stages()[0].endTime() + this.runningClip.time();
-            this.animationPoint = this.timeline.createAnimationPoint(this.timelineTime, this.animationPoint,
-                    this.easingOverride);
-        }
-        this.runningClip = null;
-    }
-
-    /**
      * Ends the blend that runs, or that starts in this frame, and drops the pose that it comes from: the bones stand
      * as the present clip has them, or at rest when the controller blends to rest. A clip that holds its last frame
-     * goes to the age of its state. A leg clip goes on in its phase ({@link #followLegs}). Any other new clip starts
-     * at its first frame, and one that is past its blend
+     * goes to the age of its state. Any other new clip starts at its first frame, and one that is past its blend
      * keeps the time that GeckoLib gave it for the whole gap.
      */
     private void showPresentPose() {
@@ -579,15 +440,9 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
             reset();
             return;
         }
-        double legSeconds = this.runningClip == null ? 0D : this.runningClip.time();
-        if (this.startsUnderBlend && this.animationPoint != null) {
-            legSeconds = this.startPhase * this.animationPoint.animation().length();
-        }
         this.handOverBones = null;
-        this.boneGiver = null;
+        this.otherFrame = null;
         this.easeInPoint = null;
-        this.runningClip = null;
-        this.startsUnderBlend = false;
         if (this.timeline == null || this.animationPoint == null) {
             return;
         }
@@ -597,7 +452,7 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
             return;
         }
         AnimationTimeline.Stage clip = this.timeline.getAnimationStage(0D);
-        this.timelineTime = clip.startTime() + (this.stateSeconds == NOT_HELD ? legSeconds : presentTime(clip));
+        this.timelineTime = clip.startTime() + (this.stateSeconds == NOT_HELD ? 0D : presentTime(clip));
         this.animationPoint = this.timeline.createAnimationPoint(this.timelineTime, null, this.easingOverride);
     }
 
@@ -646,17 +501,18 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
             return;
         }
         Animation clip = this.animationPoint.animation();
-        AnimationPoint pose = this.boneGiver == null
+        AnimationPoint pose = this.otherFrame == null
                 ? this.transitionFromPoint
-                : joinBones(this.transitionFromPoint, this.boneGiver, clip);
-        this.boneGiver = null;
+                : joinBones(this.transitionFromPoint, this.otherFrame, clip);
+        this.otherFrame = null;
         Animation from = this.handOverBones == HandOver.WHOLE_POSE
                 ? pose.animation()
                 : sharedBones(pose.animation(), clip);
         this.transitionFromPoint = AnimationPoint.createFor(from, pose.easingOverride(), pose.loopType(),
                 pose.animTime());
         double start = this.firstPoint == null ? 0D : this.firstPoint.animTime();
-        this.easeInPoint = AnimationPoint.createFor(withRestKeys(clip),
+        Animation easeIn = this.isSoft ? withSoftKeys(withRestKeys(clip)) : withRestKeys(clip);
+        this.easeInPoint = AnimationPoint.createFor(easeIn,
                 this.animationPoint.easingOverride(), this.animationPoint.loopType(), start);
         this.handOverBones = null;
     }
@@ -666,18 +522,11 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
      * other controller shows. The new clip is written over them, so they would jump to rest.
      *
      * @param pose the pose of this controller
+     * @param otherFrame a frame of the other controller
      * @return {@code pose} itself when there is no such bone
      */
-    private AnimationPoint joinBones(AnimationPoint pose, RestartableAnimationController<?> giver,
-            Animation clip) {
-        ControllerState frame = giver.lastDrawnBlend(HandOver.SHARED_BONES);
-        if (frame == null) {
-            frame = giver.shownFrame;
-        }
-        if (frame == null) {
-            return pose;
-        }
-        ShownPose other = new ShownPose(frame);
+    private AnimationPoint joinBones(AnimationPoint pose, ControllerState otherFrame, Animation clip) {
+        ShownPose other = new ShownPose(otherFrame);
         List<BoneAnimation> joined = new ArrayList<>();
         for (BoneAnimation bone : clip.boneAnimations()) {
             String name = bone.boneName();
@@ -707,7 +556,6 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
             return;
         }
         this.easeInPoint = null;
-        this.runningClip = null;
         if (!isEasingIn()) {
             // Else a clip that plays once shows it again at its end (class comment).
             this.transitionFromPoint = null;
@@ -722,23 +570,35 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
      * The pose this controller hands over: in a blend the pose that shows (class comment), else its
      * clip point; {@code null} when it animates no bone.
      * <p>
-     * A bite out of a run takes the pose of the last frame. The movement controller has already moved
-     * on when the bite starts, and a fast run can turn a foot by more than 25 degrees in that step.
-     * {@link #copyHandOverPoints} builds fresh key indices at that time.
+     * An action that cuts in takes the pose of the last frame, as numbers. The movement controller has
+     * already moved on when the action starts, and a fast run can turn a foot by more than 25 degrees in
+     * that step. The clip of a walk would go on with the step of the animal through the blend.
      */
     private @Nullable AnimationPoint handOverPose(HandOver bones) {
+        if (bones == HandOver.PREVIOUS_SHARED_BONES) {
+            return this.frameBefore == null ? null : new ShownPose(this.frameBefore).point();
+        }
         // First, because a blend to rest can end in this frame.
         ControllerState blend = lastDrawnBlend(bones);
         if (blend != null) {
             return poseOf(blend);
         }
-        if (!isAnimatingBones()) {
+        return isAnimatingBones() ? this.animationPoint : null;
+    }
+
+    /**
+     * Returns the frame of this controller whose bones join the pose of the other one there ({@link
+     * #joinBones}), or {@code null} when it shows none.
+     */
+    private @Nullable ControllerState frameToJoin(HandOver bones) {
+        if (bones == HandOver.WHOLE_POSE) {
             return null;
         }
-        if (bones == HandOver.PREVIOUS_SHARED_BONES && this.previousPoint != null) {
-            return this.previousPoint;
+        if (bones == HandOver.PREVIOUS_SHARED_BONES) {
+            return this.frameBefore;
         }
-        return this.animationPoint;
+        ControllerState blend = lastDrawnBlend(bones);
+        return blend == null ? this.shownFrame : blend;
     }
 
     /**
@@ -803,6 +663,28 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
                 stack.xKeyframes().length == 0 ? restKey : stack.xKeyframes(),
                 stack.yKeyframes().length == 0 ? restKey : stack.yKeyframes(),
                 stack.zKeyframes().length == 0 ? restKey : stack.zKeyframes());
+    }
+
+    /** A copy of {@code clip}, which has a key on every axis, with the soft easing in the first key of each. */
+    private static Animation withSoftKeys(Animation clip) {
+        BoneAnimation[] bones = Arrays.stream(clip.boneAnimations())
+                .map(bone -> new BoneAnimation(bone.boneName(), withSoftKeys(bone.rotationKeyFrames()),
+                        withSoftKeys(bone.positionKeyFrames()), withSoftKeys(bone.scaleKeyFrames())))
+                .toArray(BoneAnimation[]::new);
+        return new Animation(clip.name(), clip.length(), clip.loopType(), bones, clip.usedVariables(),
+                clip.keyframeMarkers());
+    }
+
+    private static KeyframeStack withSoftKeys(KeyframeStack stack) {
+        return new KeyframeStack(softKey(stack.xKeyframes()), softKey(stack.yKeyframes()),
+                softKey(stack.zKeyframes()));
+    }
+
+    /** The first key alone: an ease-in goes to the start of the clip. */
+    private static Keyframe[] softKey(Keyframe[] keys) {
+        Keyframe first = keys[0];
+        return new Keyframe[] {new Keyframe(first.startTime(), first.length(), first.startValue(), first.endValue(),
+                EasingType.EASE_IN_OUT_SINE)};
     }
 
     /**
@@ -935,90 +817,6 @@ public class RestartableAnimationController<T extends GeoAnimatable> extends Ani
             double to = key.startValue().get(this.clip);
             return new EasingState(key.easingType(), key.easingArgs(), part, from, to)
                     .interpolate(this.clip);
-        }
-    }
-
-    /**
-     * A clip that runs on under its ease-in. GeckoLib blends into the start value of one key of each axis, so the clip
-     * of the ease-in ({@link #asEaseIn}) has one key per axis, and its value is that axis of this clip at the time
-     * where it is now.
-     */
-    private static final class RunningClip {
-        private final EasingType blend;
-        private AnimationPoint point;
-        /** The frame that {@link #stateAtPoint} was made for. */
-        private @Nullable ControllerState frameState;
-        private @Nullable ControllerState stateAtPoint;
-
-        /**
-         * @param blend how GeckoLib blends into the clip: it takes that from the key of the ease-in
-         */
-        RunningClip(AnimationPoint start, EasingType blend) {
-            this.blend = blend;
-            // A point of its own: GeckoLib moves the indices of its point on in place.
-            this.point = AnimationPoint.createFor(start.animation(), start.easingOverride(), start.loopType(),
-                    start.animTime());
-        }
-
-        AnimationPoint point() {
-            return this.point;
-        }
-
-        double time() {
-            return this.point.animTime();
-        }
-
-        void moveOn(double seconds) {
-            double length = this.point.animation().length();
-            if (length > 0D) {
-                this.point = pointAt((time() + seconds) % length);
-            }
-        }
-
-        private AnimationPoint pointAt(double seconds) {
-            return AnimationPoint.createFor(this.point.animation(), this.point.easingOverride(),
-                    this.point.loopType(), seconds);
-        }
-
-        /** Returns a clip whose every axis is that of this clip now, at rest where this clip has no keys. */
-        Animation asEaseIn() {
-            Animation clip = this.point.animation();
-            BoneAnimation[] bones = new BoneAnimation[clip.boneAnimations().length];
-            for (int i = 0; i < bones.length; i++) {
-                bones[i] = new BoneAnimation(clip.boneAnimations()[i].boneName(),
-                        keys(i, AnimationPoint.Transform.ROTATION),
-                        keys(i, AnimationPoint.Transform.TRANSLATION),
-                        keys(i, AnimationPoint.Transform.SCALE));
-            }
-            return new Animation(clip.name(), clip.length(), clip.loopType(), bones, clip.usedVariables(),
-                    clip.keyframeMarkers());
-        }
-
-        private KeyframeStack keys(int bone, AnimationPoint.Transform transform) {
-            return new KeyframeStack(
-                    key(bone, transform, AnimationPoint.Axis.X),
-                    key(bone, transform, AnimationPoint.Axis.Y),
-                    key(bone, transform, AnimationPoint.Axis.Z));
-        }
-
-        private Keyframe[] key(int bone, AnimationPoint.Transform transform, AnimationPoint.Axis axis) {
-            MathValue value = state -> valueIn(state, bone, transform, axis);
-            return new Keyframe[] {new Keyframe(0D, 0D, value, value, this.blend)};
-        }
-
-        /**
-         * The value of one axis of the clip as when it plays with no blend. The point of the
-         * ease-in in a frame has the time at which this clip was then, also when the clip has moved
-         * on since.
-         */
-        private double valueIn(ControllerState frame, int bone, AnimationPoint.Transform transform,
-                AnimationPoint.Axis axis) {
-            if (this.frameState != frame) {
-                this.frameState = frame;
-                double time = frame.animationPoint().animTime();
-                this.stateAtPoint = stateAt(time == time() ? this.point : pointAt(time), frame);
-            }
-            return valueAt(this.stateAtPoint, bone, transform, axis);
         }
     }
 }

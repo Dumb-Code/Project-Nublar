@@ -520,7 +520,6 @@ class SpeciesValidationTest {
         assertRange("group", "pitch_open_blocks", 0.1, 32, 0, 32.5);
         assertRange("group", "pitch_tight_blocks", 0.1, 32, 0, 32.5);
         assertRange("movement", "turn_radius_blocks", 0.5, 32, -0.5, 32.5);
-        assertRange("movement", "walk_turn_radius_blocks", 0, 32, -0.5, 32.5);
         assertRange("movement", "adult_step_height_blocks", 0.5, 4, 0.25, 4.5);
         for (int allowed : new int[] {50, 2000}) {
             assertEquals(List.of(), SpeciesValidation.ruleBreaks(
@@ -559,7 +558,7 @@ class SpeciesValidationTest {
     private static SkinProfile.Overrides speeds(double walk, double run) {
         return new SkinProfile.Overrides(SkinProfile.GrowthValues.NONE,
                 new SkinProfile.MovementValues(Optional.of(walk), Optional.of(run),
-                        Optional.empty(), Optional.empty(), Optional.empty()),
+                        Optional.empty(), Optional.empty()),
                 SkinProfile.BodyValues.NONE);
     }
 
@@ -598,6 +597,7 @@ class SpeciesValidationTest {
             assertRange(gait, "feet_settle_seconds", 0.01, 60, 0, -1);
             assertRange(gait, "walk_cycle_blocks", 0.01, 60, 0, -1);
             assertRange(gait, "run_cycle_blocks", 0.01, 60, 0, -1);
+            assertRange(gait, "stalk_cycle_blocks", 0.01, 60, 0, -1);
             assertRange(gait, "run_shift", -1, 1, -1.1, 1.1);
             assertRange(gait + ".leg_shifts", "left", -1, 1, -1.1, 1.1);
             assertRange(gait + ".leg_shifts", "right", -1, 1, -1.1, 1.1);

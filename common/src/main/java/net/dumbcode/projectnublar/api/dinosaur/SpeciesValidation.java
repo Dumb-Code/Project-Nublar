@@ -310,8 +310,7 @@ public final class SpeciesValidation {
      * {@code group.pitch_tight_blocks} above 0 and at most 32; both turn rates 2 to
      * 30; {@code movement.walk_speed} 0.5 to 8 and {@code movement.run_speed} 0.5 to 12, both or
      * neither, and the run at least as fast as the walk;
-     * {@code movement.turn_radius_blocks} and {@code movement.walk_turn_radius_blocks} 0 to 32,
-     * {@code movement.adult_step_height_blocks} 0.5
+     * {@code movement.turn_radius_blocks} 0 to 32, {@code movement.adult_step_height_blocks} 0.5
      * to 4, {@code movement.path_node_cap} 50 to 2,000 and
      * {@code movement.leaves.break_from_growth} 0 to 1;
      * {@code movement.pace} only in a file with both speeds and a turn radius above 0, its
@@ -467,10 +466,8 @@ public final class SpeciesValidation {
      * Returns one message per rule that the animals of a skin set would break with the overrides of
      * the set: the rules of the {@code growth}, {@code movement} and {@code body} blocks, for the
      * blocks of the species with the overrides laid over them. So the size weights of the species
-     * also hold for the height of the set. One rule is for the override alone, because the species
-     * key has no range: {@code movement.walk_to_run_switch_speed} 0.5 to 12. A message names a key
-     * as the rules of the blocks do, such as {@code growth.base_height_blocks}. A set that breaks a
-     * rule has the values of its species.
+     * also hold for the height of the set. A message names a key as the rules of the blocks do, such
+     * as {@code growth.base_height_blocks}. A set that breaks a rule has the values of its species.
      *
      * @param species   the species record; its own blocks break no rule
      * @param overrides the overrides of the set
@@ -482,8 +479,6 @@ public final class SpeciesValidation {
         addNotFinite("", encoded(SkinProfile.Overrides.CODEC, overrides), breaks);
         checkGrowth(overrides.growth().over(species.growth()), breaks);
         checkMovement(overrides.movement().over(species.movement()), breaks);
-        overrides.movement().walkToRunSwitchSpeed().ifPresent(speed -> breaks.within(
-                "movement.walk_to_run_switch_speed", speed, MIN_BODY_SPEED, MAX_RUN_SPEED));
         // No rule of the body joins two of its values, so those of the species need no second look.
         SkinProfile.BodyValues body = overrides.body();
         checkBodyValues(body.accelerationTicks(), body.wadeShare(), body.waterline(), breaks);
@@ -819,8 +814,6 @@ public final class SpeciesValidation {
         checkBodySpeeds(movement.walkSpeed(), movement.runSpeed(), breaks);
         breaks.within("movement.turn_radius_blocks", movement.turnRadiusBlocks(), 0,
                 MAX_TURN_RADIUS_BLOCKS);
-        breaks.within("movement.walk_turn_radius_blocks", movement.walkTurnRadiusBlocks(), 0,
-                MAX_TURN_RADIUS_BLOCKS);
         movement.adultStepHeightBlocks().ifPresent(step -> breaks.within(
                 "movement.adult_step_height_blocks", step, MIN_STEP_HEIGHT_BLOCKS,
                 MAX_STEP_HEIGHT_BLOCKS));
@@ -926,6 +919,8 @@ public final class SpeciesValidation {
         }
         breaks.aboveZero(field + ".walk_cycle_blocks", gait.walkCycleBlocks());
         breaks.aboveZero(field + ".run_cycle_blocks", gait.runCycleBlocks());
+        gait.stalkCycleBlocks()
+                .ifPresent(cycle -> breaks.aboveZero(field + ".stalk_cycle_blocks", cycle));
         checkShift(field + ".run_shift", gait.runShift(), breaks);
 
         SpeciesGait.LegShifts legs = gait.legShifts();

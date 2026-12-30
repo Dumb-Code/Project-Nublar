@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_anadulttriceratopsshovesitswayoutofapenthatajeepcloses",
+  "function": "projectnublar:vehicle_anadulttriceratopsshovesitswayoutofapenthatajeepcloses",
+  "max_ticks": 1200,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

@@ -258,6 +258,7 @@ final class StillAnimalScene {
         made.setDinoData(genome);
         made.tickCount = 0;
         made.setYRot(SIDE_ON);
+        made.yRotO = SIDE_ON;
         made.yBodyRot = SIDE_ON;
         made.yBodyRotO = SIDE_ON;
         made.yHeadRot = SIDE_ON;

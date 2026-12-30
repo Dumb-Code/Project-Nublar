@@ -151,24 +151,18 @@ public record SkinProfile(
      *
      * @param walkSpeed {@code walk_speed}
      * @param runSpeed {@code run_speed}
-     * @param walkToRunSwitchSpeed {@code walk_to_run_switch_speed}
      * @param turnRateDegPerTick {@code turn_rate_deg_per_tick}
      * @param hatchlingTurnRateDegPerTick {@code hatchling_turn_rate_deg_per_tick}
      */
     public record MovementValues(
             Optional<Double> walkSpeed,
             Optional<Double> runSpeed,
-            Optional<Double> walkToRunSwitchSpeed,
             Optional<Double> turnRateDegPerTick,
             Optional<Double> hatchlingTurnRateDegPerTick) {
         /** A set that moves as its species does. */
         public static final MovementValues NONE =
                 new MovementValues(
-                        Optional.empty(),
-                        Optional.empty(),
-                        Optional.empty(),
-                        Optional.empty(),
-                        Optional.empty());
+                        Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
 
         /** The keys, for {@link SpeciesData#NESTED_CODECS}. */
         static final MapCodec<MovementValues> MAP_CODEC =
@@ -180,9 +174,6 @@ public record SkinProfile(
                                         Codec.DOUBLE
                                                 .optionalFieldOf("run_speed")
                                                 .forGetter(MovementValues::runSpeed),
-                                        Codec.DOUBLE
-                                                .optionalFieldOf("walk_to_run_switch_speed")
-                                                .forGetter(MovementValues::walkToRunSwitchSpeed),
                                         Codec.DOUBLE
                                                 .optionalFieldOf("turn_rate_deg_per_tick")
                                                 .forGetter(MovementValues::turnRateDegPerTick),
@@ -201,7 +192,6 @@ public record SkinProfile(
         public MovementValues {
             Objects.requireNonNull(walkSpeed, "walkSpeed");
             Objects.requireNonNull(runSpeed, "runSpeed");
-            Objects.requireNonNull(walkToRunSwitchSpeed, "walkToRunSwitchSpeed");
             Objects.requireNonNull(turnRateDegPerTick, "turnRateDegPerTick");
             Objects.requireNonNull(hatchlingTurnRateDegPerTick, "hatchlingTurnRateDegPerTick");
         }
@@ -215,12 +205,10 @@ public record SkinProfile(
             return new SpeciesData.Movement(
                     walkSpeed.or(species::walkSpeed),
                     runSpeed.or(species::runSpeed),
-                    walkToRunSwitchSpeed.or(species::walkToRunSwitchSpeed),
                     adultRate,
                     hatchlingTurnRateDegPerTick.or(species::ownHatchlingTurnRate).orElse(adultRate),
                     species.twoBlockJump(),
                     species.turnRadiusBlocks(),
-                    species.walkTurnRadiusBlocks(),
                     species.adultStepHeightBlocks(),
                     species.pathNodeCap(),
                     species.leaves(),

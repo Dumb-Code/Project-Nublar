@@ -302,7 +302,6 @@ public record SkinData(List<Entry> sets, Optional<SpeciesData.Eyeshine> eyeshine
                             new SkinProfile.MovementValues(
                                     speed(numbers.walkSpeed()),
                                     speed(numbers.runSpeed()),
-                                    Optional.empty(),
                                     Optional.of(numbers.turnRateDegrees()),
                                     Optional.of(numbers.hatchlingTurnRateDegrees())),
                             SkinProfile.BodyValues.NONE);

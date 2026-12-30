@@ -10,12 +10,19 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.behavior.EntityTracker;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.tslat.smartbrainlib.util.BrainUtil;
 
 /**
  * The scenes of the GameTests of one body: the arenas, a corner, and the ways to put an animal into
@@ -115,37 +122,30 @@ public final class WalkScenes {
         }
     }
 
-    // Blocks.
+    // Animals.
 
     /**
-     * Builds a lane of stone 1 block wide with one corner: it goes along x to the corner, and from
-     * there along z. Both ends are open.
+     * Makes each walk of an animal a sprint: it now walks after prey. The order alone says so, not
+     * its speed ({@link Dinosaur#sprints}). The prey is a cow that is not in the level, so it is in
+     * nobody's way. The test still sends the animal itself: use it for one with no behaviours.
      *
-     * @param first the first block of the lane, on the floor
-     * @param cornerX the column of the corner, east of the first block
-     * @param lastZ the last row of the lane, south of the first block
-     * @param height the height of the walls, in blocks
+     * @param prey the block in which the prey stands, relative to the test
      */
-    static void placeCorner(
-            GameTestHelper helper, BlockPos first, int cornerX, int lastZ, int height) {
-        int row = first.getZ();
-        for (int y = first.getY(); y < first.getY() + height; y++) {
-            for (int x = first.getX(); x <= cornerX + 1; x++) {
-                helper.setBlock(new BlockPos(x, y, row - 1), Blocks.STONE);
-                if (x < cornerX) {
-                    helper.setBlock(new BlockPos(x, y, row + 1), Blocks.STONE);
-                }
-            }
-            for (int z = row; z <= lastZ; z++) {
-                helper.setBlock(new BlockPos(cornerX + 1, y, z), Blocks.STONE);
-                if (z > row) {
-                    helper.setBlock(new BlockPos(cornerX - 1, y, z), Blocks.STONE);
-                }
-            }
-        }
+    static void letSprintAfterPrey(GameTestHelper helper, Dinosaur animal, BlockPos prey) {
+        Cow cow = EntityTypes.COW.create(helper.getLevel(), EntitySpawnReason.MOB_SUMMONED);
+        helper.assertTrue(cow != null, "there is no cow");
+        cow.setPos(Vec3.atBottomCenterOf(helper.absolutePos(prey)));
+        letSprintAfter(animal, cow);
     }
 
-    // Animals.
+    /** As {@link #letSprintAfterPrey}, after an animal of the test. */
+    static void letSprintAfter(Dinosaur animal, LivingEntity prey) {
+        BrainUtil.setTargetOfEntity(animal, prey);
+        BrainUtil.setMemory(
+                animal,
+                MemoryModuleType.WALK_TARGET,
+                new WalkTarget(new EntityTracker(prey, false), (float) animal.runModifier(), 0));
+    }
 
     /** {@link #hatch(GameTestHelper, EntityType, Vec3)} at the bottom centre of a block. */
     static Dinosaur hatch(
@@ -177,7 +177,7 @@ public final class WalkScenes {
 
     /**
      * Turns the whole of an animal, because it eats, drinks and bites only what its body faces.
-     * Before its first tick only: after it a dinosaur eases each turn.
+     * Before its first tick only: after it {@link #turnTo} does.
      *
      * @param yaw the way that it faces, such as that of {@link Direction#toYRot}
      */
@@ -185,6 +185,16 @@ public final class WalkScenes {
         animal.snapTo(animal.position(), yaw, 0F);
         animal.setYBodyRot(yaw);
         animal.setYHeadRot(yaw);
+    }
+
+    /**
+     * Turns the whole of an animal that has ticked. Its body goes with its yaw, and a set yaw does
+     * nothing to a living animal, so the test turns it as a vehicle under it would.
+     */
+    static void turnTo(Dinosaur animal, float yaw) {
+        animal.turnWithDeck(Mth.wrapDegrees(yaw - animal.getYRot()));
+        animal.setYBodyRot(animal.getYRot());
+        animal.setYHeadRot(animal.getYRot());
     }
 
     /** Loads a dinosaur from saved data as vanilla loads one, at a place of the test. */

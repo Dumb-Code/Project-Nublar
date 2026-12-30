@@ -68,8 +68,6 @@ public class SeekBank<E extends Dinosaur> extends ExtendedBehaviour<E> {
     /** The longest run, also for a swimmer that something pushes to and fro (start value). */
     private static final int RUN_TICKS = 2_400;
 
-    private static final float SPEED = 1;
-
     /** The tick of the last search on this server, and how many searches began in it. */
     private static long searchTick;
 
@@ -199,8 +197,9 @@ public class SeekBank<E extends Dinosaur> extends ExtendedBehaviour<E> {
         }
         if (this.way != null) {
             this.isWayUsed = true;
-            this.walk = new WalkTarget(this.way.getTarget(), SPEED, 0);
-            animal.getNavigation().moveTo(this.way, SPEED);
+            float speed = animal.paceModifier(Dinosaur.STROLL);
+            this.walk = new WalkTarget(this.way.getTarget(), speed, 0);
+            animal.getNavigation().moveTo(this.way, speed);
             BrainUtil.setMemory(animal, MemoryModuleType.WALK_TARGET, this.walk);
         }
     }

@@ -445,7 +445,7 @@ public class DinoNeedsUtils {
 
     /**
      * Applies one stamina tick, which counts for one second: the bar drops by the species' {@code
-     * stamina_drain_per_second}, scaled for a walk or a run ({@link RunGait#staminaDrain}), and stops at 0. For a
+     * stamina_drain_per_second}, scaled for a walk or a sprint ({@link RunGait#staminaDrain}), and stops at 0. For a
      * swimmer it drops by the drain of its swim ({@link SwimEffort#drainPerSecond}).
      *
      * @param dinosaur the animal
@@ -465,10 +465,10 @@ public class DinoNeedsUtils {
 
     }
 
-    /** P13b (ruling Q3): a walk drains 0.75 of the species' drain, a run twice it (as before). */
+    /** P13b (ruling Q3): a walk drains 0.75 of the species' drain, a sprint twice it (as before). */
     private static double landDrainPerSecond(Dinosaur dinosaur) {
         double drainPerSecond = dinosaur.getSpeciesData().carriedOver().staminaDrainPerSecond();
-        return RunGait.staminaDrain(drainPerSecond, dinosaur.isRunning());
+        return RunGait.staminaDrain(drainPerSecond, dinosaur.sprints());
     }
 
     // TODO(BUG): empty stub - the social bar never drains (and its caller's tick increment was

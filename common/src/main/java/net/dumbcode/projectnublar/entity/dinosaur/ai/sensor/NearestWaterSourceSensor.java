@@ -11,6 +11,7 @@ import net.dumbcode.projectnublar.registry.SensorTypesInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.ai.sensing.SensorType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -49,11 +50,18 @@ protected SquareRadius radius = new SquareRadius(10, 3);
      * block does, so the brain holds no spot longer than one scan after its water is gone. An
      * alone lab hatchling finds only water inside its home ({@link LabHatchling#mayGoTo}). Water that
      * the animal could not get to is left out ({@link FailedGoals}).
+     *
+     * <p>The spot to which the animal walks now stays. Along a shore another block of the same pond is nearer at each
+     * scan, and each one would begin the walk again.
      */
     @Override
     protected void doTick(ServerLevel level, E entity) {
         // Before the scan replaces the old spot: a walk to it must end with its water.
-        WaterSpots.keepIfWater(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
+        BlockPos spot = WaterSpots.keepIfWater(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
+        WalkTarget walk = BrainUtil.getMemory(entity, MemoryModuleType.WALK_TARGET);
+        if (spot != null && walk != null && walk.getTarget().currentBlockPosition().equals(spot)) {
+            return;
+        }
 
         FailedGoals failedGoals = entity.failedGoals();
         long now = level.getGameTime();

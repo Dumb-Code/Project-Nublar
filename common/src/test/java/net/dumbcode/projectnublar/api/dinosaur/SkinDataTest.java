@@ -51,7 +51,6 @@ class SkinDataTest {
                             new SkinProfile.MovementValues(
                                     Optional.of(2.13),
                                     Optional.of(6.37),
-                                    Optional.empty(),
                                     Optional.of(9.1),
                                     Optional.of(14.3)),
                             SkinProfile.BodyValues.NONE));
@@ -318,8 +317,8 @@ class SkinDataTest {
         SkinData three = new SkinData(withGaits(3, Optional.of(own), models(1)), Optional.empty());
 
         assertEquals(two, SkinData.STREAM_CODEC.decode(encoded(two)));
-        // On two legs: 5 doubles, 2 for the legs, and a byte for each of the 3 absent numbers.
-        int gaitBytes = 7 * 8 + 3;
+        // On two legs: 6 doubles, 2 for the legs, and a byte for each of the 4 optional numbers.
+        int gaitBytes = 8 * 8 + 4;
         int withName = 1 + "model_0".length() + gaitBytes;
         assertEquals(
                 encoded(none).readableBytes() + gaitBytes + withName, encoded(two).readableBytes());
@@ -424,7 +423,8 @@ class SkinDataTest {
                 walkCycle,
                 3.48,
                 0.25,
-                new SpeciesGait.LegShifts(0.013, -0.016, Optional.empty(), Optional.empty()));
+                new SpeciesGait.LegShifts(0.013, -0.016, Optional.empty(), Optional.empty()),
+                Optional.of(3.5));
     }
 
     private static ByteBuf encoded(SkinData data) {
@@ -609,7 +609,6 @@ class SkinDataTest {
                         new SkinProfile.MovementValues(
                                 Optional.of(walk),
                                 Optional.of(run),
-                                Optional.empty(),
                                 Optional.of(turnRate),
                                 Optional.of(turnRate)),
                         SkinProfile.BodyValues.NONE));

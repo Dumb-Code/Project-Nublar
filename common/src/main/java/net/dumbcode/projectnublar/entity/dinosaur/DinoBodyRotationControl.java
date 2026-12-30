@@ -1,51 +1,38 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
-import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.control.BodyRotationControl;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Body yaw with easing (playtest 4 fix P12b, motion cause 3). Vanilla's body control copies the yaw into the
- * body yaw while the animal moves, so the drawn body followed every step of the yaw, and after a stop it
- * jumped to the yaw in one tick. This control lets vanilla choose the body yaw it wants (the yaw while
- * moving, toward the head while standing), then moves the body only part of the way there each tick
- * ({@link TurnEasing#bodyStep}, with the animal's own top turn on both sides). Vanilla clamps the head yaw to
- * {@link Mob#getMaxHeadYRot} of the body yaw it chose; the eased body lags that, so the head is clamped again
- * against the eased body (fix round 1), and the
- * drawn head never turns farther from the body than the limit. It runs on both sides, like vanilla's.
- * <p>
- * A turn on the spot (F2.2): vanilla takes the yaw into the body only while the body moves, so an animal that turned
- * where it stood was drawn in its old direction, and swung round when it walked off. From the first tick in which the
- * yaw turns, a standing body follows the yaw too, until it has caught up ({@link #followsYaw}, {@link #wantedYaw}). A
- * look turns the body with no change of the yaw, so that stays vanilla's. The body of an animal that is down never
- * turns.
- * <p>
- * After missed client ticks (F1.14) the head keeps the direction from the server while the body catches up with it
- * ({@link Turn}), whatever the rules above say, also for an animal that lay down in that time: the client did not see
- * how it turned. The server can leave that direction unchanged until the animal walks again.
+ * The body yaw of a dinosaur is its yaw, on both sides and in the same tick (F2.2, rule 6). The yaw
+ * turns only by the animal's own walk, so a standing animal keeps the way it faces. Vanilla's
+ * control turns a standing body after its head. Here only the head turns, at most {@link
+ * Mob#getMaxHeadYRot} away from the body.
+ *
+ * <p>A client gets the yaw of an animal together with its place, and vanilla moves both over some
+ * ticks. The two yaws between which a frame is drawn are those of the same two ticks as its two
+ * places ({@link #follow}). A move gives a client the yaw in steps of 1.4 degrees, and some time
+ * after it the server sends the exact one: an animal that stands then keeps its drawn yaw until its
+ * next move.
  */
 public class DinoBodyRotationControl extends BodyRotationControl {
+    /** The step in which a move sends a yaw ({@link Mth#packDegrees}), in degrees. */
+    public static final float YAW_STEP = 360 / 256.0F;
 
-    /** A body this near to the yaw has caught up with it, in degrees. */
-    private static final float CAUGHT_UP_DEGREES = 0.1F;
+    /** The step in which a move sends a place, in blocks: a correction of it is no move. */
+    private static final double PLACE_STEP = 1.0 / 4096;
 
-    /** The body has at most this many client ticks to catch up after a gap. */
-    private static final int RECOVERY_TICKS = 20;
-
-    private static @Nullable BiConsumer<Dinosaur, DinoBodyRotationControl> clientTickObserver;
+    private static @Nullable Consumer<Dinosaur> clientTickObserver;
 
     private final Dinosaur dinosaur;
-    private final Turn turn;
-    /** The body follows the yaw, also while it stands. */
-    private boolean followsYaw;
 
     /** Controls the body and head of one dinosaur on its game thread. */
     public DinoBodyRotationControl(Dinosaur dinosaur) {
         super(dinosaur);
         this.dinosaur = dinosaur;
-        this.turn = new Turn(dinosaur.tickCount);
     }
 
     /** Returns whether an animal is down: it sits down, lies or gets up. Both sides. */
@@ -55,139 +42,66 @@ public class DinoBodyRotationControl extends BodyRotationControl {
 
     @Override
     public void clientTick() {
-        float before = this.dinosaur.yBodyRot;
-        boolean client = this.dinosaur.level().isClientSide();
-        if (client) {
-            this.turn.readHead(this.dinosaur.yHeadRot, this.dinosaur.clientHeadTarget(),
-                    this.dinosaur.clientHeadSteps());
-        }
-        this.turn.beginTick(this.dinosaur.tickCount, this.dinosaur.level().getGameTime(), client);
-        super.clientTick();
-        float wanted = isDown(this.dinosaur) ? before : this.chooseYaw(before);
-        this.turn.finishTick(before, wanted, this.dinosaur.yHeadRot, this.dinosaur.maxTurnDegrees(),
-                this.dinosaur.getMaxHeadYRot());
-        this.dinosaur.yBodyRot = this.turn.body;
-        this.dinosaur.yHeadRot = this.turn.head;
-
-        if (client && clientTickObserver != null) {
-            clientTickObserver.accept(this.dinosaur, this);
+        follow(this.dinosaur);
+        if (clientTickObserver != null && this.dinosaur.level().isClientSide()) {
+            clientTickObserver.accept(this.dinosaur);
         }
     }
 
     /**
-     * Gives the client GameTest access to the control that {@link Mob} keeps private. Set and
-     * clear the observer on the client thread. Pass {@code null} when the test ends.
+     * Sets the body yaw of this tick and of the last one to the yaw of the animal, and holds the
+     * head to it. The renderer calls it before each frame too: a teleport over more than 64 blocks
+     * sets the yaw between two ticks, and vanilla leaves the body yaw as it was.
+     *
+     * <p>On a client the correction of a rounded yaw turns no standing body. It comes with the next
+     * steps, along a curve as wide as the body, so a push does not turn it at once. A passenger has
+     * the yaw of its seat.
+     *
+     * @param animal the animal, on its game thread
      */
-    public static void observeClientTicks(
-            @Nullable BiConsumer<Dinosaur, DinoBodyRotationControl> observer) {
+    public static void follow(Dinosaur animal) {
+        float before = animal.yRotO;
+        float now = animal.getYRot();
+        if (animal.level().isClientSide() && !animal.isPassenger()) {
+            before = isRounded(animal.yBodyRotO, before) ? animal.yBodyRotO : before;
+            now =
+                    isRounded(before, now)
+                            ? Mth.approachDegrees(before, now, mostCorrection(animal))
+                            : now;
+        }
+        turnBody(animal, before, now);
+    }
+
+    private static boolean isRounded(float drawn, float yaw) {
+        return Mth.degreesDifferenceAbs(drawn, yaw) <= YAW_STEP;
+    }
+
+    /** The most by which the way of this tick lets the drawn body take up its yaw, in degrees. */
+    private static float mostCorrection(Dinosaur animal) {
+        double way = Math.hypot(animal.getX() - animal.xo, animal.getZ() - animal.zo);
+        return way <= PLACE_STEP ? 0 : (float) Math.toDegrees(way / animal.getBbWidth());
+    }
+
+    /**
+     * Sets the two yaws between which a client draws the body, and holds the head to them.
+     *
+     * @param animal the animal, on its game thread
+     * @param before the body yaw of the last tick, in degrees
+     * @param now the body yaw of this tick, in degrees
+     */
+    public static void turnBody(Dinosaur animal, float before, float now) {
+        int mostHead = animal.getMaxHeadYRot();
+        animal.yBodyRotO = before;
+        animal.yBodyRot = now;
+        animal.yHeadRotO = Mth.rotateIfNecessary(animal.yHeadRotO, animal.yBodyRotO, mostHead);
+        animal.yHeadRot = Mth.rotateIfNecessary(animal.yHeadRot, animal.yBodyRot, mostHead);
+    }
+
+    /**
+     * Shows a client GameTest each tick of each animal. Set and clear the observer on the client
+     * thread. Pass {@code null} when the test ends.
+     */
+    public static void observeClientTicks(@Nullable Consumer<Dinosaur> observer) {
         clientTickObserver = observer;
-    }
-
-    /** Returns the last game time, or {@link Long#MIN_VALUE} before the first tick. */
-    public long lastTickTime() {
-        return this.turn.lastTickTime;
-    }
-
-    /** Returns how often this control started to recover from missed client ticks. */
-    public int recoveriesStarted() {
-        return this.turn.recoveriesStarted;
-    }
-
-    /**
-     * The yaw that the body turns to, after vanilla has set the one that it wants.
-     *
-     * @param before the yaw of the body before this tick
-     */
-    private float chooseYaw(float before) {
-        float vanilla = this.dinosaur.yBodyRot;
-        float yaw = this.dinosaur.getYRot();
-        this.followsYaw = followsYaw(this.followsYaw, Mth.degreesDifferenceAbs(this.dinosaur.yRotO, yaw),
-                Mth.degreesDifferenceAbs(before, yaw));
-        // Vanilla takes the yaw itself while the animal moves.
-        return this.followsYaw ? wantedYaw(before, vanilla, yaw, this.dinosaur.yRotO) : vanilla;
-    }
-
-    /**
-     * Returns whether a body follows the yaw in this tick. It begins with a tick in which the yaw turns as in a step of
-     * a turn ({@link Dinosaur#TURN_STEP_DEGREES}): a client gets the yaw of a standing animal rounded, and the
-     * correction of that, 0.47 degrees per tick, is no turn.
-     *
-     * @param followed whether it followed in the last tick
-     * @param yawTurn  how far the yaw turned in this tick, in degrees, 0 or more
-     * @param gap      how far the body is from the yaw, in degrees, 0 or more
-     */
-    static boolean followsYaw(boolean followed, float yawTurn, float gap) {
-        return yawTurn >= Dinosaur.TURN_STEP_DEGREES || followed && gap > CAUGHT_UP_DEGREES;
-    }
-
-    /**
-     * Returns the yaw that a body which follows the yaw turns to. While the yaw comes nearer to a standing body, the
-     * body waits for it: after a look the yaw of an animal lies behind its body, and a client sees it come back over
-     * some ticks before the turn begins.
-     *
-     * @param body    the yaw of the body
-     * @param vanilla the body yaw that vanilla wants: the yaw while the animal moves
-     * @param yaw     the yaw
-     * @param lastYaw the yaw one tick before
-     */
-    static float wantedYaw(float body, float vanilla, float yaw, float lastYaw) {
-        boolean waits = vanilla != yaw
-                && Mth.degreesDifferenceAbs(body, yaw) < Mth.degreesDifferenceAbs(body, lastYaw);
-        return waits ? body : yaw;
-    }
-
-    /** The turn of one animal. Vanilla can change both angles before the turn ends. */
-    static final class Turn {
-        long lastTickTime = Long.MIN_VALUE;
-        int recoveriesStarted;
-        private int lastTickCount;
-        private int ticksLeft;
-        private float serverHead = Float.NaN;
-        private boolean packetHeadKnown;
-        float body;
-        float head;
-
-        Turn(int tickCount) {
-            // Short ticks can start at spawn, before the first call to the control.
-            lastTickCount = tickCount;
-        }
-
-        void readHead(float currentHead, float packetHead, int stepsLeft) {
-            // Spawn sets the head directly and leaves the packet field at zero. A packet to
-            // zero either has steps left or already brought the head to zero in a short tick.
-            if (packetHeadKnown || stepsLeft > 0 || packetHead != 0
-                    || Mth.wrapDegrees(currentHead) == 0) {
-                serverHead = packetHead;
-                packetHeadKnown = true;
-            } else if (Float.isNaN(serverHead)) {
-                serverHead = currentHead;
-            }
-        }
-
-        void beginTick(int tickCount, long gameTime, boolean client) {
-            // A time packet can change the level clock. Only the animal counts its short ticks.
-            if (client && tickCount - lastTickCount > 1) {
-                ticksLeft = RECOVERY_TICKS;
-                recoveriesStarted++;
-            }
-            lastTickCount = tickCount;
-            lastTickTime = gameTime;
-        }
-
-        void finishTick(float before, float wantedBody, float vanillaHead, double maxTurn,
-                int headLimit) {
-            float wanted = ticksLeft > 0 ? serverHead : wantedBody;
-            body = before + TurnEasing.bodyStep(Mth.wrapDegrees(wanted - before), maxTurn);
-            if (ticksLeft == 0) {
-                head = Mth.rotateIfNecessary(vanillaHead, body, headLimit);
-                return;
-            }
-
-            head = serverHead;
-            ticksLeft--;
-            if (Mth.degreesDifferenceAbs(body, serverHead) <= headLimit) {
-                ticksLeft = 0;
-            }
-        }
     }
 }

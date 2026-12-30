@@ -4,13 +4,15 @@
     "compatibilityLevel": "JAVA_25",
     "mixins": [
         "EntityTypeTrackingMixin",
+        "GroundPathVehicleMixin",
         "LeavesBlockMixin",
         "MinecraftServerMixin",
         "ServerLevelBlockChangeMixin",
         "VehicleDismountMixin",
         "VehicleItemPickupMixin",
         "VehicleMovePacketMixin",
-        "VehicleStabMixin"
+        "VehicleStabMixin",
+        "WalkNodeVehicleMixin"
     ],
     "client": [
         "AbstractClientPlayerMixin",

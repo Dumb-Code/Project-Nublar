@@ -779,10 +779,7 @@ public final class VehicleDeckClientGameTest implements FabricClientGameTest {
         run.check(most < NEAR_ITS_PLACE, now.tick(), animal + " is " + most + " off its place");
         if (animal instanceof Dinosaur dinosaur) {
             Set<String> clips = AnimalScene.clips(dinosaur);
-            run.check(
-                    clips.stream().noneMatch(clip -> clip.contains("walk") || clip.contains("run")),
-                    now.tick(),
-                    animal + " plays " + clips);
+            run.check(!clips.contains(AnimalScene.GAIT), now.tick(), animal + " plays " + clips);
         }
         return most;
     }

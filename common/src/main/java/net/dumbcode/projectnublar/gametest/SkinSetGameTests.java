@@ -54,7 +54,6 @@ import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -585,7 +584,6 @@ public final class SkinSetGameTests {
                         new SkinProfile.MovementValues(
                                 Optional.empty(),
                                 Optional.empty(),
-                                Optional.empty(),
                                 Optional.of(5.0),
                                 Optional.of(12.0)),
                         SkinProfile.BodyValues.NONE);
@@ -600,8 +598,8 @@ public final class SkinSetGameTests {
                             assertNear(helper, adult.maxTurnDegrees(), 5, "an adult's rate");
                             assertNear(helper, hatchling.maxTurnDegrees(), 12, "a hatchling's");
                             assertNear(helper, plain.maxTurnDegrees(), 10, "the base set's");
-                            assertNear(helper, largestTurn(adult, 90), 5, "a turn to the right");
-                            assertNear(helper, largestTurn(adult, -90), 5, "a turn to the left");
+                            assertNear(helper, topTurn(adult), 5, "the turn of its walk");
+                            assertNear(helper, topTurn(hatchling), 12, "that of a hatchling");
                             assertTurnsOnAClient(helper, adult, 5);
                             assertTurnsOnAClient(helper, hatchling, 12);
                             List.of(adult, hatchling, plain).forEach(Dinosaur::discard);
@@ -617,17 +615,9 @@ public final class SkinSetGameTests {
                 copy -> assertNear(helper, copy.maxTurnDegrees(), degrees, "on a client"));
     }
 
-    /** Turns a standing animal, with no AI, once in each tick; returns the largest step. */
-    private static double largestTurn(Dinosaur animal, float degrees) {
-        float goal = Mth.wrapDegrees(animal.getYRot() + degrees);
-        double largest = 0;
-        for (int tick = 0; tick < 60; tick++) {
-            float before = animal.getYRot();
-            animal.tickCount++;
-            animal.setYRot(goal);
-            largest = Math.max(largest, Math.abs(Mth.wrapDegrees(animal.getYRot() - before)));
-        }
-        return largest;
+    /** Returns the most degrees that the walk of an animal turns it in a tick. */
+    private static double topTurn(Dinosaur animal) {
+        return Math.toDegrees(animal.ownMoveControl().limits().topRate());
     }
 
     // Clips.
@@ -870,8 +860,7 @@ public final class SkinSetGameTests {
 
     /** The two speeds of a set, in blocks per second. */
     private static SkinProfile.MovementValues speeds(Optional<Double> walk, Optional<Double> run) {
-        return new SkinProfile.MovementValues(
-                walk, run, Optional.empty(), Optional.empty(), Optional.empty());
+        return new SkinProfile.MovementValues(walk, run, Optional.empty(), Optional.empty());
     }
 
     private static double speedOf(Dinosaur animal) {
@@ -997,6 +986,7 @@ public final class SkinSetGameTests {
             BlockPos goal = this.start.east(WAY_BLOCKS);
             Path path = LandPathGameTests.findPath(this.helper, this.animal, goal);
             this.helper.assertTrue(path.canReach(), "no way across the flat ground");
+            WalkScenes.letSprintAfterPrey(this.helper, this.animal, goal);
             this.animal.getNavigation().moveTo(path, this.animal.runModifier());
         }
 

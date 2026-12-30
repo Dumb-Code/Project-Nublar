@@ -1,8 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "projectnublar:fouratonefeederbackintonobody",
-  "function": "projectnublar:fouratonefeederbackintonobody",
-  "max_ticks": 2800,
-  "sky_access": true,
-  "structure": "projectnublar:herd_arena"
-}

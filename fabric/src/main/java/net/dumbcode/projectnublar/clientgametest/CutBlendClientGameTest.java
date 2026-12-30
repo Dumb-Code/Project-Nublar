@@ -69,7 +69,7 @@ import org.joml.Quaternionf;
 public final class CutBlendClientGameTest implements FabricClientGameTest {
     private static final double MOST_DEGREES = 15;
 
-    private static final String WALK = "move.walk";
+    private static final String WALK = AnimalScene.GAIT;
     private static final String SNIFF = "sniffground";
 
     /** An animal that does nothing but sniff at the ground while it stands. */

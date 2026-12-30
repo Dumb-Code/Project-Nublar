@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:abranchthreeblockshighletsonlythevelociraptorandthedilophosaurusthrough",
+  "function": "projectnublar:abranchthreeblockshighletsonlythevelociraptorandthedilophosaurusthrough",
+  "max_ticks": 2200,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

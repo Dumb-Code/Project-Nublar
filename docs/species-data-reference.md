@@ -71,12 +71,10 @@ How to read the table:
 | `idle` | `behaviour` | object: `calm_ticks` (list of 2 whole numbers: the least and the most), `acts` (object: name of a clip to whole number) | Optional (see "Idle"). Absent: calm for 240 to 440 ticks, and each act as often as the others. All six Beta files have it | `SpeciesProjection` (for `IdleRhythm`, on the clients) |
 | `walk_speed` | `movement` | number | Optional. 0.5 to 8, in blocks per second. The normal pace of an adult: its ground speed at the speed modifier 1.0 (D960). A file has both `walk_speed` and `run_speed`, or neither | `GenomeEffects` |
 | `run_speed` | `movement` | number | Optional. 0.5 to 12, in blocks per second, and at or above `walk_speed`. The run of an adult to its attack target, through `Dinosaur.runModifier` (D960, D969). A file has both speeds, or neither | `Dinosaur` |
-| `walk_to_run_switch_speed` | `movement` | number | Optional. In blocks per second. The walk becomes a run at this speed | planned: F2.12 |
 | `turn_rate_deg_per_tick` | `movement` | number | Optional, default 10. 2 to 30. The top turn rate of an adult, in degrees per tick. No Beta file sets it | `Dinosaur`, `SpeciesProjection` |
 | `hatchling_turn_rate_deg_per_tick` | `movement` | number | Optional. 2 to 30. The top turn rate at hatch, in degrees per tick. Absent: the rate of the adult (D965) | `Dinosaur`, `SpeciesProjection` |
 | `two_block_jump` | `movement` | boolean | Optional, default false. The species jumps a rise of two blocks. True only in the files of the Velociraptor and the Gallimimus; true in another species' file stops that file (D754) | `JumpRules`, `HerdMoveControl` |
 | `turn_radius_blocks` | `movement` | number | Optional, default 0. 0 to 32. The radius of the tightest circle of an adult at its run speed, in blocks; 0 is no limit, and only in a file with no `pace`. Tyrannosaurus 5, Velociraptor 2, Dilophosaurus 2.5, Gallimimus 2.5, Triceratops 4, Brachiosaurus 6 | `Dinosaur`, `BendBrake` |
-| `walk_turn_radius_blocks` | `movement` | number | Optional, default 0. 0 to 32. The radius of the curve on which an adult turns at its walk in open ground, in blocks; never wider than the circle at its run. 0: the curve that its slow turn on the spot gives, by its length. With a tighter curve than that one the species also turns faster on the spot. Brachiosaurus 3.1, Gallimimus 1.1, Velociraptor 0.63 | `Dinosaur`, `TurnCircle` |
 | `adult_step_height_blocks` | `movement` | number | Optional. 0.5 to 4. The highest bank that an adult steps up, in blocks. Absent: the height of the movement box gives it. Only the file of the Brachiosaurus sets it: 2.5 | `GrowthPass` |
 | `path_node_cap` | `movement` | whole number | Optional, default 200. 50 to 2,000. The most places that one path search of the animal looks at on land; one that comes to water in which it swims looks at 560, or at this number when it is higher. 200 in all six Beta files | `PathCosts` |
 | `leaves` | `movement` | object: `mode` (one of `pass`, `break`, `solid`), `break_from_growth` (number) | Optional (see "Leaves"). The Tyrannosaurus and the Triceratops break leaves from a growth of 0.75, the Brachiosaurus from 0.5; the other three pass them (D1103) | `BlockFilter`, `BodyBreaks` |
@@ -108,7 +106,7 @@ How to read the table:
 | `weight_class` | `body` | string | Required in the block. The name of a class of the weight class file (see "Weight class file"). A class that is not there stops the file (D758) | `SpeciesReloadListener` |
 | `adult_mass_kg` | `body` | number | Optional. 0.1 to 200,000. The mass of an adult of the height `base_height_blocks`, in kilograms. Absent: the value of the class. All six Beta files set it (D741) | `BodyProfile` (for `BodyMass`), `SpeciesProjection` |
 | `acceleration_ticks` | `body` | whole number | Optional. 1 to 200. The ticks that an adult takes from rest to full speed. Absent: the value of the class. No Beta file sets it | `BodyProfile` (for `BodyMass`) |
-| `wade_share` | `body` | number | Optional. 0.2 to 1.0. The water depth above which the animal swims, as a share of its height. Absent: the value of the class. Only the file of the Gallimimus sets it: 0.52 | `BodyProfile` (for `SwimTravel`, `SwimEffort`, `WaterNodes`, `ReverseMove`) |
+| `wade_share` | `body` | number | Optional. 0.2 to 1.0. The water depth above which the animal swims, as a share of its height. Absent: the value of the class. Only the file of the Gallimimus sets it: 0.52 | `BodyProfile` (for `SwimTravel`, `SwimEffort`, `WaterNodes`) |
 | `waterline` | `body` | number | Optional. 0.2 to 0.9. The share of its height that is under water while the animal floats. Absent: the value of the class. All six Beta files set it, each for its own model (D742) | `BodyProfile` (for `SwimTravel`, `SwimEffort`, `WaterNodes`) |
 | `spine` | `body` | object (see "Body spine") | Optional. The reaches and the trunk of an adult, in blocks. Absent: the trunk is the box of the animal, and nothing reaches out of it. All six Beta files set it | `Dinosaur`, `LevelBodies`, `HerdSpacing` |
 | `spit_opening` | `mouth` | object: `side`, `up`, `forward` (numbers) | Optional. The point where the spit leaves the mouth, in blocks from the feet of an adult of the height `base_height_blocks`. `side` is toward the animal's right. Each number is −16 to 16. No Beta file sets it: F2.14 measures it on the model | planned: F2.24 |
@@ -192,6 +190,7 @@ The acts are the clips `idle2`, `sniffair`, `sniffair_2`, `sniffground`, `lookle
 | `feet_settle_seconds` | `gait` | number | Optional. Above 0. How long after a stop the legs go back to the default pose. Absent: the feet stay as they landed, as those of the Triceratops and the Brachiosaurus |
 | `walk_clip_speed`, `run_clip_speed` | `gait` | number | Required. Above 0, in blocks per second. The ground speed that each clip is made for: its way per cycle over its length. Only the walk clip shows up to 1.1 of the first one, only the run clip from 0.97 of the second one on, and a mix of both between them. So 1.1 of the first one is below 0.97 of the second one |
 | `walk_cycle_blocks`, `run_cycle_blocks` | `gait` | number | Required. Above 0. The way of one step cycle of each clip, in blocks |
+| `stalk_cycle_blocks` | `gait` | number | Optional, for a species with `heights.duck`. Above 0. The way of one step cycle of its stalk clip, in blocks |
 | `run_shift` | `gait` | number | Required. −1 to 1. How far the run clip is behind the walk clip, in step cycles, so that both have the same foot on the ground |
 | `leg_shifts` | `gait` | object | Required. The same for each leg against the body: `left` and `right`, the hind legs, and for an animal on four legs also `front_left` and `front_right`. Each −1 to 1 |
 
@@ -364,10 +363,10 @@ A skin set is one look of a species, for example the Sorna skin of the Velocirap
 | `bounds_width`, `bounds_height` | numbers, in `model` | Required in the object. Above 0, at most 64. The space that the model needs, in blocks. The game draws the animal while a part of that space is on the screen |
 | `overrides` | object | Optional. The values that the animals of the set have in place of those of the species |
 
-The object `overrides` can hold only these keys. Each has the type and the range that it has in the block of the species. One key has a range only here: the `walk_to_run_switch_speed` of a set is 0.5 to 12.
+The object `overrides` can hold only these keys. Each has the type and the range that it has in the block of the species.
 
 - `growth`: `base_height_blocks`, `height_range_min`, `height_range_max`
-- `movement`: `walk_speed`, `run_speed`, `walk_to_run_switch_speed`, `turn_rate_deg_per_tick`, `hatchling_turn_rate_deg_per_tick`
+- `movement`: `walk_speed`, `run_speed`, `turn_rate_deg_per_tick`, `hatchling_turn_rate_deg_per_tick`
 - `body`: `acceleration_ticks`, `wade_share`, `waterline`
 
 The game lays the overrides over the blocks of the species and checks the result with the rules of those blocks. So a set that names only `walk_speed` must not walk faster than the species runs, and a set of 14 blocks breaks a rule when the female size weight of the species is 1.1 (15.4 blocks). `stats.speed` is no override, because no code reads it.

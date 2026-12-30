@@ -260,12 +260,10 @@ final class RoomScenes {
                 new SpeciesData.Movement(
                         movement.walkSpeed(),
                         movement.runSpeed(),
-                        movement.walkToRunSwitchSpeed(),
                         movement.turnRateDegPerTick(),
                         movement.hatchlingTurnRateDegPerTick(),
                         movement.twoBlockJump(),
                         movement.turnRadiusBlocks(),
-                        movement.walkTurnRadiusBlocks(),
                         Optional.of(adultStepBlocks),
                         movement.pathNodeCap(),
                         movement.leaves(),

@@ -45,7 +45,7 @@ class MoveOperationTest {
     private static final Vec3 UP = new Vec3(0, 0.5, 0);
 
     private FakeAnimal animal;
-    private HerdMoveControl control;
+    private DinoMoveControl control;
 
     /** The height of a jump needs the server file. */
     @BeforeAll
@@ -61,11 +61,11 @@ class MoveOperationTest {
         NublarConfig.SERVER_SPEC.acceptConfig(null);
     }
 
-    /** A swimming Velociraptor: the climb-out, the jump and the reverse are open to it. */
+    /** A swimming Velociraptor: the climb-out and the jump are open to it. */
     @BeforeEach
     void makeAnimal() throws ReflectiveOperationException, IOException {
         this.animal = FakeAnimal.of("velociraptor");
-        this.control = new HerdMoveControl(this.animal);
+        this.control = new DinoMoveControl(this.animal);
     }
 
     @Test
@@ -78,24 +78,24 @@ class MoveOperationTest {
     }
 
     @Test
-    void aJumpIsRefusedWhileAReverseRuns() {
-        assertTrue(this.control.request(MoveOperation.REVERSE, move(UP)));
+    void aJumpIsRefusedWhileAClimbOutRuns() {
+        assertTrue(this.control.request(MoveOperation.CLIMB_OUT, move(UP)));
         assertFalse(this.control.request(MoveOperation.JUMP, move(Vec3.ZERO)));
-        assertEquals(MoveOperation.REVERSE, this.control.moveOperation());
+        assertEquals(MoveOperation.CLIMB_OUT, this.control.moveOperation());
         this.control.chooseOperationMotion();
         assertEquals(UP, this.control.takeOperationMotion());
 
-        this.control.end(MoveOperation.REVERSE);
+        this.control.end(MoveOperation.CLIMB_OUT);
         assertEquals(MoveOperation.NONE, this.control.moveOperation());
         assertTrue(this.control.request(MoveOperation.JUMP, move(UP)));
     }
 
     @Test
     void endOfAnotherOperationKeepsTheRunningOne() {
-        this.control.request(MoveOperation.REVERSE, move(UP));
+        this.control.request(MoveOperation.CLIMB_OUT, move(UP));
         this.control.end(MoveOperation.JUMP);
         this.control.end(MoveOperation.NONE);
-        assertEquals(MoveOperation.REVERSE, this.control.moveOperation());
+        assertEquals(MoveOperation.CLIMB_OUT, this.control.moveOperation());
         this.control.chooseOperationMotion();
         assertEquals(UP, this.control.takeOperationMotion());
     }
@@ -113,17 +113,17 @@ class MoveOperationTest {
     void aJumpIsRefusedForATriceratops() throws ReflectiveOperationException, IOException {
         assertTrue(this.control.request(MoveOperation.JUMP, move(UP)));
 
-        HerdMoveControl triceratops = new HerdMoveControl(FakeAnimal.of("triceratops"));
+        DinoMoveControl triceratops = new DinoMoveControl(FakeAnimal.of("triceratops"));
         assertFalse(triceratops.request(MoveOperation.JUMP, move(UP)));
         assertEquals(MoveOperation.NONE, triceratops.moveOperation());
-        assertTrue(triceratops.request(MoveOperation.REVERSE, move(UP)));
+        assertTrue(triceratops.request(MoveOperation.CLIMB_OUT, move(UP)));
     }
 
     @Test
     void aJumpIsOpenToADilophosaurusWithARaisedJumpGeneOnly()
             throws ReflectiveOperationException, IOException {
         FakeAnimal dilophosaurus = FakeAnimal.of("dilophosaurus");
-        HerdMoveControl itsControl = new HerdMoveControl(dilophosaurus);
+        DinoMoveControl itsControl = new DinoMoveControl(dilophosaurus);
         assertFalse(itsControl.request(MoveOperation.JUMP, move(UP)));
 
         dilophosaurus.genes = jumpGenes(30, 1);
@@ -173,7 +173,7 @@ class MoveOperationTest {
     void aRequestWithNoMoveLeavesNoOperation() {
         assertThrows(
                 NullPointerException.class,
-                () -> this.control.request(MoveOperation.REVERSE, null));
+                () -> this.control.request(MoveOperation.CLIMB_OUT, null));
         assertEquals(MoveOperation.NONE, this.control.moveOperation());
         assertTrue(this.control.request(MoveOperation.JUMP, move(UP)));
     }
@@ -183,7 +183,6 @@ class MoveOperationTest {
         this.animal.rides = true;
         assertFalse(this.control.request(MoveOperation.CLIMB_OUT, move(UP)));
         assertFalse(this.control.request(MoveOperation.JUMP, move(UP)));
-        assertFalse(this.control.request(MoveOperation.REVERSE, move(UP)));
         assertEquals(MoveOperation.NONE, this.control.moveOperation());
     }
 
@@ -199,7 +198,7 @@ class MoveOperationTest {
 
     @Test
     void theMotionIsTakenOnceATick() {
-        this.control.request(MoveOperation.REVERSE, move(UP));
+        this.control.request(MoveOperation.CLIMB_OUT, move(UP));
         assertNull(this.control.takeOperationMotion());
         assertTrue(this.control.chooseOperationMotion());
         assertEquals(UP, this.control.takeOperationMotion());
@@ -210,7 +209,7 @@ class MoveOperationTest {
 
     @Test
     void aNullMotionEndsTheOperation() {
-        this.control.request(MoveOperation.REVERSE, move(null));
+        this.control.request(MoveOperation.CLIMB_OUT, move(null));
         // The tick still belongs to the operation.
         assertTrue(this.control.chooseOperationMotion());
         assertEquals(MoveOperation.NONE, this.control.moveOperation());
@@ -221,9 +220,9 @@ class MoveOperationTest {
     @Test
     void theLookAfterTheMoveEndsTheOperation() {
         FixedMove move = move(UP);
-        this.control.request(MoveOperation.REVERSE, move);
+        this.control.request(MoveOperation.CLIMB_OUT, move);
         this.control.afterOperationMove();
-        assertEquals(MoveOperation.REVERSE, this.control.moveOperation());
+        assertEquals(MoveOperation.CLIMB_OUT, this.control.moveOperation());
         move.isDone = true;
         this.control.afterOperationMove();
         assertEquals(MoveOperation.NONE, this.control.moveOperation());
@@ -273,6 +272,7 @@ class MoveOperationTest {
             animal.states = BareDinosaur.make().getEntityData();
             animal.genes = GeneFactors.NEUTRAL;
             animal.mode = Mode.SWIM;
+            animal.setDeltaMovement(Vec3.ZERO);
             return animal;
         }
 
@@ -294,6 +294,11 @@ class MoveOperationTest {
         @Override
         public Mode waterMode() {
             return this.mode;
+        }
+
+        @Override
+        public Vec3 position() {
+            return Vec3.ZERO;
         }
 
         @Override

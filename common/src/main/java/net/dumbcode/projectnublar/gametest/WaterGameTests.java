@@ -16,7 +16,6 @@ import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Surface;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
 import net.dumbcode.projectnublar.entity.dinosaur.WaterProbe;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.MealRounds;
@@ -256,10 +255,20 @@ public final class WaterGameTests {
                 .thenExecuteFor(
                         SETTLE_TICKS,
                         () -> {
-                            look.run();
+                            // It speeds up by its own rule, and still makes one step in a tick.
+                            double way = swimmer.position().subtract(last[0]).horizontalDistance();
+                            last[0] = swimmer.position();
+                            double own = swimmer.ownMoveControl().ownMove();
+                            assertNear(helper, way, own, 0.001, "its way in one tick");
                             swimmer.setSwimFactor(1.5);
+                            goAhead(swimmer, 1);
                         })
-                .thenExecute(() -> tank.end(swimmer))
+                .thenExecute(() -> {
+                    double fastest = TRICERATOPS_STROKE * swimmer.swimFactor();
+                    double own = swimmer.ownMoveControl().ownMove();
+                    assertNear(helper, own, fastest, 0.002, "its way with the factor");
+                    tank.end(swimmer);
+                })
                 .thenSucceed();
     }
 
@@ -1596,7 +1605,7 @@ public final class WaterGameTests {
                 .thenWaitUntil(() -> {
                     assertNear(helper, swimmer.getY(), ground(helper), 0.05, "its feet");
                     helper.assertValueEqual(
-                            ((HerdMoveControl) swimmer.getMoveControl()).moveOperation(),
+                            swimmer.ownMoveControl().moveOperation(),
                             MoveOperation.NONE,
                             "the operation");
                 })

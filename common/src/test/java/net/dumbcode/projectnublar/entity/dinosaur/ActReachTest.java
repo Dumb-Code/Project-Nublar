@@ -136,10 +136,21 @@ class ActReachTest {
         Aim aim = new Aim(behind, this.itemReach(behind), ActReach.ANY_SIDE);
         assertTrue(ActReach.canAct(this.animal, aim));
         this.wall(2, Blocks.STONE.defaultBlockState());
-        Aim beyondTheNose = new Aim(new Vec3(0.5, 0, -4.5), eater -> true, ActReach.ANY_SIDE);
+        Aim beyondTheNose =
+                new Aim(new Vec3(0.5, 0, -4.5), (eater, feet) -> true, ActReach.ANY_SIDE);
         assertTrue(ActReach.canAct(this.animal, beyondTheNose), "a wall on the other side");
         this.wall(-1, Blocks.STONE.defaultBlockState());
         assertFalse(ActReach.canAct(this.animal, aim), "a wall between");
+    }
+
+    /** It cannot turn there. */
+    @Test
+    void inABoatItReachesFoodOnAnySide() {
+        this.animal.rides = true;
+        assertTrue(this.canEat(0.5, 0, -2.5));
+        assertFalse(this.canBite(tyrannosaurus(0.5, 0, -2.5)), "prey behind it");
+        this.wall(-1, Blocks.STONE.defaultBlockState());
+        assertFalse(this.canEat(0.5, 0, -2.5), "a wall between");
     }
 
     // The way of the mouth.
@@ -169,6 +180,13 @@ class ActReachTest {
         assertFalse(this.canEat(0.5, 0, 3.5));
     }
 
+    /** A fence is 1.5 blocks high, so its top is in the cell above it. */
+    @Test
+    void aFenceStopsItAlsoForAGoalOneBlockUp() {
+        this.isOneBlockUpBehind(Blocks.OAK_FENCE.defaultBlockState(), false);
+        this.isOneBlockUpBehind(Blocks.STONE.defaultBlockState(), true);
+    }
+
     /** The mouth does not go through beside the post, as no body does. */
     @Test
     void aFencePostStopsItWithItsWholeBlock() {
@@ -189,6 +207,17 @@ class ActReachTest {
         this.wall(2, Blocks.OAK_FENCE.defaultBlockState());
         this.world.fill(0, 0, 2, 0, 0, 2, gate(false));
         assertFalse(this.canEat(0.5, 0, 3.5));
+        this.isOneBlockUpBehind(gate(false), false);
+        this.isOneBlockUpBehind(gate(true), true);
+    }
+
+    /** One row of blocks, and behind it food and a feeder that lie one block higher. */
+    private void isOneBlockUpBehind(BlockState row, boolean canEat) {
+        this.world.fill(-6, 0, 2, 6, 2, 2, Blocks.AIR.defaultBlockState());
+        this.world.fill(-6, 0, 2, 6, 0, 2, row);
+        this.world.fill(-6, 0, 3, 6, 0, 6, Blocks.STONE.defaultBlockState());
+        assertEquals(canEat, this.canEat(0.5, 1, 3.5), "food behind " + row);
+        assertEquals(canEat, this.canEat(0.5, 1.5, 3.5), "the middle of a feeder behind " + row);
     }
 
     @Test
@@ -213,6 +242,27 @@ class ActReachTest {
         assertFalse(this.canEat(place.x, place.y, place.z));
     }
 
+    /** The food lies at the very edge, so no block hangs over the way up to it. */
+    @Test
+    void foodAtTheEdgeOfALedgeIsOutOfReach() {
+        this.world.fill(-6, 0, 2, 6, 5, 6, Blocks.STONE.defaultBlockState());
+        Vec3 place = new Vec3(0.5, 6, 2.1);
+        assertTrue(this.itemReach(place).holds(this.animal), "the act's own reach holds");
+        assertFalse(this.canEat(place.x, place.y, place.z), "a ledge 6 blocks high");
+    }
+
+    /** A body 1.5 blocks high, and a pillar 2 blocks high right before it. */
+    @Test
+    void aSmallOneReachesNothingOnAPillarOfTwoBlocks() {
+        this.animal.shrinkTo(0.375F);
+        this.world.fill(0, 0, 2, 0, 1, 2, Blocks.STONE.defaultBlockState());
+        BareDinosaur prey = tyrannosaurus(0.5, 2, 2.5);
+        assertTrue(this.animal.isWithinBiteReach(prey, 1), "the bite's own reach holds");
+        assertFalse(this.animal.canBite(prey, 1), "a bite that has begun");
+        this.world.fill(0, 2, 2, 0, 2, 2, Blocks.STONE.defaultBlockState());
+        assertFalse(this.canEat(0.5, 2.5, 2.5), "a feeder on it");
+    }
+
     @Test
     void aTargetUnderItsFloorIsOutOfReach() {
         Vec3 place = new Vec3(0.5, -2, 2.5);
@@ -222,14 +272,31 @@ class ActReachTest {
         assertTrue(this.canEat(place.x, place.y, place.z), "food in a hole in the floor");
     }
 
+    /** A feeder stands on a block, and the animal is 0.8 blocks high: lower than that block. */
+    @Test
+    void aSmallOneEatsFromAFeederOnABlock() {
+        this.animal.shrinkTo(0.2F);
+        Vec3 feeder = new Vec3(0.5, 1.5, 2.5);
+        this.world.fill(0, 0, 2, 0, 1, 2, Blocks.STONE.defaultBlockState());
+        for (double z : new double[] {0.5, 1.4}) {
+            // From 1.4 the place of its head is already inside the block.
+            // On a full block, on a path and on mud.
+            for (double floor : new double[] {0, -0.0625, -0.125}) {
+                this.animal.standAt(0.5, floor, z);
+                assertTrue(this.canEat(feeder.x, feeder.y, feeder.z), "from " + z + ", " + floor);
+            }
+        }
+        this.world.fill(0, 1, 1, 0, 1, 1, Blocks.STONE.defaultBlockState());
+        assertFalse(this.canEat(feeder.x, feeder.y, feeder.z), "a block over its head");
+    }
+
     /** From the jump the food up there is near enough, but the animal does not stand there. */
     @Test
     void inAJumpAndInAFallItCannot() {
         assertTrue(this.canEat(0.5, 0, 3.5));
         for (MoveOperation operation : MoveOperation.values()) {
             this.animal.operation = operation;
-            boolean staysOnItsFloor =
-                    operation == MoveOperation.NONE || operation == MoveOperation.REVERSE;
+            boolean staysOnItsFloor = operation == MoveOperation.NONE;
             assertEquals(staysOnItsFloor, this.canEat(0.5, 0, 3.5), operation.name());
         }
         this.animal.operation = MoveOperation.NONE;
@@ -287,7 +354,9 @@ class ActReachTest {
     }
 
     private Reach itemReach(Vec3 place) {
-        return eater -> eater.bodyBoxInWorld().distanceToSqr(place) <= FOOD_REACH * FOOD_REACH;
+        return (eater, feet) ->
+                eater.bodyBox().makeBoundingBox(feet).distanceToSqr(place)
+                        <= FOOD_REACH * FOOD_REACH;
     }
 
     private static Aim forward(Vec3 place, Reach reach) {

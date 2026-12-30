@@ -12,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 class OrderProgressTest {
@@ -320,5 +321,170 @@ class OrderProgressTest {
             assertEquals(heading, OrderProgress.headingOf(yaw + 0.3));
             assertEquals(heading, OrderProgress.headingOf(yaw - 0.3 - 4 * Math.PI));
         }
+    }
+
+    @Test
+    void aCompleteSecondPathIsEligible() {
+        OrderProgress order = order();
+        assertTrue(order.mayWalk(true, 0));
+        assertTrue(order.useTry(1));
+        assertTrue(order.mayWalk(true, 0));
+        // Also behind one that ended short.
+        assertTrue(order.mayWalk(false, 5));
+        assertTrue(order.mayWalk(true, 0));
+    }
+
+    @Test
+    void aPartialPathThatEndsNoNearerUsesATry() {
+        OrderProgress order = order();
+        assertTrue(order.mayWalk(false, 9));
+        assertFalse(order.mayWalk(false, 9));
+        assertFalse(order.mayWalk(false, 8.5));
+        assertTrue(order.mayWalk(false, 8));
+        // The last end that it walked to counts, and not that of a path that it refused.
+        assertFalse(order.mayWalk(false, 7.5));
+        assertFalse(order.mayWalk(false, 7.1));
+        assertTrue(order.mayWalk(false, 7));
+
+        order.begin("target", "food", GOAL.offset(50, 0, 0), 1);
+        assertTrue(order.mayWalk(false, 40), "another goal");
+    }
+
+    @Test
+    void aFailedWayMakesTheNextTryDueAtOnce() {
+        OrderProgress order = order();
+        order.grantTime(50, 1);
+        assertFalse(order.isOverdue(2));
+        order.wayFailed(2);
+        assertTrue(order.isOverdue(2));
+        order.useTry(2);
+        assertFalse(order.isOverdue(3));
+    }
+
+    @Test
+    void theTriesAreUsedUpUntilTheOrderGetsOn() {
+        OrderProgress order = order();
+        for (int now = 1; now <= 3; now++) {
+            order.useTry(now);
+        }
+        assertFalse(order.areTriesUsedUp());
+        assertFalse(order.useTry(4));
+        assertTrue(order.areTriesUsedUp());
+        order.noteWayLeft(19, 1, 5);
+        assertFalse(order.areTriesUsedUp());
+    }
+
+    /** The clock stands for 500 ticks at the food, and after an award for as many again. */
+    @Test
+    void theWaitAtTheFoodHasABudgetForEachAward() {
+        OrderProgress order = order();
+        int tick = 1;
+        while (order.pauseAtRing(tick)) {
+            assertFalse(order.isOverdue(tick), "tick " + tick);
+            tick++;
+        }
+        assertEquals(501, tick);
+        assertEquals(600, overdueFrom(order, tick));
+
+        order.noteWayLeft(19, 1, tick);
+        assertTrue(order.pauseAtRing(tick));
+    }
+
+    @Test
+    void aRingThatFailedIsNotTriedAgainFromItsPlace() {
+        OrderProgress order = order();
+        Vec3 place = new Vec3(3, 0, 3);
+        assertTrue(order.mayTryRing(place));
+        order.ringFailed(place);
+        assertFalse(order.mayTryRing(place.add(0.9, 0, 0)));
+        assertTrue(order.mayTryRing(place.add(1.1, 0, 0)));
+        // A failure beside it does not move the place on.
+        order.ringFailed(place.add(0.9, 0, 0));
+        assertTrue(order.mayTryRing(place.add(1.1, 0, 0)));
+
+        order.noteChange(new BlockPos(40, 0, 40));
+        assertTrue(order.mayTryRing(place), "a block changed");
+        order.ringFailed(place);
+        order.begin("other", null, new BlockPos(90, 0, 90), 5);
+        assertTrue(order.mayTryRing(place), "another order");
+    }
+
+    /** With no try left an animal that ducks sets off on its low way, and not at once. */
+    @Test
+    void theLastSearchHasTheTimeOfATry() {
+        OrderProgress order = order();
+        for (int now = 100; now <= 300; now += 100) {
+            assertTrue(order.useTry(now));
+        }
+        assertFalse(order.useTry(400));
+        assertFalse(order.isOverdue(401));
+        assertEquals(500, overdueFrom(order, 401));
+    }
+
+    /** A curve of 700 ticks. Something is in the way for a tick, and later for 25 ticks. */
+    @Test
+    void aTickOfStandingInAGrantedTurnUsesNoTry() {
+        OrderProgress order = order();
+        assertTrue(order.isOverdue(100));
+        assertTrue(order.grantTime(700, 100));
+        for (int tick = 101; tick <= 600; tick++) {
+            order.noteWayLeft(20, tick == 101 || tick == 150 || tick == 300 ? 0 : 0.1, tick);
+            assertFalse(order.isOverdue(tick), "tick " + tick);
+        }
+        int tick = 601;
+        while (!order.isOverdue(tick) && tick < 700) {
+            order.noteWayLeft(20, 0, tick);
+            tick++;
+        }
+        assertTrue(tick < 625, "it stands until tick " + tick);
+    }
+
+    /** 20 blocks to go at the last award, and a detour of 60: 40 more, at 2 ticks for a block. */
+    @Test
+    void aLongerNewPathGetsItsExtraWayAsTimeOnce() {
+        OrderProgress order = order();
+        order.grantDetour(60, 2, 0);
+        for (int tick = 1; tick <= 80; tick++) {
+            order.noteWayLeft(60 - 0.5 * tick, 0.5, tick);
+        }
+        assertEquals(180, overdueFrom(order, 80));
+
+        // One that is as long gives nothing more, and one of 65 blocks gives the time of 5.
+        order.grantDetour(60, 2, 81);
+        assertEquals(180, overdueFrom(order, 81));
+        order.grantDetour(65, 2, 81);
+        for (int tick = 81; tick <= 95; tick++) {
+            order.noteWayLeft(65, 0.5, tick);
+        }
+        assertEquals(190, overdueFrom(order, 95));
+    }
+
+    /** 10 of its 80 ticks are used when a corner fails: the next path gets the other 70. */
+    @Test
+    void aDetourThatFailsLeavesItsTimeToTheNextOne() {
+        OrderProgress order = order();
+        order.grantDetour(60, 2, 0);
+        for (int tick = 1; tick <= 10; tick++) {
+            order.noteWayLeft(60, 0.5, tick);
+        }
+        order.wayFailed(10);
+        assertTrue(order.useTry(10));
+        order.grantDetour(60, 2, 10);
+        for (int tick = 11; tick <= 100; tick++) {
+            order.noteWayLeft(60, 0.5, tick);
+        }
+        assertEquals(180, overdueFrom(order, 100));
+    }
+
+    /** A turn at the start of the detour does not cost it its time. */
+    @Test
+    void aGrantedTurnLeavesTheTimeOfADetour() {
+        OrderProgress order = order();
+        assertTrue(order.grantTime(10, 0));
+        order.grantDetour(30, 2, 0);
+        for (int tick = 1; tick <= 40; tick++) {
+            order.noteWayLeft(30, 0.5, tick);
+        }
+        assertEquals(130, overdueFrom(order, 40));
     }
 }

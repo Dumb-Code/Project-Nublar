@@ -47,8 +47,6 @@ public final class MassRules {
     private static final double MIN_TURN_DEGREES = 2.0;
     private static final double MAX_TURN_DEGREES = 30.0;
     private static final double PERCENT = 100.0;
-    private static final double MIN_BODY_STEP_DEGREES = 15.0;
-    private static final double BODY_STEP_PER_TURN = 1.5;
 
     /** The speed-up per degree of top turn: 2 degrees per tick at a top turn of 10. */
     private static final double SPEED_UP_PER_TURN = 0.2;
@@ -271,6 +269,22 @@ public final class MassRules {
     }
 
     /**
+     * Returns a number from a range: below and above its middle with equal chance, and evenly
+     * inside each half. The middle need not lie half-way.
+     *
+     * @param lowest the lower end
+     * @param middle the middle, the lower end or more
+     * @param highest the upper end, the middle or more
+     * @param draw a random number, 0 to below 1
+     */
+    public static double drawRoundMiddle(
+            double lowest, double middle, double highest, double draw) {
+        double fromMiddle = 2 * draw - 1;
+        double half = fromMiddle < 0 ? middle - lowest : highest - middle;
+        return middle + fromMiddle * half;
+    }
+
+    /**
      * Returns the fastest backward speed: the smaller of 1.8 x W and 2.6.
      *
      * @param walkClipSpeed the speed that the walk clip is made for, W, in blocks per second
@@ -328,17 +342,6 @@ public final class MassRules {
         double ageRate = hatchlingRate + (adultRate - hatchlingRate) * fraction;
         double geneFactor = 1 + spread * Math.clamp(agilityPercent / PERCENT, -1.0, 1.0);
         return Math.clamp(ageRate * geneFactor, MIN_TURN_DEGREES, MAX_TURN_DEGREES);
-    }
-
-    /**
-     * Returns the most that the body turns after the head in one tick. It stays above the top turn,
-     * so the body does not fall behind in a long turn.
-     *
-     * @param maxTurn the top turn, in degrees per tick
-     * @return the body's largest step, in degrees per tick, 15 or more
-     */
-    public static float bodyMaxStep(double maxTurn) {
-        return (float) Math.max(MIN_BODY_STEP_DEGREES, BODY_STEP_PER_TURN * maxTurn);
     }
 
     /**

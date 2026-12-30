@@ -14,14 +14,20 @@ public final class GaitMix {
     /** The weight of the newest tick in the average of the speed: that of the gait before F2.2. */
     private static final double SMOOTHING = 0.3;
 
-    /** The mix shows from this share of the walk clip's speed on (design, section 4). */
-    private static final double SHOWN_FROM = 0.12;
+    /**
+     * A walk ends when the body has stood for this many ticks (design, section 4). Until then a
+     * position packet can come late.
+     */
+    private static final int LAST_TICKS = 3;
 
-    /** The part of the rest that a fade goes in a tick: a time constant of 3 ticks (design). */
-    private static final double FADE_PER_TICK = 1 - Math.exp(-1.0 / 3);
+    /**
+     * On a client a walk also ends after this many ticks of a stand (guess), when no word of its
+     * end comes: the server sends nothing of an animal outside the simulation distance.
+     */
+    private static final int LAST_TICKS_WITH_NO_WORD = 20;
 
-    /** A fade ends when this much of it is left: a weight that nobody sees (guess). */
-    private static final double NEGLIGIBLE_WEIGHT = 0.01;
+    /** A body that moves by less in a tick stands, in blocks: vanilla takes less for no motion. */
+    private static final double LEAST_MOVE_BLOCKS = 0.003;
 
     /**
      * The legs step at most this many times as fast as the clips were made (guess for the young).
@@ -117,7 +123,7 @@ public final class GaitMix {
     }
 
     /**
-     * Returns whether the animal took a step of its own in the tick of a state.
+     * Returns whether the animal walks by itself in the tick of a state.
      *
      * @param state a value of {@link Phase#state}
      */
@@ -132,8 +138,8 @@ public final class GaitMix {
     }
 
     /**
-     * The state of one animal: the point of the step, the share of the run clip, and how much of
-     * the mix shows. Call {@link #tick} or {@link #drift} once in each tick, never both. Not
+     * The state of one animal: the point of the step, the share of the run clip, and whether the
+     * animal walks. Call {@link #tick} or {@link #drift} once in each tick, never both. Not
      * thread-safe: it belongs to the thread of its game side.
      */
     public static final class Phase {
@@ -141,21 +147,26 @@ public final class GaitMix {
         private double pointBefore;
         private double share;
         private double shareBefore;
-        private double shown;
 
-        /** The average of the speed, in blocks per second. */
+        /** Whether the legs show the mix; else the animal stands. */
+        private boolean isWalking;
+
+        /** For how many ticks the body has not moved. */
+        private int stillTicks;
+
+        /** On a client: whether the server says that the animal walks ({@link #take}). */
+        private boolean serverSteps;
+
+        /** The average of the speed in the ticks with a move, in blocks per second. */
         private double averageSpeed;
 
         /** Whether the last way was backward. A tick with no way keeps it. */
         private boolean isBackward;
 
-        /** Whether the last tick had a controlled way. */
-        private boolean isStepping;
-
         /** Whether the legs stand as the last walk left them, and not in the default pose. */
         private boolean keepsPoint;
 
-        /** The ticks since {@link #shown} reached 0. */
+        /** The ticks since the walk ended. */
         private int standingTicks;
 
         /** The correction that is left ({@link #take}): so much per tick, for so many ticks. */
@@ -181,8 +192,7 @@ public final class GaitMix {
          * @param numbers the gait numbers of the animal
          */
         public void tick(double signedBlocks, double speed, Numbers numbers) {
-            advance(signedBlocks, speed, numbers);
-            if (this.isStepping) {
+            if (advance(signedBlocks, speed, numbers) != 0) {
                 this.countsLandings = true;
             }
         }
@@ -198,40 +208,59 @@ public final class GaitMix {
         public void drift(double blocks, Numbers numbers) {
             double way = Math.abs(blocks);
             advance(way, way * TICKS_PER_SECOND, numbers);
-            this.isStepping = false;
             this.countsLandings = false;
         }
 
-        private void advance(double signedBlocks, double speed, Numbers numbers) {
+        /** Returns the way that the legs stepped, in blocks: 0 for a teleport. */
+        private double advance(double signedBlocks, double speed, Numbers numbers) {
             // A move to the side has hardly any way along the body, so the speed counts too.
             double moved = Math.max(Math.abs(signedBlocks), speed / TICKS_PER_SECOND);
             boolean isTeleport = moved > MAX_STEP_BLOCKS;
             double way = isTeleport ? 0 : signedBlocks;
             this.legShifts = numbers.legShifts;
-            this.isStepping = way != 0;
             if (way != 0) {
                 this.isBackward = way < 0;
             }
-            if (!isTeleport) {
-                this.averageSpeed += SMOOTHING * (speed - this.averageSpeed);
-            }
 
-            countStand(numbers);
-            fade(numbers);
-            if (way != 0 || this.shown > 0) {
+            boolean walked = this.isWalking;
+            followWalk(isTeleport ? 0 : moved, speed);
+            if (this.isWalking) {
                 leaveStand(numbers);
+            } else {
+                countStand(numbers);
             }
-            moveShare(numbers);
+            moveShare(way, numbers);
+            if (!walked) {
+                // The legs blend from the stand into the new share: no foot lands by it.
+                this.shareBefore = this.share;
+            }
             movePoint(way, numbers);
+            return way;
+        }
+
+        /**
+         * A walk begins in the first tick in which the body moves, however slowly. A client waits
+         * for the server to end it: with late packets the body stands there on its way. Such a tick
+         * does not slow the average down either.
+         */
+        private void followWalk(double moved, double speed) {
+            if (moved >= LEAST_MOVE_BLOCKS) {
+                this.averageSpeed += SMOOTHING * (speed - this.averageSpeed);
+                this.isWalking = true;
+                this.stillTicks = 0;
+                return;
+            }
+            this.stillTicks++;
+            if (this.stillTicks >= (this.serverSteps ? LAST_TICKS_WITH_NO_WORD : LAST_TICKS)) {
+                this.averageSpeed = 0;
+                this.isWalking = false;
+            }
         }
 
         /**
          * Counts a tick of a stand. From half of the way back on, the legs do not keep the point.
          */
         private void countStand(Numbers numbers) {
-            if (this.shown > 0) {
-                return;
-            }
             this.standingTicks++;
             double halfBack = numbers.settleTicks + numbers.returnTicks / 2.0;
             if (numbers.settleTicks > 0 && this.standingTicks >= halfBack) {
@@ -239,7 +268,7 @@ public final class GaitMix {
             }
         }
 
-        /** The legs step or show the mix: from the kept point, else from the start phase. */
+        /** The animal walks: from the kept point, else from the start phase. */
         private void leaveStand(Numbers numbers) {
             if (!this.keepsPoint) {
                 this.point = numbers.startPhase;
@@ -248,16 +277,15 @@ public final class GaitMix {
             this.standingTicks = 0;
         }
 
-        private void fade(Numbers numbers) {
-            double aim = this.averageSpeed >= SHOWN_FROM * numbers.walkClipSpeed ? 1 : 0;
-            this.shown += FADE_PER_TICK * (aim - this.shown);
-            if (Math.abs(aim - this.shown) < NEGLIGIBLE_WEIGHT) {
-                this.shown = aim;
-            }
-        }
-
-        private void moveShare(Numbers numbers) {
+        /**
+         * The share follows the smoothed speed. In a tick with no way it stays, as the point does:
+         * the pose of a standing body does not change from the run to the walk.
+         */
+        private void moveShare(double way, Numbers numbers) {
             this.shareBefore = this.share;
+            if (way == 0 || this.stillTicks > 0) {
+                return;
+            }
             this.share =
                     this.isBackward
                             ? 0
@@ -300,9 +328,52 @@ public final class GaitMix {
             return this.shareBefore + (this.share - this.shareBefore) * partialTick;
         }
 
-        /** Returns how much of the mix shows: exactly 0 for the idle pose, 1 for the mix alone. */
-        public double shown() {
-            return this.shown;
+        /**
+         * Returns whether the animal walks: from the first tick in which its body moves until it
+         * has stood for 3 ticks, or for 20 on a client that still waits for the word of the server.
+         * The settling time of its legs counts from that end.
+         */
+        public boolean isWalking() {
+            return this.isWalking;
+        }
+
+        /**
+         * Returns whether a move of the body is a step of its own on a client: while the server
+         * says so, and on the last way of such a walk, which the client draws a little later.
+         */
+        public boolean stepsItself() {
+            return this.serverSteps || this.isWalking && this.countsLandings;
+        }
+
+        /**
+         * Returns whether the last way of the body was a step back of its own. A client still draws
+         * the rest of such a way when the server has ended it.
+         */
+        public boolean stepsBack() {
+            return this.isWalking && this.countsLandings && this.isBackward;
+        }
+
+        /**
+         * Something else moves the legs of the animal: a rest, a drink or a swim. They do not stand
+         * in the last step any more, so the next walk begins at the start phase. A walk that goes
+         * on below it keeps its point.
+         */
+        public void dropPoint() {
+            if (!this.isWalking && !this.serverSteps) {
+                this.keepsPoint = false;
+            }
+        }
+
+        /**
+         * The legs show the point while the animal stands, as in the low pose. When they keep none,
+         * they stand at the start phase, where the next walk begins.
+         */
+        public void standAtStart(Numbers numbers) {
+            if (!this.isWalking && !this.keepsPoint) {
+                this.point = numbers.startPhase;
+                this.pointBefore = this.point;
+                this.landingsFrom = this.point;
+            }
         }
 
         /**
@@ -327,34 +398,41 @@ public final class GaitMix {
         }
 
         /**
-         * Returns the point of the step within its cycle and whether the animal took a step of its
-         * own in the last tick, as one value to sync. {@link GaitMix#isStepping} reads the second.
+         * Returns the point of the step within its cycle and whether the animal walks by itself, as
+         * one value to sync. {@link GaitMix#isStepping} reads the second.
          */
         public int state() {
             int part = (int) (fraction(this.point) * STATE_PARTS);
-            return part << 1 | (this.isStepping ? 1 : 0);
+            return part << 1 | (this.isWalking && this.countsLandings ? 1 : 0);
         }
 
         /**
-         * Moves the point onto that of a state from the server, the short way round the cycle: at
-         * once while the idle shows, else over the next 5 ticks. No foot lands by it. When the
-         * state says that the animal steps, its walk has begun at that point.
+         * Takes the state from the server: moves the point onto its point, the short way round the
+         * cycle, at once while the animal stands, else over the next 5 ticks. No foot lands by it.
+         * When the state says that the animal steps, its walk begins at that point with the first
+         * move of the body, and it goes on until another state comes. A state that ends a walk does
+         * not move the point: the feet would slide below a body that stands.
          *
          * @param state the value of {@link #state} on the server
+         * @param wayLeft how far the legs will still step until the drawn body is where the server
+         *     had it in that state, in blocks: above 0 forward, below 0 backward
+         * @param numbers the gait numbers of the animal
          */
-        public void take(int state) {
-            double way = (double) (state >> 1) / STATE_PARTS - fraction(this.point);
+        public void take(int state, double wayLeft, Numbers numbers) {
+            double pointThere = this.point + wayLeft / numbers.cycleBlocks(this.share);
+            double way = (double) (state >> 1) / STATE_PARTS - fraction(pointThere);
             way -= Math.rint(way);
-            if (this.shown == 0) {
+            if (!this.isWalking) {
                 this.point += way;
                 this.pointBefore = this.point;
                 this.landingsFrom = this.point;
                 this.correctionTicks = 0;
-            } else {
+            } else if (GaitMix.isStepping(state)) {
                 this.correctionPerTick = way / CORRECTION_TICKS;
                 this.correctionTicks = CORRECTION_TICKS;
             }
-            if (GaitMix.isStepping(state)) {
+            this.serverSteps = GaitMix.isStepping(state);
+            if (this.serverSteps) {
                 this.keepsPoint = true;
                 this.standingTicks = 0;
             }

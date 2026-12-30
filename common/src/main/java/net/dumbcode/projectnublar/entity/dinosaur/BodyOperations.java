@@ -12,14 +12,14 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The move operations of one animal ({@link MoveOperation}): who owns the body, and the motion of
  * the tick. It also starts the kick that takes a swimmer on a path onto a ledge. A part of {@link
- * HerdMoveControl}, which keeps the order of the tick. The server thread only.
+ * DinoMoveControl}, which keeps the order of the tick. The server thread only.
  */
 final class BodyOperations {
     /** Ticks from a kick onto a ledge that was not possible to the next try (start value). */
     private static final int KICK_WAIT_TICKS = 10;
 
     private final Dinosaur dinosaur;
-    private final HerdMoveControl control;
+    private final DinoMoveControl control;
 
     /** The operation that owns the body ({@link #request}). */
     private MoveOperation moveOperation = MoveOperation.NONE;
@@ -36,7 +36,7 @@ final class BodyOperations {
     /** Game time from which the next kick onto a ledge may be tried. */
     private long nextKickTime;
 
-    BodyOperations(Dinosaur dinosaur, HerdMoveControl control) {
+    BodyOperations(Dinosaur dinosaur, DinoMoveControl control) {
         this.dinosaur = dinosaur;
         this.control = control;
         this.ledgeSearch = new LedgeSearch(dinosaur);
@@ -72,7 +72,6 @@ final class BodyOperations {
             case NONE -> false;
             case CLIMB_OUT -> this.control.swims();
             case JUMP -> JumpRules.riseBlocks(this.dinosaur) > 0;
-            case REVERSE -> true;
         };
     }
 
@@ -145,12 +144,25 @@ final class BodyOperations {
         if (path == null || path.isDone() || !this.control.swims() || now < this.nextKickTime) {
             return;
         }
+        // It climbs straight on only: nothing turns it in the kick.
+        Vec3 heading = Vec3.directionFromRotation(0, this.dinosaur.getYRot());
+        Vec3 way = this.control.pose().speed() < 0 ? heading.reverse() : heading;
         BlockPos ledge = LedgeSearch.findLedgeAt(this.dinosaur, path, path.getNextNodeIndex());
-        // The aim for a wide body: its middle at that place, not the place's own block.
-        Vec3 aim = ProbeGrid.nextOnPath(path, this.dinosaur);
-        if (ledge != null && ClimbOut.isInReach(this.dinosaur, ledge, aim)) {
+        // The way of a wide body goes over the bank beside the places of its path. In a small pool
+        // it has no room to come onto their line, so it climbs from its stand too.
+        boolean isAtBank =
+                (this.dinosaur.horizontalCollision || this.control.pose().speed() == 0)
+                        && LedgeSearch.leadsOntoLedge(this.dinosaur, path);
+        BlockPos ahead =
+                ledge != null || isAtBank ? LedgeSearch.findLedgeToward(this.dinosaur, way) : null;
+        if (ahead != null) {
             this.nextKickTime = now + KICK_WAIT_TICKS;
-            this.ledgeSearch.noteKick(ClimbOut.tryKick(this.dinosaur, ledge, aim));
+            Vec3 onItsWay = this.dinosaur.position().add(way);
+            boolean hasStarted = ClimbOut.tryKick(this.dinosaur, ahead, onItsWay);
+            // One that only stands before the bank has not tried its way out yet.
+            if (hasStarted || ledge != null || this.dinosaur.horizontalCollision) {
+                this.ledgeSearch.noteKick(path, hasStarted);
+            }
         }
     }
 }

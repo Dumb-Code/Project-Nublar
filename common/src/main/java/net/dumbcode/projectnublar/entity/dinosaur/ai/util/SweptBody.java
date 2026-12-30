@@ -5,6 +5,7 @@ import java.util.function.Predicate;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockReads;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyFit;
+import net.dumbcode.projectnublar.entity.dinosaur.BodyRoom;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.GroundSupport;
 import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
@@ -15,6 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.CollisionGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -32,8 +34,16 @@ import org.jetbrains.annotations.Nullable;
  * goes level there. Then it comes down to the highest ground under it. So no box spans two floor
  * heights. While the body turns, both boxes of its trunk must be free on the level part too.
  *
+ * <p>On the level part the body has its head room too ({@link BodyRoom#walkHeight}): no block hangs
+ * lower than that over its footprint. Two bodies need room for their movement box only: one that is
+ * under a lower roof already, as {@link BodyRoom#headRoom} has it, and one that goes under a deck
+ * over water in which it swims. A way for the low pose ({@link LowPose}) asks for the low box only,
+ * and an animal that is low already has that box on any way. An interval asks for all this anew in
+ * each of its parts, so a long one gives the same answer as the short ones on the same way.
+ *
  * <p>A body that is in a block already, as in a gate that closed on it, may stay in it or get out,
- * but not go deeper. One whose middle is past an edge may go along the edge or back.
+ * but not go deeper. The same holds for the space of its head room. One whose middle is past an
+ * edge may go along the edge or back.
  *
  * <p>The search asks the same methods: {@link BlockReads#isFreeFor} for the room, {@link
  * BodyFit#canStep} and {@link BodyFit#holdsStepStopper} for a step, {@link GroundSupport} for the
@@ -73,8 +83,38 @@ public final class SweptBody {
     /** An interval is at most this share of the width of the movement box long (task W8). */
     private static final double INTERVAL_WIDTHS = 0.25;
 
+    /**
+     * The corners that a box round a slanting way holds too much are no longer than this on their
+     * shorter side, where a block is near. In blocks (a guess).
+     */
+    private static final double CORNER = 0.01;
+
     /** Two boxes that only touch do not overlap. In blocks. */
     private static final double TOUCH = 1.0E-7;
+
+    /** So far a body may stick out over a drop on a curve with room, in blocks (a guess). */
+    private static final double EDGE_ROOM = 0.02;
+
+    /**
+     * A body takes a higher step than this straight on, as long as it has another way. A swimmer
+     * has no such step: the water lifts it.
+     */
+    private static final double TURN_STEP = 0.5;
+
+    /** The nose goes at most so deep into a block on a curve out of a dead end (design). */
+    private static final double NOSE_BLOCKS = 0.25;
+
+    /** A fence that carries a body reaches so far up from its own block, in blocks. */
+    private static final double FENCE_TOP = 1.5;
+
+    /**
+     * How far a search for bodies looks beside its box, in blocks. Vanilla finds an animal by its
+     * hitbox, and the body of an adult Gallimimus stands 0.2 blocks beside that on each side.
+     */
+    private static final double BODY_BESIDE_HITBOX = 0.5;
+
+    /** A cover on the ground or on water is at most this thick, in blocks: a lily pad is 3/32. */
+    private static final double COVER = BodyRoom.COVER;
 
     /**
      * A body that stepped up is a hair higher or lower than the block, because the game rounds its
@@ -111,10 +151,25 @@ public final class SweptBody {
 
     private BlockFilter filter = BlockFilter.VANILLA;
 
+    /** The height of the movement box in the test that runs: that of now, or the low one. */
+    private float height;
+
+    /** Whether the tests are for the low pose, also of an animal that still stands upright. */
+    private boolean isDucked;
+
+    /** Whether the trunk is low in the test that runs. */
+    private boolean isTrunkLow;
+
+    /** The free height that the body needs over its feet in the test that runs, in blocks. */
+    private double headRoom;
+
     /** The lowest floor of a planned drop, and the yaw of its line over the edge. */
     private double lowestFloor = NO_DROP;
 
     private double dropYaw;
+
+    /** The block onto which the body does not step ({@link #keepOff}); null for none. */
+    private @Nullable BlockPos keptOff;
 
     /** Whether the way that is tested goes along that line. */
     private boolean isOnDropLine;
@@ -123,6 +178,9 @@ public final class SweptBody {
     private AABB footprint = new AABB(0, 0, 0, 0, 0, 0);
 
     private boolean hasMetFluid;
+
+    /** The top of the highest row of that fluid. */
+    private double fluidTop;
 
     /** The highest ground that the last {@link #wayPastEdge} found. */
     private double heldAt;
@@ -176,8 +234,22 @@ public final class SweptBody {
         /** Returns the height of the movement box. */
         float height();
 
+        /**
+         * Returns the free height over its floor that it needs to walk, at least the height of the
+         * movement box.
+         */
+        double headRoom();
+
+        /** Returns the height of the movement box in the low pose, for a body that ducks. */
+        default float lowHeight() {
+            return this.height();
+        }
+
         /** Returns the highest rise that it steps. */
         double step();
+
+        /** Returns the height of the highest ledge onto which it climbs from the water, or NaN. */
+        double highestLedge();
 
         /** Returns the deepest drop that it goes down, in rows of blocks. */
         double drop();
@@ -187,6 +259,12 @@ public final class SweptBody {
 
         /** Returns how far the trunk reaches from the middle of the body, in blocks. */
         double trunkReach();
+
+        /** Returns how far the tip of the nose lies ahead of the middle of the body, in blocks. */
+        double noseReach();
+
+        /** Returns the height of the nose over the feet, in blocks. */
+        double noseHeight();
 
         /** Returns what blocks are for the body. */
         BlockFilter filter();
@@ -209,18 +287,21 @@ public final class SweptBody {
      * split into the rise or fall and the level move); step height, support, head room, hazards,
      * loaded land.
      *
-     * <p>Water in which the animal wades or swims is a way, as for the path search.
+     * <p>Water in which the animal wades or swims is a way, as for the path search. A step backward
+     * ({@code to.speed()} below 0) does not lead onto a fence.
      *
      * @param animal the animal, on the server
      * @param from the pose at the start: see the class for its height
      * @param to the pose at the end; its bend says whether the body turns on the way to it
      * @param margin the free room round the trunk, in blocks: 0.2, or 0. A straight way ignores it
-     * @param isDucked whether the low head room counts. Not read yet: until the head room of a walk
-     *     has a height of its own, that of the movement box counts
+     * @param isDucked whether the way is one for the low pose ({@link LowPose}): then the low box
+     *     is all the head room that the body needs. Only for an animal that ducks
      */
     public static boolean isFree(
             Dinosaur animal, Pose from, Pose to, double margin, boolean isDucked) {
-        return animal.sweptBody().isFree(from, to, margin);
+        SweptBody body = animal.sweptBody();
+        body.isDucked = isDucked;
+        return body.isFree(from, to, margin);
     }
 
     /**
@@ -232,6 +313,16 @@ public final class SweptBody {
         return animal.sweptBody().testedBox();
     }
 
+    /**
+     * Lets no way lead up onto a block, until the next call: an animal goes round the feeder from
+     * which it eats.
+     *
+     * @param block the block, or null for none
+     */
+    void keepOff(@Nullable BlockPos block) {
+        this.keptOff = block;
+    }
+
     // The test.
 
     /** Returns the answer of {@link #isFree(Dinosaur, Pose, Pose, double, boolean)}. */
@@ -239,6 +330,8 @@ public final class SweptBody {
         this.filter = this.body.filter();
         Entity entity = this.body.entity();
         this.context = entity == null ? CollisionContext.empty() : CollisionContext.of(entity);
+        this.height = this.isDucked ? this.body.lowHeight() : this.body.height();
+        this.isTrunkLow = this.isDucked || (entity != null && entity.isCrouching());
         double start = this.feetAt(from);
         double feet = start;
         AABB before = this.bodyAt(from.x(), start, from.z());
@@ -265,17 +358,28 @@ public final class SweptBody {
                     || (isTurning && !this.isTrunkFree(from, to, part - 1, parts, level, margin))) {
                 return false;
             }
+            double floor = feet;
             feet = this.settle(x, z, nextX, nextZ, level);
-            if (Double.isNaN(feet)) {
+            if (Double.isNaN(feet)
+                    || (isTurning
+                            && margin > 0
+                            && ((Math.abs(feet - floor) > TURN_STEP + ROUNDING
+                                            && !this.swims(Mth.floor(x), floor, Mth.floor(z)))
+                                    || this.leansOut(x, z, nextX, nextZ, feet)))
+                    || (to.speed() < 0 && this.isOnFence(nextX, nextZ, feet))) {
                 return false;
             }
+            AABB after = this.bodyAt(nextX, feet, nextZ);
             AABB way =
-                    this.bodyAt(x, level, z)
-                            .minmax(this.bodyAt(nextX, level, nextZ))
-                            .minmax(this.bodyAt(nextX, feet, nextZ));
-            if (BlockReads.entersHarm(this.body.level(), before, way, this.filter)) {
+                    this.bodyAt(x, level, z).minmax(this.bodyAt(nextX, level, nextZ)).minmax(after);
+            // The box of a slanted step reaches over the way at its corners, and where the real
+            // steps begin on the way is not known: so much farther a fire may reach.
+            double corner = Math.min(Math.abs(nextX - x), Math.abs(nextZ - z));
+            AABB near = way.inflate(corner, 0, corner);
+            if (BlockReads.entersHarm(this.body.level(), before, near, this.filter)) {
                 return false;
             }
+            before = after;
             x = nextX;
             z = nextZ;
         }
@@ -283,10 +387,16 @@ public final class SweptBody {
         return true;
     }
 
+    /** Whether a fence is under the feet of a body at a place. */
+    private boolean isOnFence(double x, double z, double feet) {
+        AABB body = this.bodyAt(x, feet, z);
+        return this.body.refusesStep(body.setMinY(feet - FENCE_TOP).setMaxY(feet - TOUCH));
+    }
+
     /** Whether the land under an interval is loaded, and one block more on each side. */
     private boolean isLoaded(AABB before, Pose to, double more) {
         AABB all = before.minmax(this.bodyAt(to.x(), before.minY, to.z())).inflate(more, 0, more);
-        return PathFollow.isLoaded(
+        return BlockReads.isLoaded(
                 this.body.level(), all.minX - 1, all.minZ - 1, all.maxX + 1, all.maxZ + 1);
     }
 
@@ -295,43 +405,89 @@ public final class SweptBody {
         return this.boxAt(x, feet, z, this.body.width() / 2D - TOUCH);
     }
 
-    /** The movement box for a test of its room ({@link #SIDE_ROOM}). */
+    /** The movement box with the head room over it, for a test of its room ({@link #SIDE_ROOM}). */
     private AABB roomAt(double x, double feet, double z) {
-        return this.boxAt(x, feet, z, this.body.width() / 2D - SIDE_ROOM);
+        double top = BodyRoom.topOver(feet, this.height, this.headRoom);
+        return this.boxAt(x, feet, z, this.body.width() / 2D - SIDE_ROOM).setMaxY(top - TOUCH);
     }
 
     private AABB boxAt(double x, double feet, double z, double half) {
         return new AABB(
-                x - half,
-                feet + TOUCH,
-                z - half,
-                x + half,
-                feet + this.body.height() - TOUCH,
-                z + half);
+                x - half, feet + TOUCH, z - half, x + half, feet + this.height - TOUCH, z + half);
     }
 
     // The floor.
 
     /**
-     * Returns the height of the feet at which the body goes level from one place to the next: its
-     * own, or that of the block in its way that it steps onto. NaN where neither is free. A body
-     * that is in a block takes no step: it has to get out first.
+     * Returns the height of the feet at which the body goes level from one place to the next, with
+     * its head room, or with room for its movement box only where that is enough (see the class).
+     * NaN where it is not free.
      */
     private double levelOf(double x, double z, double nextX, double nextZ, double feet) {
+        this.headRoom = this.isDucked ? this.height : this.body.headRoom();
+        double level = this.levelWithRoom(x, z, nextX, nextZ, feet);
+        if (!Double.isNaN(level) || !this.needsBoxOnly(x, z, nextX, nextZ, feet)) {
+            return level;
+        }
+        this.headRoom = this.height;
+        return this.levelWithRoom(x, z, nextX, nextZ, feet);
+    }
+
+    /**
+     * Whether low roofs hang over a level way and the body may go under them: it is under one at
+     * the start, or it swims at the end. A body on a bank goes under those that all hang over water
+     * in which it would swim, because its front is there before its middle.
+     */
+    private boolean needsBoxOnly(double x, double z, double nextX, double nextZ, double feet) {
+        double width = this.body.width();
+        double box = this.height;
+        if (this.headRoom <= box) {
+            return false;
+        }
+        AABB start = BodyRoom.roofZone(x, feet, z, width, box, this.headRoom);
+        AABB way = start.minmax(BodyRoom.roofZone(nextX, feet, nextZ, width, box, this.headRoom));
+        return this.hasRoof(way, BodyRoom.ANY_COLUMN)
+                && (this.hasRoof(start, BodyRoom.ANY_COLUMN)
+                        || this.swims(Mth.floor(nextX), feet, Mth.floor(nextZ))
+                        || !this.hasRoof(way, (bx, bz) -> !this.swims(bx, feet, bz)));
+    }
+
+    private boolean hasRoof(AABB zone, BodyRoom.ColumnTest columns) {
+        return BodyRoom.isUnderRoof(
+                this.body.level(), this.filter, this.body.covers(), zone, columns);
+    }
+
+    /** Whether the body would swim in the water of a column, at its feet or right under them. */
+    private boolean swims(int x, double feet, int z) {
+        return this.body.swimsAt(x + 0.5, feet + ROUNDING, z + 0.5)
+                || this.body.swimsAt(x + 0.5, feet - ROUNDING, z + 0.5);
+    }
+
+    /**
+     * Returns the height of the feet at which the body goes level with the head room of the test
+     * that runs: its own, or that of the block in its way that it steps onto. NaN where neither is
+     * free. A body that is in a block takes no step: it has to get out first.
+     */
+    private double levelWithRoom(double x, double z, double nextX, double nextZ, double feet) {
         AABB before = this.roomAt(x, feet, z);
         AABB after = this.roomAt(nextX, feet, nextZ);
         AABB way = before.minmax(after);
-        if (this.hasRoom(way) || this.isNoDeeper(before, after)) {
+        if (this.hasRoomOnWay(x, z, nextX, nextZ, feet) || this.isNoDeeper(before, after)) {
             return feet;
         }
         AABB body = this.bodyAt(x, feet, z).minmax(this.bodyAt(nextX, feet, nextZ));
         // NaN: no block is in the way, but a boat or the border of the world.
         double top = this.highestIn(way);
         double step = this.body.step();
+        if (top - feet > step && top <= this.body.highestLedge() + ROUNDING) {
+            // A swimmer climbs out of the water there.
+            step = top - feet;
+        }
         AABB zone = new AABB(body.minX, body.minY, body.minZ, body.maxX, feet + step, body.maxZ);
         if (Double.isNaN(top)
                 || !BodyFit.canStep(top - feet, step)
-                || this.body.refusesStep(zone)) {
+                || this.body.refusesStep(zone)
+                || (this.keptOff != null && zone.intersects(new AABB(this.keptOff)))) {
             return Double.NaN;
         }
         // The game lifts the whole body before it moves it to the side.
@@ -340,6 +496,25 @@ public final class SweptBody {
                         && this.hasRoom(lifted.minmax(this.roomAt(nextX, top, nextZ)))
                 ? top
                 : Double.NaN;
+    }
+
+    /**
+     * Whether the movement box has room on a level way. On a slanting way the box round both ends
+     * also holds two corners to which the body never comes. So where that box is not free, each
+     * half of the way is tested by itself: a body that just clears the end of a wall gets the same
+     * answer wherever its interval begins.
+     */
+    private boolean hasRoomOnWay(double x, double z, double nextX, double nextZ, double feet) {
+        if (this.hasRoom(this.roomAt(x, feet, z).minmax(this.roomAt(nextX, feet, nextZ)))) {
+            return true;
+        }
+        if (Math.min(Math.abs(nextX - x), Math.abs(nextZ - z)) <= CORNER) {
+            return false;
+        }
+        double middleX = (x + nextX) / 2;
+        double middleZ = (z + nextZ) / 2;
+        return this.hasRoomOnWay(x, z, middleX, middleZ, feet)
+                && this.hasRoomOnWay(middleX, middleZ, nextX, nextZ, feet);
     }
 
     private boolean hasRoom(AABB box) {
@@ -450,6 +625,38 @@ public final class SweptBody {
     }
 
     /**
+     * Whether a body on a curve sticks out farther over a drop at the end of a way than at its
+     * start. As with the room round its trunk, a way with no margin may do that: a body that is
+     * wider than its ledge has no other one.
+     */
+    private boolean leansOut(double x, double z, double nextX, double nextZ, double feet) {
+        if (this.lowestFloor != NO_DROP) {
+            return false;
+        }
+        double half = this.wayOverDrop((x + nextX) / 2, (z + nextZ) / 2, feet);
+        double after = Math.max(half, this.wayOverDrop(nextX, nextZ, feet));
+        return after > EDGE_ROOM && after > this.wayOverDrop(x, z, feet) + ROUNDING;
+    }
+
+    /** Returns how far a body sticks out over columns that are deeper than a step, in blocks. */
+    private double wayOverDrop(double x, double z, double feet) {
+        this.footprint = this.bodyAt(x, feet, z);
+        AABB body = this.footprint;
+        double most = 0;
+        for (int bx = Mth.floor(body.minX); bx <= Mth.floor(body.maxX); bx++) {
+            for (int bz = Mth.floor(body.minZ); bz <= Mth.floor(body.maxZ); bz++) {
+                this.hasMetFluid = false;
+                if (Double.isNaN(this.topOfColumn(bx, bz)) && !this.hasMetFluid) {
+                    double alongX = Math.min(body.maxX, bx + 1) - Math.max(body.minX, bx);
+                    double alongZ = Math.min(body.maxZ, bz + 1) - Math.max(body.minZ, bz);
+                    most = Math.max(most, Math.min(alongX, alongZ));
+                }
+            }
+        }
+        return most;
+    }
+
+    /**
      * Returns the height of the highest ground that carries a body at a place, or the height of its
      * feet where it swims; NaN where nothing carries it.
      */
@@ -458,9 +665,13 @@ public final class SweptBody {
         this.hasMetFluid = false;
         double ground = GroundSupport.walkTop(x, z, this.body.width(), this.columns);
         if (this.hasMetFluid) {
-            double inWater = Double.isNaN(ground) ? feet - ROUNDING : ground + ROUNDING;
+            boolean isAbove = Double.isNaN(ground) && this.fluidTop < feet - ROUNDING;
+            double top = isAbove ? this.fluidTop : feet;
+            double inWater = Double.isNaN(ground) ? top - ROUNDING : ground + ROUNDING;
             if (this.body.swimsAt(x, inWater, z)) {
-                return feet;
+                // A bank under a part of the body still holds it over the water.
+                boolean isHeld = isAbove && !Double.isNaN(this.wayPastEdge(x, z, feet));
+                return isHeld ? Math.max(top, this.heldAt) : top;
             }
         }
         return ground;
@@ -468,16 +679,21 @@ public final class SweptBody {
 
     /**
      * The height of the ground in one column under the feet, or NaN when it lies deeper than the
-     * body goes down: one step, and along the line of a planned drop to its floor.
+     * body goes down: one step, and along the line of a planned drop to its floor. From a lily pad
+     * or a carpet the step counts from the row in which it lies, as on a path.
      */
     private double topOfColumn(int x, int z) {
         double feet = this.footprint.minY - TOUCH;
-        double lowest = feet - this.body.step() - ROUNDING;
+        double row = Mth.floor(feet + ROUNDING);
+        double lowest = (feet - row <= COVER ? row : feet) - this.body.step() - ROUNDING;
         int lowestRow = this.isOnDropLine ? this.lowestRow(feet) : Integer.MAX_VALUE;
         for (int y = Mth.floor(feet - ROUNDING); y + 1 >= lowest || y >= lowestRow; y--) {
             this.note(x, y, z, x + 1, y + 1, z + 1);
             BlockState state = this.blockAt(x, y, z);
-            this.hasMetFluid |= !state.getFluidState().isEmpty();
+            if (!state.getFluidState().isEmpty()) {
+                this.fluidTop = this.hasMetFluid ? Math.max(this.fluidTop, y + 1) : y + 1;
+                this.hasMetFluid = true;
+            }
             double top = this.topUnder(this.shapeOf(state), x, y, z, feet + ROUNDING);
             if (!Double.isNaN(top)) {
                 return top >= lowest || y >= lowestRow ? top : Double.NaN;
@@ -649,7 +865,8 @@ public final class SweptBody {
         AABB trunk = this.body.trunkAt(isFront, x, feet, z, yaw);
         double tooWide = Math.max(0, trunk.getXsize() - BlockReads.cells(this.body.width()));
         double room = margin - tooWide / 2;
-        return trunk.inflate(room, 0, room);
+        double top = this.isTrunkLow ? Math.min(trunk.maxY, feet + this.height) : trunk.maxY;
+        return trunk.inflate(room, 0, room).setMaxY(top);
     }
 
     /** How deep a box lies in the block of a cell, or in one of the four beside it. */
@@ -682,6 +899,95 @@ public final class SweptBody {
     /** Whether a part of the block in a row is as high as a part of a box. */
     private static boolean isBesideInHeight(AABB box, int y, AABB part) {
         return y + part.maxY > box.minY + ROUNDING && y + part.minY < box.maxY - ROUNDING;
+    }
+
+    // The nose.
+
+    /**
+     * Returns whether the tip of the nose is in no block at a pose, or at most a quarter block deep
+     * in it from the side.
+     */
+    boolean hasNoseRoom(Pose pose) {
+        double reach = this.body.noseReach();
+        double x = pose.x() - Math.sin(pose.yaw()) * reach;
+        double z = pose.z() + Math.cos(pose.yaw()) * reach;
+        double y = this.feetAt(pose) + this.body.noseHeight();
+        this.filter = this.body.filter();
+        return !(this.isInBlock(x - NOSE_BLOCKS, y, z)
+                && this.isInBlock(x + NOSE_BLOCKS, y, z)
+                && this.isInBlock(x, y, z - NOSE_BLOCKS)
+                && this.isInBlock(x, y, z + NOSE_BLOCKS));
+    }
+
+    private boolean isInBlock(double x, double y, double z) {
+        int cellX = Mth.floor(x);
+        int cellY = Mth.floor(y);
+        int cellZ = Mth.floor(z);
+        AABB cellOf = new AABB(cellX, cellY, cellZ, cellX + 1, cellY + 1, cellZ + 1);
+        this.note(cellOf);
+        for (AABB part : this.shapeAt(cellX, cellY, cellZ).toAabbs()) {
+            if (part.contains(x - cellX, y - cellY, z - cellZ)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Other bodies.
+
+    /**
+     * Returns whether a step takes the body of an animal into another animal or a player, or deeper
+     * into one that it touches: on its way backward nothing pushes it back. An animal at its side,
+     * whose box often touches it at a feeder, does not hold it. A small animal at the foot of a
+     * step does: the body goes down there, by one block at most. Two dinosaurs meet with their
+     * whole bodies ({@link Dinosaur#bodyBox}), not only with their legs.
+     */
+    public static boolean meetsBody(Dinosaur animal, Pose from, Pose to) {
+        AABB before = animal.bodyBoxInWorld();
+        AABB after = before.move(to.x() - from.x(), 0, to.z() - from.z());
+        AABB way = after.setMinY(after.minY - BodyFit.STEP_HEIGHT);
+        AABB search = way.inflate(BODY_BESIDE_HITBOX, 0, BODY_BESIDE_HITBOX);
+        for (Entity other : animal.level().getEntities(animal, search, SweptBody::isBody)) {
+            AABB body = bodyOf(other);
+            if (overlap(way, body) > overlap(before, body) + TOUCH) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether another animal or a player is in a box, dinosaurs with their whole bodies. */
+    public static boolean isBodyIn(Dinosaur animal, AABB box) {
+        AABB search = box.inflate(BODY_BESIDE_HITBOX, 0, BODY_BESIDE_HITBOX);
+        for (Entity other : animal.level().getEntities(animal, search, SweptBody::isBody)) {
+            if (bodyOf(other).intersects(box)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static AABB bodyOf(Entity entity) {
+        return entity instanceof Dinosaur dinosaur
+                ? dinosaur.bodyBoxInWorld()
+                : entity.getBoundingBox();
+    }
+
+    private static boolean isBody(Entity entity) {
+        return entity instanceof LivingEntity && entity.isAlive() && !entity.isSpectator();
+    }
+
+    /**
+     * Returns how deep two bodies are in each other: the shortest level way that parts them, in
+     * blocks, 0 when they do not touch, also when one is below the other.
+     */
+    static double overlap(AABB body, AABB other) {
+        if (body.minY >= other.maxY || other.minY >= body.maxY) {
+            return 0;
+        }
+        double alongX = Math.min(body.maxX, other.maxX) - Math.max(body.minX, other.minX);
+        double alongZ = Math.min(body.maxZ, other.maxZ) - Math.max(body.minZ, other.minZ);
+        return Math.max(0, Math.min(alongX, alongZ));
     }
 
     // The heights of the poses.
@@ -771,9 +1077,11 @@ public final class SweptBody {
      * test since then the box of the body.
      */
     AABB testedBox() {
-        return this.minX > this.maxX
-                ? this.bodyAt(this.body.x(), this.body.y(), this.body.z())
-                : new AABB(this.minX, this.minY, this.minZ, this.maxX, this.maxY, this.maxZ);
+        if (this.minX > this.maxX) {
+            this.height = this.body.height();
+            return this.bodyAt(this.body.x(), this.body.y(), this.body.z());
+        }
+        return new AABB(this.minX, this.minY, this.minZ, this.maxX, this.maxY, this.maxZ);
     }
 
     /** Returns how many boxes were tested against the blocks so far; it only grows. */
@@ -819,8 +1127,23 @@ public final class SweptBody {
         }
 
         @Override
+        public float lowHeight() {
+            return LowPose.height(this.animal);
+        }
+
+        @Override
+        public double headRoom() {
+            return BodyRoom.walkHeight(this.animal);
+        }
+
+        @Override
         public double step() {
             return this.animal.maxUpStep();
+        }
+
+        @Override
+        public double highestLedge() {
+            return this.animal.ownMoveControl().highestLedge();
         }
 
         @Override
@@ -836,6 +1159,16 @@ public final class SweptBody {
         @Override
         public double trunkReach() {
             return Trunk.reach(this.animal);
+        }
+
+        @Override
+        public double noseReach() {
+            return Trunk.noseReach(this.animal);
+        }
+
+        @Override
+        public double noseHeight() {
+            return Trunk.noseHeight(this.animal);
         }
 
         @Override

@@ -15,6 +15,7 @@ import com.geckolib.cache.animation.BakedAnimations;
 import com.geckolib.cache.animation.BoneAnimation;
 import com.geckolib.cache.animation.KeyframeStack;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +24,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.animation.IdleHabits;
+import net.dumbcode.projectnublar.entity.dinosaur.GaitMix;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.ModelClips.Files;
 import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
 import net.dumbcode.projectnublar.util.DinoAnimationLengths;
@@ -103,7 +105,12 @@ class ModelClipsTest {
                             "yawn"));
 
     private static final double DELTA = 1.0E-6;
-    private static final float SCALE = 0.6F;
+
+    /** The run clips that are not named {@code run}. */
+    private static final Map<String, String> RUNS = Map.of("triceratops", "Sprint ");
+
+    private static final GaitMix.Numbers NUMBERS =
+            new GaitMix.Numbers(1, 3, 2, 4, 40, 27, 0.1, new double[] {0.1, 0.2}, 0, 0, 0);
 
     /** The blend between two idles. */
     private static final int BLEND_TICKS = 5;
@@ -124,24 +131,48 @@ class ModelClipsTest {
 
     private final RandomSource random = RandomSource.create(11);
 
-    /** A step of the legs lasts as long as the walk or the run clip of the drawn file. */
+    /** Each model has a walk and a run, and every animal has a mix of its own. */
     @Test
-    void theCycleLengthsAreThoseOfTheAnimalsModelFile() {
-        ModelClips own = clipsOf(null, RAPTOR);
-        ModelClips big = clipsOf(null, BIG_MODEL);
-        own.followScale(SCALE);
-        big.followScale(SCALE);
+    void theMixIsMadeOnceOfTheWalkAndTheRunOfTheFile() throws IOException {
+        for (String name : MODELS) {
+            BakedAnimations file = MissingClipPoseTest.load(name);
+            Animation walk = file.getAnimation("move.walk");
+            Animation run = file.getAnimation(RUNS.getOrDefault(name, "run"));
+            ModelClips clips = ModelClips.of(null, Constants.modLoc(name), new Loaded(file));
+            GaitMix.Phase phase = new GaitMix.Phase();
 
-        assertEquals(27, own.walkClip().cycleTicks());
-        assertEquals(15, own.runClip().cycleTicks());
-        assertEquals(34, big.walkClip().cycleTicks());
-        assertEquals(25, big.runClip().cycleTicks());
+            MixedGait gait = clips.gait(NUMBERS, phase);
+
+            assertNotNull(gait, name);
+            assertSame(gait, clips.gait(NUMBERS, phase), name + " gets a new one in each frame");
+            MixedGait expected = new MixedGait(walk, run, NUMBERS, phase);
+            for (double share : new double[] {0, 0.5, 1}) {
+                assertEquals(poseOf(expected, share), poseOf(gait, share), name);
+            }
+        }
+    }
+
+    /** All values of a mix at one point of the step. */
+    private static List<Float> poseOf(MixedGait gait, double share) {
+        List<Float> values = new ArrayList<>();
+        gait.poseAt(0.3, share, (_, _, x, y, z) -> values.addAll(List.of(x, y, z)));
+        return values;
     }
 
     @Test
-    void aChangeOfModelDropsTheCachedLengths() {
+    void aFileWithNoWalkGivesNoMix() {
+        Files file = new Loaded(fileWith("run", 1));
+
+        assertNull(ModelClips.of(null, RAPTOR, file).gait(NUMBERS, new GaitMix.Phase()));
+        assertNull(
+                ModelClips.of(null, RAPTOR, ModelClipsTest::available)
+                        .gait(NUMBERS, new GaitMix.Phase()),
+                "no file is loaded");
+    }
+
+    @Test
+    void aChangeOfModelDropsThePicks() {
         ModelClips own = clipsOf(null, RAPTOR);
-        own.followScale(SCALE);
         own.startAttack(this.random);
         own.startEating(0);
         own.startDrinking(0);
@@ -154,49 +185,27 @@ class ModelClipsTest {
 
         assertNotSame(own, big);
         assertTrue(big.play(idle), "a clip of both files goes on in the middle");
-        big.followScale(SCALE);
-        assertEquals(34, big.walkClip().cycleTicks());
-        assertEquals(25, big.runClip().cycleTicks());
     }
 
     /**
      * An artist makes the walk slower and reloads the resources. The model has the same name, but
-     * its legs take their time from the new file, and a pick from the old one is gone.
+     * its legs show the new file, and a pick from the old one is gone.
      */
     @Test
-    void aReloadedFileOfTheSameModelDropsThePicksAndGivesItsOwnLengths() {
+    void aReloadedFileOfTheSameModelDropsThePicksAndGivesItsOwnMix() {
         BakedAnimations file = fileWith("move.walk", 1.35);
-        ModelClips before = ModelClips.of(null, RAPTOR, RAPTOR, new Loaded(file));
-        before.followScale(SCALE);
-        assertEquals(27, before.walkClip().cycleTicks());
+        ModelClips before = ModelClips.of(null, RAPTOR, new Loaded(file));
+        GaitMix.Phase phase = new GaitMix.Phase();
+        assertEquals(1.35, before.gait(NUMBERS, phase).clip().length(), DELTA);
         assertTrue(before.play(before.mainIdle()));
-        assertSame(before, ModelClips.of(before, RAPTOR, RAPTOR, new Loaded(file)), "each frame");
+        assertSame(before, ModelClips.of(before, RAPTOR, new Loaded(file)), "each frame");
 
         BakedAnimations slower = fileWith("move.walk", 2.7);
-        ModelClips after = ModelClips.of(before, RAPTOR, RAPTOR, new Loaded(slower));
+        ModelClips after = ModelClips.of(before, RAPTOR, new Loaded(slower));
 
         assertNotSame(before, after);
-        after.followScale(SCALE);
-        assertEquals(54, after.walkClip().cycleTicks());
-        assertEquals(54, after.runClip().cycleTicks(), "with no run it plays the walk");
-        assertEquals(3.2 * SCALE / 54, after.walkClip().authoredSpeed(), DELTA);
+        assertEquals(2.7, after.gait(NUMBERS, phase).clip().length(), DELTA);
         assertTrue(after.play(after.mainIdle()), "the idle goes on in the middle");
-    }
-
-    /** The client reads the loaded file and the server the one in the mod: they are the same. */
-    @Test
-    void theLoadedFilesOfTheModGiveTheLengthsThatTheServerReads() throws IOException {
-        for (String name : MODELS) {
-            Identifier model = Constants.modLoc(name);
-            ModelClips read = clipsOfFile(model);
-            ModelClips loaded =
-                    ModelClips.of(null, model, model, new Loaded(MissingClipPoseTest.load(name)));
-            read.followScale(SCALE);
-            loaded.followScale(SCALE);
-
-            assertEquals(read.walkClip(), loaded.walkClip(), name);
-            assertEquals(read.runClip(), loaded.runClip(), name);
-        }
     }
 
     private static BakedAnimations fileWith(String clip, double seconds) {
@@ -222,7 +231,7 @@ class ModelClipsTest {
      */
     @Test
     void anActPlaysItsWholeCycleAfterItsBlend() {
-        ModelClips clips = ModelClips.of(null, RAPTOR, RAPTOR, new Loaded(TWO_IDLES));
+        ModelClips clips = ModelClips.of(null, RAPTOR, new Loaded(TWO_IDLES));
         long now = 0;
         RawAnimation act = clips.idle(now, 10, HABITS, this.random);
         while (act == MAIN_IDLE) {
@@ -304,33 +313,6 @@ class ModelClipsTest {
         assertEquals(idlesOfTheNewFile, played);
     }
 
-    /** The scale alone does not say that the clips are the same: the leg rate would be wrong. */
-    @Test
-    void twoModelsOfOneScaleWithOtherGaitLengthsGetNewGaitClips() {
-        ModelClips own = clipsOf(null, RAPTOR);
-        own.followScale(SCALE);
-        // 3.2 and 5.8 blocks per cycle at scale 1, the strides of the species.
-        assertEquals(3.2 * SCALE / 27, own.walkClip().authoredSpeed(), DELTA);
-        assertEquals(5.8 * SCALE / 15, own.runClip().authoredSpeed(), DELTA);
-
-        ModelClips big = clipsOf(own, BIG_MODEL);
-        big.followScale(SCALE);
-
-        // This model has strides of its own.
-        assertEquals(4.4 * SCALE / 34, big.walkClip().authoredSpeed(), DELTA);
-        assertEquals(8.5 * SCALE / 25, big.runClip().authoredSpeed(), DELTA);
-    }
-
-    /** A model with no stride under its own name walks by those of its species. */
-    @Test
-    void theStridesOfTheSpeciesCountForAModelThatIsNotMeasured() {
-        Files file = new Loaded(fileWith("move.walk", 2));
-        ModelClips clips = ModelClips.of(null, Constants.modLoc("new_model"), RAPTOR, file);
-        clips.followScale(SCALE);
-
-        assertEquals(3.2 * SCALE / 40, clips.walkClip().authoredSpeed(), DELTA);
-    }
-
     /** The Tyrannosaurus has two clips to eat, and the Brachiosaurus two to drink. */
     @Test
     void theSyncedVariantPlays() {
@@ -376,20 +358,10 @@ class ModelClipsTest {
         return DinoAnimationAvailability.raw(choice, candidate);
     }
 
-    /** A model with strides of its own steps by them, whatever the species is. */
-    @Test
-    void theStridesAreThoseOfTheModelWhereTheyAreMeasured() {
-        ModelClips clips = clipsOf(null, Constants.modLoc("tyrannosaurus_rex"));
-        clips.followScale(SCALE);
-
-        assertEquals(4.7 * SCALE / 34, clips.walkClip().authoredSpeed(), DELTA);
-        assertEquals(8.3 * SCALE / 25, clips.runClip().authoredSpeed(), DELTA);
-    }
-
     /** An attack in the frame of the change goes on with a clip of the new file. */
     @Test
     void aNewModelPicksAnAttackOfItsOwnFile() {
-        ModelClips none = ModelClips.of(null, RAPTOR, RAPTOR, (_, _) -> new int[0]);
+        ModelClips none = ModelClips.of(null, RAPTOR, (_, _) -> new int[0]);
         none.startAttack(this.random);
         assertNull(none.attack(this.random), "a clip that the file lacks");
         assertSame(ModelClips.STAND_STILL, none.idle(0, BLEND_TICKS, HABITS, this.random));
@@ -398,7 +370,7 @@ class ModelClipsTest {
         assertNull(none.rest(true), "a clip that the file lacks");
         assertNull(none.rest(false), "a clip that the file lacks");
 
-        ModelClips withOne = ModelClips.of(none, BIG_MODEL, RAPTOR, (_, _) -> new int[] {1});
+        ModelClips withOne = ModelClips.of(none, BIG_MODEL, (_, _) -> new int[] {1});
 
         assertSame(
                 DinoAnimationAvailability.raw(AnimationChoice.ATTACK, 1),
@@ -496,8 +468,7 @@ class ModelClipsTest {
     @Test
     void aRestingTriceratopsHoldsItsLieDown() throws IOException {
         Files file = new Loaded(MissingClipPoseTest.load("triceratops"));
-        Identifier model = Constants.modLoc("triceratops");
-        ModelClips clips = ModelClips.of(null, model, model, file);
+        ModelClips clips = ModelClips.of(null, Constants.modLoc("triceratops"), file);
 
         assertSame(ModelClips.LIE_DOWN, clips.lieDown());
         assertSame(ModelClips.LIE_DOWN, clips.rest(true));
@@ -607,7 +578,7 @@ class ModelClipsTest {
 
     /** The clips of a model, with those that its file in the mod has. */
     private static ModelClips clipsOfFile(Identifier model) {
-        return ModelClips.of(null, model, model, ModelClipsTest::availableInFile);
+        return ModelClips.of(null, model, ModelClipsTest::availableInFile);
     }
 
     private static int[] availableInFile(Identifier model, AnimationChoice choice) {
@@ -623,7 +594,7 @@ class ModelClipsTest {
     }
 
     private static ModelClips clipsOf(@Nullable ModelClips before, Identifier model) {
-        return ModelClips.of(before, model, RAPTOR, ModelClipsTest::available);
+        return ModelClips.of(before, model, ModelClipsTest::available);
     }
 
     /** The idles as the lists above give them; of every other choice the first name. */

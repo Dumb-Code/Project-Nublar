@@ -16,9 +16,12 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
+import net.dumbcode.projectnublar.api.dinosaur.MassRules;
 import net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest.EggScene;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.GaitMix;
+import net.dumbcode.projectnublar.entity.dinosaur.GaitNumbers;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
@@ -62,6 +65,9 @@ final class AnimalScene {
     static final int PICTURE_WIDTH = 1280;
 
     static final int PICTURE_HEIGHT = 720;
+
+    /** The clip that moves the legs at any pace: the mix of the walk and the run of the animal. */
+    static final String GAIT = "move.gait";
 
     /** The walls of a tank and of the ground beside it are this much higher than the bank. */
     private static final int WALL_BLOCKS = 6;
@@ -350,6 +356,13 @@ final class AnimalScene {
             }
         }
         return names;
+    }
+
+    /** Returns the share of the run clip that the pace of the last tick gives the legs, 0 to 1. */
+    static double runShare(Dinosaur animal) {
+        double blocks = Math.hypot(animal.getX() - animal.xo, animal.getZ() - animal.zo);
+        GaitMix.Numbers gait = new GaitNumbers().of(animal);
+        return MassRules.runClipShare(20 * blocks, gait.walkClipSpeed(), gait.runClipSpeed());
     }
 
     /** Returns what a person needs to read a picture of the animal. */

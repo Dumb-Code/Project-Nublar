@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.ActionClips;
 import net.dumbcode.projectnublar.util.DinoAnimationUtils;
@@ -70,8 +71,6 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
      */
     private static final double REACH_SQR = 4.0;
 
-    private static final float WALK_SPEED = 1F;
-
     /**
      * A walk that takes longer has failed (start value). A carcass 20 blocks away takes about 150
      * ticks at the base speed of the species.
@@ -110,12 +109,6 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     private @Nullable WalkTarget walk;
 
-    /**
-     * TODO(W17, second half): remove. The walk is over where the animal stands: it only turns to
-     * the carcass.
-     */
-    private boolean turnsOnly;
-
     private long walkEndTime;
     private long nextWalkTime;
 
@@ -148,8 +141,12 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E animal) {
         long now = level.getGameTime();
-        // As with the walks to food and water: a tired swimmer goes to its bank first.
-        if (animal.seeksBank() || animal.isInterrupted() || now < this.nextSearchTime) {
+        // As with the walks to food and water: a tired swimmer goes to its bank first, and a walk
+        // to food or water ends first.
+        if (animal.seeksBank()
+                || animal.isInterrupted()
+                || now < this.nextSearchTime
+                || NeedWalkNavigation.isOnNeedWalk(animal)) {
             return false;
         }
         if (waitsForFirstSearch(animal)) {
@@ -219,8 +216,7 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
                     this.startWalk(animal);
                 }
             } else if (now >= this.nextWalkTime
-                    && (!BrainUtil.hasMemory(animal, MemoryModuleType.WALK_TARGET)
-                            || this.turnsOnly && !ActReach.needsTurnOnly(animal, this.aim))) {
+                    && !BrainUtil.hasMemory(animal, MemoryModuleType.WALK_TARGET)) {
                 this.startWalk(animal);
             }
             return;
@@ -250,7 +246,7 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
         }
         this.leaveCarcass(animal);
         this.clearWalk(animal);
-        BrainUtil.clearMemory(animal, MemoryModuleType.LOOK_TARGET);
+        this.endLook(animal);
         this.carcass = null;
     }
 
@@ -274,19 +270,21 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
         boolean isFailed =
                 target == null
                         ? BrainUtil.hasMemory(animal, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE)
-                                && !ActReach.needsTurnOnly(animal, this.aim)
                         : target != this.walk;
         return isFailed || animal.level().getGameTime() > this.walkEndTime;
     }
 
     private void startWalk(E animal) {
-        this.turnsOnly = ActReach.needsTurnOnly(animal, this.aim);
-        this.walk =
-                new WalkTarget(this.carcass, WALK_SPEED, this.turnsOnly ? this.steps(animal) : 0);
+        this.walk = this.walkTo(animal, 0);
         this.nextWalkTime = animal.level().getGameTime() + NEXT_WALK_TICKS;
         BrainUtil.setMemory(animal, MemoryModuleType.WALK_TARGET, this.walk);
+        animal.aimWalkAt(this.aim);
         BrainUtil.setMemory(
                 animal, MemoryModuleType.LOOK_TARGET, new EntityTracker(this.carcass, false));
+    }
+
+    private WalkTarget walkTo(E animal, int closeEnough) {
+        return new WalkTarget(this.carcass, animal.paceModifier(Dinosaur.STROLL), closeEnough);
     }
 
     /** How far away the carcass is, in steps along the axes. */
@@ -301,6 +299,16 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
             BrainUtil.clearMemory(animal, MemoryModuleType.WALK_TARGET);
         }
         this.walk = null;
+    }
+
+    /** Ends the look at the carcass. One at another place stays: another behaviour set it. */
+    private void endLook(E animal) {
+        if (this.carcass != null
+                && BrainUtil.getMemory(animal, MemoryModuleType.LOOK_TARGET)
+                        instanceof EntityTracker look
+                && look.getEntity() == this.carcass) {
+            BrainUtil.clearMemory(animal, MemoryModuleType.LOOK_TARGET);
+        }
     }
 
     private void arrive(E animal, long now) {
@@ -318,7 +326,7 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
      * draw it off before it eats.
      */
     private void holdPlace(E animal) {
-        this.walk = new WalkTarget(this.carcass, WALK_SPEED, this.steps(animal));
+        this.walk = this.walkTo(animal, this.steps(animal));
         BrainUtil.setMemory(animal, MemoryModuleType.WALK_TARGET, this.walk);
     }
 
@@ -413,8 +421,10 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
     private static Aim aimOf(CarcassEntity carcass) {
         return new Aim(
                 carcass.position(),
-                animal ->
-                        animal.bodyBoxInWorld().distanceToSqr(carcass.getBoundingBox())
+                (animal, feet) ->
+                        animal.bodyBox()
+                                        .makeBoundingBox(feet)
+                                        .distanceToSqr(carcass.getBoundingBox())
                                 <= REACH_SQR,
                 ActReach.HALF_ANGLE);
     }

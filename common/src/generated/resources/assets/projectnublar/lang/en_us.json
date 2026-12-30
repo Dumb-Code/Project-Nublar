@@ -948,7 +948,6 @@
   "projectnublar.configuration.full_resistance": "Full resistance",
   "projectnublar.configuration.full_species_names": "Full species names",
   "projectnublar.configuration.gate_align_blocks": "Gate align blocks",
-  "projectnublar.configuration.gate_lateral_blocks": "Gate lateral blocks",
   "projectnublar.configuration.gate_lookahead_nodes": "Gate lookahead nodes",
   "projectnublar.configuration.gender_random_chance": "Gender random chance",
   "projectnublar.configuration.gender_sure_threshold": "Gender sure threshold",

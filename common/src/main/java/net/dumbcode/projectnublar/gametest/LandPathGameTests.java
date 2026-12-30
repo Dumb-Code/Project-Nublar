@@ -14,7 +14,6 @@ import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.animal.pig.Pig;
@@ -76,8 +75,8 @@ public final class LandPathGameTests {
 
     /**
      * Ticks in which a Velociraptor hatchling comes to a door from 2 blocks before it. The look at
-     * its aim ends with them: an animal that a door holds for 60 ticks looks for another way
-     * ({@code StuckLadder}), and the first of them can lie a little before the door closes.
+     * its aim ends with them: an animal that a door holds looks for another way ({@code
+     * StuckLadder}).
      */
     private static final int TO_DOOR_TICKS = 40;
 
@@ -262,10 +261,10 @@ public final class LandPathGameTests {
     }
 
     /**
-     * The step is 2.5 blocks, and the back of the animal, the top of the box by which it walks, is
-     * at 6.74 before it. The beam lies over its back only, 2.26 blocks above it and then 3.26, so
-     * it is not over the way on the bank. The game lifts the whole box before it moves over the
-     * bank. The neck is not in that box, so the beam does not hold it.
+     * The step is 2.5 blocks, and the animal needs 13 free blocks over its feet. The beam lies over
+     * the place before the bank only, first 15 blocks above the ground and then 16, so it is not
+     * over the way on the bank. The game lifts the whole animal before it moves over the bank, so
+     * there it needs 15.5.
      */
     public static void aBrachiosaurusDoesNotGoUpABankWithABeamCloseOverItsBack(
             GameTestHelper helper) {
@@ -274,10 +273,10 @@ public final class LandPathGameTests {
         BlockState air = Blocks.AIR.defaultBlockState();
         // Both rows are above the arena, which vanilla does not clear.
         helper.runBeforeTestEnd(() -> {
-            fillLine(helper, BANK_X - 3, 9, air);
-            fillLine(helper, BANK_X - 3, 10, air);
+            fillLine(helper, BANK_X - 3, FLOOR_Y + 15, air);
+            fillLine(helper, BANK_X - 3, FLOOR_Y + 16, air);
         });
-        fillLine(helper, BANK_X - 3, 9, stone);
+        fillLine(helper, BANK_X - 3, FLOOR_Y + 15, stone);
         Dinosaur brachiosaurus = walker(helper, EntityInit.BRACHIOSAURUS.get(), START, 1);
         BlockPos goal = new BlockPos(BANK_X + 5, FLOOR_Y + 3, MIDDLE_ROW);
         helper.startSequence()
@@ -286,8 +285,8 @@ public final class LandPathGameTests {
                         NO_WAY_TICKS,
                         () -> {
                             assertBelowBank(helper, brachiosaurus);
-                            fillLine(helper, BANK_X - 3, 9, air);
-                            fillLine(helper, BANK_X - 3, 10, stone);
+                            fillLine(helper, BANK_X - 3, FLOOR_Y + 15, air);
+                            fillLine(helper, BANK_X - 3, FLOOR_Y + 16, stone);
                             walkTo(helper, brachiosaurus, goal);
                         })
                 .thenWaitUntil(() -> {
@@ -295,7 +294,7 @@ public final class LandPathGameTests {
                             brachiosaurus.getNavigation().isDone(), "the animal still walks");
                     assertHeight(helper, brachiosaurus, 3.5);
                 })
-                .thenExecute(() -> fillLine(helper, BANK_X - 3, 10, air))
+                .thenExecute(() -> fillLine(helper, BANK_X - 3, FLOOR_Y + 16, air))
                 .thenSucceed();
     }
 
@@ -430,8 +429,8 @@ public final class LandPathGameTests {
      * The end of a passage 3 blocks wide, with the feeder in a niche in the middle of its end wall.
      * The animal fills the passage, so its path node, the corner of its footprint, is one block
      * beside the spot in front of the feeder. The feeder walk asks for a way to that spot with no
-     * tolerance. The body stands within a block of the feeder when the meal starts, although it
-     * could eat from 2.5 blocks away: the meal does not cut the walk short.
+     * tolerance. The body stands 1.7 blocks from the feeder when the meal starts, although it could
+     * eat from 2.5 blocks away: the meal does not cut the walk short.
      *
      * <p>The animal starts with its face to the feeder, as one that walked into the passage. It has
      * no room to turn round there: with its back to the feeder it would walk backward to it, and
@@ -459,7 +458,7 @@ public final class LandPathGameTests {
                             double feederFace = helper.absolutePos(feeder.south()).getZ();
                             double gap = meal.animal().getBoundingBox().minZ - feederFace;
                             helper.assertTrue(
-                                    gap >= 0 && gap <= 1, "the gap to the feeder is " + gap);
+                                    gap >= 0 && gap <= 1.7, "the gap to the feeder is " + gap);
                             helper.assertTrue(
                                     EatFromMeatFeeder.inReach(
                                             meal.animal(), helper.absolutePos(feeder)),
@@ -488,6 +487,7 @@ public final class LandPathGameTests {
      * From the east and from the south: vanilla measures the way to the goal from the corner of the
      * body with the lowest x and z, so on these sides the body stops the farthest away. The hatch
      * is open and the animal knows the feeder before it is hungry; else a meat eater goes hunting.
+     * On the second side the feeder is behind it: a Brachiosaurus needs 14 blocks to turn round.
      */
     private static void eatsAtAnOpenFeederOnTwoSides(
             GameTestHelper helper, EntityType<? extends Dinosaur> type, Item food) {
@@ -567,13 +567,11 @@ public final class LandPathGameTests {
     }
 
     /**
-     * The door closes with no block update, so vanilla does not plan again. The animal must walk to
-     * the middle of the path node again, because its navigation reads the door in each tick. Later
-     * it stands at its last place, where an animal keeps its heading, so its aim may lie a little
-     * beside the middle. The aim at the door would lie 0.094 beside it, so less than half of that
-     * tells the two apart.
+     * The door closes with no block update, so vanilla does not plan again. The animal must see it
+     * itself, because its navigation reads the door in each tick: it goes on to the door and stops
+     * before it.
      */
-    public static void aDoorThatClosesTwoBlocksAheadDropsTheAim(GameTestHelper helper) {
+    public static void aDoorThatClosesTwoBlocksAheadStopsTheWalkBeforeIt(GameTestHelper helper) {
         BlockPos door = placeDoorWall(helper, true);
         Dinosaur hatchling = walker(helper, EntityInit.VELOCIRAPTOR.get(), START, 0);
         helper.onEachTick(() -> assertClearOfDoor(helper, hatchling, door));
@@ -583,26 +581,21 @@ public final class LandPathGameTests {
                         helper.assertTrue(
                                 relative(helper, hatchling).x > BANK_X + 0.5 - 2,
                                 "the animal is not 2 blocks before the door"))
-                .thenExecute(() -> {
-                    assertAimsAt(helper, hatchling, FREE_MIDDLE);
-                    setDoor(helper, door, false, Block.UPDATE_KNOWN_SHAPE);
-                })
+                .thenExecute(() -> setDoor(helper, door, false, Block.UPDATE_KNOWN_SHAPE))
                 .thenExecuteAfter(
                         1,
+                        () ->
+                                helper.assertTrue(
+                                        hatchling.getNavigation().isInProgress(),
+                                        "the path is gone"))
+                .thenExecuteAfter(
+                        TO_DOOR_TICKS,
                         () -> {
                             helper.assertTrue(
-                                    hatchling.getNavigation().isInProgress(), "the path is gone");
-                            assertAimsAt(helper, hatchling, MIDDLE_ROW + 0.5);
+                                    relative(helper, hatchling).x > BANK_X - 1,
+                                    "the animal has not come to the door");
+                            assertBelowBank(helper, hatchling);
                         })
-                .thenExecuteFor(
-                        TO_DOOR_TICKS,
-                        () -> assertAimsAt(helper, hatchling, MIDDLE_ROW + 0.5, 0.04))
-                .thenExecute(() -> {
-                    helper.assertTrue(
-                            relative(helper, hatchling).x > BANK_X - 1,
-                            "the animal has not come to the door");
-                    assertBelowBank(helper, hatchling);
-                })
                 .thenSucceed();
     }
 
@@ -1015,19 +1008,5 @@ public final class LandPathGameTests {
         boolean isClear =
                 panel.move(place).toAabbs().stream().noneMatch(part -> part.intersects(body));
         helper.assertTrue(isClear, "the body overlaps the door panel");
-    }
-
-    /** Checks the line on which the move control walks: the z of the place that it walks to. */
-    private static void assertAimsAt(GameTestHelper helper, Dinosaur animal, double z) {
-        assertAimsAt(helper, animal, z, TOLERANCE);
-    }
-
-    private static void assertAimsAt(
-            GameTestHelper helper, Dinosaur animal, double z, double tolerance) {
-        MoveControl<?> control = animal.getMoveControl();
-        Vec3 wanted =
-                helper.relativeVec(
-                        new Vec3(control.getWantedX(), control.getWantedY(), control.getWantedZ()));
-        GrowthGameTests.assertNear(helper, wanted.z, z, tolerance, "z of the place it walks to");
     }
 }

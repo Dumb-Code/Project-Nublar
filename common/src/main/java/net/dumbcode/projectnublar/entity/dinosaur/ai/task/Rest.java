@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.SwimEffort;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoAnimationUtils;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -131,8 +132,9 @@ public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
     /** Whether the body did not move in the last tick and nothing is about to move it. */
     private static boolean isStill(Dinosaur dinosaur) {
         return dinosaur.getKnownSpeed().lengthSqr() == 0 && !dinosaur.isInMoveOperation()
-                // It can turn on the spot before its first step.
-                && !dinosaur.getNavigation().isInProgress();
+                // It can look for its way before its first step.
+                && !dinosaur.getNavigation().isInProgress()
+                && !NeedWalkNavigation.isOnNeedWalk(dinosaur);
     }
 
     /**

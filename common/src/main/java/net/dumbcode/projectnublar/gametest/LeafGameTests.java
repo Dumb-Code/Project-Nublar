@@ -175,6 +175,46 @@ public final class LeafGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * As {@link #aGallimimusWalksUnderAThreeHighCanopy}, with stone in place of the leaves: 3 free
+     * blocks are more than its body of 2.39, but it holds its head higher in a gait. The way opens
+     * when the roof lies one block higher.
+     */
+    public static void underASolidRoofItNeedsFour(GameTestHelper helper) {
+        // The higher roof is above the arena, which vanilla does not clear.
+        TestCleanup.atEnd(helper, () -> fillRoof(helper, TOP_Y + 1, Blocks.AIR));
+        fillRoof(helper, TOP_Y, Blocks.STONE);
+        Walk walk = new Walk(helper, EntityInit.GALLIMIMUS.get(), START);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () ->
+                                helper.assertFalse(
+                                        LandPathGameTests.findPath(
+                                                        helper, walk.animal(), FAR_BEHIND)
+                                                .canReach(),
+                                        "there is a way under a roof 3 blocks high"))
+                .thenExecuteAfter(
+                        LandPathGameTests.NO_WAY_TICKS,
+                        () -> {
+                            double front = frontOf(helper, walk.animal());
+                            helper.assertTrue(
+                                    front <= LOW_FIRST + TOLERANCE, "its front is at x " + front);
+                            fillRoof(helper, TOP_Y, Blocks.AIR);
+                            fillRoof(helper, TOP_Y + 1, Blocks.STONE);
+                            walk.start(FAR_BEHIND, 1);
+                        })
+                .thenWaitUntil(() -> walk.assertIsBehind(LOW_LAST + 1))
+                .thenExecute(() -> walk.assertStayedOnTheFloor(LOW_LAST + 1 - LOW_FIRST))
+                .thenSucceed();
+    }
+
+    private static void fillRoof(GameTestHelper helper, int y, Block block) {
+        for (int x = LOW_FIRST; x <= LOW_LAST; x++) {
+            LandPathGameTests.fillLine(helper, x, y, block.defaultBlockState());
+        }
+    }
+
     /** Vanilla's move control asks for a jump in each block with a shape at the feet. */
     public static void aGallimimusWalksTenBlocksThroughFloorLevelLeavesAndItsHeightNeverRises(
             GameTestHelper helper) {
@@ -305,7 +345,7 @@ public final class LeafGameTests {
         int[] runTicksInLeaves = new int[1];
         helper.onEachTick(() -> {
             double x = place(helper, tyrannosaurus).x;
-            if (tyrannosaurus.isRunning() && x > LINE_X && x < LINE_X + 3) {
+            if (tyrannosaurus.sprints() && x > LINE_X && x < LINE_X + 3) {
                 runTicksInLeaves[0]++;
             }
             helper.assertValueEqual(
@@ -316,10 +356,11 @@ public final class LeafGameTests {
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
-                        () ->
-                                assertOnTheFloor(
-                                        helper,
-                                        walk.start(FAR_BEHIND, tyrannosaurus.runModifier())))
+                        () -> {
+                            WalkScenes.letSprintAfterPrey(helper, tyrannosaurus, FAR_BEHIND);
+                            assertOnTheFloor(
+                                    helper, walk.start(FAR_BEHIND, tyrannosaurus.runModifier()));
+                        })
                 .thenWaitUntil(() -> walk.assertIsBehind(LINE_X + 4))
                 .thenExecute(() -> {
                     walk.assertStayedOnTheFloor(LINE_X + 4 - start.getX() - 1);
@@ -967,12 +1008,10 @@ public final class LeafGameTests {
                 new SpeciesData.Movement(
                         movement.walkSpeed(),
                         movement.runSpeed(),
-                        movement.walkToRunSwitchSpeed(),
                         movement.turnRateDegPerTick(),
                         movement.hatchlingTurnRateDegPerTick(),
                         movement.twoBlockJump(),
                         movement.turnRadiusBlocks(),
-                        movement.walkTurnRadiusBlocks(),
                         movement.adultStepHeightBlocks(),
                         movement.pathNodeCap(),
                         leaves,

@@ -76,7 +76,7 @@ public final class BodyFit {
     public static final int MAX_HUNT_DROP = 6;
 
     /** The rise that each stand and fit test tries, in blocks. */
-    static final double STEP_HEIGHT = 1.0D;
+    public static final double STEP_HEIGHT = 1.0D;
 
     /** Rounding of a floor height: two heights this close are equal. In blocks. */
     private static final double RISE_TOLERANCE = 0.001;
@@ -181,12 +181,6 @@ public final class BodyFit {
     /** The move of the body that runs now takes no step up ({@link #beginMove}). */
     private boolean refusesStep;
 
-    /**
-     * How far the last move of the animal's own walk went over the ground, in blocks; 0 after a
-     * move that something else gave it ({@link #isOwnWalk}).
-     */
-    private double lastWalkMove;
-
     BodyFit() {
         for (Footing footing : Footing.values()) {
             Long2DoubleOpenHashMap cache = new Long2DoubleOpenHashMap();
@@ -198,13 +192,11 @@ public final class BodyFit {
     }
 
     /**
-     * The tests that an animal uses: its own ({@link HerdMoveControl#ownFit}). An animal that rides
-     * has the move control of what it rides, and then it gets new ones.
+     * The tests that an animal uses: its own ({@link DinoMoveControl#ownFit}). An animal that rides
+     * uses its own too.
      */
     static BodyFit of(Dinosaur animal) {
-        return animal.getMoveControl() instanceof HerdMoveControl control
-                ? control.ownFit()
-                : new BodyFit();
+        return animal.ownMoveControl().ownFit();
     }
 
     /**
@@ -289,11 +281,12 @@ public final class BodyFit {
      *
      * @param readAsAir the blocks that count as air when they lie on water ({@link
      *     ThinCover#readAsAir})
+     * @param height the free height that the body needs at each place of the path, in blocks
      */
     public static @Nullable PathProbe pathProbe(
-            Dinosaur dinosaur, Predicate<BlockState> readAsAir) {
+            Dinosaur dinosaur, Predicate<BlockState> readAsAir, double height) {
         return dinosaur.level() instanceof ServerLevel level
-                ? new PathProbe(of(dinosaur), level, dinosaur, readAsAir)
+                ? new PathProbe(of(dinosaur), level, dinosaur, readAsAir, height)
                 : null;
     }
 
@@ -348,40 +341,44 @@ public final class BodyFit {
      * Collision only: does the walker's box fit at feet height or one step up? The path's test. The
      * answer at the rounded place is cached for this tick. Where that place has no room the real
      * place decides, so rounding never stops a body in a gap that it fits.
+     *
+     * @param height the free height that the body needs, in blocks
      */
-    boolean fits(ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
+    boolean fits(
+            ServerLevel level, Dinosaur walker, double x, double feetY, double z, double height) {
         double qx = ProbeGrid.quantise(x);
         double qy = ProbeGrid.quantiseFeet(feetY);
         double qz = ProbeGrid.quantise(z);
-        if (fitsOnGrid(level, walker, qx, qy, qz)) {
+        if (fitsOnGrid(level, walker, qx, qy, qz, height)) {
             return true;
         }
         boolean isOnGrid = qx == x && qy == feetY && qz == z;
-        return !isOnGrid && hasRoom(level, walker, x, feetY, z);
+        return !isOnGrid && hasRoom(level, walker, x, feetY, z, height);
     }
 
     /** {@link #fits} at a place of the grid, with the cache. */
     private boolean fitsOnGrid(
-            ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
+            ServerLevel level, Dinosaur walker, double x, double feetY, double z, double height) {
         if (walker.isCharging()) {
             // As in standY.
-            return hasRoom(level, walker, x, feetY, z);
+            return hasRoom(level, walker, x, feetY, z, height);
         }
         refresh(level);
-        int body = bodyNumber(walker.getBbWidth(), walker.getBbHeight());
+        int body = bodyNumber(walker.getBbWidth(), (float) height);
         long key = ProbeGrid.probeKey(x, feetY, z, body);
         byte cached = this.fitCache.get(key);
         if (cached != FIT_ABSENT) {
             return cached == FIT_YES;
         }
-        boolean result = hasRoom(level, walker, x, feetY, z);
+        boolean result = hasRoom(level, walker, x, feetY, z, height);
         this.fitCache.put(key, result ? FIT_YES : FIT_NO);
         return result;
     }
 
-    private boolean hasRoom(ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
-        return isFreeAt(level, walker, x, feetY, z)
-                || !Double.isNaN(steppedUp(level, walker, x, feetY, z));
+    private boolean hasRoom(
+            ServerLevel level, Dinosaur walker, double x, double feetY, double z, double height) {
+        return isFreeAt(level, walker, x, feetY, z, height)
+                || !Double.isNaN(steppedUp(level, walker, x, feetY, z, height));
     }
 
     /**
@@ -473,11 +470,12 @@ public final class BodyFit {
      */
     private double feetWithRoom(
             ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
-        if (isFreeAt(level, walker, x, feetY, z)) {
+        double height = walker.getBbHeight();
+        if (isFreeAt(level, walker, x, feetY, z, height)) {
             // The step up scans a part of the same columns, so it finds no ground that is missed.
             return feetY;
         }
-        double up = steppedUp(level, walker, x, feetY, z);
+        double up = steppedUp(level, walker, x, feetY, z, height);
         return Double.isNaN(up) || holdsStepStopper(level, walker, boxAt(walker, x, z, feetY, up))
                 ? Double.NaN
                 : up;
@@ -524,15 +522,18 @@ public final class BodyFit {
      * too low for that, only as high as what lies at its feet. So a carpet under a low roof stops
      * no body that fits over it. The search for what lies there begins one step of the grid lower,
      * because the feet can be rounded up by that much.
+     *
+     * @param height the free height that the body needs, in blocks
      */
-    private double steppedUp(ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
+    private double steppedUp(
+            ServerLevel level, Dinosaur walker, double x, double feetY, double z, double height) {
         double up = feetY + STEP_HEIGHT;
-        if (isFreeAt(level, walker, x, up, z)) {
+        if (isFreeAt(level, walker, x, up, z, height)) {
             return up;
         }
         double top = highestIn(level, walker, boxAt(walker, x, z, feetY - ProbeGrid.QUANTUM, up));
         boolean isOtherHeight = top < up - EPSILON && Math.abs(top - feetY) > EPSILON;
-        return isOtherHeight && isFreeAt(level, walker, x, top, z) ? top : Double.NaN;
+        return isOtherHeight && isFreeAt(level, walker, x, top, z, height) ? top : Double.NaN;
     }
 
     /**
@@ -551,12 +552,18 @@ public final class BodyFit {
     }
 
     /**
-     * Whether the walker's box is free with its bottom centre exactly at (x, feetY, z), with no
-     * cache: no block that stops this animal, no boat, no world border. A thing on water that it
-     * breaks does not count.
+     * Whether the walker has room with its bottom centre exactly at (x, feetY, z), with no cache:
+     * no block that stops this animal, no boat, no world border. A thing on water that it breaks
+     * does not count.
+     *
+     * @param height the free height that the body needs: that of its movement box to stand, its
+     *     head room ({@link BodyRoom#headRoom}) to walk. In blocks
      */
-    boolean isFreeAt(ServerLevel level, Dinosaur walker, double x, double feetY, double z) {
-        AABB box = boxAt(walker, x, z, feetY, feetY + walker.getBbHeight());
+    boolean isFreeAt(
+            ServerLevel level, Dinosaur walker, double x, double feetY, double z, double height) {
+        // A look for the low pose asks for less than the upright box.
+        double top = BodyRoom.topOver(feetY, Math.min(walker.getBbHeight(), height), height);
+        AABB box = boxAt(walker, x, z, feetY, top);
         return BlockReads.isFreeFor(
                 level,
                 walker,
@@ -663,20 +670,20 @@ public final class BodyFit {
      * this move is 0. The body then slides along the block as along a high wall, so the rule never
      * holds an animal that only passes it.
      *
-     * <p>Only the animal's own walk has the rule ({@link #isOwnWalk}).
+     * <p>Only the animal's own walk has the rule. A body that a boat, another animal or a lead
+     * pushes or pulls steps up as before.
      *
      * @param walker the animal whose tests these are, on the server
-     * @param mayBeWalk whether the walk can have given the body this move: it is no push by a
-     *     piston, no jump, no other move operation and no swim step
+     * @param isWalk whether the walk of the animal has a step in this move: it is no push alone, no
+     *     move operation and no swim step
      * @param motion the motion of the move
      * @return the answer for the move inside which this one runs, for {@link #endMove}
      */
-    boolean beginMove(Dinosaur walker, boolean mayBeWalk, Vec3 motion) {
+    boolean beginMove(Dinosaur walker, boolean isWalk, Vec3 motion) {
         boolean refusedBefore = this.refusesStep;
         // The test reads the step height, so the old answer must be gone first.
         this.refusesStep = false;
-        this.refusesStep =
-                mayBeWalk && walksItself(walker, motion) && meetsStepStopper(walker, motion);
+        this.refusesStep = isWalk && meetsStepStopper(walker, motion);
         return refusedBefore;
     }
 
@@ -688,29 +695,6 @@ public final class BodyFit {
     /** Whether the move of the body that runs now takes no step up. */
     boolean refusesStep() {
         return this.refusesStep;
-    }
-
-    /**
-     * Whether this move is one of the animal's own walk ({@link #isOwnWalk}), and notes its way.
-     */
-    private boolean walksItself(Dinosaur walker, Vec3 motion) {
-        double blocks = motion.horizontalDistance();
-        boolean isWalk = isOwnWalk(walker.zza > 0F, blocks, this.lastWalkMove);
-        this.lastWalkMove = isWalk ? blocks : 0;
-        return isWalk;
-    }
-
-    /**
-     * Whether the animal moves itself: it has forward input, or it still glides after its last
-     * step. A glide only gets slower. A body that gets faster with no input of its own is pushed or
-     * pulled, by a boat, another animal or a lead, and steps up as before.
-     *
-     * @param hasInput whether the animal has forward input in this tick
-     * @param blocks how far this move goes over the ground, in blocks
-     * @param lastBlocks how far the last move of its own walk went; 0 for none
-     */
-    static boolean isOwnWalk(boolean hasInput, double blocks, double lastBlocks) {
-        return hasInput || blocks < lastBlocks;
     }
 
     /** Whether a step in this move could take the body onto a block that stops a step. */

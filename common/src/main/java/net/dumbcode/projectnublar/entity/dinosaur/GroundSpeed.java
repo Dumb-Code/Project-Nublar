@@ -70,6 +70,18 @@ public final class GroundSpeed {
     private GroundSpeed() {
     }
 
+    /**
+     * Returns the part of its speed that a walker keeps on a block that slows it, such as soul sand
+     * or honey. Vanilla takes the factor of the block from the velocity after each move, and the
+     * next tick adds the step of the walk to what friction left: this is the speed at which the two
+     * are even.
+     *
+     * @param blockFactor vanilla's speed factor of the block: 1 for most, 0.4 for soul sand
+     */
+    public static double soilShare(double blockFactor) {
+        return (1 - VELOCITY_KEPT) / (1 - VELOCITY_KEPT * blockFactor);
+    }
+
     /** Steady-state blocks per tick on ordinary ground for a speed modifier and a {@code MOVEMENT_SPEED} attribute. */
     public static double groundSpeed(double modifier, double attribute) {
         double speed = modifier * attribute;

@@ -18,6 +18,8 @@ import com.geckolib.cache.animation.BoneAnimation;
 import com.geckolib.cache.animation.keyframeevent.CustomInstructionKeyframeData;
 import com.geckolib.cache.animation.keyframeevent.ParticleKeyframeData;
 import com.geckolib.cache.animation.keyframeevent.SoundKeyframeData;
+import com.geckolib.cache.model.BakedGeoModel;
+import com.geckolib.cache.model.GeoBone;
 import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.loading.math.MolangQueries;
 import com.geckolib.model.GeoModel;
@@ -71,13 +73,11 @@ class ClipPreviewTest {
     private final LoadedFiles files = new LoadedFiles();
     private final DinoAnimator animator =
             new DinoAnimator(
-                    this.animal,
-                    (before, model, species) -> ModelClips.of(before, model, species, this.files));
+                    this.animal, (before, model) -> ModelClips.of(before, model, this.files));
     private final GeoModel<Dinosaur> model = new FileModel();
     private final Frame frame = new Frame();
     private final AnimationController<Dinosaur> legs;
     private final AnimationController<Dinosaur> body;
-    private final AnimationController<Dinosaur> turn;
     private final AnimationController<Dinosaur> stance;
 
     @SuppressWarnings("unchecked") // Every controller of a dinosaur is made for a dinosaur.
@@ -85,11 +85,10 @@ class ClipPreviewTest {
         List<AnimationController<?>> controllers = new ArrayList<>();
         this.animal.useAnimator(this.animator);
         this.animal.registerControllers(new AnimatableManager.ControllerRegistrar(controllers));
-        assertEquals(4, controllers.size(), "the controllers of a dinosaur");
+        assertEquals(3, controllers.size(), "the controllers of a dinosaur");
         this.legs = (AnimationController<Dinosaur>) controllers.get(0);
         this.body = (AnimationController<Dinosaur>) controllers.get(1);
-        this.turn = (AnimationController<Dinosaur>) controllers.get(2);
-        this.stance = (AnimationController<Dinosaur>) controllers.get(3);
+        this.stance = (AnimationController<Dinosaur>) controllers.get(2);
     }
 
     @BeforeAll
@@ -112,7 +111,6 @@ class ClipPreviewTest {
             play(40, blocksPerTick);
             AnimationTest<Dinosaur> legsState = stateOf(this.legs);
             AnimationTest<Dinosaur> bodyState = stateOf(this.body);
-            AnimationTest<Dinosaur> turnState = stateOf(this.turn);
             AnimationTest<Dinosaur> stanceState = stateOf(this.stance);
             ThreadMXBean threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
             long made = Long.MAX_VALUE;
@@ -123,7 +121,6 @@ class ClipPreviewTest {
                 for (int call = 0; call < CALLS; call++) {
                     this.animator.movement(legsState);
                     this.animator.main(bodyState);
-                    this.animator.turnPose(turnState);
                     this.animator.stance(stanceState);
                 }
                 made = Math.min(made, threads.getCurrentThreadAllocatedBytes() - before);
@@ -132,16 +129,13 @@ class ClipPreviewTest {
         }
     }
 
-    /** It walks in a turn and dies: the roar shows alone, and then the animal lies dead. */
+    /** It walks and dies: the roar shows alone, and then the animal lies dead. */
     @Test
     void aPreviewWinsOverEveryController() throws IOException {
         load(FEMALE);
         giveMeasuredLegs();
-        this.animal.setState(Dinosaur.TURNING_LEFT_STATE, true);
         play(20, 0.1);
-        assertPlays(this.legs, FEMALE, "move.walk");
-        // This controller plays a copy of the clip, with the bones of the body alone.
-        assertEquals("turn_left", clipOf(this.turn).name());
+        assertWalks();
 
         this.animator.preview("roar", ROAR_TICKS);
         drawFrame();
@@ -151,7 +145,6 @@ class ClipPreviewTest {
         assertFalse(this.body.isTransitioning(), "it blends into the roar");
         assertOnlyTheBodyMoves();
 
-        this.animal.setState(Dinosaur.TURNING_LEFT_STATE, false);
         play(10, 0);
         assertOnlyTheBodyMoves();
         this.animal.dead = true;
@@ -183,12 +176,12 @@ class ClipPreviewTest {
         assertOnlyTheBodyMoves();
 
         play(1, 0.1);
-        assertPlays(this.legs, FEMALE, "move.walk");
+        assertWalks();
         assertPlays(this.body, FEMALE, "restidle");
         assertTrue(this.legs.isTransitioning(), "the walk does not blend in");
         assertTrue(this.body.isTransitioning(), "the rest does not blend in");
         play(2 * BLEND_TICKS, 0.1);
-        assertPlays(this.legs, FEMALE, "move.walk");
+        assertWalks();
         assertPlays(this.body, FEMALE, "restidle");
         assertFalse(this.body.isTransitioning(), "the rest starts again");
 
@@ -198,7 +191,7 @@ class ClipPreviewTest {
         assertPlays(this.body, FEMALE, "roar");
         this.animator.preview(null, 0);
         drawFrame();
-        assertPlays(this.legs, FEMALE, "move.walk");
+        assertWalks();
         assertPlays(this.body, FEMALE, "restidle");
     }
 
@@ -212,7 +205,7 @@ class ClipPreviewTest {
         double length = clip(FEMALE, "attack1").length();
         giveMeasuredLegs();
         play(20, 0.1);
-        play(10, 0);
+        play(30, 0);
         assertNotNull(this.stance.getCurrentRawAnimation(), "it does not stand in its last step");
 
         // The clip moves no foot, so in the game the stance goes on under it.
@@ -248,7 +241,7 @@ class ClipPreviewTest {
         this.animal.model = MALE;
         drawFrame();
         assertPlays(this.body, MALE, "restidle");
-        assertPlays(this.legs, MALE, "move.walk");
+        assertWalks();
 
         this.animator.preview("roar", ROAR_TICKS);
         play(20, 0.1);
@@ -256,7 +249,7 @@ class ClipPreviewTest {
         this.animal.model = FEMALE;
         play(1, 0.1);
         assertPlays(this.body, FEMALE, "restidle");
-        assertPlays(this.legs, FEMALE, "move.walk");
+        assertWalks();
     }
 
     /** The clip has a step, a puff of dust and a shake: each is named for a roar of the game. */
@@ -291,7 +284,7 @@ class ClipPreviewTest {
     }
 
     private void assertOnlyTheBodyMoves() {
-        for (AnimationController<Dinosaur> other : List.of(this.legs, this.turn, this.stance)) {
+        for (AnimationController<Dinosaur> other : List.of(this.legs, this.stance)) {
             assertNull(other.getCurrentRawAnimation(), other.getName() + " plays");
             assertFalse(this.frame.drawn.containsKey(other), other.getName() + " moves bones");
         }
@@ -303,6 +296,12 @@ class ClipPreviewTest {
             AnimationController<Dinosaur> controller, Identifier file, String name) {
         assertNotNull(controller.getTimeline(), controller.getName() + " plays nothing");
         assertSame(clip(file, name), clipOf(controller), controller.getName());
+    }
+
+    /** Checks that the legs show the mix that is made from the present file. */
+    private void assertWalks() {
+        assertNotNull(this.legs.getTimeline(), "the legs stand");
+        assertSame(this.animal.madeClip("move.gait"), clipOf(this.legs));
     }
 
     private Animation clip(Identifier file, String name) {
@@ -338,7 +337,7 @@ class ClipPreviewTest {
     /** Plays some ticks in the order of the game: the age, then the tick, then its frames. */
     private void play(int ticks, double blocksPerTick) {
         for (int tick = 0; tick < ticks; tick++) {
-            this.animal.standAt(this.animal.getX() + blocksPerTick, 64, 0);
+            this.animal.standAt(0, 64, this.animal.getZ() + blocksPerTick);
             this.animal.tickCount++;
             this.animator.clientTick();
             for (int i = 0; i < FRAMES_PER_TICK; i++) {
@@ -353,7 +352,7 @@ class ClipPreviewTest {
         this.frame.drawn.clear();
         this.animal.restartClipsIfModelChanged();
         for (AnimationController<Dinosaur> controller :
-                List.of(this.legs, this.body, this.turn, this.stance)) {
+                List.of(this.legs, this.body, this.stance)) {
             MolangQueries.Actor<Dinosaur> actor =
                     new MolangQueries.Actor<>(
                             this.animal,
@@ -438,6 +437,12 @@ class ClipPreviewTest {
             return FEMALE;
         }
 
+        /** No bones: where the feet of a stance are is for {@link StandingFeetTest}. */
+        @Override
+        public BakedGeoModel getBakedModel(Identifier location) {
+            return new BakedGeoModel(new GeoBone[0], Map.of(), null);
+        }
+
         @Override
         public Identifier getTextureResource(GeoRenderState renderState) {
             return FEMALE;
@@ -450,7 +455,8 @@ class ClipPreviewTest {
 
         @Override
         public Animation getBakedAnimation(Dinosaur animatable, String name) {
-            return clip(animatable.drawnModel(), name);
+            Animation made = animatable.madeClip(name);
+            return made == null ? clip(animatable.drawnModel(), name) : made;
         }
     }
 }

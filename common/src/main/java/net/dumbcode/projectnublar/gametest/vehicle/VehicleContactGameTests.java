@@ -474,6 +474,10 @@ public final class VehicleContactGameTests {
     /** Both walk east. The Jeep stands across the way, the truck with its tail to the animal. */
     public static void anAdultTriceratopsPushesAParkedJeepAndNotTheTruck(GameTestHelper helper) {
         PushScene scene = new PushScene(helper, EntityInit.TRICERATOPS.get());
+        // The truck is a wall for its path, so it goes straight on with none.
+        Vec3 goal = helper.absoluteVec(new Vec3(55.5, FLOOR, SOUTH_LANE));
+        helper.onEachTick(() ->
+                scene.atTheTruck.getMoveControl().setWantedPosition(goal.x, goal.y, goal.z, 1.0));
         Vec3 truckStart = scene.truck.vehicle.position();
         helper.startSequence()
                 .thenWaitUntil(() -> {
@@ -495,6 +499,7 @@ public final class VehicleContactGameTests {
     /** Its step is 3.5 blocks, so it could climb onto both. It must stay on the ground. */
     public static void anAdultBrachiosaurusPushesBoth(GameTestHelper helper) {
         PushScene scene = new PushScene(helper, EntityInit.BRACHIOSAURUS.get());
+        sendEast(helper, scene.atTheTruck, SOUTH_LANE);
         double ground = scene.atTheJeep.getY();
         helper.onEachTick(() -> {
             for (Dinosaur animal : List.of(scene.atTheJeep, scene.atTheTruck)) {
@@ -511,6 +516,7 @@ public final class VehicleContactGameTests {
     /** 1 block per second for the Jeep and half of that for the truck. */
     public static void anAdultTyrannosaurusPushesTheTruckSlower(GameTestHelper helper) {
         PushScene scene = new PushScene(helper, EntityInit.TYRANNOSAURUS_REX.get());
+        sendEast(helper, scene.atTheTruck, SOUTH_LANE);
         double[] before = new double[2];
         helper.startSequence()
                 .thenWaitUntil(() ->
@@ -679,7 +685,10 @@ public final class VehicleContactGameTests {
 
     // ---- Scenes ----
 
-    /** Two adults of one species walk east: one at a parked Jeep, one at a parked truck. */
+    /**
+     * Two adults of one species walk east: one at a parked Jeep, one at a parked truck. Each has a
+     * lane between two walls, in which the vehicle leaves no way round it.
+     */
     private static final class PushScene {
         private final Track jeep;
         private final Track truck;
@@ -688,13 +697,20 @@ public final class VehicleContactGameTests {
 
         private PushScene(GameTestHelper helper, EntityType<? extends Dinosaur> type) {
             VehicleDriveGameTests.layRoad(helper, TRACK_LENGTH);
+            for (int z : new int[] {2, 10, 14, 20}) {
+                for (BlockPos pos :
+                        BlockPos.betweenClosed(0, FLOOR, z, TRACK_LENGTH - 1, FLOOR + 3, z)) {
+                    helper.setBlock(pos, Blocks.STONE);
+                }
+            }
             jeep = new Track(helper, jeep(helper, 16.5, NORTH_LANE, SOUTH));
             truck = new Track(helper, truck(helper, 25.5, SOUTH_LANE, EAST));
             atTheJeep = walker(helper, type, 16.5 - JEEP_HALF_WIDTH, NORTH_LANE);
             atTheTruck = walker(helper, type, 25.5 - TRUCK_TAIL, SOUTH_LANE);
+            sendEast(helper, atTheJeep, NORTH_LANE);
         }
 
-        /** An adult that starts 2 blocks before a place and walks on to the far end. */
+        /** An adult that stands 2 blocks before a place. */
         private static Dinosaur walker(
                 GameTestHelper helper, EntityType<? extends Dinosaur> type, double x, double z) {
             Dinosaur animal = adult(helper, type, x, z);
@@ -702,7 +718,6 @@ public final class VehicleContactGameTests {
                     animal.getX() - 2.0 - animal.getBbWidth() / 2.0, animal.getY(), animal.getZ());
             animal.setNoAi(false);
             animal.removeFreeWill();
-            sendEast(helper, animal, z);
             return animal;
         }
     }

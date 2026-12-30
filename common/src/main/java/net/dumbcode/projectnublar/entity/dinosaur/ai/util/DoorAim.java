@@ -1,18 +1,25 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockReads;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ProbeGrid;
+import net.dumbcode.projectnublar.entity.dinosaur.TravelKeys;
+import net.dumbcode.projectnublar.registry.TagInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -38,32 +45,11 @@ import org.jetbrains.annotations.Nullable;
  */
 record DoorAim(Direction way, double doorCentre, double line) {
 
-    /** The body lines up for a door from this many blocks before it. */
-    private static final int REACH_BLOCKS = 3;
+    /** A body lines up for a door no farther than this before it, in blocks. */
+    private static final double DOOR_BLOCKS = 3;
 
-    /** The body keeps to the line until it is this many blocks past the door. */
-    private static final double RELEASE_BLOCKS = 1.0;
-
-    /**
-     * The body walks to a place on the line that it reaches in so many ticks (start values), but no
-     * nearer than {@value #LEAST_LEAD_BLOCKS} blocks and no farther than {@value
-     * #MOST_LEAD_BLOCKS}. With a nearer place a runner swings past the line. With a farther one a
-     * walking body that comes from a block beside the line is not on it at the gate, and touches
-     * the post.
-     */
-    private static final double LEAD_TICKS = 5;
-
-    private static final double LEAST_LEAD_BLOCKS = 0.7;
-    private static final double MOST_LEAD_BLOCKS = 1.0;
-
-    /** A body farther than this beside the line first walks on along its path. In blocks. */
-    private static final double SIDE_BLOCKS = 1.0;
-
-    /**
-     * Path nodes before the next one in which a door can still be less than {@link #RELEASE_BLOCKS}
-     * behind the body: vanilla goes on to the next node of a 3-wide body up to 2 blocks early.
-     */
-    private static final int NODES_BACK = 4;
+    private static final Predicate<BlockState> IS_GATE =
+            state -> state.is(TagInit.ALIGNED_PASSAGES);
 
     /** A body steps over what is at most this high beside a gate. In blocks. */
     private static final double LOW_BLOCKS = 0.5;
@@ -74,18 +60,11 @@ record DoorAim(Direction way, double doorCentre, double line) {
      * @param isTagged whether a block is one of the gates, open or closed. A test of its own,
      *     because a unit test has no block tags
      * @param filter what blocks are for the body
-     * @param placesAhead how many of the next places of the path count; 0 for no gate
-     * @param alignBlocks the body lines up from this many blocks before a gate
-     * @param sideBlocks a body farther than this beside the line first walks on along its path
+     * @param alignBlocks the body lines up no farther than this before a gate, in blocks
      */
-    record Gates(
-            Predicate<BlockState> isTagged,
-            BlockFilter filter,
-            int placesAhead,
-            double alignBlocks,
-            double sideBlocks) {
+    record Gates(Predicate<BlockState> isTagged, BlockFilter filter, double alignBlocks) {
         /** Doors only. */
-        static final Gates NONE = new Gates(state -> false, BlockFilter.VANILLA, 0, 0, 0);
+        static final Gates NONE = new Gates(state -> false, BlockFilter.VANILLA, 0);
 
         /** Whether a block is a gate that can stand open and that faces a side. */
         private boolean isGate(BlockState state) {
@@ -108,65 +87,6 @@ record DoorAim(Direction way, double doorCentre, double line) {
         }
     }
 
-    /**
-     * Returns the place to walk to because of an open door on the path, or {@code null} for none:
-     * level with the next path node, or straight on where the path turns off behind the door. The
-     * next node can be many blocks away, so the place is never far ahead: the body comes to the
-     * line first, and then goes straight on.
-     *
-     * <p>It reads the doors again at each call, so a door that closes ends this at once. It reads
-     * no block when no {@link DoorNode} is near. It goes on past the path nodes beside which the
-     * body already is: vanilla asks the body to come within half its width of a node, and the line
-     * can lie farther from it. So the path can be at its end afterwards.
-     *
-     * @param level the blocks to read
-     * @param path the path that the body walks on, not at its end
-     * @param feet the place of the body
-     * @param width the hitbox width of the body, in blocks
-     * @param speed how fast the body moves now, in blocks per tick
-     * @param gates the gates that count beside the doors
-     */
-    static @Nullable Vec3 steer(
-            BlockGetter level, Path path, Vec3 feet, float width, double speed, Gates gates) {
-        int next = path.getNextNodeIndex();
-        int ahead = Math.max(REACH_BLOCKS, gates.placesAhead - 1);
-        int last = Math.min(next + ahead, path.getNodeCount() - 1);
-        for (int door = Math.max(0, next - NODES_BACK); door <= last; door++) {
-            if (!(path.getNode(door) instanceof DoorNode node)) {
-                continue;
-            }
-            boolean isGate = node instanceof GateNode;
-            if (isGate && door - next >= gates.placesAhead) {
-                continue;
-            }
-            double before = isGate ? gates.alignBlocks : REACH_BLOCKS;
-            double reach = door < next ? RELEASE_BLOCKS : before;
-            if (!isNear(centreOf(path, door, width), feet, reach)) {
-                continue;
-            }
-            DoorAim aim = of(level, path.getNodePos(door), travelAt(path, door), width, gates);
-            if (aim != null
-                    && aim.along(feet) <= RELEASE_BLOCKS
-                    && aim.beside(feet) <= (isGate ? gates.sideBlocks : SIDE_BLOCKS)) {
-                return aim.follow(path, door, feet, width, speed);
-            }
-        }
-        return null;
-    }
-
-    /** Whether an open door, and no gate, is at a path node, and the body fits through it. */
-    static boolean isOpenAt(BlockGetter level, Path path, int door, float width) {
-        Node node = path.getNode(door);
-        return node instanceof DoorNode
-                && !(node instanceof GateNode)
-                && of(level, path.getNodePos(door), travelAt(path, door), width, Gates.NONE)
-                        != null;
-    }
-
-    private static boolean isNear(Vec3 centre, Vec3 feet, double reach) {
-        return Math.abs(centre.x - feet.x) <= reach && Math.abs(centre.z - feet.z) <= reach;
-    }
-
     /** Where the middle of the body stands at a path node, as {@link ProbeGrid#placeOnPath}. */
     private static Vec3 centreOf(Path path, int index, float width) {
         Node node = path.getNode(index);
@@ -174,52 +94,20 @@ record DoorAim(Direction way, double doorCentre, double line) {
                 ProbeGrid.nodeCentre(node.x, width), node.y, ProbeGrid.nodeCentre(node.z, width));
     }
 
+    /**
+     * The block of the footprint in which a gate or a door stands at a path node. A gate over water
+     * stands above the places of a swimmer.
+     */
+    private static BlockPos openingAt(Path path, int index) {
+        Node node = path.getNode(index);
+        return node.type == PathType.WATER ? node.asBlockPos().above() : node.asBlockPos();
+    }
+
     /** The way from the path node before a door to the one after it. */
     private static Vec3i travelAt(Path path, int door) {
         BlockPos before = path.getNodePos(Math.max(0, door - 1));
         BlockPos after = path.getNodePos(Math.min(door + 1, path.getNodeCount() - 1));
         return after.subtract(before);
-    }
-
-    private @Nullable Vec3 follow(Path path, int door, Vec3 feet, float width, double speed) {
-        double along = this.along(feet);
-        while (!path.isDone()
-                && this.isInLine(path, door, path.getNextNodeIndex())
-                && this.along(centreOf(path, path.getNextNodeIndex(), width)) <= along) {
-            path.advance();
-        }
-        if (path.isDone()) {
-            return null;
-        }
-
-        int next = path.getNextNodeIndex();
-        if (this.isInLine(path, door, next)) {
-            double farthest =
-                    along + Math.clamp(LEAD_TICKS * speed, LEAST_LEAD_BLOCKS, MOST_LEAD_BLOCKS);
-            double place = this.along(centreOf(path, next, width));
-            // Not only to the next place: the body would come to it at a slant, and swing past the
-            // line in its turn there.
-            for (int i = next + 1; place < farthest && this.goesOnAlongLine(path, door, i); i++) {
-                place = this.along(centreOf(path, i, width));
-            }
-            return this.at(Math.min(place, farthest), centreOf(path, next, width).y);
-        }
-        boolean goesStraightOn = next > door && this.isInLine(path, door, door + 1);
-        return goesStraightOn ? this.at(along + RELEASE_BLOCKS, feet.y) : null;
-    }
-
-    /**
-     * Whether the line leads on to a path node from the one before it, on foot and on level ground.
-     */
-    private boolean goesOnAlongLine(Path path, int door, int index) {
-        if (index >= path.getNodeCount()
-                || !this.isInLine(path, door, index)
-                || path.getNode(index) instanceof JumpEdge.Landing) {
-            return false;
-        }
-        BlockPos step = path.getNodePos(index).subtract(path.getNodePos(index - 1));
-        return step.getY() == 0
-                && step.get(this.way.getAxis()) * this.way.getAxisDirection().getStep() > 0;
     }
 
     /**
@@ -367,12 +255,6 @@ record DoorAim(Direction way, double doorCentre, double line) {
         return (onAxis - this.doorCentre) * this.way.getAxisDirection().getStep();
     }
 
-    /** Returns how far a place is beside the line, in blocks, 0 or more. */
-    double beside(Vec3 place) {
-        double across = this.way.getAxis() == Direction.Axis.X ? place.z : place.x;
-        return Math.abs(across - this.line);
-    }
-
     /**
      * Returns the place on the line that is a given way past the door.
      *
@@ -384,6 +266,244 @@ record DoorAim(Direction way, double doorCentre, double line) {
         return this.way.getAxis() == Direction.Axis.X
                 ? new Vec3(onAxis, y, this.line)
                 : new Vec3(this.line, y, onAxis);
+    }
+
+    /**
+     * The open doors and gates before an animal on its path. The place of the path at such a door
+     * becomes a pass point: it lies on the line, so far before the opening that the trunk is
+     * straight when it comes in, and the body must be on the line there. The next places lie on the
+     * line until the trunk is out again.
+     *
+     * <p>{@link #read} reads the doors anew, so one that closes is none in the next tick. It reads
+     * no block on a path with no {@link DoorNode}. One per animal.
+     */
+    static final class Passages {
+        /** So many places more than those of a look count. */
+        private static final int PLACES_MORE = 4;
+
+        /** Places before the next one at which the trunk can still be in a door (start value). */
+        private static final int PLACES_BACK = 4;
+
+        private final List<Passage> passages = new ArrayList<>();
+        private @Nullable Path path;
+        private float width;
+
+        /**
+         * One opening.
+         *
+         * @param first the first place of the path in the opening
+         * @param last the last one: a wide body has the door in the front row of its footprint, and
+         *     then in the back row
+         * @param aim the line, measured at the first place
+         * @param before how far before the first place the pass point lies, in blocks
+         * @param isPassPoint whether the body still has to line up
+         * @param straight the way from there until the trunk is out again
+         */
+        private record Passage(
+                int first,
+                int last,
+                DoorAim aim,
+                double before,
+                boolean isPassPoint,
+                PassPoints.Straight straight) {
+            private static Passage of(
+                    int first, int last, DoorAim aim, double before, boolean isPassPoint) {
+                Vec3 start = aim.at(-before, 0);
+                double yaw = Math.toRadians(aim.way.toYRot());
+                double blocks = 2 * before + last - first;
+                PassPoints.Straight straight =
+                        new PassPoints.Straight(start.x, start.z, yaw, blocks);
+                return new Passage(first, last, aim, before, isPassPoint, straight);
+            }
+
+            /** How far past the first place the trunk is out again, in blocks. */
+            private double out() {
+                return this.last - this.first + this.before;
+            }
+        }
+
+        /** Forgets all. */
+        void clear() {
+            this.passages.clear();
+            this.path = null;
+        }
+
+        /**
+         * Reads the doors and gates on the next places of a path.
+         *
+         * @param level the blocks to read
+         * @param path the path, not at its end
+         * @param inSight the last place to which a curve can lead now
+         * @param body the animal
+         * @param gates the gates that count beside the doors
+         */
+        void read(BlockGetter level, Path path, int inSight, PassPoints.Walker body, Gates gates) {
+            this.passages.clear();
+            this.path = path;
+            this.width = body.width();
+            int next = path.getNextNodeIndex();
+            int last = Math.min(inSight + PLACES_MORE, path.getNodeCount() - 1);
+            for (int door = Math.max(0, next - PLACES_BACK); door <= last; door++) {
+                if (path.getNode(door) instanceof DoorNode node) {
+                    DoorAim aim =
+                            of(
+                                    level,
+                                    openingAt(path, door),
+                                    travelAt(path, door),
+                                    this.width,
+                                    gates);
+                    if (aim != null && !this.isSameOpening(door, aim)) {
+                        this.add(door, aim, body, node instanceof GateNode, gates);
+                    }
+                }
+            }
+        }
+
+        /** Whether a door is that of the last opening, which then goes on. */
+        private boolean isSameOpening(int door, DoorAim aim) {
+            if (this.passages.isEmpty()) {
+                return false;
+            }
+            Passage before = this.passages.getLast();
+            boolean isSame =
+                    before.last == door - 1
+                            && before.aim.way == aim.way
+                            && before.aim.line == aim.line;
+            if (isSame) {
+                this.passages.set(
+                        this.passages.size() - 1,
+                        Passage.of(
+                                before.first, door, before.aim, before.before, before.isPassPoint));
+            }
+            return isSame;
+        }
+
+        private void add(
+                int door, DoorAim aim, PassPoints.Walker body, boolean isGate, Gates gates) {
+            // At its first place the front row of the footprint is in the opening.
+            double needed =
+                    body.trunkReach() + CurveLook.ROOM + 1 - BlockReads.cells(this.width) / 2.0;
+            double before = Math.clamp(needed, 0, isGate ? gates.alignBlocks : DOOR_BLOCKS);
+            Passage passage = Passage.of(door, door, aim, before, true);
+            double past = PassPoints.Straight.RELEASE_BLOCKS;
+            boolean isPassed = door < this.path.getNextNodeIndex() && aim.along(body.feet()) > 0;
+            this.passages.add(
+                    isPassed || passage.straight.isWalkedBy(body.pose(), past)
+                            ? Passage.of(door, door, aim, before, false)
+                            : passage);
+        }
+
+        /** Returns the place on a line to which a place of a path belongs; null for none. */
+        @Nullable
+        Vec3 placeOf(Path path, int index) {
+            if (this.isEmptyFor(path)) {
+                return null;
+            }
+            for (Passage passage : this.passages) {
+                if (index == passage.first
+                        && passage.isPassPoint
+                        && index < path.getNodeCount() - 1) {
+                    return passage.aim.at(-passage.before, 0);
+                }
+                if (index >= passage.first
+                        && passage.aim.isInLine(path, passage.first, index)
+                        && !(path.getNode(index) instanceof JumpEdge.Landing)) {
+                    double along = passage.aim.along(centreOf(path, index, this.width));
+                    if (along >= 0 && along <= passage.out()) {
+                        return passage.aim.at(along, 0);
+                    }
+                }
+            }
+            return null;
+        }
+
+        /** Returns the yaw of the line of a pass point, in radians; NaN for any other place. */
+        double lineYaw(Path path, int index) {
+            if (this.isEmptyFor(path)) {
+                return Double.NaN;
+            }
+            for (Passage passage : this.passages) {
+                if (index == passage.first && passage.isPassPoint) {
+                    return Math.toRadians(passage.aim.way.toYRot());
+                }
+            }
+            return Double.NaN;
+        }
+
+        /** Returns the straight way through the door at a place; null for any other place. */
+        PassPoints.@Nullable Straight straightAt(Path path, int index) {
+            if (!this.isEmptyFor(path)) {
+                for (Passage passage : this.passages) {
+                    if (index == passage.first) {
+                        return passage.straight;
+                    }
+                }
+            }
+            return null;
+        }
+
+        /** Whether a body goes along the line through a door, until its trunk is out. */
+        boolean isOnLine(CurveStep.Pose pose) {
+            for (Passage passage : this.passages) {
+                if (passage.straight.isWalkedBy(pose, -PassPoints.Straight.RELEASE_BLOCKS)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** Whether a step turns the body off the line on which it goes through a door. */
+        boolean isLineLeftBy(CurveStep.Pose from, CurveStep.Pose to) {
+            for (Passage passage : this.passages) {
+                if (passage.straight.isLeftBy(from, to)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private boolean isEmptyFor(Path path) {
+            return path != this.path || this.passages.isEmpty();
+        }
+    }
+
+    // The marks.
+
+    /**
+     * Marks the next places of a path that hold an open gate, as the search marks those with an
+     * open door. {@link Passages} reads the marked ones in each tick, so a gate that closes ends
+     * the line-up at once.
+     *
+     * <p>It looks at all places to which a curve can lead, because none may go past a gate, and at
+     * some more ({@code ai.path.gate_lookahead_nodes}). It loads no chunk.
+     *
+     * @param level the blocks
+     * @param path the path that the animal walks
+     * @param inSight the last place to which a curve can lead now
+     * @param animal the animal
+     * @return the gates that count for the animal
+     */
+    static Gates markGates(Level level, Path path, int inSight, Dinosaur animal) {
+        int placesAhead = TravelKeys.pathGateLookaheadNodes();
+        if (placesAhead == 0) {
+            return Gates.NONE;
+        }
+        Gates gates = new Gates(IS_GATE, animal.blockFilter(), TravelKeys.pathGateAlignBlocks());
+        float width = animal.getBbWidth();
+        int next = path.getNextNodeIndex();
+        int last = Math.min(inSight + placesAhead, path.getNodeCount() - 1);
+        for (int i = next; i <= last; i++) {
+            Node node = path.getNode(i);
+            if (!BlockReads.isLoaded(level, node.x, node.z, node.x + width, node.z + width)) {
+                return gates;
+            }
+            if (!(node instanceof DoorNode)
+                    && !(node instanceof JumpEdge.Landing)
+                    && gates.isOpenGateAt(level, openingAt(path, i), width)) {
+                path.replaceNode(i, new GateNode(node));
+            }
+        }
+        return gates;
     }
 
     /** A path node whose footprint held an open door when the path was made. */

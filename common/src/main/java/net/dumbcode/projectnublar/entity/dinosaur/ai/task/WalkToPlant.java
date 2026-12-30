@@ -6,7 +6,6 @@ import net.dumbcode.projectnublar.api.dinosaur.PlantFood;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.core.BlockPos;
@@ -55,8 +54,6 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     /** The walk behaviour pauses for up to 39 ticks before it begins the next walk. */
     private static final int MOST_IDLE_TICKS = 40;
-
-    private static final float WALK_SPEED = 1F;
 
     private final GrazePlant<E> meal;
     private final WalkTry walkTry = new WalkTry();
@@ -167,14 +164,8 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
         this.idleTicks = 0;
         BlockPos spot =
                 WalkToNearestFeeder.standingSpot(this.plant, animal).atY(animal.getBlockY());
-        // TODO(W17, second half): always 0. A walk that is over where it stands only turns it.
-        int closeEnough =
-                ActReach.needsTurnOnly(animal, this.meal.firstAim())
-                        ? spot.distManhattan(animal.blockPosition())
-                        : 0;
-        this.walk = new WalkTarget(spot, WALK_SPEED, closeEnough);
-        this.walkTry.walk(animal, this.plant, this.walk);
-        NeedWalkNavigation.name(animal, spot);
+        this.walk = new WalkTarget(spot, animal.paceModifier(Dinosaur.STROLL), 0);
+        this.walkTry.walk(animal, this.plant, this.walk, this.meal.firstAim());
     }
 
     /**
@@ -201,22 +192,15 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
     }
 
     /**
-     * Returns whether nothing will end the walk any more. The walk behaviour begins no walk to the
-     * block on which the animal stands, and none with no path at all, but it leaves their walk
-     * target: the animal would stand there for ever.
+     * Returns whether nothing will end the walk any more. The walk behaviour begins none with no
+     * path at all, but it leaves the walk target: the animal would stand there for ever.
      */
     private boolean isWalkOver(E animal) {
-        if (animal.getNavigation().isInProgress()
-                || ActReach.needsTurnOnly(animal, this.meal.firstAim())) {
-            return false;
-        }
-        BlockPos spot = this.walk.getTarget().currentBlockPosition();
-        return spot.equals(animal.blockPosition()) || this.idleTicks > MOST_IDLE_TICKS;
+        return !animal.getNavigation().isInProgress() && this.idleTicks > MOST_IDLE_TICKS;
     }
 
     private boolean hasTriedEnough(E animal) {
-        return (this.walks >= MOST_WALKS || this.walkTry.hasFailed(animal, this.plant))
-                && !ActReach.needsTurnOnly(animal, this.meal.firstAim());
+        return this.walks >= MOST_WALKS || this.walkTry.hasFailed(animal, this.plant);
     }
 
     @Override

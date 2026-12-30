@@ -45,7 +45,9 @@ import net.dumbcode.projectnublar.data.DietReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.FenceAwareNavigation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.SweptBody;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.BiteAttack;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.BreakFenceBehaviour;
@@ -58,6 +60,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.SeekBank;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.SoloHuntRoamBehaviour;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.SoloHuntingBehaviour;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.sensor.NearestFeederSensor;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.LowPose;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.MoveOperation;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.RestartableAnimationController;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.*;
@@ -68,7 +71,6 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.SensorSpread;
 import net.dumbcode.projectnublar.registry.*;
 import net.dumbcode.projectnublar.time.ClientClock;
 import net.dumbcode.projectnublar.util.DinoAnimationLengths;
-import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
 import net.dumbcode.projectnublar.util.DinoAnimationUtils;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.dumbcode.projectnublar.util.SaveVersion;
@@ -77,11 +79,13 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.EnchantmentTags;
@@ -134,8 +138,8 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.ThreatDispl
 import net.dumbcode.projectnublar.entity.dinosaur.animation.AnimationChoice;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.DinoAnimator;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.DinoOneShots;
-import net.dumbcode.projectnublar.entity.dinosaur.animation.MovementGait;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.OneShotAction;
+import net.dumbcode.projectnublar.entity.dinosaur.animation.WalkLegs;
 import net.tslat.smartbrainlib.api.core.behaviour.base.FirstApplicableBehaviour;
 import net.tslat.smartbrainlib.api.core.behaviour.custom.path.SetRandomWalkTarget;
 import net.tslat.smartbrainlib.api.core.behaviour.custom.path.SetWalkTargetToAttackTarget;
@@ -315,6 +319,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * swimmer seems to start its swim.
      */
     private static final String SWIMMING_KEY = "swimming";
+    /** Key of the low pose ({@link LowPose}) in the {@link #saveContainer}; vanilla saves no pose. */
+    private static final String LOW_POSE_KEY = "low_pose";
     /** Save key of {@link #isWaterTired}, written only for a tired animal. */
     private static final String WATER_TIRED_KEY = "WaterTired";
     /**
@@ -345,8 +351,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public static final EntityDataAccessor<Boolean> IS_SWIMMING_STATE = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
     public static final EntityDataAccessor<Boolean> LOOKING_LEFT_STATE = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
     public static final EntityDataAccessor<Boolean> LOOKING_RIGHT_STATE = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
-    public static final EntityDataAccessor<Boolean> TURNING_LEFT_STATE = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
-    public static final EntityDataAccessor<Boolean> TURNING_RIGHT_STATE = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
 
     // Growth (F2.1). Each is written when it changes and never counts per tick: both sides compute the growth
     // fraction from the growth clock (getGrowthFraction).
@@ -372,8 +376,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /** What the animal does now, a {@link DinoActivity#id()}. The server writes it; it is sent when it changes. */
     public static final EntityDataAccessor<Byte> ACTIVITY = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BYTE);
     /**
-     * The animal walks backward now ({@link ReverseMove}). The server writes it at the start and at
-     * the end.
+     * The animal walks backward now. The server writes it at the start and at the end ({@link
+     * DinoMoveControl}).
      */
     public static final EntityDataAccessor<Boolean> REVERSING =
             SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BOOLEAN);
@@ -385,6 +389,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public static final EntityDataAccessor<Byte> ACTION_VARIANT =
             SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BYTE);
     /**
+     * Where the step of the legs is, and whether the animal walks by itself ({@link GaitMix.Phase#state}). The server
+     * writes it on a change that a client cannot know, never per tick ({@link FootSteps}).
+     */
+    public static final EntityDataAccessor<Integer> STEP_STATE =
+            SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.INT);
+    /**
      * The {@code MOVEMENT_SPEED} attribute of a dinosaur before its first stats, and the adult's value for a species
      * with no walk speed in its file. The ground speed is 0.138 x modifier^2 blocks per tick at this value.
      */
@@ -393,29 +403,31 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /** The speed modifier of the run at an attack target, for a species with no run speed of its own. */
     private static final float DEFAULT_RUN_MODIFIER = 1.5F;
 
-    /** The wish of a calm walk for {@link #paceModifier}: the middle of the range of its species. */
+    /** The wish of a calm walk for {@link #paceModifier}: the middle of the strolls of its species. */
     public static final double STROLL = 0.5;
+
+    /** The lowest wish of a stroll, for a species whose walk before F2.2 was not faster (a guess). */
+    private static final double SLOWEST_STROLL = 0.35;
+
+    /** The highest wish of a stroll (a guess). */
+    private static final double FASTEST_STROLL = 0.65;
 
     /** The reach of a bite, in widths of the animal. */
     private static final double BITE_REACH_WIDTHS = 3;
 
     /**
-     * An animal that turns by this much in a tick while it stands steps through the turn, in degrees (start value).
-     * Half of the 1 degree that no animal may turn with still legs, so the slow start and end of a turn step too.
+     * A body that is slower than this stands, in blocks per tick: under the slowest walk, the steering floor
+     * ({@link GroundSpeed#MIN_WALK_BLOCKS_PER_TICK}).
      */
-    static final float TURN_STEP_DEGREES = 0.5F;
-
-    /** The legs step on for so long after the last part of a turn, in ticks: a turn does not stutter. */
-    private static final int TURN_INTENT_TICKS = 5;
-
-    /** So long after the last change of the yaw the body has caught up with it, in ticks ({@link TurnEasing#bodyStep}). */
-    private static final int BODY_SETTLE_TICKS = 10;
+    private static final double STANDING_BLOCKS_PER_TICK = 0.015D;
 
     /** Client: chooses the animations (fix P10). Before {@link #cache}: the controllers refer to it. */
     private final DinoAnimator animator = new DinoAnimator(this);
     public final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     /** Server: the one-shot animation triggers (fix P10). */
     private final DinoOneShots oneShots = new DinoOneShots(this);
+    /** Server: the steps of the legs, with their sounds. */
+    private final FootSteps footSteps = new FootSteps(this);
     /**
      * {@link #getSpeciesData()}: the cached record and the {@link SpeciesRegistry#generation()}
      * it was read at.
@@ -449,11 +461,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private final SyncedEdge<Boolean> swimEdge = new SyncedEdge<>(false);
     /** Client: the starts and ends of a walk backward, for effects ({@link #reverseEdge}). */
     private final SyncedEdge<Boolean> reverseEdge = new SyncedEdge<>(false);
-    /**
-     * Server: the game time from which the animal may walk backward again ({@link
-     * #isReverseReady}). Not saved.
-     */
-    private long nextReverseTime;
     /** Server: the animal died in fire ({@link #diedCooked}). Saved under {@link #DIED_COOKED_KEY}. */
     private boolean diedCooked;
     /** Server: the prey of the running hunt ({@link #huntTarget}). Not saved. */
@@ -563,14 +570,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private int socialDrainTick;
     private int breedingCoolDown = INITIAL_BREEDING_COOLDOWN;
     private int flinchAnimLength;
-    /** Server, eased turning ({@link #setYRot}): this tick's signed yaw change, and the tick it was made in. */
-    private float turnRate;
-    private int turnTick = Integer.MIN_VALUE;
-    /** Server, eased turning: the rate and the yaw the current tick's turn started from. */
-    private float turnRateIn;
-    private float turnYawIn;
-    /** Server: the tick of the last part of a turn that the animal made where it stands ({@link #updateTurnIntent}). */
-    private int turnStepTick;
+    /** Server: a teleport sets the place and the yaw of this animal now ({@link #setYRot}). */
+    private boolean isTeleporting;
     /** Server: {@link #SCALE_MODE} is fixed, from the save or from the config on the first tick in the level. */
     private boolean scaleModeFixed;
     public DinosaurPart[] subEntities;
@@ -582,22 +583,20 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public Dinosaur(EntityType<? extends Dinosaur> $$0, Level $$1, int flinchAnimLength) {
         super($$0, $$1);
         this.flinchAnimLength = flinchAnimLength;
-        this.moveControl = new HerdMoveControl(this);
+        this.moveControl = new DinoMoveControl(this);
     }
     //ANIMATION
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        // Walk or run from the real ground speed (fix P10; GeckoLib's generic walk controller only walks).
+        // The legs from the real ground speed (fix P10; GeckoLib's generic walk controller only walks).
         // Blends instead of snaps between animations (fix P12a), and from rest after a stop (RestartableAnimationController).
         // The main controller restarts an animation that plays again (DinoAnimator.set).
-        // Some clips (Brachiosaurus move.walk, run, eatingtall2) have sound keyframes for sounds the mod never
-        // registered: no footstep sound plays, the same as 1.20.1, and the log names each once (reportKeyframes).
-        controllers.add(this.animator.reportKeyframes(new RestartableAnimationController<>("movement",
-                DinoAnimator.MOVEMENT_TRANSITION_TICKS, this.animator::movement)));
+        // Some clips (Brachiosaurus eatingtall2) have sound keyframes for sounds the mod never registered: no sound
+        // plays, the same as 1.20.1, and the log names each once (reportKeyframes). The legs play a clip with none.
+        controllers.add(this.animator.newMovementController());
         controllers.add(this.animator.reportKeyframes(new RestartableAnimationController<>("dino_controller",
                 DinoAnimator.MAIN_TRANSITION_TICKS, this.animator::main)));
-        // Last: they add the turn pose and the stance to what the others play.
-        controllers.add(this.animator.newTurnPoseController());
+        // Last: it adds the stance to what the others play.
         controllers.add(this.animator.newStanceController());
     }
 
@@ -613,10 +612,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     /**
      * Client: returns a clip that the mod makes from the file of the model that this animal draws, or null for the name
-     * of any other clip ({@link DinoAnimationAvailability#madeClip}). Its model asks at each start of a clip.
+     * of any other clip ({@link DinoAnimator#madeClip}). Its model asks at each start of a clip.
      */
     public @Nullable Animation madeClip(String name) {
-        return DinoAnimationAvailability.madeClip(this.drawnModel(), name);
+        return this.animator.madeClip(name);
     }
 
     /**
@@ -650,10 +649,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         if (this.deathTime == 1) {
             this.getNavigation().stop();
             this.getBrain().stopAll(level, this);
-            if (this.entityData.get(REVERSING)) {
-                // The move control, which ends a reverse, no longer ticks.
-                ReverseMove.stop(this);
-            }
+            // The move control, which writes it, no longer ticks.
+            this.setReversing(false);
         }
         if (this.deathTime >= this.deathTicks() && !this.isRemoved()) {
             CarcassEntity.spawnFrom(this);
@@ -737,18 +734,16 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Whether the body moved at running speed on its last tick: the run animation's threshold ({@link RunGait},
-     * without its hysteresis). Fix P10: this replaces the old running flag, which a chase set and nothing cleared.
+     * Returns whether this animal sprints: its walk follows its attack target, and its stamina lets it ({@link
+     * DinoMoveControl#isSprint}). How fast its legs go does not count: a brisk walk is no sprint. The server's only.
      */
-    public boolean isRunning(){
-        double dx = this.getX() - this.xo;
-        double dz = this.getZ() - this.zo;
-        return RunGait.running(false, Math.sqrt(dx * dx + dz * dz), this.getAttributeBaseValue(Attributes.MOVEMENT_SPEED));
+    public boolean sprints() {
+        return this.ownMoveControl().isSprint();
     }
 
-    /** Whether the body stood in the last tick: it moved less than a client shows as a walk. The server's only. */
+    /** Whether the body stood in the last tick: it moved less than in its slowest walk. The server's only. */
     public boolean stoodInLastTick() {
-        return this.getKnownSpeed().horizontalDistance() < MovementGait.MOVING_SPEED;
+        return this.getKnownSpeed().horizontalDistance() < STANDING_BLOCKS_PER_TICK;
     }
 
     /**
@@ -1139,11 +1134,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * The box before vanilla's {@code LivingEntity.getDimensions(Pose)} (final on 26.2) scales it by
      * {@link #getScale()} (the {@code SCALE} attribute): the movement box, {@link #correctedBaseBox()}, times the part
      * of the size ratio that the attribute does not hold ({@link #getAgeScale()}). So the box in use is the adult box
-     * times the ratio in both size modes, and so is the height of the eyes, which can be above it.
+     * times the ratio in both size modes, and so is the height of the eyes, which can be above it. In the low pose the
+     * box is lower ({@link LowPose}); the server's only, because a client has no species records.
      */
     @Override
     protected EntityDimensions getDefaultDimensions(Pose pose) {
-        return this.correctedBaseBox().scale(this.getAgeScale());
+        EntityDimensions box = this.correctedBaseBox();
+        boolean isLow = pose == Pose.CROUCHING && !this.level().isClientSide();
+        return (isLow ? LowPose.boxOf(this, box) : box).scale(this.getAgeScale());
     }
 
     /**
@@ -1437,6 +1435,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             this.swimEdge.onUpdate(this.entityData.get(IS_SWIMMING_STATE));
         } else if (REVERSING.equals(accessor)) {
             this.reverseEdge.onUpdate(this.entityData.get(REVERSING));
+        } else if (STEP_STATE.equals(accessor) && this.level().isClientSide()) {
+            this.animator.takeStepState(this.entityData.get(STEP_STATE));
         }
     }
 
@@ -1458,6 +1458,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      */
     public WaterMotion.Column waterColumn() {
         return this.water.column();
+    }
+
+    /** Returns the height of the top of the water at its feet, as {@link #waterColumn} has it. */
+    public double waterTopY() {
+        return this.water.column().waterTopY();
     }
 
     /**
@@ -1511,6 +1516,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.swimEdge;
     }
 
+    /** Vanilla's speed factor of the block under the feet, for the own step of the animal. */
+    double soilFactor() {
+        return this.getBlockSpeedFactor();
+    }
+
     /** {@link SwimTravel}: what the water rules of this animal keep between two ticks. */
     SwimTravel.State water() {
         return this.water;
@@ -1527,57 +1537,68 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     /**
      * The one place that moves this animal, once a tick: by the motion that a running move
-     * operation chose for this tick, else by the swim step, else as vanilla does.
+     * operation chose for this tick; else by what pushes it, as vanilla or the swim step moves
+     * that, with the own step of the animal in the same move ({@link DinoMoveControl#joinStep}).
+     * Vanilla's forward input moves no dinosaur.
      */
     @Override
     public void travel(Vec3 input) {
-        HerdMoveControl control = this.ownMoveControl();
+        DinoMoveControl control = this.ownMoveControl();
         Vec3 operationMotion = control.takeOperationMotion();
         if (operationMotion != null) {
             SwimTravel.breakCovers(this, operationMotion);
             this.setDeltaMovement(operationMotion);
             this.move(MoverType.SELF, operationMotion);
             control.afterOperationMove();
-        } else if (this.waterMode() == WaterMotion.Mode.SWIM) {
-            SwimTravel.swim(this, input);
-        } else {
-            SwimTravel.breakCovers(this, this.getDeltaMovement());
-            super.travel(input);
+            return;
         }
+        control.beginTravel();
+        if (this.waterMode() == WaterMotion.Mode.SWIM) {
+            SwimTravel.swim(this, control.step());
+        } else {
+            SwimTravel.breakCovers(this, this.getDeltaMovement().add(control.step()));
+            super.travel(Vec3.ZERO);
+        }
+        control.endTravel();
     }
 
     /**
-     * Each move of the body, also a push. The control settles whether it may step up. A charge takes the logs in its
-     * way away before both look at the blocks, and the leaves that the body touches break after the move ({@link
-     * BodyBreaks}).
+     * Each move of the body, also a push. The control adds the own step of the animal, and settles whether it may step
+     * up. A charge takes the logs in its way away before both look at the blocks, and the leaves that the body touches
+     * break after the move ({@link BodyBreaks}).
      */
     @Override
-    public void move(MoverType type, Vec3 motion) {
+    public void move(MoverType type, Vec3 outside) {
+        DinoMoveControl control = this.ownMoveControl();
+        Vec3 motion = control.joinStep(type, outside);
         this.bodyBreaks.beforeMove(type, motion);
-        HerdMoveControl control = this.ownMoveControl();
+        Vec3 from = this.position();
         boolean refusedBefore = control.beginMove(type, motion);
         try {
             super.move(type, motion);
         } finally {
             control.endMove(refusedBefore);
         }
+        if (motion != outside) {
+            control.afterStep(outside, from);
+        }
         this.bodyBreaks.afterMove(type);
     }
 
-    /** This animal's own control. {@link #getMoveControl} gives that of a mob that it rides. */
-    private HerdMoveControl ownMoveControl() {
-        return (HerdMoveControl) this.moveControl;
+    /** Returns this animal's own control. {@link #getMoveControl} gives that of a mob that it rides. */
+    public DinoMoveControl ownMoveControl() {
+        return (DinoMoveControl) this.moveControl;
     }
 
     /** {@link SwimTravel#swim}: vanilla's one step in water, without its gravity. */
-    void travelInWaterWithNoGravity(Vec3 input) {
-        this.travelInWater(input, 0, false, this.getY());
+    void travelInWaterWithNoGravity() {
+        this.travelInWater(Vec3.ZERO, 0, false, this.getY());
     }
 
     /**
      * The step height of this animal. Only while a swim step moves it, at most up to the surface of
      * the water. Only while it walks into a fence, a wall or a block with a gap, 0 ({@link
-     * HerdMoveControl#beginMove}).
+     * DinoMoveControl#beginMove}).
      */
     @Override
     public float maxUpStep() {
@@ -1672,7 +1693,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return !(vehicle instanceof AbstractBoat boat && SwimTravel.isTooWideFor(this, boat)) && super.canRide(vehicle);
     }
 
-    // REVERSE
+    // THE WAY BACKWARD
 
     /**
      * Returns the edge that tells a client's effects when this animal starts and stops to walk
@@ -1682,41 +1703,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.reverseEdge;
     }
 
-    /**
-     * Returns whether this animal may walk backward again: the time after its last reverse is over
-     * ({@code movement.reverse.cooldown_ticks}). The server's only.
-     */
-    public boolean isReverseReady() {
-        return this.level().getGameTime() >= this.nextReverseTime;
-    }
-
-    /**
-     * Server: tells the clients that this animal walks backward, and turns its yaw to its body at
-     * once. The two can differ after a meal, and a body that moves turns to the yaw. Only {@link
-     * ReverseMove} calls it.
-     */
-    public void startReverse() {
-        super.setYRot(this.yBodyRot);
-        this.turnTick = Integer.MIN_VALUE;
-        this.entityData.set(REVERSING, true);
-    }
-
-    /**
-     * Server: tells the clients that this animal no longer walks backward, and starts the time until
-     * its next reverse. Only {@link ReverseMove} calls it.
-     */
-    public void endReverse() {
-        this.entityData.set(REVERSING, false);
-        this.nextReverseTime =
-                this.level().getGameTime() + NublarConfig.species().reverseCooldownTicks();
-    }
-
-    /**
-     * Server: ends the time until the next reverse at once, for an animal that backs out of a lane
-     * in more than one reverse. Only the turn gate of the move control calls it.
-     */
-    public void skipReverseWait() {
-        this.nextReverseTime = 0;
+    /** Server: tells the clients whether this animal walks backward on its way. */
+    void setReversing(boolean isReversing) {
+        this.entityData.set(REVERSING, isReversing);
     }
 
     // GROWTH
@@ -1980,6 +1969,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.speciesModel();
     }
 
+    /** Returns the measured legs of the species, or null for a species that is not measured. */
+    public @Nullable WalkLegs walkLegs() {
+        return WalkLegs.of(EntityType.getKey(this.getType()).getPath());
+    }
+
     /** Returns the name of the species' own model files, which is the species id unless the sexes have two models. */
     protected Identifier speciesModel() {
         return BuiltInRegistries.ENTITY_TYPE.getKey(this.getType());
@@ -2032,8 +2026,6 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         builder.define(IS_SWIMMING_STATE, false);
         builder.define(LOOKING_LEFT_STATE, false);
         builder.define(LOOKING_RIGHT_STATE, false);
-        builder.define(TURNING_RIGHT_STATE, false);
-        builder.define(TURNING_LEFT_STATE, false);
         builder.define(IS_ROARING_STATE, false);
         builder.define(IS_SPEAKING_STATE, false);
         builder.define(SCALE_MODE, false);
@@ -2045,6 +2037,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         builder.define(ACTIVITY, DinoActivity.IDLE.id());
         builder.define(REVERSING, false);
         builder.define(ACTION_VARIANT, (byte) 0);
+        builder.define(STEP_STATE, 0);
     }
 
     @Override
@@ -2096,6 +2089,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.saveContainer.put(DIED_COOKED_KEY, Codec.BOOL, this.diedCooked ? true : null);
         this.saveContainer.put(
                 SWIMMING_KEY, Codec.BOOL, this.entityData.get(IS_SWIMMING_STATE) ? true : null);
+        this.saveContainer.put(LOW_POSE_KEY, Codec.BOOL, this.isCrouching() ? true : null);
         this.saveContainer.write(output);
 
         // UUIDUtil.CODEC is the int-array form that 1.20.1's putUUID wrote.
@@ -2151,6 +2145,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.entityData.set(
                 IS_SWIMMING_STATE,
                 this.saveContainer.get(SWIMMING_KEY, Codec.BOOL).orElse(false));
+        if (this.saveContainer.get(LOW_POSE_KEY, Codec.BOOL).orElse(false)) {
+            this.setPose(Pose.CROUCHING);
+        }
         this.setWaterTired(input.getBooleanOr(WATER_TIRED_KEY, false));
         GrowthPass.load(this);
         if (!this.level().isClientSide()) {
@@ -2299,7 +2296,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.eggClimbEnd = start + EggOpening.OPEN_TICKS;
         this.lyingEgg = lying;
         this.eggCrawlWay = (float) this.position().subtract(egg).horizontalDistance();
-        // snapTo sets the facing, but the standing body follows the head on both sides.
+        // snapTo sets the yaw, and the body and the head take it only in the next tick.
         this.setYHeadRot(yaw);
         this.setYBodyRot(yaw);
         this.yHeadRotO = yaw;
@@ -2649,59 +2646,109 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
 
     /**
-     * Eased turning (playtest 4 fix P12b, motion cause 3): on the server every yaw change ramps in and out
-     * ({@link TurnEasing#yawStep}), instead of a constant 10 degrees per tick that started and stopped hard. How far
-     * the animal turns per tick follows from its length and its speed ({@link TurnCircle}): it walks its turns, and on
-     * the spot it turns slowly. Several calls in one tick all start from the yaw and the
-     * rate the tick began with, so they do not add up. The client takes the yaw as given: it only lerps toward
-     * the server's eased yaw, and a clamp there cut merged lerp steps (motion report, section 7). Before the
-     * first tick (spawn, load from disk) the yaw is set as given.
+     * The yaw is the way in which the animal walks, and it turns only by its own walk (F2.2, rule 6). So on the server
+     * a living animal that walks by itself takes a yaw only from its move control ({@link #turnTo}), from a vehicle
+     * that turns with the animal on top ({@link #turnWithDeck}) and from a teleport. Every other call changes nothing:
+     * a look, a lead or a behaviour does not turn a standing animal. Before the first tick (a spawn, a load from the
+     * disk), for a passenger, a dead animal and one with no AI the yaw is set as given. A client takes it as given too.
      */
     @Override
     public void setYRot(float yRot) {
-        if (this.firstTick || this.level().isClientSide()) {
+        if (this.isYawFree()) {
             super.setYRot(yRot);
-            return;
         }
-        if (this.turnTick != this.tickCount) {
-            // The first change this tick: carry last tick's rate if the body turned then, else start from rest.
-            this.turnRateIn = this.turnTick == this.tickCount - 1 ? this.turnRate : 0F;
-            this.turnYawIn = super.getYRot();
-            this.turnTick = this.tickCount;
-        }
-        this.turnRate = TurnEasing.yawStep(Mth.wrapDegrees(yRot - this.turnYawIn), this.turnRateIn,
-                this.allowedTurnDegrees());
-        super.setYRot(this.turnYawIn + this.turnRate);
+    }
+
+    private boolean isYawFree() {
+        return this.firstTick || this.isTeleporting || this.level().isClientSide() || !this.isAlive()
+                || this.isNoAi() || this.isPassenger();
+    }
+
+    /** Server: sets the yaw to which the own step of this tick or a jump has turned the animal, in degrees. */
+    void turnTo(float yaw) {
+        super.setYRot(yaw);
     }
 
     /**
-     * Server: a turn on the spot begins from the way that the body faces, as a walk backward does ({@link
-     * #startReverse}). The look of a standing animal turns its body with no change of the yaw, and a turn from the old
-     * yaw would first swing the body back. It changes nothing while the animal walks or turns. The move
-     * control and the turn gate call it, and so does a vehicle that turns with the animal on top.
+     * Server: turns this animal round with a vehicle on which it stands. That is no turn on its own legs, and it gives
+     * no walking distance. Only the vehicle calls it.
+     *
+     * @param degrees how far the vehicle turned
      */
-    public void turnFromBody() {
-        if ((long) this.tickCount - this.turnTick > BODY_SETTLE_TICKS) {
-            super.setYRot(this.yBodyRot);
-            // The way back to the body is no part of the turn: it gives no turn intent.
-            this.yRotO = this.yBodyRot;
+    public void turnWithDeck(float degrees) {
+        super.setYRot(this.getYRot() + degrees);
+    }
+
+    /**
+     * A teleport sets the yaw too. The animal stands at its new place at first, and the way there is no walk.
+     */
+    @Override
+    public void teleportSetPosition(PositionMoveRotation now, PositionMoveRotation destination, Set<Relative> relatives) {
+        this.isTeleporting = true;
+        try {
+            super.teleportSetPosition(now, destination, relatives);
+        } finally {
+            this.isTeleporting = false;
+        }
+        this.standAfterTeleport();
+    }
+
+    private void standAfterTeleport() {
+        this.ownMoveControl().forgetMove();
+        this.footSteps.tellAgain();
+    }
+
+    /** A walk that a player begins to see has gone on since the clients heard of its step. */
+    @Override
+    public void startSeenByPlayer(ServerPlayer player) {
+        super.startSeenByPlayer(player);
+        this.footSteps.tellAgain();
+    }
+
+    /**
+     * Returns whether a rest, a drink or a swim has the legs of this animal now, so that they stand in no step of a
+     * walk any more. Both sides ask it. A bite never counts, nor a hit or a meal: their clips mostly leave the legs in
+     * the last step, and only a client knows which clip it plays.
+     */
+    public boolean hasLegsOutOfStep() {
+        return this.isSitting() || this.isResting() || this.isRising() || this.isDrinking()
+                || this.entityData.get(IS_SWIMMING_STATE);
+    }
+
+    /** Sets the animal elsewhere, as when it is spawned: a teleport with its yaw. */
+    @Override
+    public void snapTo(double x, double y, double z, float yRot, float xRot) {
+        boolean wasTeleporting = this.isTeleporting;
+        this.isTeleporting = true;
+        try {
+            super.snapTo(x, y, z, yRot, xRot);
+        } finally {
+            this.isTeleporting = wasTeleporting;
+        }
+        this.standAfterTeleport();
+    }
+
+    /** Returns the state of the order of this animal: its walk to one goal, with its tries. The server's only. */
+    public OrderProgress orderProgress() {
+        return ((FenceAwareNavigation) this.navigation).orderProgress();
+    }
+
+    /**
+     * Names what this animal acts on at the end of the walk that it has now, after its walk target is set ({@link
+     * FenceAwareNavigation#actAim(ActReach.Aim)}). The server's only.
+     */
+    public void aimWalkAt(ActReach.Aim aim) {
+        if (this.navigation instanceof FenceAwareNavigation own) {
+            own.actAim(aim);
         }
     }
 
     /**
-     * Returns the most that this animal turns in this tick, by the way that it went in the last one. A swimmer has
-     * no turning circle: it turns at its top rate.
+     * Returns what this animal acts on at the end of its walk: food, water, a feeder, the adult that it follows, or
+     * its prey. Null for any other walk and for none. The server's only.
      */
-    private double allowedTurnDegrees() {
-        if (this.waterMode() == WaterMotion.Mode.SWIM) {
-            return this.maxTurnDegrees();
-        }
-        return this.turnCircle().turnDegrees(this.getKnownSpeed().horizontalDistance());
-    }
-
-    /** Whether this animal has a part of its turn to its next point left, on a curve or on the spot. The server's only. */
-    public boolean isInTurn() {
-        return this.moveControl instanceof HerdMoveControl control && control.isInTurn();
+    public ActReach.@Nullable Aim walkAim() {
+        return this.navigation instanceof FenceAwareNavigation own ? own.actAim() : null;
     }
 
     /**
@@ -2709,43 +2756,20 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * server's only.
      */
     public boolean rollsOffLand() {
-        return this.navigation instanceof FenceAwareNavigation own && own.rollsOffLand();
+        return this.ownMoveControl().rollsOffLand();
     }
 
     /**
-     * Returns how far this animal turns in one tick at each speed: with its species, its size, its genes and its
-     * effects, and the speed that its walk asks for now ({@link TurnCircle#withEffort}). A swimmer has no legs on the
-     * ground, so only the circle of its run limits it. The server's only.
+     * Returns what this animal can do now with its species, its size, its genes and its effects: its smallest circle,
+     * the most turn in a tick, and how fast it speeds up and brakes ({@link DinoMoveControl#limits}). The server's only.
      */
-    public TurnCircle turnCircle() {
-        double topRate = this.maxTurnDegrees();
-        double ratio = BodyMass.sizeRatio(this);
-        BodySpine spine = this.bodySpine();
-        double bodyBlocks = (spine.noseReach() + spine.tailReach()) * (Double.isNaN(ratio) ? 1 : ratio);
-        boolean swims = this.waterMode() == WaterMotion.Mode.SWIM;
-        double slowRate = swims ? topRate : TurnCircle.slowTurnDegrees(topRate, bodyBlocks);
-        double walk = this.walkBlocksPerTick();
-        double run = this.runBlocksPerTick();
-        double walkRadius = swims
-                ? 0 : this.getSpeciesData().movement().walkTurnRadiusBlocks() * (Double.isNaN(ratio) ? 1 : ratio);
-        TurnCircle calm = new TurnCircle(walk, run, this.turnRadiusBlocks(), walkRadius, topRate, slowRate, 0);
-        return this.moveControl instanceof HerdMoveControl control
-                ? calm.withEffort(control.wantedPace(), this.getTarget() != null) : calm;
-    }
-
-    /**
-     * Returns the radius of the smallest circle on which this animal turns at its run, in blocks: that of an adult of
-     * its species ({@code movement.turn_radius_blocks}), at the size of this animal. 0 for a species with no such
-     * circle. The one reader of the species value. The server's only.
-     */
-    public double turnRadiusBlocks() {
-        double ratio = BodyMass.sizeRatio(this);
-        return this.getSpeciesData().movement().turnRadiusBlocks() * (Double.isNaN(ratio) ? 1 : ratio);
+    public CurveStep.Limits turnLimits() {
+        return this.ownMoveControl().limits();
     }
 
     /**
      * Returns the ground speed of this animal at its walk, in blocks per tick, with its age, its genes and its effects.
-     * This and {@link #runBlocksPerTick} are the one reader for its turning circle, its start and its braking.
+     * This and {@link #runBlocksPerTick} are the one reader for its paces, its start and its braking.
      */
     public double walkBlocksPerTick() {
         return GroundSpeed.groundSpeed(1, this.getAttributeValue(Attributes.MOVEMENT_SPEED));
@@ -2757,43 +2781,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Returns whether this animal turns where it stands now, and to which side. The server sets it at the end of its
-     * tick, and it reaches the clients with the yaw of that tick. Both sides.
-     */
-    public TurnIntent getTurnIntent() {
-        return TurnIntent.ofFlags(this.entityData.get(TURNING_LEFT_STATE), this.entityData.get(TURNING_RIGHT_STATE));
-    }
-
-    /**
-     * Server, at the end of the tick: makes the legs step while the animal turns and does not walk, whatever turned
-     * it: its way, the guard that holds it at a wall, or its look. The intent ends {@link #TURN_INTENT_TICKS} after
-     * the last part of the turn. The drawn body counts before the yaw, because it is what a player sees; the body of
-     * a standing animal turns after its head with no change of the yaw.
-     */
-    private void updateTurnIntent() {
-        float bodyTurn = Mth.wrapDegrees(this.yBodyRot - this.yBodyRotO);
-        float turn = Math.abs(bodyTurn) >= TURN_STEP_DEGREES ? bodyTurn : Mth.wrapDegrees(this.getYRot() - this.yRotO);
-        boolean isOnFeet = this.waterMode() != WaterMotion.Mode.SWIM && !this.isSitting() && !this.isResting()
-                && !this.isPassenger() && !this.isDeadOrDying();
-        if (isOnFeet && Math.abs(turn) >= TURN_STEP_DEGREES
-                && !GroundSpeed.isWalk(this.getX() - this.xo, this.getZ() - this.zo)) {
-            this.turnStepTick = this.tickCount;
-            this.setTurnIntent(TurnIntent.ofYawChange(turn));
-        } else if (!isOnFeet || this.tickCount - this.turnStepTick >= TURN_INTENT_TICKS) {
-            this.setTurnIntent(TurnIntent.NONE);
-        }
-    }
-
-    /** Vanilla sends a flag only when it changes. */
-    private void setTurnIntent(TurnIntent intent) {
-        this.entityData.set(TURNING_LEFT_STATE, intent == TurnIntent.LEFT);
-        this.entityData.set(TURNING_RIGHT_STATE, intent == TurnIntent.RIGHT);
-    }
-
-    /**
      * Returns the most that this animal turns in one tick, in degrees: the rate of its skin set between the
      * hatchling's and the adult's by its growth, changed by its agility gene ({@link MassRules#maxTurn}, D757 and
-     * D965). The yaw and the drawn body ({@link DinoBodyRotationControl}) use it. Both sides have the same two rates
+     * D965). Both sides have the same two rates
      * ({@link #skinSet()}); a client turns at the default rate before the first species sync. Computed at each call,
      * with no allocation.
      *
@@ -2806,20 +2796,27 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 this.getGrowthFraction(), agilityPercent, NublarConfig.species().agilityTurnRateSpread());
     }
 
-    /** Eased body yaw (playtest 4 fix P12b): {@link DinoBodyRotationControl}. */
+    /** Vanilla gives the body the yaw of the head at a spawn. Here it has the yaw of the animal from the start. */
+    @Override
+    public void recreateFromPacket(ClientboundAddEntityPacket packet) {
+        super.recreateFromPacket(packet);
+        this.setYBodyRot(this.getYRot());
+        this.yBodyRotO = this.yBodyRot;
+    }
+
+    /** The body yaw is the yaw: {@link DinoBodyRotationControl}. */
     @Override
     protected BodyRotationControl createBodyControl() {
         return new DinoBodyRotationControl(this);
     }
 
-    /** Returns the client's last head packet angle, which remains after the last step. */
-    float clientHeadTarget() {
-        return (float) this.lerpYHeadRot;
-    }
-
-    /** Returns how many steps the client still has to take toward the head packet angle. */
-    int clientHeadSteps() {
-        return this.lerpHeadSteps;
+    /**
+     * Looks at an entity with the head: its yaw, as far as the body lets it, and its pitch. Vanilla turns the yaw of
+     * the whole mob, but a dinosaur turns only by its own walk.
+     */
+    @Override
+    public void lookAt(Entity target, float mostYaw, float mostPitch) {
+        this.getLookControl().setLookAt(target, mostYaw, mostPitch);
     }
 
     //BRAIN
@@ -2864,10 +2861,15 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * @param extraBlocks how far beyond the reach the target may be, in blocks, 0 or more
      */
     public boolean isWithinBiteReach(LivingEntity target, double extraBlocks) {
+        return this.isWithinBiteReach(target, extraBlocks, this.position());
+    }
+
+    /** {@link #isWithinBiteReach(LivingEntity, double)} for an animal with its feet at another place. */
+    public boolean isWithinBiteReach(LivingEntity target, double extraBlocks, Vec3 feet) {
         double ownReach = this.bodyBox().width() * BITE_REACH_WIDTHS;
         float targetWidth = target instanceof Dinosaur other ? other.bodyBox().width() : target.getBbWidth();
         double reach = Math.sqrt(ownReach * ownReach + targetWidth) + extraBlocks;
-        return this.distanceToSqr(target.position()) <= reach * reach;
+        return feet.distanceToSqr(target.position()) <= reach * reach;
     }
 
     /**
@@ -2902,6 +2904,25 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return (float) MassRules.attributeFactor(pace / movement.walkSpeed().orElseThrow());
     }
 
+    /**
+     * Returns the speed modifier of a new stroll. Its wish is drawn between {@link #slowestStroll} and {@value
+     * #FASTEST_STROLL}, below and above {@link #STROLL} with equal chance. Call it once for each walk.
+     */
+    public float strollModifier() {
+        return this.paceModifier(MassRules.drawRoundMiddle(
+                this.slowestStroll(), STROLL, FASTEST_STROLL, this.random.nextDouble()));
+    }
+
+    /** Returns the lowest wish of a stroll of this animal: no stroll is slower than its walk before F2.2. */
+    public double slowestStroll() {
+        SpeciesData.Movement movement = this.skinProfile().movement();
+        if (movement.walkSpeed().isEmpty() || movement.runSpeed().isEmpty()) {
+            return SLOWEST_STROLL;
+        }
+        return Math.max(SLOWEST_STROLL, MassRules.paceWish(movement.ambleSpeed(),
+                movement.runSpeed().orElseThrow(), movement.walkSpeed().orElseThrow()));
+    }
+
     @Override
     protected void customServerAiStep(ServerLevel level) {
         super.customServerAiStep(level);
@@ -2914,8 +2935,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         // position in the move control or a hunter that keeps up beside its prey, and the body actually moving. Not
         // velocity alone: a shove from another animal is velocity too. The server owns stamina, so it decides here;
         // the animation predicate runs on the client only.
-        boolean selfPropelled = this.getMoveControl() instanceof HerdMoveControl control ? control.isSelfPropelled()
-                : this.getNavigation().isInProgress() || this.getMoveControl().hasWanted();
+        boolean selfPropelled = this.ownMoveControl().isSelfPropelled();
         this.entityData.set(SHOULD_TICK_STAMINA, selfPropelled || SwimEffort.swims(this));
         this.youngGuard.tickAlone(level, this);
         // Last, because the activity reads the flags above. A value is sent only when it changes.
@@ -2971,8 +2991,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 new ChaseWalk().startCondition(dinosaur -> !dinosaur.isDrinking() && !dinosaur.isEating())
                         .stopIf(dinosaur -> dinosaur.isResting() || dinosaur.isDrinking() || dinosaur.isEating() || dinosaur.isDeadOrDying()),
                 new SetHunting<>(),
-                new SetWalkTargetToWaterSource<>().closeEnoughWhen((entity, pos)-> 3).startCondition(Dinosaur::mayWalkForNeed),
-                // Its own close-enough of 0: the walk ends in eating reach, not 3 blocks out (Task 41).
+                new SetWalkTargetToWaterSource<>().startCondition(Dinosaur::mayWalkForNeed),
                 new WalkToNearestFeeder<>().startCondition(Dinosaur::mayWalkForNeed),
                 new SetWalkTargetToFoodItem<>().predicate(Dinosaur::canTargetFoodItem).startCondition(Dinosaur::mayWalkForNeed),
                 new CalfFollow().startCondition(calf -> !calf.seeksBank()),
@@ -3031,9 +3050,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                         new SoloHuntRoamBehaviour<Dinosaur>()
                                 .dontAvoidWater()
                                 .setRadius(PREY_WALK_BLOCKS, PREY_WALK_BLOCKS_UP)
+                                .speedModifier((dinosaur, pos) -> dinosaur.strollModifier())
                                 .startCondition(dinosaur -> !Rest.isDue(dinosaur))
                                 .stopIf(dino -> BrainUtil.hasMemory(dino, MemoryModuleType.ATTACK_TARGET)),
                 new SetRandomWalkTarget<Dinosaur>().dontAvoidWater().setRadius(10, 4)
+                        .speedModifier((dinosaur, pos) -> dinosaur.strollModifier())
                         // Last, because it sets the limits of the stroll: no jump that a young of this animal cannot make (D1094).
                         .isValidPositionIf((dinosaur, pos) -> !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.BRAIN_OVERRIDE.get())
                                 && YoungGuard.mayStrollTo(dinosaur, pos))
@@ -3048,7 +3069,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public static BehaviorControl<? super Dinosaur> lookForPrey() {
         return new SoloHuntRoamBehaviour<Dinosaur>()
                 .dontAvoidWater()
-                .setRadius(PREY_WALK_BLOCKS, PREY_WALK_BLOCKS_UP);
+                .setRadius(PREY_WALK_BLOCKS, PREY_WALK_BLOCKS_UP)
+                .speedModifier((dinosaur, pos) -> dinosaur.strollModifier());
     }
 
     /** The fight activity: SmartBrainLib runs it while the attack target is set and clears the target when it ends. */
@@ -3084,6 +3106,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 GrowthPass.run(this);
             }
             this.nextRegenGameTime = GenomeEffects.tickRegen(this, this.nextRegenGameTime);
+            // After the size and before the first move: a loaded animal can be under a low roof.
+            LowPose.tick(this);
         }
         super.tick();
 
@@ -3096,7 +3120,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             this.animator.clientTick();
         } else {
             this.oneShots.serverTick();
-            this.updateTurnIntent();
+            this.footSteps.tick();
         }
 
         if(!level().isClientSide() && !this.isDeadOrDying()) {
@@ -3418,8 +3442,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     /**
      * Returns whether something keeps this animal at its place on purpose, so that it is not stuck: it eats, drinks,
-     * attacks, breaks a fence (which has the pose of an attack), sits, rests or gets up, or a move operation has its
-     * body. The server's only.
+     * attacks, breaks a fence (which has the pose of an attack), sits, rests or gets up, or a move operation has
+     * its body. The server's only.
      */
     public boolean isStandingOnPurpose() {
         return this.isEating() || this.isDrinking() || this.isAttacking()
@@ -3603,12 +3627,21 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * Plays the block's step sound as vanilla does, quieter and higher for a young animal: a newborn's step has a
-     * tenth of the volume and twice the pitch of an adult's, which are the block's own.
+     * Does nothing. Vanilla plays a step each time the body has gone some way, whatever moved it. Here each foot that
+     * lands makes one ({@link FootSteps}).
      */
     @Override
-    protected void playStepSound(BlockPos pos, BlockState blockState) {
-        SoundType sound = blockState.getSoundType();
+    protected void playStepSound(BlockPos pos, BlockState blockState) {}
+
+    /**
+     * Plays the step sound of the ground as vanilla does, quieter and higher for a young animal: a newborn's step has a
+     * tenth of the volume and twice the pitch of an adult's, which are the block's own. Air has no sound.
+     */
+    protected void playFootfall(BlockState ground) {
+        if (ground.isAir()) {
+            return;
+        }
+        SoundType sound = ground.getSoundType();
         float fraction = (float) this.getGrowthFraction();
         float volume = Mth.lerp(fraction, NEWBORN_STEP_VOLUME, 1.0F) * this.soundJitter();
         float pitch = (float) GrowthCurve.stepPitch(fraction) * this.soundJitter();

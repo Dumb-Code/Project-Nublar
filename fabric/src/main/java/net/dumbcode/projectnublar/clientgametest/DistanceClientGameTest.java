@@ -72,7 +72,7 @@ public final class DistanceClientGameTest implements FabricClientGameTest {
     /** The walk starts so far east of the place, and passes it. */
     private static final double WALK_START_BLOCKS = 9;
 
-    private static final String WALK = "move.walk";
+    private static final String WALK = AnimalScene.GAIT;
 
     /** The legs go farther than this from one frame to the next, and a held pose never does. */
     private static final double LEG_BLOCKS = 5e-4;
@@ -232,7 +232,7 @@ public final class DistanceClientGameTest implements FabricClientGameTest {
                 PresentedFrames.until(
                         this.context,
                         LIMIT_FRAMES,
-                        "the walk clip of the Triceratops",
+                        "the walk of the Triceratops",
                         (client, _) -> {
                             PlayedClip clip = clipOf(client, id, WALK);
                             return clip != null && clip.seconds() > 1;

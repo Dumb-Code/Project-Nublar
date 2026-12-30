@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:atiredhungryanimalwithfoodbehinditeatsfirst",
+  "function": "projectnublar:atiredhungryanimalwithfoodbehinditeatsfirst",
+  "max_ticks": 3000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

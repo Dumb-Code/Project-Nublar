@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import net.dumbcode.projectnublar.entity.api.ParkVehicle;
 import net.dumbcode.projectnublar.entity.vehicle.rule.CarModel;
 import net.dumbcode.projectnublar.entity.vehicle.rule.VehicleHandling;
 import org.junit.jupiter.api.Test;
@@ -242,6 +243,17 @@ class VehicleSpecTest {
         assertEquals(0.5, VehicleSpec.leftOf(x, z, yaw), TURNED, "left at yaw " + yaw);
         assertEquals(x, VehicleSpec.offsetX(2.0, 0.5, yaw), TURNED, "x at yaw " + yaw);
         assertEquals(z, VehicleSpec.offsetZ(2.0, 0.5, yaw), TURNED, "z at yaw " + yaw);
+    }
+
+    /** A path search looks for the vehicles that stand so near ({@code ParkedVehicles}). */
+    @Test
+    void noSolidBoxReachesFartherThanAPathSearchLooks() {
+        for (VehicleSpec spec : List.of(VehicleSpec.JEEP, VehicleSpec.TRUCK)) {
+            for (VehicleSpec.Section section : spec.sections()) {
+                double middle = Math.hypot(section.forward(), section.left());
+                assertTrue(middle + section.size() / 2.0 <= ParkVehicle.REACH_BLOCKS);
+            }
+        }
     }
 
     /** {@code ClientPacketListener.handleEntityEvent} keeps 21, 35 and 63 for vanilla entities. */

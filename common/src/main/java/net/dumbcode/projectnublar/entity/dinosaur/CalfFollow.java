@@ -4,11 +4,13 @@ import java.util.List;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.Rest;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CalfDistance;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.behavior.EntityTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.NearestVisibleLivingEntities;
@@ -40,6 +42,8 @@ import org.jetbrains.annotations.Nullable;
  * then, the next run starts at once and plans a new path. A calf that finds no way waits {@value
  * #NO_WAY_COOLDOWN_TICKS} ticks between two runs.
  *
+ * <p>It follows at its stroll, and at its run from {@value #CATCH_UP_BLOCKS} blocks away on.
+ *
  * <p>The needs of the calf come first: it does not follow while it eats, drinks or rests, or walks
  * to food or water.
  *
@@ -51,6 +55,9 @@ public final class CalfFollow extends FollowParent<Dinosaur> {
     /** The distance to the adult above which a calf gives up, and up to which a young takes one. */
     private static final int GIVE_UP_BLOCKS = 16;
 
+    /** From this far away a calf runs to its adult, in blocks (a guess): half of the most. */
+    private static final int CATCH_UP_BLOCKS = GIVE_UP_BLOCKS / 2;
+
     /** How far above or below itself a calf takes an adult. */
     private static final int SEARCH_HEIGHT_BLOCKS = 4;
 
@@ -60,6 +67,9 @@ public final class CalfFollow extends FollowParent<Dinosaur> {
     /** The parent of the last look, while the calf can still go to it. */
     private @Nullable Dinosaur lastParent;
 
+    /** The adult of this run: a calf that is near enough to it on any side has arrived. */
+    private ActReach.@Nullable Aim aim;
+
     /** Makes the behaviour with its whole rule; it needs no setter. */
     public CalfFollow() {
         parentPredicate(CalfFollow::isParentNear);
@@ -67,6 +77,8 @@ public final class CalfFollow extends FollowParent<Dinosaur> {
                 (calf, parent) -> CalfDistance.stop(parent.getBbWidth(), calf.getBbWidth()));
         startFollowingAfter(
                 (calf, parent) -> CalfDistance.start(parent.getBbWidth(), calf.getBbWidth()));
+        speedModifier((calf, parent) ->
+                calf.paceModifier(calf.closerThan(parent, CATCH_UP_BLOCKS) ? Dinosaur.STROLL : 1));
         // Each run plans a path. Without the wait a calf behind a wall plans one every few ticks.
         cooldownFor(calf -> hasNoWay(calf) ? NO_WAY_COOLDOWN_TICKS : 0);
     }
@@ -97,6 +109,24 @@ public final class CalfFollow extends FollowParent<Dinosaur> {
         float price = calf.getPathfindingMalus(PathType.WATER);
         super.start(calf);
         calf.setPathfindingMalus(PathType.WATER, price);
+        LivingEntity adult = this.followingEntity;
+        double stop = CalfDistance.stop(adult.getBbWidth(), calf.getBbWidth());
+        this.aim =
+                new ActReach.Aim(
+                        adult.position(),
+                        (young, feet) -> feet.closerThan(adult.position(), stop),
+                        ActReach.ANY_SIDE);
+        calf.aimWalkAt(this.aim);
+    }
+
+    /** The adult walks on, and so does the end of the walk. */
+    @Override
+    protected void tick(Dinosaur calf) {
+        super.tick(calf);
+        this.aim = this.aim.at(this.followingEntity.position());
+        if (BrainUtil.getMemory(calf, MemoryModuleType.WALK_TARGET) == this.walkTarget) {
+            calf.aimWalkAt(this.aim);
+        }
     }
 
     /** The library writes the price from before the run, which can be an old one by now. */
@@ -266,13 +296,17 @@ public final class CalfFollow extends FollowParent<Dinosaur> {
     }
 
     /**
-     * How far the calf goes on when its walk ends ({@link BendBrake#rollBlocks(double, int)}). For
-     * a calf at rest the speed of its walk counts: it starts only where it has the room to stop
-     * again, so it does not start over and over beside its parent.
+     * How far the calf goes on when its walk ends ({@link CurveStep.Limits#brakingWay}). For a calf
+     * at rest the speed of its stroll counts: it starts only where it has the room to stop again,
+     * so it does not start over and over beside its parent.
      */
     private static double rollBlocks(Dinosaur calf) {
-        double speed = Math.max(calf.walkBlocksPerTick(), BendBrake.speedOf(calf));
-        return BendBrake.rollBlocks(speed, BodyMass.brakingTicks(calf));
+        double stroll =
+                GroundSpeed.groundSpeed(
+                        calf.paceModifier(Dinosaur.STROLL),
+                        calf.getAttributeValue(Attributes.MOVEMENT_SPEED));
+        double speed = Math.max(stroll, calf.ownMoveControl().pose().speed());
+        return calf.turnLimits().brakingWay(speed);
     }
 
     /** The body with its neck: under a parent on a ledge the head of a calf would be in it. */

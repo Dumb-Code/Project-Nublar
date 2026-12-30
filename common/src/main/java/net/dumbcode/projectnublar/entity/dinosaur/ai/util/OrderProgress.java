@@ -4,8 +4,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -21,10 +23,25 @@ import org.jetbrains.annotations.Nullable;
 public final class OrderProgress {
 
     /** The tries of an order: a new path, a step aside, a snap to a free spot (design, rule 7). */
-    private static final int TRIES = 3;
+    public static final int TRIES = 3;
 
     /** So long after its last progress an order is overdue, in ticks (task W9, a guess). */
-    private static final int OVERDUE_TICKS = 100;
+    public static final int OVERDUE_TICKS = 100;
+
+    /**
+     * An animal with granted time may stand for so many ticks of it, in all: another animal can be
+     * in its way for a moment (a guess).
+     */
+    private static final int GRANT_SLACK_TICKS = 20;
+
+    /**
+     * An animal tries the poses at its food for at most so many ticks per award: the longest ring
+     * took 472.
+     */
+    private static final int RING_TICKS = 500;
+
+    /** So far from the place of a ring that failed the animal may try another one, in blocks. */
+    private static final double RING_PLACE_BLOCKS = 1;
 
     /** Progress is so much nearer to the goal, by so much own way, in blocks (design, rule 7). */
     private static final double AWARD_BLOCKS = 1;
@@ -52,6 +69,21 @@ public final class OrderProgress {
     private int order;
 
     private int triesLeft;
+
+    /** The time that longer paths got since the last award, in ticks. */
+    private int detourTicks;
+
+    /** The ticks at its food for which the clock stood since the last award. */
+    private int ringTicks;
+
+    /** Where the animal stood when no pose at its food had a way; null for nowhere. */
+    private @Nullable Vec3 failedRing;
+
+    /** Whether a try was asked for when none was left. */
+    private boolean areTriesUsedUp;
+
+    /** How far from the goal the last path ended that ended short, in blocks; infinite for none. */
+    private double shortEnd;
 
     /** The way left at the last award, in blocks; infinite before the first look at it. */
     private double awardedWay;
@@ -172,6 +204,8 @@ public final class OrderProgress {
         this.grantedTicks = 0;
         this.heldTime = Long.MIN_VALUE;
         this.pausedTime = Long.MIN_VALUE;
+        this.shortEnd = Double.POSITIVE_INFINITY;
+        this.failedRing = null;
         this.award(Double.POSITIVE_INFINITY, now);
     }
 
@@ -213,11 +247,12 @@ public final class OrderProgress {
     }
 
     /** Returns the number of the order. It changes when a new one starts, not when one goes on. */
-    int order() {
+    public int order() {
         return this.order;
     }
 
-    private boolean isRunning() {
+    /** Returns whether the order goes on: its animal walks or waits. */
+    public boolean isRunning() {
         return this.answer == Answer.WALKING || this.answer == Answer.WAITING;
     }
 
@@ -228,7 +263,7 @@ public final class OrderProgress {
      * back, after a full block nearer than at the last award that the animal walked itself. The way
      * that it walked backward counts as none.
      *
-     * @param blocks the way left to the goal, in blocks
+     * @param blocks the way left to the goal, in blocks; infinity while the animal has no path
      * @param controlledBlocks the signed way that the body made by its own power in the last tick
      * @param now the game time
      */
@@ -260,30 +295,72 @@ public final class OrderProgress {
         this.awardedWay = wayLeft;
         this.walkedBlocks = 0;
         this.triesLeft = TRIES;
+        this.areTriesUsedUp = false;
         this.overdueTime = now + OVERDUE_TICKS;
         this.isTimeGranted = false;
+        this.detourTicks = 0;
+        this.ringTicks = 0;
         this.isBackOutUsed = false;
     }
 
     /**
-     * Uses a try, and gives it its own time.
+     * Returns whether the animal may walk a path: one to the goal always, also a second one, and
+     * one that ends short only when it ends at least a block nearer than the last such path. One
+     * that it may not walk uses up the next try.
+     *
+     * @param reachesGoal whether the path leads to the goal
+     * @param endBlocks how far from the goal the path ends, in blocks
+     */
+    public boolean mayWalk(boolean reachesGoal, double endBlocks) {
+        if (reachesGoal) {
+            return true;
+        }
+        if (endBlocks > this.shortEnd - AWARD_BLOCKS + ROUNDING) {
+            return false;
+        }
+        this.shortEnd = endBlocks;
+        return true;
+    }
+
+    /**
+     * Uses a try, and gives it its own time. With none left the time is for a last search.
      *
      * @param now the game time
      * @return false when no try was left
      */
     public boolean useTry(long now) {
         this.lastTime = now;
+        this.overdueTime = now + OVERDUE_TICKS;
         if (this.triesLeft == 0) {
+            this.areTriesUsedUp = true;
             return false;
         }
         this.triesLeft--;
-        this.overdueTime = now + OVERDUE_TICKS;
         return true;
     }
 
     /** Returns the tries that are left, 3 to 0. */
     public int triesLeft() {
         return this.triesLeft;
+    }
+
+    /** Returns whether the order asked for one more try than it has, and has not got on since. */
+    public boolean areTriesUsedUp() {
+        return this.areTriesUsedUp;
+    }
+
+    /**
+     * Tells the order that the way in use failed: the next try is due now.
+     *
+     * @param now the game time
+     */
+    public void wayFailed(long now) {
+        if (this.isRunning()) {
+            // The next path gets the time of its extra way again, but for what this one used.
+            this.detourTicks = Math.max(0, this.detourTicks - this.grantedTicks);
+            this.grantedTicks = 0;
+            this.overdueTime = now;
+        }
     }
 
     /**
@@ -311,6 +388,37 @@ public final class OrderProgress {
         this.hold(now);
     }
 
+    /**
+     * Lets the clock stand for a tick in which the animal stands at its food and looks for a pose
+     * from which it can act, but only for {@value #RING_TICKS} ticks per award.
+     *
+     * @param now the game time
+     * @return false when that time is over
+     */
+    boolean pauseAtRing(long now) {
+        if (this.ringTicks == RING_TICKS) {
+            return false;
+        }
+        this.ringTicks++;
+        this.pause(now);
+        return true;
+    }
+
+    /**
+     * Returns whether the animal may try the poses at its food from a place: not where none of them
+     * had a way in this order.
+     */
+    boolean mayTryRing(Vec3 place) {
+        return this.failedRing == null || !place.closerThan(this.failedRing, RING_PLACE_BLOCKS);
+    }
+
+    /** Tells the order that no pose at the food has a way from a place. */
+    void ringFailed(Vec3 place) {
+        if (this.mayTryRing(place)) {
+            this.failedRing = place;
+        }
+    }
+
     private void hold(long now) {
         if (this.heldTime != now) {
             this.heldTime = now;
@@ -320,7 +428,8 @@ public final class OrderProgress {
 
     /**
      * Gives a checked turn or a way back its worked-out time, once per award. Only the ticks in
-     * which the animal moves by its own power use it: one that stands has no more time than before.
+     * which the animal moves by its own power use it: one that stands has no more time than before,
+     * but for {@value #GRANT_SLACK_TICKS} ticks in an order that is overdue.
      *
      * @param ticks the worked-out ticks
      * @param now the game time
@@ -333,7 +442,26 @@ public final class OrderProgress {
         }
         this.isTimeGranted = true;
         this.grantedTicks = Math.max(this.grantedTicks, ticks);
+        this.overdueTime = Math.max(this.overdueTime, now + GRANT_SLACK_TICKS);
         return true;
+    }
+
+    /**
+     * Gives a new path that is longer than the way at the last award the time of its extra way.
+     * Only ticks in which the animal moves by its own power use it, as with {@link #grantTime}.
+     * Between two awards that is the time of the longest path, however many new ones come.
+     *
+     * @param blocks the way left along the new path, in blocks
+     * @param ticksPerBlock the time that the animal needs for a block
+     * @param now the game time
+     */
+    public void grantDetour(double blocks, double ticksPerBlock, long now) {
+        int ticks = Mth.ceil((blocks - this.awardedWay) * ticksPerBlock);
+        if (ticks > this.detourTicks) {
+            this.grantedTicks += ticks - this.detourTicks;
+            this.detourTicks = ticks;
+            this.overdueTime = Math.max(this.overdueTime, now + GRANT_SLACK_TICKS);
+        }
     }
 
     /**
@@ -345,12 +473,17 @@ public final class OrderProgress {
      * @return whether the animal may back out
      */
     public boolean beginBackOut(BlockPos corner) {
-        if (this.isBackOutUsed || this.backOuts.contains(corner)) {
+        if (!this.mayBackOut(corner)) {
             return false;
         }
         this.isBackOutUsed = true;
         this.backOuts.add(corner.immutable());
         return true;
+    }
+
+    /** Returns the answer that {@link #beginBackOut} would give, and changes nothing. */
+    boolean mayBackOut(BlockPos corner) {
+        return !this.isBackOutUsed && !this.backOuts.contains(corner);
     }
 
     // The closed ways.
@@ -417,6 +550,26 @@ public final class OrderProgress {
         return false;
     }
 
+    /** Returns whether any way is closed. */
+    boolean hasClosures() {
+        return !this.closures.isEmpty();
+    }
+
+    /**
+     * Returns whether some way through a corner is closed for those who come from one cell.
+     *
+     * @param from the cell before the corner
+     * @param corner the cell of the corner
+     */
+    boolean isRestricted(BlockPos from, BlockPos corner) {
+        for (Closure closure : this.closures) {
+            if (closure.to != null && closure.corner.equals(corner) && from.equals(closure.from)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Returns whether the rest of a path holds no closed way. The two places before the index count
      * too: they are the approach by which the rest was found. So does the first step, from the
@@ -442,11 +595,13 @@ public final class OrderProgress {
     }
 
     /**
-     * Opens each closed way whose tested space holds a changed block. It gives no tries back.
+     * Opens each closed way whose tested space holds a changed block, and lets the animal try the
+     * poses at its food again. It gives no tries back.
      *
      * @param pos the changed block
      */
     public void noteChange(BlockPos pos) {
         this.closures.removeIf(closure -> closure.tested.intersects(pos));
+        this.failedRing = null;
     }
 }

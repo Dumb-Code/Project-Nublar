@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.FailedGoals;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress.Answer;
 import net.dumbcode.projectnublar.gametest.machine.ServerConfigTestEnvironment;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
@@ -49,8 +50,11 @@ public final class FailedGoalGameTests {
     /** How long a hunter must keep its prey beside a feeder. */
     private static final int FIGHT_TICKS = 60;
 
-    /** The first path to a prey on a pillar, 200 ticks with no way to it, and some room. */
-    private static final int GIVE_UP_TICKS = 260;
+    /**
+     * The first path to a prey on a pillar, the three tries up to "no way", of which the free run
+     * takes up to 60 ticks, 200 ticks with no way to it, and some room.
+     */
+    private static final int GIVE_UP_TICKS = 330;
 
     private static final int PILLAR_BLOCKS = 6;
 
@@ -376,6 +380,39 @@ public final class FailedGoalGameTests {
     }
 
     /**
+     * The pond stands behind a fence. The raptor gives it up when its order ends with "no way", and
+     * not before. It gives up nothing else: not the free pond, and no feeder in that place.
+     */
+    public static void onlyNoWayMarksItsKindAndTarget(GameTestHelper helper) {
+        PlacedBlocks blocks =
+                arena(helper).water(15, ROW).water(21, ROW).fencePen(floor(15, ROW), 3);
+        Dinosaur raptor = raptor(helper, floor(10, ROW));
+        BlockPos penned = pond(helper, 15);
+        boolean[] hadNoWay = new boolean[1];
+        helper.onEachTick(() -> {
+            FailedGoals failed = raptor.failedGoals();
+            hadNoWay[0] |= raptor.orderProgress().answer() == Answer.NO_WAY;
+            helper.assertTrue(
+                    hadNoWay[0] || !failed.isFailedWater(penned, now(helper)),
+                    "it gave the pond up before its order ended");
+            helper.assertFalse(
+                    failed.isFailedWater(pond(helper, 21), now(helper)),
+                    "it gave up the free pond");
+            helper.assertFalse(
+                    failed.isFailedFeeder(penned, now(helper)), "it gave up a feeder there");
+        });
+        blocks.startSequence()
+                .thenWaitUntil(() -> assertKnowsWater(helper, raptor, penned))
+                .thenExecute(() -> makeThirsty(raptor))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                raptor.failedGoals().isFailedWater(penned, now(helper)),
+                                "it has not given up the pond"))
+                .thenWaitUntil(() -> assertHasDrunk(helper, raptor))
+                .thenSucceed();
+    }
+
+    /**
      * One search runs in each tick, and eight animals ask for their walk in the same tick. The ones
      * that wait for their turn do not take the pond for one that they cannot get to.
      */
@@ -391,7 +428,8 @@ public final class FailedGoalGameTests {
                         .toList();
         var oneSearch = new ServerConfigTestEnvironment(PATH_BUDGET_KEY, "1");
         Object before = oneSearch.setup(helper.getLevel());
-        TestCleanup.atEnd(helper, () -> oneSearch.teardown(helper.getLevel(), before));
+        TestCleanup budget =
+                TestCleanup.atEnd(helper, () -> oneSearch.teardown(helper.getLevel(), before));
         TestCleanup.countSearches(helper);
         boolean[] hasDrunk = new boolean[animals.size()];
         helper.onEachTick(() -> {
@@ -424,6 +462,8 @@ public final class FailedGoalGameTests {
                                         .anyMatch(search ->
                                                 search.outcome() == SearchCount.Outcome.REFUSED),
                                 "nobody had to wait"))
+                // Now: the next test can have a budget of its own, and would keep this one.
+                .thenExecute(budget::close)
                 .thenSucceed();
     }
 

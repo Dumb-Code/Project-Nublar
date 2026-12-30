@@ -29,6 +29,7 @@ import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.CullingMemory;
+import net.dumbcode.projectnublar.entity.dinosaur.DinoBodyRotationControl;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.DinosaurPart;
 import net.dumbcode.projectnublar.entity.dinosaur.RenderKeys;
@@ -183,6 +184,19 @@ public class DinosaurRenderer extends GeoEntityRenderer<Dinosaur, LivingEntityRe
             return 0;
         }
         return super.getShadowRadius(state) * state.scale * state.ageScale;
+    }
+
+    /**
+     * The two yaws of the body that a frame is drawn between are those of its two places. On a vehicle they are those
+     * of the vehicle, with its own turn on them.
+     */
+    @Override
+    public void extractRenderState(
+            Dinosaur animal, LivingEntityRenderState state, float partialTick) {
+        if (!CarriedAnimals.isCarried(animal)) {
+            DinoBodyRotationControl.follow(animal);
+        }
+        super.extractRenderState(animal, state, partialTick);
     }
 
     @Override

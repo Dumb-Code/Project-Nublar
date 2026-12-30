@@ -60,9 +60,6 @@ class DinosaurFieldsTest {
             "the behaviour that shows it sets it, and no behaviour runs through a load";
     private static final String NO_WRITER = "no code sets it: it is always the default";
     private static final String NO_USE = "no code uses the field";
-    private static final String ONE_TURN = "it belongs to the turn of one tick";
-    private static final String STEP_TURN =
-            "the legs step while the animal turns: its next turn after a load sets it again";
     private static final String FAILED_GOAL =
             "after a load the animal tries a food or a water that it could not get to once more, and"
                     + " finds out again";
@@ -169,14 +166,13 @@ class DinosaurFieldsTest {
                     notSaved("Dinosaur.IS_DEAD_STATE", NO_WRITER),
                     notSaved("Dinosaur.LOOKING_LEFT_STATE", NO_WRITER),
                     notSaved("Dinosaur.LOOKING_RIGHT_STATE", NO_WRITER),
-                    notSaved("Dinosaur.TURNING_LEFT_STATE", STEP_TURN),
-                    notSaved("Dinosaur.TURNING_RIGHT_STATE", STEP_TURN),
                     notSaved("Dinosaur.URGENT_NEED", NEXT_TICK),
                     notSaved("Dinosaur.ACTIVITY", NEXT_TICK),
                     notSaved("Dinosaur.REVERSING", "a walk backward ends at a load"),
                     notSaved(
                             "Dinosaur.ACTION_VARIANT",
                             "a meal and a drink end at a load, and the next one picks its own clip"),
+                    notSaved("Dinosaur.STEP_STATE", "a walk ends at a load"),
                     // The objects of the animal that are not saved as a whole.
                     notSaved("Dinosaur.animator", CLIENT_ONLY),
                     notSaved("Dinosaur.cache", "GeckoLib's: " + CLIENT_ONLY),
@@ -192,6 +188,9 @@ class DinosaurFieldsTest {
                             "Dinosaur.oneShots",
                             "a one-shot clip and the waits between two of them start anew after a"
                                     + " load"),
+                    notSaved(
+                            "Dinosaur.footSteps",
+                            "a walk ends at a load, and the next one begins at the start phase"),
                     notSaved(
                             "Dinosaur.swimEdge",
                             "a client's listeners; the first data of the animal sets its value"),
@@ -261,10 +260,6 @@ class DinosaurFieldsTest {
                     notSaved("Dinosaur.staminaFromSave", OF_THE_LOAD),
                     notSaved("Dinosaur.freshSpawn", "only the first tick of a new animal reads it"),
                     notSaved(
-                            "Dinosaur.nextReverseTime",
-                            "a wait of some seconds; after a load the animal may walk backward at"
-                                    + " once"),
-                    notSaved(
                             "Dinosaur.startingNeedsSet",
                             "only the first tick of a new animal reads it"),
                     notSaved("Dinosaur.eggClimbEnd", "a loaded hatchling has no opening to finish"),
@@ -288,11 +283,7 @@ class DinosaurFieldsTest {
                     notSaved("Dinosaur.flinchAnimLength", "the constructor sets it"),
                     notSaved(
                             "Dinosaur.flinchAnimTicks", "a flinch that a load cuts does not go on"),
-                    notSaved("Dinosaur.turnRate", ONE_TURN),
-                    notSaved("Dinosaur.turnTick", ONE_TURN),
-                    notSaved("Dinosaur.turnRateIn", ONE_TURN),
-                    notSaved("Dinosaur.turnYawIn", ONE_TURN),
-                    notSaved("Dinosaur.turnStepTick", STEP_TURN),
+                    notSaved("Dinosaur.isTeleporting", "it is true only inside one call"),
                     notSaved("Dinosaur.isNewDay", "it is true only inside one tick"),
                     notSaved("Dinosaur.random", "a source of random numbers"),
                     // The genome.
@@ -341,9 +332,6 @@ class DinosaurFieldsTest {
                     notSaved(
                             "SwimTravel.State.searchedCells",
                             "with none the first tick in water looks for covers"),
-                    notSaved(
-                            "SwimTravel.State.lastMotion",
-                            "the start of a swim sets it to none, also after a load"),
                     notSaved("SwimTravel.State.stepLimit", "each move sets it for itself"),
                     notSaved(
                             "SwimTravel.State.swimFactor",
@@ -367,7 +355,7 @@ class DinosaurFieldsTest {
     private static final Map<String, String> HELD_BY_VANILLA =
             Map.of(
                     "Mob.moveControl",
-                    "HerdMoveControl: a move, a climb or a jump ends at a load, and the behaviours"
+                    "DinoMoveControl: a move, a climb or a jump ends at a load, and the behaviours"
                             + " ask for a new one",
                     "Mob.navigation",
                     "FenceAwareNavigation: a path ends at a load, and the behaviours ask for a new"

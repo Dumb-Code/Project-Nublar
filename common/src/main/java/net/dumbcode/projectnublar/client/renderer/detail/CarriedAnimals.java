@@ -26,6 +26,11 @@ public final class CarriedAnimals {
         /** See {@link CarriedAnimals#draw}. */
         default void draw(LivingEntity animal, LivingEntityRenderState state, float partialTick) {}
 
+        /** See {@link CarriedAnimals#isCarried}. */
+        default boolean isCarried(LivingEntity animal) {
+            return false;
+        }
+
         /** See {@link CarriedAnimals#ownStep}. */
         default double ownStep(LivingEntity animal, Direction.Axis axis) {
             return wayOf(animal, axis);
@@ -52,6 +57,14 @@ public final class CarriedAnimals {
      */
     public static void draw(LivingEntity animal, LivingEntityRenderState state, float partialTick) {
         carrier.draw(animal, state, partialTick);
+    }
+
+    /**
+     * Returns whether an animal is drawn on a vehicle, or on its way down from it. The vehicle sets
+     * the yaw of its body then.
+     */
+    public static boolean isCarried(LivingEntity animal) {
+        return carrier.isCarried(animal);
     }
 
     /**

@@ -320,16 +320,10 @@ class ShippedSpeciesFilesTest {
         for (String name : SPECIES) {
             assertEquals(name.equals("brachiosaurus") ? Optional.of(2.5) : Optional.empty(),
                     species(name).movement().adultStepHeightBlocks(), name);
-            // The lead, 2026-12-24: a wide curve for the Brachiosaurus. The two small ones are nimble.
-            assertEquals(WALK_CURVES.getOrDefault(name, 0.0),
-                    species(name).movement().walkTurnRadiusBlocks(), DELTA, name);
             assertEquals(Optional.empty(), species(name).group().pitchOpenBlocks(), name);
             assertEquals(Optional.empty(), species(name).group().pitchTightBlocks(), name);
         }
     }
-
-    private static final Map<String, Double> WALK_CURVES =
-            Map.of("brachiosaurus", 3.1, "velociraptor", 0.63, "gallimimus", 1.1);
 
     private static void assertTravels(String name, BodySpine spine, double turnRadius,
                                       LeafRule leaves) throws IOException {
@@ -363,29 +357,29 @@ class ShippedSpeciesFilesTest {
         assertMotion("tyrannosaurus_rex", new SpeciesData.Pace(2.25, 4, 2.9, 4.1),
                 new SpeciesData.Heights(4, Optional.of(3.0)),
                 new SpeciesGait(Optional.of(1.5), 2.81, 6.64, 4.70, 8.30, 0.505,
-                        biped(0.013, -0.010)));
+                        biped(0.013, -0.010), Optional.of(5.95)));
         assertMotion("triceratops", new SpeciesData.Pace(0.67, 6, 1.8, 2.5),
                 new SpeciesData.Heights(4, Optional.empty()),
                 new SpeciesGait(Optional.empty(), 0.84, 3.89, 2.51, 3.56, 0.010,
                         new SpeciesGait.LegShifts(-0.034, 0.084, Optional.of(-0.180),
-                                Optional.of(0.140))));
+                                Optional.of(0.140)), Optional.empty()));
         assertMotion("brachiosaurus", new SpeciesData.Pace(0.73, 9.5, 0.9, 1.2),
                 new SpeciesData.Heights(13, Optional.empty()),
                 new SpeciesGait(Optional.empty(), 0.92, 1.62, 3.70, 4.51, 0.960,
                         new SpeciesGait.LegShifts(0.000, 0.036, Optional.of(0.007),
-                                Optional.of(-0.039))));
+                                Optional.of(-0.039)), Optional.empty()));
         assertMotion("gallimimus", new SpeciesData.Pace(1.15, 2.5, 12.9, 18.1),
                 new SpeciesData.Heights(4, Optional.empty()),
                 new SpeciesGait(Optional.of(1.0), 1.44, 7.59, 2.70, 6.01, 0.050,
-                        biped(0.013, -0.016)));
+                        biped(0.013, -0.016), Optional.empty()));
         assertMotion("velociraptor", new SpeciesData.Pace(1.15, 1.4, 11.2, 15.7),
                 new SpeciesData.Heights(2, Optional.empty()),
                 new SpeciesGait(Optional.of(0.7), 1.44, 4.64, 1.92, 3.48, 0.000,
-                        biped(0.003, 0.002)));
+                        biped(0.003, 0.002), Optional.empty()));
         assertMotion("dilophosaurus", new SpeciesData.Pace(1.96, 2.7, 7.1, 9.9),
                 new SpeciesData.Heights(3, Optional.empty()),
                 new SpeciesGait(Optional.of(0.8), 2.45, 5.04, 3.27, 5.04, 0.565,
-                        biped(0.002, 0.002)));
+                        biped(0.002, 0.002), Optional.empty()));
 
         assertEquals(List.of("velociraptor", "dilophosaurus", "gallimimus"),
                 speciesWith(data -> data.movement().jumpsWithGene()));
@@ -437,7 +431,6 @@ class ShippedSpeciesFilesTest {
         assertEquals(99, data.stats().maxHealth(), DELTA, "the file of the pack");
         assertEquals(Optional.empty(), data.body().orElseThrow().spine());
         assertEquals(0, data.movement().turnRadiusBlocks(), DELTA);
-        assertEquals(0, data.movement().walkTurnRadiusBlocks(), DELTA);
         assertEquals(Optional.empty(), data.movement().adultStepHeightBlocks());
         assertEquals(200, data.movement().pathNodeCap());
         assertEquals(new LeafRule(LeafRule.Mode.PASS, 0), data.movement().leaves());
@@ -473,8 +466,8 @@ class ShippedSpeciesFilesTest {
     /** Takes the keys of F2.2 out of a species file that only the server reads. */
     private static void removeTravelKeys(JsonObject file) {
         file.getAsJsonObject("body").remove("spine");
-        for (String key : List.of("turn_radius_blocks", "walk_turn_radius_blocks",
-                "adult_step_height_blocks", "path_node_cap", "leaves", "breaks_logs_on_charge",
+        for (String key : List.of("turn_radius_blocks", "adult_step_height_blocks",
+                "path_node_cap", "leaves", "breaks_logs_on_charge",
                 "heights", "jumps_with_gene")) {
             file.getAsJsonObject("movement").remove(key);
         }
@@ -505,15 +498,6 @@ class ShippedSpeciesFilesTest {
         } finally {
             SpeciesRegistry.replace(before);
             SpeciesRegistry.clearProjections();
-        }
-    }
-
-    /** F2.3 measures the speed at which the clip changes. */
-    @Test
-    void noShippedFileHasAWalkToRunSwitchSpeed() throws IOException {
-        for (String name : SPECIES) {
-            assertFalse(file(name).getAsJsonObject("movement").has("walk_to_run_switch_speed"),
-                    name);
         }
     }
 

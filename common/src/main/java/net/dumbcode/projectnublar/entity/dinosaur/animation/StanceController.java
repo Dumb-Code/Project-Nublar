@@ -13,6 +13,8 @@ import com.geckolib.cache.animation.Animation;
 import com.geckolib.cache.animation.BoneAnimation;
 import com.geckolib.cache.animation.Keyframe;
 import com.geckolib.cache.animation.KeyframeStack;
+import com.geckolib.cache.model.BakedGeoModel;
+import com.geckolib.cache.model.GeoBone;
 import com.geckolib.loading.math.MathValue;
 import com.geckolib.model.GeoModel;
 import com.geckolib.renderer.base.GeoRenderState;
@@ -28,6 +30,8 @@ import java.util.function.DoubleSupplier;
 import java.util.function.Function;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 /**
  * Keeps the feet of a standing animal where its walk put them, so that no foot slides when it stops
@@ -38,13 +42,13 @@ import org.jetbrains.annotations.Nullable;
  * to the motion that the animal shall have: a foot on the ground stays there, and one in the air is
  * put down softly below its place ({@link WalkLegs.Step}). The body settles into its default pose
  * in the same time, and the uppermost bone of each leg makes up for that. At the next walk the pose
- * blends out as the walk blends in, and the walk goes on from the same phase.
+ * blends out as the walk blends in, and the walk goes on from the same step.
  *
- * <p>An animal that stands on for some seconds ({@link #standsSeconds}) takes its legs back to
- * their default pose in the order of its walk; each leg starts before the last one is down. All
- * bones of a leg move together from the first frame of the step to the last one, and their speed
- * has no corner. The foot follows a little later, so it rolls off the ground and onto it. The bend
- * that lifts it is a point of a clip that the species has ({@link WalkLegs.Lift}).
+ * <p>After the time that its species gives, a standing animal takes its legs back to their default
+ * pose in the order of its walk; each leg starts before the last one is down. All bones of a leg
+ * move together from the first frame of the step to the last one, and their speed has no corner.
+ * The foot follows a little later, so it rolls off the ground and onto it. The bend that lifts it
+ * is a point of a clip that the species has ({@link WalkLegs.Lift}).
  *
  * <p>A walk from the default pose has some legs in the air at once. The blend would pull their feet
  * over the ground to their place in the walk, so this controller adds a small bend of these legs
@@ -59,32 +63,8 @@ final class StanceController<T extends GeoAnimatable> extends RestartableAnimati
     /** Longer than any animal stands: GeckoLib gives a clip that is one pose this length too. */
     private static final double ENDLESS = Double.MAX_VALUE;
 
-    /** The shortest time that an animal stands as its walk left it. A guess. */
-    static final double LEAST_STANDS_SECONDS = 3;
-
-    /**
-     * How much longer an animal of a herd stands at most, so that the herd does not step in step.
-     */
-    static final double STANDS_SPREAD_SECONDS = 2;
-
-    /** Part of the spread between two animals that came into the world one after the other. */
-    private static final double SPREAD_STEP = 0.618;
-
     /** The time in which a foot is put down and the body settles after a walk. A guess. */
     private static final double SETTLE_SECONDS = 0.45;
-
-    /**
-     * The time of a step, in swings of the leg in the walk clip, and the part of it that is over
-     * when the next leg starts. A biped has one foot on the ground at all times. Guesses.
-     */
-    private static final double BIPED_STEP_SWINGS = 1.7;
-
-    private static final double BIPED_NEXT_STEP = 0.82;
-    private static final double QUADRUPED_STEP_SWINGS = 1.15;
-    private static final double QUADRUPED_NEXT_STEP = 0.6;
-
-    /** The shortest step: the swing of a small animal is too quick for a calm one. A guess. */
-    private static final double LEAST_STEP_SECONDS = 0.85;
 
     /** The parts of a step before and after the way of the foot, and those of its lift. */
     private static final double WAY_MARGIN = 0.15;
@@ -110,18 +90,20 @@ final class StanceController<T extends GeoAnimatable> extends RestartableAnimati
     /** The part of that time in which the legs come up, and in which they go down. */
     private static final double START_RISE = 0.3;
 
-    private String walk;
     private WalkLegs legs;
-    private double phase = Double.NaN;
-    private double walkShare = 1;
+    private MixedGait gait;
+    private Stance.Stop stop;
+
+    /** The point of the step in which a start begins. */
+    private double startPoint;
 
     /** What this controller showed when the stance began, by bone: x, y and z of a transform. */
     private Map<String, Map<AnimationPoint.Transform, double[]>> left = Map.of();
 
-    /** How long this animal stands as its walk left it. */
-    private final double standsSeconds;
+    /** The time from the stop until the legs begin to go back, in seconds; infinite for never. */
+    private double settleSeconds;
 
-    /** The time from the stop until all legs are in their default pose, in seconds. */
+    /** The time from the stop until all legs are back in their default pose, in seconds. */
     private double returnEnd;
 
     /** The length of the blend of the clip that plays, in seconds. */
@@ -138,42 +120,32 @@ final class StanceController<T extends GeoAnimatable> extends RestartableAnimati
     /** The part of the blend out that is over, or 0 while the stance plays. */
     private double fadedPart;
 
-    /**
-     * @param standsSeconds how long the animal stands as its walk left it ({@link #standsSeconds})
-     */
-    StanceController(
-            String name,
-            int transitionTicks,
-            AnimationStateHandler<T> handler,
-            double standsSeconds) {
+    /** Same as the constructor of {@link RestartableAnimationController}. */
+    StanceController(String name, int transitionTicks, AnimationStateHandler<T> handler) {
         super(name, transitionTicks, handler);
-        this.standsSeconds = standsSeconds;
         additiveAnimations();
     }
 
-    /** Returns how long an animal stands as its walk left it, by its entity id. */
-    static double standsSeconds(int entityId) {
-        double share = entityId * SPREAD_STEP;
-        return LEAST_STANDS_SECONDS + STANDS_SPREAD_SECONDS * (share - Math.floor(share));
-    }
-
     /**
-     * Keeps the stance of one phase of the walk, and takes the legs back to their default pose
+     * Keeps the feet where the last step put them, and takes the legs back to their default pose
      * later. The state handler calls it on every frame on which the animal stands, and {@link
      * #blendToRest} on every other one.
      *
-     * @param walk the walk clip of the species
+     * @param gait the mix of the walk and the run
      * @param legs the legs of the species
-     * @param phase the phase in which the walk ended; it counts when a stance starts
-     * @param walkShare how much of the walk showed then, 0 to 1
+     * @param stop the step in which the walk ended; it counts when a stance starts
+     * @param settleSeconds the time from the start of the stance until the legs begin to go back;
+     *     infinite for legs that stay
      */
-    PlayState hold(RawAnimation walk, WalkLegs legs, double phase, double walkShare) {
+    PlayState hold(MixedGait gait, WalkLegs legs, Stance.Stop stop, double settleSeconds) {
         if (getCurrentRawAnimation() != STANCE) {
             this.left = shownNow();
-            this.walk = walk.getAnimationStages().getFirst().animationName();
+            this.gait = gait;
             this.legs = legs;
-            this.phase = phase;
-            this.walkShare = walkShare;
+            this.stop = stop;
+            this.settleSeconds = settleSeconds;
+            // The clip of the stance, which comes next, tells it.
+            this.returnEnd = Double.POSITIVE_INFINITY;
             setAnimation(STANCE);
         } else {
             this.stoodSeconds = poseSeconds();
@@ -187,14 +159,16 @@ final class StanceController<T extends GeoAnimatable> extends RestartableAnimati
      * lift is over, or another pose still blends out.
      *
      * @param legs the legs of the species
+     * @param point the point of the step in which the walk starts
      */
-    PlayState liftForStart(WalkLegs legs) {
+    PlayState liftForStart(WalkLegs legs, double point) {
         if (getCurrentRawAnimation() != START) {
             if (getCurrentRawAnimation() != null) {
                 // The rest of a stance still blends out.
                 return PlayState.STOP;
             }
             this.legs = legs;
+            this.startPoint = point;
             setAnimation(START);
             return PlayState.CONTINUE;
         }
@@ -207,16 +181,9 @@ final class StanceController<T extends GeoAnimatable> extends RestartableAnimati
         return PlayState.STOP;
     }
 
-    /**
-     * Returns how far the legs are on their way back to the default pose: 0 while the animal stands
-     * as its walk left it, 1 when all legs are back.
-     */
-    double returnedShare() {
-        if (getCurrentRawAnimation() != STANCE || this.timeline == null) {
-            return 0;
-        }
-        double share = (poseSeconds() - this.standsSeconds) / (this.returnEnd - this.standsSeconds);
-        return Math.clamp(share, 0, 1);
+    /** Returns whether all legs of a standing animal are back in their default pose. */
+    boolean areLegsBack() {
+        return getCurrentRawAnimation() == STANCE && poseSeconds() >= this.returnEnd;
     }
 
     @Override
@@ -264,7 +231,9 @@ final class StanceController<T extends GeoAnimatable> extends RestartableAnimati
                             AnimationPoint.Transform.ROTATION,
                             valuesNow(bone.rotationKeyFrames(), share),
                             AnimationPoint.Transform.TRANSLATION,
-                            valuesNow(bone.positionKeyFrames(), share)));
+                            valuesNow(bone.positionKeyFrames(), share),
+                            AnimationPoint.Transform.SCALE,
+                            sizesNow(bone.scaleKeyFrames(), share)));
         }
         return bones;
     }
@@ -275,6 +244,17 @@ final class StanceController<T extends GeoAnimatable> extends RestartableAnimati
             share * keyValue(keys.yKeyframes()),
             share * keyValue(keys.zKeyframes())
         };
+    }
+
+    /** How far the size of a bone is from 1. A bone that keeps its size has no keys. */
+    private static double[] sizesNow(KeyframeStack keys, double share) {
+        double[] sizes = valuesNow(keys, share);
+        if (keys.xKeyframes().length > 0) {
+            for (int axis = 0; axis < sizes.length; axis++) {
+                sizes[axis] -= share;
+            }
+        }
+        return sizes;
     }
 
     /** The value of a key of this controller, which reads nothing from the frame. */
@@ -312,7 +292,10 @@ final class StanceController<T extends GeoAnimatable> extends RestartableAnimati
             Animation pose =
                     getCurrentRawAnimation() == START
                             ? startClip(clips, renderState)
-                            : stanceClip(clips, renderState);
+                            : stanceClip(
+                                    clips,
+                                    model.getBakedModel(model.getModelResource(renderState)),
+                                    renderState);
             this.timeline = timelineOf(pose, this.blendSeconds);
             this.walkFadeSeconds = this.blendSeconds;
             this.timelineTime = this.blendSeconds;
@@ -342,11 +325,12 @@ final class StanceController<T extends GeoAnimatable> extends RestartableAnimati
      * next.
      */
     private Animation stanceClip(
-            Function<String, @Nullable Animation> clips, GeoRenderState renderState) {
-        // A reload of the resources can take the clip away.
-        Animation walkClip = clips.apply(this.walk);
-        double walkSeconds = walkClip == null ? 0 : walkClip.length();
-        Pose walks = Pose.of(walkClip, this.phase, 1, false, renderState);
+            Function<String, @Nullable Animation> clips,
+            BakedGeoModel model,
+            GeoRenderState renderState) {
+        double point = this.stop.point();
+        double share = this.stop.share();
+        Pose walks = GaitPose.of(this.gait, point, share);
         List<BoneAnimation> bones = new ArrayList<>();
         for (String name : this.legs.bodyBones()) {
             bones.add(
@@ -360,50 +344,60 @@ final class StanceController<T extends GeoAnimatable> extends RestartableAnimati
                                             left(name, transform, axis),
                                             null)));
         }
-        boolean isBiped = this.legs.steps().size() == 2;
-        double swings = isBiped ? BIPED_STEP_SWINGS : QUADRUPED_STEP_SWINGS;
-        double nextStep = isBiped ? BIPED_NEXT_STEP : QUADRUPED_NEXT_STEP;
-        double start = this.standsSeconds;
+        double walkSeconds = this.gait.clip().length();
+        double start = this.settleSeconds;
         for (Map.Entry<WalkLegs.Leg, WalkLegs.Step> entry : this.legs.steps().entrySet()) {
-            WalkLegs.Leg leg = entry.getKey();
             WalkLegs.Step step = entry.getValue();
-            Pose stands = Pose.of(walkClip, step.standingPhase(this.phase), 1, false, renderState);
+            // The leg has a phase of its own: it is ahead of the common point by this.
+            double ahead = share * this.gait.legShift(entry.getKey());
+            Pose onBody = GaitPose.of(this.gait, step.standingPhase(point + ahead) - ahead, share);
+            Pose stands = HipPose.of(onBody, entry.getKey(), model);
             Pose lifted = liftedLeg(clips, step.lift(), renderState);
-            double seconds = Math.max(LEAST_STEP_SECONDS, swings * step.inTheAir() * walkSeconds);
-            StepTime ofLeg = new StepTime(start, seconds, 0);
-            StepTime ofFoot = new StepTime(start, seconds, FOOT_FOLLOWS);
-            Set<String> names = new LinkedHashSet<>(stands.bones());
-            names.addAll(lifted.bones());
-            names.removeIf(name -> WalkLegs.Leg.ofBone(name) != leg);
-            for (String name : names) {
-                String carrier = this.legs.hips().get(name);
-                StepTime time = WalkLegs.Leg.isFoot(name) ? ofFoot : ofLeg;
-                bones.add(
-                        boneClip(
-                                name,
-                                (transform, axis) -> {
-                                    double place = stands.value(name, transform, axis);
-                                    if (carrier != null
-                                            && transform == AnimationPoint.Transform.TRANSLATION) {
-                                        place += walks.value(carrier, transform, axis);
-                                    }
-                                    return new Way(
-                                            walks.value(name, transform, axis),
-                                            place,
-                                            lifted.value(name, transform, axis),
-                                            left(name, transform, axis),
-                                            time);
-                                }));
-            }
+            double seconds = this.legs.returnStepSeconds(step, walkSeconds);
+            addLeg(bones, entry.getKey(), walks, stands, lifted, new StepTime(start, seconds, 0));
             this.returnEnd = start + seconds;
-            start += nextStep * seconds;
+            start += this.legs.nextReturnStep(seconds);
         }
         return Animation.create(
-                this.walk,
+                "stance",
                 ENDLESS,
                 LoopType.HOLD_ON_LAST_FRAME,
                 bones.toArray(BoneAnimation[]::new),
                 Animation.KeyframeMarkers.EMPTY);
+    }
+
+    /**
+     * Adds the bones of one leg to the clip of the stance.
+     *
+     * @param walks the pose of the walk that stopped
+     * @param stands the pose in which the foot of this leg is put down
+     * @param lifted the pose that lifts it
+     * @param step when the leg goes to its default pose
+     */
+    private void addLeg(
+            List<BoneAnimation> bones,
+            WalkLegs.Leg leg,
+            Pose walks,
+            Pose stands,
+            Pose lifted,
+            StepTime step) {
+        StepTime ofFoot = new StepTime(step.start(), step.seconds(), FOOT_FOLLOWS);
+        Set<String> names = new LinkedHashSet<>(stands.bones());
+        names.addAll(lifted.bones());
+        names.removeIf(name -> WalkLegs.Leg.ofBone(name) != leg);
+        for (String name : names) {
+            StepTime time = WalkLegs.Leg.isFoot(name) ? ofFoot : step;
+            bones.add(
+                    boneClip(
+                            name,
+                            (transform, axis) ->
+                                    new Way(
+                                            walks.value(name, transform, axis),
+                                            stands.value(name, transform, axis),
+                                            lifted.value(name, transform, axis),
+                                            left(name, transform, axis),
+                                            time)));
+        }
     }
 
     /** Returns the clip of a start: the bend of each leg that the walk has in the air then. */
@@ -412,7 +406,7 @@ final class StanceController<T extends GeoAnimatable> extends RestartableAnimati
         List<BoneAnimation> bones = new ArrayList<>();
         for (Map.Entry<WalkLegs.Leg, WalkLegs.Step> entry : this.legs.steps().entrySet()) {
             WalkLegs.Step step = entry.getValue();
-            if (step.isOnGround(this.legs.startPhase())) {
+            if (step.isOnGround(this.startPoint)) {
                 continue;
             }
             Pose lifted = liftedLeg(clips, step.lift(), renderState);
@@ -458,7 +452,7 @@ final class StanceController<T extends GeoAnimatable> extends RestartableAnimati
             Function<String, @Nullable Animation> clips,
             WalkLegs.Lift lift,
             GeoRenderState renderState) {
-        return Pose.of(
+        return ClipPose.of(
                 clips.apply(lift.clip()),
                 lift.phase(),
                 lift.share(),
@@ -524,7 +518,7 @@ final class StanceController<T extends GeoAnimatable> extends RestartableAnimati
                 name,
                 keys(track, AnimationPoint.Transform.ROTATION),
                 keys(track, AnimationPoint.Transform.TRANSLATION),
-                KeyframeStack.EMPTY);
+                keys(track, AnimationPoint.Transform.SCALE));
     }
 
     private KeyframeStack keys(Track track, AnimationPoint.Transform transform) {
@@ -534,8 +528,13 @@ final class StanceController<T extends GeoAnimatable> extends RestartableAnimati
         if (x.isStill() && y.isStill() && z.isStill()) {
             return KeyframeStack.EMPTY;
         }
+        // GeckoLib multiplies the sizes of two controllers. They are so near 1 that what each adds
+        // to it adds up.
+        float rest = transform.defaultValue;
         return new KeyframeStack(
-                key(() -> valueNow(x)), key(() -> valueNow(y)), key(() -> valueNow(z)));
+                key(() -> rest + valueNow(x)),
+                key(() -> rest + valueNow(y)),
+                key(() -> rest + valueNow(z)));
     }
 
     /** One key whose value is where the bone is now. */
@@ -552,7 +551,7 @@ final class StanceController<T extends GeoAnimatable> extends RestartableAnimati
     private double valueNow(Way way) {
         double blended = Math.min(1, this.stoodSeconds / this.walkFadeSeconds);
         double settled = smooth(this.stoodSeconds / SETTLE_SECONDS);
-        double walks = this.walkShare * way.walks;
+        double walks = this.stop.shown() * way.walks;
         double value = walks * blended + (way.stands - walks) * settled + way.left * (1 - settled);
         if (way.step != null) {
             value =
@@ -568,31 +567,163 @@ final class StanceController<T extends GeoAnimatable> extends RestartableAnimati
         return fades ? easedOut(this.fadedPart) / (1 - this.fadedPart) : 1;
     }
 
+    /** How far a pose has each bone from the model's own pose. */
+    private interface Pose {
+        /** Returns the names of the bones that it moves. */
+        Set<String> bones();
+
+        /**
+         * Returns the turn or the way of a bone on one axis, or how much its size is more than 1; 0
+         * for a bone that it does not move.
+         */
+        double value(String bone, AnimationPoint.Transform transform, AnimationPoint.Axis axis);
+    }
+
     /**
-     * One point of a clip.
+     * One step of the mix of the walk and the run.
+     *
+     * @param values the nine values of each bone, by its name
+     */
+    private record GaitPose(Map<String, float[]> values) implements Pose {
+        private static final int AXES = AnimationPoint.Axis.values().length;
+
+        static GaitPose of(MixedGait gait, double point, double share) {
+            Map<String, float[]> values = new LinkedHashMap<>();
+            gait.poseAt(
+                    point,
+                    share,
+                    (bone, transform, x, y, z) -> {
+                        float[] ofBone = values.computeIfAbsent(bone, _ -> new float[3 * AXES]);
+                        int first = transform.index * AXES;
+                        ofBone[first] = x - transform.defaultValue;
+                        ofBone[first + 1] = y - transform.defaultValue;
+                        ofBone[first + 2] = z - transform.defaultValue;
+                    });
+            return new GaitPose(values);
+        }
+
+        @Override
+        public Set<String> bones() {
+            return this.values.keySet();
+        }
+
+        @Override
+        public double value(
+                String bone, AnimationPoint.Transform transform, AnimationPoint.Axis axis) {
+            float[] ofBone = this.values.get(bone);
+            return ofBone == null ? 0 : ofBone[transform.index * AXES + axis.index];
+        }
+    }
+
+    /**
+     * The pose of a leg on a body in the model's own pose. The uppermost bone of the leg takes the
+     * way and the turn of the body bone that carried it, so the rest of the leg is where it was.
+     *
+     * @param leg the pose of the leg and of the body that carries it
+     * @param hip the name of the uppermost bone
+     * @param turn its turn, in radians
+     * @param place its way, in pixels
+     */
+    private record HipPose(Pose leg, String hip, Vector3f turn, Vector3f place) implements Pose {
+        /**
+         * @param leg the pose of the leg and of the body
+         * @return {@code leg} itself when the model has no body bone that carries the leg
+         */
+        static Pose of(Pose leg, WalkLegs.Leg which, BakedGeoModel model) {
+            for (String name : leg.bones()) {
+                if (WalkLegs.Leg.ofBone(name) != which) {
+                    continue;
+                }
+                GeoBone bone = model.getBone(name).orElse(null);
+                GeoBone carrier = bone == null ? null : bone.parent();
+                if (carrier != null && WalkLegs.Leg.ofBone(carrier.name()) != which) {
+                    return of(leg, bone, carrier);
+                }
+            }
+            return leg;
+        }
+
+        private static HipPose of(Pose leg, GeoBone hip, GeoBone carrier) {
+            Matrix4f onBody =
+                    new Matrix4f()
+                            .translate(carrier.pivotX(), carrier.pivotY(), carrier.pivotZ())
+                            .rotateZYX(carrier.baseRotZ(), carrier.baseRotY(), carrier.baseRotX())
+                            .translate(-carrier.pivotX(), -carrier.pivotY(), -carrier.pivotZ())
+                            .invert()
+                            .mul(atPivot(carrier, leg))
+                            .translate(-carrier.pivotX(), -carrier.pivotY(), -carrier.pivotZ())
+                            .mul(atPivot(hip, leg));
+            Vector3f turn =
+                    onBody.getEulerAnglesZYX(new Vector3f())
+                            .sub(hip.baseRotX(), hip.baseRotY(), hip.baseRotZ());
+            Vector3f place =
+                    onBody.getTranslation(new Vector3f())
+                            .sub(hip.pivotX(), hip.pivotY(), hip.pivotZ());
+            // GeckoLib counts the way of a bone to the other side.
+            place.x = -place.x;
+            return new HipPose(leg, hip.name(), turn, place);
+        }
+
+        /** Returns where a pose has the pivot of a bone, and how it turns the bone there. */
+        private static Matrix4f atPivot(GeoBone bone, Pose pose) {
+            Vector3f way = values(pose, bone, AnimationPoint.Transform.TRANSLATION);
+            Vector3f turn = values(pose, bone, AnimationPoint.Transform.ROTATION);
+            return new Matrix4f()
+                    .translation(
+                            bone.pivotX() - way.x, bone.pivotY() + way.y, bone.pivotZ() + way.z)
+                    .rotateZYX(
+                            bone.baseRotZ() + turn.z,
+                            bone.baseRotY() + turn.y,
+                            bone.baseRotX() + turn.x);
+        }
+
+        private static Vector3f values(
+                Pose pose, GeoBone bone, AnimationPoint.Transform transform) {
+            return new Vector3f(
+                    (float) pose.value(bone.name(), transform, AnimationPoint.Axis.X),
+                    (float) pose.value(bone.name(), transform, AnimationPoint.Axis.Y),
+                    (float) pose.value(bone.name(), transform, AnimationPoint.Axis.Z));
+        }
+
+        @Override
+        public Set<String> bones() {
+            return this.leg.bones();
+        }
+
+        @Override
+        public double value(
+                String bone, AnimationPoint.Transform transform, AnimationPoint.Axis axis) {
+            if (transform == AnimationPoint.Transform.SCALE || !bone.equals(this.hip)) {
+                return this.leg.value(bone, transform, axis);
+            }
+            boolean isTurn = transform == AnimationPoint.Transform.ROTATION;
+            return (isTurn ? this.turn : this.place).get(axis.index);
+        }
+    }
+
+    /**
+     * One point of a clip. The size of a bone does not count.
      *
      * @param share how much of it is taken, 0 to 1
      * @param isMirrored whether each bone has the pose of the one on the other side, mirrored
      * @param boneIndex the place of each bone in the clip, by the name of the bone that has the
      *     pose
      */
-    private record Pose(
-            ControllerState state,
-            double share,
-            boolean isMirrored,
-            Map<String, Integer> boneIndex) {
+    private record ClipPose(
+            ControllerState state, double share, boolean isMirrored, Map<String, Integer> boneIndex)
+            implements Pose {
         /**
          * @param clip the clip, or {@code null} when the file of the animal has none: no bone is
          *     turned then
          */
-        static Pose of(
+        static ClipPose of(
                 @Nullable Animation clip,
                 double phase,
                 double share,
                 boolean isMirrored,
                 GeoRenderState renderState) {
             if (clip == null) {
-                return new Pose(null, 0, false, Map.of());
+                return new ClipPose(null, 0, false, Map.of());
             }
             AnimationPoint point =
                     AnimationPoint.createFor(clip, null, LoopType.LOOP, phase * clip.length());
@@ -612,16 +743,19 @@ final class StanceController<T extends GeoAnimatable> extends RestartableAnimati
                 String name = clip.boneAnimations()[i].boneName();
                 boneIndex.put(isMirrored ? WalkLegs.Leg.otherSide(name) : name, i);
             }
-            return new Pose(state, share, isMirrored, boneIndex);
+            return new ClipPose(state, share, isMirrored, boneIndex);
         }
 
-        Set<String> bones() {
+        @Override
+        public Set<String> bones() {
             return this.boneIndex.keySet();
         }
 
-        double value(String bone, AnimationPoint.Transform transform, AnimationPoint.Axis axis) {
+        @Override
+        public double value(
+                String bone, AnimationPoint.Transform transform, AnimationPoint.Axis axis) {
             Integer index = this.boneIndex.get(bone);
-            if (index == null) {
+            if (index == null || transform == AnimationPoint.Transform.SCALE) {
                 return 0;
             }
             // The mirror stands between left and right, which is the x axis.

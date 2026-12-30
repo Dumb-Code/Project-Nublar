@@ -419,46 +419,6 @@ class SkinSetEntriesTest {
     }
 
     @Test
-    void theSwitchSpeedIsAcceptedAsAnOverrideAndCheckedByItsRange() {
-        String override = "{'movement': {'walk_to_run_switch_speed': %s}}";
-        for (double allowed : new double[] {0.5, 4, 12}) {
-            SpeciesData species = load(withOverrides(override.formatted(allowed)));
-
-            assertEquals(List.of(), errors);
-            assertEquals(
-                    Optional.of(allowed),
-                    SkinSets.profile(species, "jp").movement().walkToRunSwitchSpeed());
-        }
-        for (double refused : new double[] {0.4, 12.5}) {
-            errors.clear();
-
-            SpeciesData species = load(withOverrides(override.formatted(refused)));
-
-            assertEquals(
-                    Optional.empty(),
-                    SkinSets.profile(species, "jp").movement().walkToRunSwitchSpeed());
-            assertOneError("field=movement.walk_to_run_switch_speed value=" + refused);
-        }
-    }
-
-    /** The range is one of the override alone: the file and the set stay with any species value. */
-    @Test
-    void aSwitchSpeedOfTheSpeciesNeedsNoRange() {
-        for (double speed : new double[] {0, 0.4, 20}) {
-            JsonObject file = fileWith(withOverrides("{'movement': {'walk_speed': 2.4}}"));
-            file.getAsJsonObject("movement").addProperty("walk_to_run_switch_speed", speed);
-
-            SpeciesData species = load(file);
-
-            assertEquals(List.of(), errors);
-            assertEquals(PACK_HEALTH, species.stats().maxHealth(), DELTA);
-            SpeciesData.Movement movement = SkinSets.profile(species, "jp").movement();
-            assertEquals(Optional.of(2.4), movement.walkSpeed());
-            assertEquals(Optional.of(speed), movement.walkToRunSwitchSpeed());
-        }
-    }
-
-    @Test
     void aGroupOfTwoSetsBelongsToTheFirstWithOneWarning() {
         SpeciesData species =
                 load(

@@ -11,10 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.CollisionGetter;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -30,7 +27,7 @@ import org.jetbrains.annotations.Nullable;
  * stand cache of {@link BodyFit}.
  *
  * <p>Cost: with the reach of 1.5 blocks at most 9 columns, of 5 or 6 blocks each, and for each top
- * the blocks of the box. It is asked once in some 380 ticks for an animal that stays stuck.
+ * the blocks of the box. It is asked at most once in an order that gets no farther.
  */
 final class SnapRung {
     /** The body is this much smaller on each side, so that a block that it touches is not in it. */
@@ -38,6 +35,9 @@ final class SnapRung {
 
     /** An animal so near a spot stands on it already, and going there would not free it. */
     private static final double SAME_SPOT_BLOCKS = 0.1;
+
+    /** Of spots whose ways differ by less than about this, the one ahead comes first (a guess). */
+    private static final double TIE_BLOCKS = 0.25;
 
     /**
      * A spot is at most so far above the feet, also with a longer reach, in blocks. A step up is no
@@ -95,75 +95,56 @@ final class SnapRung {
     }
 
     /**
-     * Whether a box is free for an animal, with no other dinosaur and no hazard in it, and inside
-     * its home. For vanilla's test a dinosaur is no solid body, and two in one place stay there: a
-     * push needs a direction. A player near by is no hindrance.
+     * Whether a box is free for an animal, with its head room over it, with no other dinosaur and
+     * no hazard in it but the patch in which the animal stands, and inside its home. For vanilla's
+     * test a dinosaur is no solid body, and two in one place stay there: a push needs a direction.
+     * A player near by is no hindrance.
      */
     private static boolean mayStand(ServerLevel level, Dinosaur animal, AABB box) {
         BlockFilter filter = animal.blockFilter();
         Vec3 middle = box.getCenter();
+        double headRoom = BodyRoom.headRoom(animal, animal.getX(), animal.getY(), animal.getZ());
+        double top = BodyRoom.topOver(box.minY, animal.getBbHeight(), headRoom) - 2 * TOUCH;
+        AABB room = box.setMaxY(Math.max(box.maxY, top));
         if (LabHatchling.blocksMove(animal, middle.x, middle.z)
-                || !BlockReads.isFreeFor(level, animal, box, ThinCover.readAsAir(animal), filter)
+                || !BlockReads.isFreeFor(level, animal, room, ThinCover.readAsAir(animal), filter)
                 || !level.getEntitiesOfClass(
                                 Dinosaur.class, box, other -> other != animal && other.isAlive())
                         .isEmpty()) {
             return false;
         }
         // The box is free, so a fence can only stand beside it. That is no hazard: else a wide body
-        // would get no spot between two fences.
-        BlockGetter blocks = new NoFences(level);
-        // An animal that wades stays in its water.
-        return animal.isInWater()
-                ? !BlockReads.touchesHazardInWater(blocks, box, filter)
-                : !BlockReads.touchesHazard(blocks, box, filter);
-    }
-
-    /**
-     * The blocks of a level with each fence, wall and gate as air.
-     *
-     * @param level the blocks to read
-     */
-    private record NoFences(BlockGetter level) implements BlockGetter {
-        @Override
-        public BlockState getBlockState(BlockPos pos) {
-            return BlockReads.isFenceLike(this.level, pos)
-                    ? Blocks.AIR.defaultBlockState()
-                    : this.level.getBlockState(pos);
-        }
-
-        @Override
-        public FluidState getFluidState(BlockPos pos) {
-            return this.level.getFluidState(pos);
-        }
-
-        @Override
-        public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
-            return this.level.getBlockEntity(pos);
-        }
-
-        @Override
-        public int getHeight() {
-            return this.level.getHeight();
-        }
-
-        @Override
-        public int getMinY() {
-            return this.level.getMinY();
-        }
+        // would get no spot between two fences. An animal that wades stays in its water.
+        boolean isInWater = animal.isInWater();
+        return !BlockReads.entersHazard(
+                level,
+                animal.getBoundingBox(),
+                box,
+                filter,
+                state -> {
+                    Hazard kind = BlockReads.hazardOf(state);
+                    return kind == Hazard.FENCE || (isInWater && kind == Hazard.WATER)
+                            ? null
+                            : kind;
+                });
     }
 
     /**
      * Returns where to set the feet of a body: the middle of a block top on which it has room, with
-     * the nearest column first, and in a column the nearest top. Null when there is none.
+     * the nearest column first, and in a column the nearest top. Of columns that are about equally
+     * near, the one ahead comes first: on a narrow top the body has no room to turn round. Null
+     * when there is none.
      *
      * @param level the blocks to read
      * @param body the body
      * @param feet where its feet are now
+     * @param heading the way that it looks, one block long
      * @param reach how far away the middle of the top may be, across, and up or down. In blocks. Up
      *     it is at most {@value #MOST_UP_BLOCKS}
      */
-    static @Nullable Vec3 find(CollisionGetter level, Body body, Vec3 feet, double reach) {
-        for (Vec3 spot : tops(level, body.filter(), feet, reach)) {
+    static @Nullable Vec3 find(
+            CollisionGetter level, Body body, Vec3 feet, Vec3 heading, double reach) {
+        for (Vec3 spot : tops(level, body.filter(), feet, heading, reach)) {
             AABB box = body.boxAt(spot);
             if (isLoaded(level, box)
                     && body.isFree().test(box)
@@ -176,7 +157,7 @@ final class SnapRung {
 
     /** The middles of the block tops in reach, in the order in which they are tried. */
     private static List<Vec3> tops(
-            CollisionGetter level, BlockFilter filter, Vec3 feet, double reach) {
+            CollisionGetter level, BlockFilter filter, Vec3 feet, Vec3 heading, double reach) {
         List<Vec3> tops = new ArrayList<>();
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
         for (int bx = Mth.floor(feet.x - reach); bx <= Mth.floor(feet.x + reach); bx++) {
@@ -202,10 +183,18 @@ final class SnapRung {
             }
         }
         tops.sort(
-                Comparator.comparingDouble(
-                                (Vec3 spot) -> Math.hypot(spot.x - feet.x, spot.z - feet.z))
+                Comparator.comparingLong((Vec3 spot) -> nearness(spot, feet))
+                        .thenComparingDouble(spot -> feet.subtract(spot).dot(heading))
                         .thenComparingDouble(spot -> Math.abs(spot.y - feet.y)));
         return tops;
+    }
+
+    /** How near the column of a spot is, in parts of {@link #TIE_BLOCKS}. That of the feet is 0. */
+    private static long nearness(Vec3 spot, Vec3 feet) {
+        boolean isOwn =
+                Mth.floor(spot.x) == Mth.floor(feet.x) && Mth.floor(spot.z) == Mth.floor(feet.z);
+        double blocks = Math.hypot(spot.x - feet.x, spot.z - feet.z);
+        return isOwn ? 0 : 1 + Math.round(blocks / TIE_BLOCKS);
     }
 
     /**

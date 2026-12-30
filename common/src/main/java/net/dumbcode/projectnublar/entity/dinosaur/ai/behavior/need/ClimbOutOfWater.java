@@ -38,8 +38,6 @@ public class ClimbOutOfWater<E extends Dinosaur> extends ExtendedBehaviour<E> {
     /** The ticks from one search for a ledge to the next (start value). */
     private static final int SEARCH_TICKS = 100;
 
-    private static final double SPEED = 1.0;
-
     private long endTime;
 
     /** Whether the last search was refused: then the next tick asks again. */
@@ -91,7 +89,7 @@ public class ClimbOutOfWater<E extends Dinosaur> extends ExtendedBehaviour<E> {
         this.wasRefused = path == null && SearchControl.isRefused(animal);
         if (path != null) {
             this.goal = path.getTarget();
-            navigation.moveTo(path, SPEED);
+            navigation.moveTo(path, animal.paceModifier(Dinosaur.STROLL));
         }
     }
 

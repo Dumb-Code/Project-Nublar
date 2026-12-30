@@ -52,6 +52,7 @@ import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
@@ -322,11 +323,13 @@ public final class DebugToolGameTests {
                     LandPathGameTests.findPath(helper, animal, new BlockPos(13, FLOOR_Y + 1, 9));
                 })
                 .thenWaitUntil(() -> assertStands(helper, animal))
+                // On its curve to the step it can go past a place of the path.
+                .thenWaitUntil(() -> helper.assertTrue(walk.lastCutCorner() == null, "too early"))
                 .thenExecute(() -> {
                     infoLine(helper, holder, animal, "no_cut_corner");
                     Vec3 beside = Vec3.atBottomCenterOf(helper.absolutePos(passed));
-                    animal.snapTo(beside.add(0.3, 0, 0.5));
-                    walkOn(helper, animal, passed, passed.offset(2, 1, 0));
+                    animal.snapTo(beside.add(0.3, 0, 0.5), Direction.EAST.toYRot(), 0);
+                    walkOn(helper, animal, passed.north(), passed, passed.offset(2, 1, 0));
                 })
                 .thenWaitUntil(() -> assertCut(helper, walk))
                 .thenExecute(() -> {
@@ -337,15 +340,15 @@ public final class DebugToolGameTests {
                 })
                 .thenWaitUntil(() -> helper.assertTrue(walk.lastCutCorner() == null, "too early"))
                 .thenExecute(() -> {
-                    animal.snapTo(Vec3.atBottomCenterOf(helper.absolutePos(from)));
-                    walkOn(helper, animal, from, corner, from.east(6));
+                    placeEastward(helper, animal, from);
+                    walkOn(helper, animal, from, corner, from.east(8));
                 })
-                .thenWaitUntil(() -> assertIsPast(helper, animal, 7))
+                .thenWaitUntil(() -> assertIsPast(helper, animal, 6))
                 .thenExecute(() -> {
                     helper.assertValueEqual(
                             animal.getNavigation().getPath().getNextNodeIndex(),
-                            2,
-                            "the end of the straight way");
+                            1,
+                            "the corner that it has not passed");
                     infoLine(helper, holder, animal, "no_cut_corner");
                     animal.getNavigation().stop();
                 })
@@ -353,8 +356,8 @@ public final class DebugToolGameTests {
                         SETTLE_TICKS,
                         () -> {
                             infoLine(helper, holder, animal, "no_cut_corner");
-                            animal.snapTo(Vec3.atBottomCenterOf(helper.absolutePos(from)));
-                            walkOn(helper, animal, from, corner, from.east(6));
+                            placeEastward(helper, animal, from);
+                            walkOn(helper, animal, from, corner, from.east(8));
                         })
                 .thenWaitUntil(() ->
                         helper.assertTrue(
@@ -376,6 +379,11 @@ public final class DebugToolGameTests {
                     animal.discard();
                 })
                 .thenSucceed();
+    }
+
+    private static void placeEastward(GameTestHelper helper, Dinosaur animal, BlockPos place) {
+        Vec3 middle = Vec3.atBottomCenterOf(helper.absolutePos(place));
+        animal.snapTo(middle, Direction.EAST.toYRot(), 0);
     }
 
     /** Sends an animal along the places of a path that no search made. */
@@ -734,6 +742,8 @@ public final class DebugToolGameTests {
                 LandPathGameTests.walker(helper, EntityInit.TRICERATOPS.get(), west.east(8), 1);
         Dinosaur fromSouth =
                 LandPathGameTests.walker(helper, EntityInit.BRACHIOSAURUS.get(), north.south(9), 1);
+        fromEast.snapTo(fromEast.position(), Direction.WEST.toYRot(), 0);
+        fromSouth.snapTo(fromSouth.position(), Direction.NORTH.toYRot(), 0);
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenExecuteAfter(

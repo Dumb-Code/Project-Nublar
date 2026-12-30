@@ -48,11 +48,11 @@ class DinosaurRendererTest {
     }
 
     @Test
-    void theAnimalRegistersItsFourControllers() throws IOException {
+    void theAnimalRegistersItsThreeControllers() throws IOException {
         List<AnimationController<?>> added = new ArrayList<>();
         BareDinosaur.make().registerControllers(new AnimatableManager.ControllerRegistrar(added));
         assertEquals(
-                List.of("movement", "dino_controller", "turn_pose", "stance"),
+                List.of("movement", "dino_controller", "stance"),
                 added.stream().map(AnimationController::getName).toList());
 
         try (Stream<Path> files = Files.walk(RepositoryFiles.resolve(SOURCES))) {

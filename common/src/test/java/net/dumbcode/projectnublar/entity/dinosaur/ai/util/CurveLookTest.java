@@ -25,12 +25,13 @@ class CurveLookTest {
             Limits limits =
                     new Limits(adult[0], Math.PI / (adult[1] * 20), 0.17, 0.01, 0.01, 0.0279);
             for (double pace : new double[] {0.0279, adult[2] / 40, adult[2] / 20}) {
-                CurveLook.Walk walk = new CurveLook.Walk(pace, false, limits);
+                double circle = new CurveLook.Walk(pace, false, limits).circle(pace);
+                double ease = CurveSums.easeWay(circle, limits.radius());
                 Pose from = new Pose(0, 0, 0, pace, 0);
                 int inside = 0;
                 for (double x = 0; x <= 20; x += 0.5) {
                     for (double z = -8; z <= 12; z += 0.5) {
-                        if (CurveLook.isInsideTheCircle(from, x, z, walk)) {
+                        if (CurveSums.isInsideTheCircle(z, x, circle, ease)) {
                             inside++;
                             String place = adult[0] + " at " + pace + " to " + x + ", " + z;
                             assertNull(
@@ -41,7 +42,6 @@ class CurveLookTest {
                     }
                 }
                 // Four places in each square block of the circle.
-                double circle = Math.max(limits.radius(), pace / limits.calmRate());
                 assertTrue(inside > 0.6 * 4 * Math.PI * circle * circle, "only " + inside);
             }
         }
@@ -107,7 +107,7 @@ class CurveLookTest {
         scene.body.posts.add(new BlockPos(0, 0, -5));
         scene.planner.adopt(WalkPlannerTest.path(0, -10), 0);
         int ticks = scene.tickToCurve();
-        CurveLook.LookRecord looks = scene.planner.looks();
+        LookRecord looks = scene.planner.looks();
         assertEquals(ticks, looks.ticks());
         assertEquals(ticks, looks.worstTicks());
         assertTrue(looks.worstIntervals() > WalkPlanner.TESTS_PER_TICK);
@@ -319,6 +319,33 @@ class CurveLookTest {
         }
     }
 
+    /**
+     * A large body faces away, and a long wall stands on the side to which it would turn. A small
+     * one has room for its circle there.
+     */
+    @Test
+    void besideAWallItComesOntoTheLineTheLongWayRound() {
+        for (WalkPlannerTest.Species species :
+                new WalkPlannerTest.Species[] {
+                    WalkPlannerTest.Species.TYRANNOSAURUS,
+                    WalkPlannerTest.Species.TRICERATOPS,
+                    WalkPlannerTest.Species.BRACHIOSAURUS
+                }) {
+            WalkPlannerTest.Scene scene = new WalkPlannerTest.Scene(species, species.stroll);
+            scene.body.pose = new Pose(-0.5, 0.5, Math.PI, 0, 0);
+            for (int z = -60; z <= 30; z++) {
+                scene.body.posts.add(new BlockPos(3, 0, z));
+            }
+            scene.route.passPoint = new BlockPos(0, 0, 14);
+            scene.route.lineYaw = 0;
+            Path path = WalkPlannerTest.path(-1, 0, -1, 4, 0, 8, 0, 14, 0, 20);
+            scene.planner.adopt(path, 0);
+            scene.tickToCurve();
+            assertTrue(scene.planner.isLiningUp(), species + " does not line up");
+            scene.walk(path);
+        }
+    }
+
     /** Walks through a gate in a wall at z = 8, if the way onto its line is free. */
     private static void lineUp(WalkPlannerTest.Species species, Pose from, Path path) {
         WalkPlannerTest.Scene scene = new WalkPlannerTest.Scene(species, species.stroll);
@@ -346,6 +373,7 @@ class CurveLookTest {
                         .noneMatch(pose -> scene.body.overlaps(pose, 0.2));
     }
 
+    /** Once in each pause: from a nearer pose there may be a way. */
     @Test
     void aWayOnThatIsClosedIsLookedForOnce() {
         WalkPlannerTest.Species species = WalkPlannerTest.Species.TYRANNOSAURUS;
@@ -359,14 +387,80 @@ class CurveLookTest {
         }
         scene.planner.adopt(WalkPlannerTest.path(0, 20, 20, 20), 0);
         scene.tickToCurve();
-        int before = scene.body.tests;
-        int ticks = 0;
-        while (scene.planner.curve() != null) {
+        int lookTicks = 0;
+        int lastLook = -WalkPlanner.CLOSED_TICKS;
+        int looks = 0;
+        for (int ticks = 0; scene.planner.curve() != null; ticks++) {
+            int before = scene.body.tests;
             scene.planner.tick();
-            ticks++;
+            // Some 11 tests are for the braking distance. A look for a sooner way takes one tick.
+            boolean isLooking = scene.body.tests - before > 30;
+            lookTicks = isLooking ? lookTicks + 1 : 0;
+            if (lookTicks >= 2) {
+                int pause = ticks - lastLook;
+                // In some ticks of a look it only plays curves.
+                boolean isSameLook = pause < WalkPlanner.CLOSED_TICKS / 2;
+                assertTrue(isSameLook || pause >= WalkPlanner.CLOSED_TICKS - 1, "after " + pause);
+                looks += isSameLook ? 0 : 1;
+                lastLook = ticks;
+            }
         }
         assertEquals(20.5, scene.body.pose.z(), 0.5);
-        // Some 11 tests per tick for the braking distance, and one look.
-        assertTrue(scene.body.tests - before < 20 * ticks, scene.body.tests + " in " + ticks);
+        assertTrue(looks > 0);
+    }
+
+    @Test
+    void aLastPlaceAtAnotherHeightFailsItsCorner() {
+        for (WalkPlannerTest.Species species : WalkPlannerTest.Species.values()) {
+            WalkPlannerTest.Scene scene = new WalkPlannerTest.Scene(species, species.stroll);
+            scene.route.atAnotherHeight = new BlockPos(0, 0, 12);
+            scene.planner.adopt(WalkPlannerTest.straight(12), 0);
+            for (int ticks = 0; scene.route.failed.isEmpty(); ticks++) {
+                assertTrue(ticks < 300, () -> species + " at " + scene.body.pose);
+                scene.planner.tick();
+            }
+            assertEquals(new BlockPos(0, 0, 12), scene.route.failed.getFirst().to());
+        }
+    }
+
+    /** The path goes on over a jump, and only the jump leads the body on. */
+    @Test
+    void atATakeOffTheWalkEndsUntilTheJump() {
+        for (WalkPlannerTest.Species species : WalkPlannerTest.Species.values()) {
+            WalkPlannerTest.Scene scene = new WalkPlannerTest.Scene(species, species.run);
+            scene.route.takeOff = new BlockPos(0, 0, 12);
+            Path path = WalkPlannerTest.straight(30);
+            scene.planner.adopt(path, 0);
+            for (int ticks = 0; ticks < 1000; ticks++) {
+                scene.planner.tick();
+                assertTrue(path.getNextNodeIndex() <= 12, () -> species + " at " + path);
+            }
+            assertEquals(12, path.getNextNodeIndex(), species + "");
+            assertEquals(12.5, scene.body.pose.z(), 0.5, species + "");
+
+            scene.route.takeOff = null;
+            scene.planner.passJump(path);
+            assertEquals(13, path.getNextNodeIndex());
+            scene.walk(path);
+        }
+    }
+
+    /**
+     * The order is far faster than the pace of a calm half turn on the smallest circle. Between two
+     * walls that leave just that circle the body turns at that pace, not at its slowest.
+     */
+    @Test
+    void oneOfTheSpeedsIsTheFastestOnTheSmallestCircle() {
+        WalkPlannerTest.Species species = WalkPlannerTest.Species.VELOCIRAPTOR;
+        WalkPlannerTest.Scene scene = new WalkPlannerTest.Scene(species, 1.5 * species.run);
+        // The half turn needs 4 blocks, and the body with its room 2.4 more.
+        for (int z = -8; z <= 8; z++) {
+            scene.body.posts.add(new BlockPos(-2, 0, z));
+            scene.body.posts.add(new BlockPos(6, 0, z));
+        }
+        scene.planner.adopt(WalkPlannerTest.path(4, -6), 0);
+        scene.tickToCurve();
+        double onCircle = species.limits.calmRate() * species.limits.radius();
+        assertEquals(onCircle, scene.planner.curve().wantedSpeed(), 1.0E-9);
     }
 }

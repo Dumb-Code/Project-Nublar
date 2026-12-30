@@ -4,6 +4,7 @@ import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.HerdYoung;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.minecraft.core.BlockPos;
@@ -127,12 +128,23 @@ public final class LabHatchlingGameTests {
         BabyGameTests.stopStrolls(hatchling);
         Vec3 home = hatchling.position();
         double[] farthest = new double[1];
+        int[] waits = new int[1];
         food.startSequence()
                 .thenExecuteAfter(
                         BabyGameTests.SETTLE_TICKS, () -> BabyGameTests.makeHungry(hatchling))
                 .thenExecuteFor(
                         BabyGameTests.LONG_STAY_TICKS,
-                        () -> farthest[0] = assertAtHome(helper, hatchling, home, farthest[0]))
+                        () -> {
+                            farthest[0] = assertAtHome(helper, hatchling, home, farthest[0]);
+                            // At the edge its walk is over, and it does not wait for its time.
+                            boolean isWaiting =
+                                    hatchling.orderProgress().isRunning()
+                                            && hatchling.getKnownSpeed().lengthSqr() == 0;
+                            waits[0] = isWaiting ? waits[0] + 1 : 0;
+                            helper.assertTrue(
+                                    waits[0] < OrderProgress.OVERDUE_TICKS / 2,
+                                    "it stands on its way for " + waits[0] + " ticks");
+                        })
                 .thenExecute(() ->
                         helper.assertTrue(
                                 farthest[0] > 5, "it never walked along the wall: " + farthest[0]))
@@ -227,9 +239,8 @@ public final class LabHatchlingGameTests {
                         BabyGameTests.SETTLE_TICKS,
                         () -> {
                             // It faces home, so that no turn takes it to the side.
-                            hatchling.snapTo(home.x + 12, home.y, home.z, 90F, 0F);
-                            hatchling.setYBodyRot(90F);
-                            hatchling.setYHeadRot(90F);
+                            hatchling.snapTo(home.x + 12, home.y, home.z);
+                            WalkScenes.turnTo(hatchling, 90F);
                         })
                 .thenExecuteFor(
                         400,

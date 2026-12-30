@@ -6,7 +6,6 @@ import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.LedgeSwimmer;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.MoveOperation;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -53,6 +52,9 @@ public final class ClimbOutGameTests {
 
     private static final int DEPTH = 3;
 
+    /** An animal of this size has the room for its circle in the pond. */
+    private static final double YOUNG_SIZE = 0.4;
+
     /** The highest water block, with the bank top 1 block or 2 blocks above its top. */
     private static final int WATER_Y = FLOOR_Y - 2;
 
@@ -63,8 +65,8 @@ public final class ClimbOutGameTests {
     /** The free block on top of the bank, east of the middle of the pond. */
     private static final BlockPos EAST_LEDGE = new BlockPos(POND.lastX + 1, FLOOR_Y, 11);
 
-    /** Over a bank with a roof this high there is no room for a body of 4 blocks. */
-    private static final int ROOF_Y = FLOOR_Y + 3;
+    /** Over a bank with a roof this high there is no room for a Tyrannosaurus that ducks. */
+    private static final int ROOF_Y = FLOOR_Y + 2;
 
     /** Ticks for an animal to come to rest at its waterline. */
     private static final int FLOAT_TICKS = 40;
@@ -109,6 +111,7 @@ public final class ClimbOutGameTests {
         EntityType<? extends Dinosaur> type = EntityInit.TYRANNOSAURUS_REX.get();
         Dinosaur animal = GrowthGameTests.spawn(helper, type, MIDDLE.atY(FLOOR_Y), 1);
         animal.setNoAi(false);
+        MoveMetrics.noStandingTurn(helper, animal);
         helper.startSequence()
                 .thenWaitUntil(() -> assertSwims(helper, animal))
                 .thenWaitUntil(() -> assertOnBank(helper, animal))
@@ -286,6 +289,7 @@ public final class ClimbOutGameTests {
         EntityType<? extends Dinosaur> type = EntityInit.TYRANNOSAURUS_REX.get();
         Dinosaur hunter = GrowthGameTests.spawn(helper, type, MIDDLE.atY(FLOOR_Y), 1);
         hunter.setNoAi(false);
+        MoveMetrics.noStandingTurn(helper, hunter);
         DinoNeedsUtils.setCurrentHunger(hunter, HUNGRY_SHARE * DinoNeedsUtils.getMaxHunger(hunter));
         Pig prey = helper.spawnWithNoFreeWill(EntityTypes.PIG, EAST_LEDGE.east(5));
         helper.startSequence()
@@ -335,6 +339,7 @@ public final class ClimbOutGameTests {
         RIVER.dig(helper, WATER_Y);
         EntityType<? extends Dinosaur> type = EntityInit.TYRANNOSAURUS_REX.get();
         Dinosaur animal = LandPathGameTests.walker(helper, type, LandPathGameTests.START, 1);
+        MoveMetrics.noStandingTurn(helper, animal);
         BlockPos goal = new BlockPos(RIVER.lastX + 5, FLOOR_Y, LandPathGameTests.MIDDLE_ROW);
         helper.startSequence()
                 .thenExecuteAfter(
@@ -363,6 +368,7 @@ public final class ClimbOutGameTests {
         POND.dig(helper, WATER_Y);
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
         Dinosaur animal = LandPathGameTests.walker(helper, type, MIDDLE, 1);
+        MoveMetrics.noStandingTurn(helper, animal);
         BlockPos goal = EAST_LEDGE.east(4);
         helper.startSequence()
                 .thenWaitUntil(() -> assertSwims(helper, animal))
@@ -391,24 +397,30 @@ public final class ClimbOutGameTests {
         climbsOut(helper, Climber.spawn(helper, MIDDLE.above()));
     }
 
-    /** The nearest ledge lies beside the high bank, where its body has no room. */
+    /**
+     * The nearest ledge lies beside the high bank, where its body has no room. The animal is young:
+     * the circle of an adult is 10 blocks wide, and the pond 7.
+     */
     public static void aSwimmerBesideAHighBankClimbsOutAtTheLowPlace(GameTestHelper helper) {
         POND.dig(helper, WATER_Y);
         raiseBank(helper);
         EAST_LOW_PLACE.clear(helper);
-        climbsOut(helper, Climber.spawn(helper, MIDDLE.north(2)));
+        climbsOut(helper, Climber.spawn(helper, MIDDLE.north(2), YOUNG_SIZE));
     }
 
-    /** The wall stands in the water, and its end leaves 4 blocks free. */
+    /**
+     * The wall stands in the water, and its end leaves 4 blocks free. The animal is young: the
+     * circle of an adult is 10 blocks wide, and the pond 7. The water is level with the bank.
+     */
     public static void aSwimmerGoesRoundAWallToTheNearestLedge(GameTestHelper helper) {
-        POND.dig(helper, WATER_Y);
+        POND.dig(helper, FLOOR_Y - 1);
         raiseBank(helper);
         new Pit(15, 17, 8, 10).clear(helper);
         Pit wall = new Pit(11, 11, 8, 10);
         for (int y = WATER_Y - DEPTH + 1; y <= FLOOR_Y + 1; y++) {
             wall.fill(helper, y, 0, Blocks.STONE);
         }
-        climbsOut(helper, Climber.spawn(helper, new BlockPos(9, MIDDLE.getY(), 9)));
+        climbsOut(helper, Climber.spawn(helper, new BlockPos(8, FLOOR_Y - 2, 11), 0.2));
     }
 
     /** The west bank has 7 ledges under a roof. All of them are nearer than the good one. */
@@ -445,7 +457,10 @@ public final class ClimbOutGameTests {
                 .thenSucceed();
     }
 
-    /** Something holds it in the middle of the pond, so its walk ends there. */
+    /**
+     * Something holds it in the middle of the pond, so its walk ends there. The three tries of that
+     * walk are new paths to the same ledge.
+     */
     public static void aWalkThatGetsNowhereLeadsToAnotherLedge(GameTestHelper helper) {
         POND.dig(helper, WATER_Y);
         Climber animal = Climber.spawn(helper, MIDDLE);
@@ -453,10 +468,11 @@ public final class ClimbOutGameTests {
         Vec3 place = animal.position();
         helper.onEachTick(() -> animal.setPos(place.x, animal.getY(), place.z));
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(goals.size() >= 2, "goals: " + goals))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                goals.stream().distinct().count() >= 2, "goals: " + goals))
                 .thenExecute(() -> {
-                    helper.assertFalse(
-                            goals.get(0).equals(goals.get(1)), "the same ledge again: " + goals);
+                    helper.assertTrue(goals.size() <= 5, "the same ledge again: " + goals);
                     end(helper, animal);
                 })
                 .thenSucceed();
@@ -497,6 +513,7 @@ public final class ClimbOutGameTests {
         other.setPos(other.position().subtract(1 - BANK_GAP, 0, 0));
         Dinosaur swimmer = GrowthGameTests.spawn(helper, type, MIDDLE.offset(-2, 0, 1), 1);
         swimmer.setNoAi(false);
+        MoveMetrics.noStandingTurn(helper, swimmer);
         helper.startSequence()
                 .thenWaitUntil(() -> assertSwims(helper, swimmer))
                 .thenWaitUntil(() -> assertOnBank(helper, swimmer))
@@ -532,6 +549,11 @@ public final class ClimbOutGameTests {
         raiseBank(helper);
         new Pit(15, 17, 11, 12).clear(helper);
         new Pit(5, 7, 11, 12).clear(helper);
+        // The adult fills a channel before the near exit: the young animal cannot slip past it.
+        for (int y = WATER_Y - DEPTH + 1; y <= FLOOR_Y + 1; y++) {
+            new Pit(14, 14, 8, 10).fill(helper, y, 0, Blocks.STONE);
+            new Pit(14, 14, 13, 14).fill(helper, y, 0, Blocks.STONE);
+        }
         EntityType<? extends Dinosaur> type = EntityInit.TYRANNOSAURUS_REX.get();
         Dinosaur adult = LandPathGameTests.walker(helper, type, EAST_LEDGE, 1);
         Vec3 edge = helper.absoluteVec(new Vec3(EAST_LEDGE.getX() - 0.55, FLOOR_Y, 12));
@@ -554,12 +576,15 @@ public final class ClimbOutGameTests {
         LandPathGameTests.setMorning(helper);
         POND.dig(helper, WATER_Y);
         raiseBank(helper);
-        EAST_LOW_PLACE.clear(helper);
+        // An adult that the others push aside has no room to line up again: its circle is 8 blocks
+        // wide, and the pond 7. So all start before the low place, and it is 5 blocks wide.
+        new Pit(15, 17, 10, 14).clear(helper);
         List<Dinosaur> inWater = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
-            BlockPos pos = MIDDLE.offset(-2 + i % 2 * 2, 0, -2 + i / 2 * 2);
+            BlockPos pos = MIDDLE.offset(-2 + i % 2 * 2, 0, i / 2 * 2);
             Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.TRICERATOPS.get(), pos, 1);
             animal.setNoAi(false);
+            MoveMetrics.noStandingTurn(helper, animal);
             helper.runBeforeTestEnd(animal::discard);
             inWater.add(animal);
         }
@@ -575,14 +600,18 @@ public final class ClimbOutGameTests {
                 .thenSucceed();
     }
 
-    /** On its way along the high bank its body has room in the water. */
+    /**
+     * On its way along the high bank its body has room in the water. The animal is young: the
+     * circle of an adult is 8 blocks wide, and the pond 7.
+     */
     public static void aTriceratopsOnAPathAlongAHighBankClimbsOut(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
         POND.dig(helper, WATER_Y);
         raiseBank(helper);
         EAST_LOW_PLACE.clear(helper);
         EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
-        Dinosaur animal = LandPathGameTests.walker(helper, type, MIDDLE.north(2), 1);
+        Dinosaur animal = LandPathGameTests.walker(helper, type, MIDDLE.north(2), YOUNG_SIZE);
+        MoveMetrics.noStandingTurn(helper, animal);
         BlockPos goal = new BlockPos(20, FLOOR_Y, 12);
         helper.startSequence()
                 .thenWaitUntil(() -> assertSwims(helper, animal))
@@ -595,6 +624,38 @@ public final class ClimbOutGameTests {
                     assertStandsNear(helper, animal, goal);
                 })
                 .thenExecute(() -> end(helper, animal))
+                .thenSucceed();
+    }
+
+    /** It swims at a slant to the bank, and its path leads on over it. */
+    public static void aSwimmerClimbsOutWithNoTurnInTheClimb(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        POND.dig(helper, WATER_Y);
+        EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
+        Dinosaur animal = LandPathGameTests.walker(helper, type, MIDDLE.north(2), YOUNG_SIZE);
+        MoveMetrics.noStandingTurn(helper, animal);
+        BlockPos goal = new BlockPos(20, FLOOR_Y, 14);
+        float[] climbYaw = {Float.NaN};
+        helper.onEachTick(() -> {
+            if (operation(animal) != MoveOperation.CLIMB_OUT) {
+                return;
+            }
+            float yaw = animal.getYRot();
+            climbYaw[0] = Float.isNaN(climbYaw[0]) ? yaw : climbYaw[0];
+            helper.assertValueEqual(yaw, climbYaw[0], "the yaw in the climb");
+        });
+        helper.startSequence()
+                .thenWaitUntil(() -> assertSwims(helper, animal))
+                .thenWaitUntil(() -> {
+                    if (animal.getNavigation().isDone()) {
+                        LandPathGameTests.findPath(helper, animal, goal);
+                    }
+                    assertStandsNear(helper, animal, goal);
+                })
+                .thenExecute(() -> {
+                    helper.assertFalse(Float.isNaN(climbYaw[0]), "it made no climb");
+                    end(helper, animal);
+                })
                 .thenSucceed();
     }
 
@@ -706,7 +767,7 @@ public final class ClimbOutGameTests {
     }
 
     private static MoveOperation operation(Dinosaur animal) {
-        return ((HerdMoveControl) animal.getMoveControl()).moveOperation();
+        return animal.ownMoveControl().moveOperation();
     }
 
     private static double feet(GameTestHelper helper, Dinosaur animal) {
@@ -881,6 +942,7 @@ public final class ClimbOutGameTests {
             EntityType<? extends Dinosaur> type = EntityInit.TYRANNOSAURUS_REX.get();
             GrowthGameTests.place(helper, animal, pos, DefaultBase.cleanGenome(type), fraction);
             animal.setNoAi(false);
+            MoveMetrics.noStandingTurn(helper, animal);
             return animal;
         }
 

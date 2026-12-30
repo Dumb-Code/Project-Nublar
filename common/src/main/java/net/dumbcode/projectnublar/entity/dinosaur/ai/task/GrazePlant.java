@@ -175,7 +175,7 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
                         reads,
                         GrazeScan.MOST_NEXT_READS,
                         place ->
-                                GrazeScan.isNear(animal, place, 0)
+                                GrazeScan.isNear(animal, animal.position(), place, 0)
                                         && !animal.failedGoals().isFailedPlant(place, now));
         BlockPos next =
                 scan.nextTo(

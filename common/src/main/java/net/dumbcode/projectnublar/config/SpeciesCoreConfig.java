@@ -301,37 +301,6 @@ public final class SpeciesCoreConfig {
     }
 
     /**
-     * Returns how far in blocks an animal walks back in one reverse ({@code
-     * movement.reverse.max_blocks}), 0 to 6; 0 turns the reverse off.
-     */
-    public double reverseMaxBlocks() {
-        return read(movement.reverseMaxBlocks);
-    }
-
-    /**
-     * Returns the most ticks that one reverse takes ({@code movement.reverse.max_ticks}), 0 to 200.
-     */
-    public int reverseMaxTicks() {
-        return read(movement.reverseMaxTicks);
-    }
-
-    /**
-     * Returns the ticks between two reverses of one animal ({@code
-     * movement.reverse.cooldown_ticks}), 0 to 1,200.
-     */
-    public int reverseCooldownTicks() {
-        return read(movement.reverseCooldownTicks);
-    }
-
-    /**
-     * Returns the free space in blocks that an animal makes with a reverse before it turns to leave
-     * a place ({@code movement.reverse.departure_clear_blocks}), 0.5 to 3.
-     */
-    public double reverseDepartureClearBlocks() {
-        return read(movement.reverseDepartureClearBlocks);
-    }
-
-    /**
      * Returns the least ticks between two jumps of one animal ({@code movement.jump_gap_ticks}), 0
      * to 100.
      */
@@ -369,14 +338,6 @@ public final class SpeciesCoreConfig {
      */
     public double pathGateAlignBlocks() {
         return read(ai.pathGateAlignBlocks);
-    }
-
-    /**
-     * Returns how far in blocks beside the middle of an open gate an animal may be to line up with
-     * it ({@code ai.path.gate_lateral_blocks}), 0.1 to 4.
-     */
-    public double pathGateLateralBlocks() {
-        return read(ai.pathGateLateralBlocks);
     }
 
     /**
@@ -500,32 +461,12 @@ public final class SpeciesCoreConfig {
         }
     }
 
-    /** The {@code movement} keys, with the reverse and the jump. */
+    /** The {@code movement} keys. */
     private static final class MovementKeys {
-        private final ModConfigSpec.DoubleValue reverseMaxBlocks;
-        private final ModConfigSpec.IntValue reverseMaxTicks;
-        private final ModConfigSpec.IntValue reverseCooldownTicks;
-        private final ModConfigSpec.DoubleValue reverseDepartureClearBlocks;
         private final ModConfigSpec.IntValue jumpGapTicks;
 
         private MovementKeys(ModConfigSpec.Builder builder) {
             builder.push("movement");
-            reverseMaxBlocks =
-                    builder.comment(
-                                    "How far in blocks a dinosaur walks back in one reverse; 0",
-                                    "turns the reverse off (D753). " + TUNED)
-                            .defineInRange("reverse.max_blocks", 3.0, 0.0, 6.0);
-            reverseMaxTicks =
-                    builder.comment("The most ticks that one reverse takes (D753). " + TUNED)
-                            .defineInRange("reverse.max_ticks", 60, 0, 200);
-            reverseCooldownTicks =
-                    builder.comment("The ticks between two reverses of one animal (D753).", TUNED)
-                            .defineInRange("reverse.cooldown_ticks", 100, 0, 1200);
-            reverseDepartureClearBlocks =
-                    builder.comment(
-                                    "The free space in blocks that an animal makes with a reverse",
-                                    "before it turns to leave a place (D753). " + TUNED)
-                            .defineInRange("reverse.departure_clear_blocks", 2.0, 0.5, 3.0);
             jumpGapTicks =
                     builder.comment(
                                     "The least ticks between two jumps of one animal (D754).",
@@ -684,7 +625,6 @@ public final class SpeciesCoreConfig {
         private final ModConfigSpec.DoubleValue pathInvalidateRangeBlocks;
         private final ModConfigSpec.IntValue pathGateLookaheadNodes;
         private final ModConfigSpec.DoubleValue pathGateAlignBlocks;
-        private final ModConfigSpec.DoubleValue pathGateLateralBlocks;
         private final ModConfigSpec.DoubleValue stuckSnapReachBlocks;
 
         private AiKeys(ModConfigSpec.Builder builder) {
@@ -712,11 +652,6 @@ public final class SpeciesCoreConfig {
                                     "How far in blocks before an open gate a dinosaur starts to",
                                     "walk straight at its middle (BD-33). " + TUNED)
                             .defineInRange("path.gate_align_blocks", 3.0, 0.5, 8.0);
-            pathGateLateralBlocks =
-                    builder.comment(
-                                    "How far in blocks to the side of the middle of an open gate a",
-                                    "dinosaur may be to line up with it (BD-33). " + TUNED)
-                            .defineInRange("path.gate_lateral_blocks", 1.0, 0.1, 4.0);
             stuckSnapReachBlocks =
                     builder.comment(
                                     "How far in blocks a stuck dinosaur is moved to a free place",

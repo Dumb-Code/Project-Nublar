@@ -17,25 +17,35 @@ import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.GroundSpeed;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress.Answer;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
+import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * The measuring test of F2.2: each body walks each scene at each pace, and each walk writes one log
  * line that starts with {@value #LOG_PREFIX}. On the code before the new control it records only:
- * it fails when a fixture is not built as its record says, and judges no walk.
+ * it fails when a fixture is not built as its record says, and judges no walk. Two kinds of walks
+ * have a mark: those through a wood, and those to a corner that has no way ({@link Mark}).
  *
  * <p>One table holds the bodies ({@link Bodies}), one the corners ({@link Corners}), and each scene
  * is one method that makes a {@link Stage}. The field has three strips. Each strip plays one walk
@@ -102,12 +112,18 @@ public final class WalkMeasureGameTests {
         measure(helper, body -> corners(body, Verdict.PASSES));
     }
 
-    /** Scene (b): a corner whose lane is narrower than the movement box. */
+    /**
+     * Scene (b): a corner whose lane is narrower than the movement box. With a mark: {@link
+     * Mark#ENDS}.
+     */
     public static void eachBodyStandsBeforeACornerThatIsNarrowerThanItsBox(GameTestHelper helper) {
         measure(helper, body -> corners(body, Verdict.NO_ENTRY));
     }
 
-    /** Scene (b): a lane that lets the box in, with a corner that no smallest circle gets round. */
+    /**
+     * Scene (b): a lane that lets the box in, with a corner that no smallest circle gets round.
+     * With a mark: {@link Mark#ENDS}.
+     */
     public static void eachBodyComesToACornerThatItCannotTurnIn(GameTestHelper helper) {
         measure(helper, body -> corners(body, Verdict.NO_TURN));
     }
@@ -133,6 +149,34 @@ public final class WalkMeasureGameTests {
     }
 
     /**
+     * A wood, with a mark of its own (design, check 10): each adult arrives and stops nowhere on
+     * its way, and none turns where it stands. Each walk is alone in its strip and has its path at
+     * the start, so it waits for no path and for no other animal.
+     */
+    public static void eachSpeciesWalksThroughAWoodWithNoStop(GameTestHelper helper) {
+        walkOver(helper, WalkMeasureGameTests::wood);
+    }
+
+    /**
+     * As {@link #eachSpeciesWalksThroughAWoodWithNoStop}, over a hill of three terraces. Their
+     * edges lie at a slant to the way, and the goal is on the other side, a little beside it.
+     */
+    public static void eachSpeciesWalksOverAHillWithNoStop(GameTestHelper helper) {
+        walkOver(helper, WalkMeasureGameTests::hill);
+    }
+
+    /** As {@link #eachSpeciesWalksOverAHillWithNoStop}, up and down in steps of half a block. */
+    public static void eachSpeciesWalksOverSlabsWithNoStop(GameTestHelper helper) {
+        walkOver(helper, WalkMeasureGameTests::slabs);
+    }
+
+    private static void walkOver(GameTestHelper helper, Function<Body, Stage> scene) {
+        List<Stage> stages =
+                Bodies.ALL.stream().filter(body -> body.size() == 1).map(scene).toList();
+        new Board(helper, stages, Mark.ARRIVES).run();
+    }
+
+    /**
      * Every scene with a body that no species has: 1.5 blocks wide, with a smallest circle of 3. It
      * is a Triceratops with another record, so this test runs on the GameTest server only.
      */
@@ -153,14 +197,164 @@ public final class WalkMeasureGameTests {
         stages.addAll(nearGoals(body));
         stages.add(turnRound(body));
         stages.add(narrowLane(body));
-        new Board(helper, stages).run();
+        new Board(helper, stages, Mark.NONE).run();
+    }
+
+    /**
+     * Something happens to a Velociraptor on its way (design, check 13): a push, a fence before it,
+     * a pit before it, a gate that closes. Its order goes on by another way and arrives, or it ends
+     * in "no way", as behind the closed gate: there is no other way. It never turns where it
+     * stands.
+     */
+    public static void afterEachInterventionItFindsAnotherWayOrHasNoWay(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        Body body =
+                Bodies.ALL.stream()
+                        .filter(one -> one.name().equals("velociraptor"))
+                        .findFirst()
+                        .orElseThrow();
+        GameTestSequence sequence = helper.startSequence();
+        for (Intervention intervention : Intervention.values()) {
+            Dinosaur[] animal = new Dinosaur[1];
+            MoveMetrics.Watch[] watch = new MoveMetrics.Watch[1];
+            sequence.thenExecute(
+                            () -> {
+                                intervention.prepare(helper);
+                                Vec3 start = helper.absoluteVec(feet(6.5, MIDDLE + 0.5));
+                                animal[0] = spawn(helper, body, start);
+                                watch[0] = new MoveMetrics.Watch(animal[0]);
+                            })
+                    .thenIdle(LandPathGameTests.STAND_TICKS)
+                    .thenExecute(() -> wish(animal[0], helper.absolutePos(cell(30, MIDDLE)), 1))
+                    .thenWaitUntil(() -> {
+                        watch[0].tick();
+                        double x = helper.relativeVec(animal[0].position()).x;
+                        helper.assertTrue(x > 13, intervention + ": it is only at x " + x);
+                    })
+                    .thenExecute(() -> intervention.happen(helper, animal[0]))
+                    .thenWaitUntil(() -> {
+                        watch[0].tick();
+                        Answer answer = animal[0].orderProgress().answer();
+                        helper.assertTrue(
+                                answer == intervention.end(),
+                                intervention
+                                        + ": "
+                                        + answer
+                                        + " at "
+                                        + helper.relativeVec(animal[0].position()));
+                    })
+                    .thenExecute(() -> {
+                        MoveMetrics.Walk walk = watch[0].walk();
+                        helper.assertValueEqual(
+                                walk.standingTurnTicks() + walk.standingBodyTurnTicks(),
+                                0,
+                                intervention + ": the ticks in which it turned and stood");
+                        animal[0].discard();
+                        intervention.clear(helper);
+                    })
+                    .thenIdle(2);
+        }
+        sequence.thenSucceed();
+    }
+
+    /** Gives an animal with no behaviours a goal and its first path to it. */
+    private static void wish(Dinosaur animal, BlockPos goal, double modifier) {
+        BrainUtil.setMemory(
+                animal, MemoryModuleType.WALK_TARGET, new WalkTarget(goal, (float) modifier, 0));
+        animal.getNavigation().moveTo(animal.getNavigation().createPath(goal, 0), modifier);
+    }
+
+    /** What happens to an animal in the middle of its walk along the middle row. */
+    private enum Intervention {
+        PUSH(Answer.ARRIVED) {
+            @Override
+            void happen(GameTestHelper helper, Dinosaur animal) {
+                animal.setDeltaMovement(0, 0.2, 0.8);
+            }
+        },
+        FENCE(Answer.ARRIVED) {
+            @Override
+            void happen(GameTestHelper helper, Dinosaur animal) {
+                fill(helper, 17, 17, MIDDLE - 5, MIDDLE + 5, FLOOR_Y, Blocks.OAK_FENCE);
+                fill(helper, 17, 17, MIDDLE - 5, MIDDLE + 5, FLOOR_Y + 1, Blocks.OAK_FENCE);
+            }
+        },
+        PIT(Answer.ARRIVED) {
+            @Override
+            void happen(GameTestHelper helper, Dinosaur animal) {
+                for (int y = FLOOR_Y - 1; y > FLOOR_Y - 5; y--) {
+                    fill(helper, 17, 21, MIDDLE - 5, MIDDLE + 5, y, Blocks.AIR);
+                }
+            }
+        },
+        GATE(Answer.NO_WAY) {
+            private static final BlockPos PLACE = new BlockPos(18, FLOOR_Y, MIDDLE);
+
+            @Override
+            void prepare(GameTestHelper helper) {
+                for (int y = FLOOR_Y; y < FLOOR_Y + WALL_BLOCKS; y++) {
+                    fill(helper, 2, 34, MIDDLE - 4, MIDDLE - 4, y, Blocks.STONE);
+                    fill(helper, 2, 34, MIDDLE + 4, MIDDLE + 4, y, Blocks.STONE);
+                    fill(helper, 2, 2, MIDDLE - 4, MIDDLE + 4, y, Blocks.STONE);
+                    fill(helper, 34, 34, MIDDLE - 4, MIDDLE + 4, y, Blocks.STONE);
+                    fill(helper, 18, 18, MIDDLE - 4, MIDDLE + 4, y, Blocks.STONE);
+                }
+                fill(helper, 18, 18, MIDDLE, MIDDLE, FLOOR_Y + 1, Blocks.AIR);
+                this.setGate(helper, true);
+            }
+
+            @Override
+            void happen(GameTestHelper helper, Dinosaur animal) {
+                this.setGate(helper, false);
+                fill(helper, 18, 18, MIDDLE, MIDDLE, FLOOR_Y + 1, Blocks.STONE);
+            }
+
+            private void setGate(GameTestHelper helper, boolean isOpen) {
+                BlockState gate =
+                        Blocks.OAK_FENCE_GATE
+                                .defaultBlockState()
+                                .setValue(FenceGateBlock.FACING, Direction.EAST)
+                                .setValue(FenceGateBlock.OPEN, isOpen);
+                helper.setBlock(PLACE, gate);
+            }
+        };
+
+        private final Answer end;
+
+        Intervention(Answer end) {
+            this.end = end;
+        }
+
+        Answer end() {
+            return this.end;
+        }
+
+        void prepare(GameTestHelper helper) {}
+
+        abstract void happen(GameTestHelper helper, Dinosaur animal);
+
+        void clear(GameTestHelper helper) {
+            fill(helper, 17, 21, MIDDLE - 5, MIDDLE + 5, FLOOR_Y - 1, Blocks.STONE);
+            for (int y = FLOOR_Y; y < FLOOR_Y + WALL_BLOCKS; y++) {
+                fill(helper, 2, 34, MIDDLE - 5, MIDDLE + 5, y, Blocks.AIR);
+            }
+        }
+
+        private static void fill(
+                GameTestHelper helper, int fromX, int toX, int fromZ, int toZ, int y, Block block) {
+            for (BlockPos pos :
+                    BlockPos.betweenClosed(
+                            new BlockPos(fromX, y, fromZ), new BlockPos(toX, y, toZ))) {
+                helper.setBlock(pos, block);
+            }
+        }
     }
 
     private static void measure(GameTestHelper helper, Function<Body, List<Stage>> scene) {
         List<Stage> stages = new ArrayList<>();
         Bodies.ALL.forEach(body -> stages.addAll(scene.apply(body)));
         helper.assertFalse(stages.isEmpty(), "no body can walk this scene");
-        new Board(helper, stages).run();
+        new Board(helper, stages, Mark.NONE).run();
     }
 
     // The bodies.
@@ -460,13 +654,20 @@ public final class WalkMeasureGameTests {
     /** Full blocks from one column to another, {@link #WALL_BLOCKS} high. */
     private record Wall(int fromX, int fromZ, int toX, int toZ) {}
 
+    /** A block of the ground of a scene, which the animal walks on. */
+    private record Ground(BlockPos pos, BlockState state) {}
+
     /**
      * What a scene builds.
      *
      * @param corner the record of the corner, or null for a scene with none
      */
-    private record Built(List<Wall> walls, @Nullable Corner corner) {
+    private record Built(List<Wall> walls, @Nullable Corner corner, List<Ground> ground) {
         private static final Built NOTHING = new Built(List.of(), null);
+
+        Built(List<Wall> walls, @Nullable Corner corner) {
+            this(walls, corner, List.of());
+        }
     }
 
     /**
@@ -544,8 +745,9 @@ public final class WalkMeasureGameTests {
         double stepZ = length * Math.sin(Math.toRadians(degrees / 2));
         double startX = body.middle(3);
         double startZ = MIDDLE - stepZ / 2;
-        // The body turns inside the bend, by about a sixth of the radius (a guess: a fifth).
-        int clearance = Mth.ceil(body.width() / 2 + body.radius() / 5 + 0.5);
+        // The body turns inside the bend, by about a sixth of the radius (a guess: a fifth). With a
+        // wall one block beside the path a step from block to block would cut its corner.
+        int clearance = Math.max(2, Mth.ceil(body.width() / 2 + body.radius() / 5 + 0.5));
         List<BlockPos> route = new ArrayList<>();
         List<Wall> walls = new ArrayList<>();
         for (int stretch = 0; stretch < stretches; stretch++) {
@@ -619,6 +821,79 @@ public final class WalkMeasureGameTests {
                 (limits, speed) -> MoveMetrics.Feasible.alongBends(limits, speed, 0, to - from));
     }
 
+    /**
+     * Trunks with 9 free blocks between them (a guess), in lines that stand half a gap beside each
+     * other. The first one stands right in the way.
+     */
+    private static Stage wood(Body body) {
+        int from = 6;
+        int to = 46;
+        List<Wall> trunks = new ArrayList<>();
+        for (int line = 0; line < 3; line++) {
+            int x = 18 + 10 * line;
+            for (int z = line % 2 == 0 ? MIDDLE % 10 : MIDDLE % 5; z < STRIP_BLOCKS; z += 10) {
+                trunks.add(new Wall(x, z, x, z));
+            }
+        }
+        return new Stage(
+                "wood",
+                body,
+                feet(body.middle(from), MIDDLE + 0.5),
+                cell(to, MIDDLE),
+                List.of(),
+                new Built(List.copyOf(trunks), null),
+                (limits, speed) -> MoveMetrics.Feasible.alongBends(limits, speed, 0, to - from));
+    }
+
+    /** Each terrace is one block high and four wide, and its edge goes two blocks on per three. */
+    private static Stage hill(Body body) {
+        List<Ground> ground = new ArrayList<>();
+        for (int x = 16; x < 48; x++) {
+            for (int z = 0; z < STRIP_BLOCKS; z++) {
+                int slant = 2 * (z - MIDDLE) / 3;
+                int up = Math.floorDiv(x - 26 - slant, 4) + 1;
+                int down = Math.floorDiv(45 - x + slant, 4) + 1;
+                int height = Math.clamp(Math.min(up, down), 0, 3);
+                for (int y = 0; y < height; y++) {
+                    ground.add(new Ground(cell(x, z).above(y), Blocks.STONE.defaultBlockState()));
+                }
+            }
+        }
+        return over("hill", body, MIDDLE + 6, ground);
+    }
+
+    /** Slabs and blocks in turn, each two blocks long, up to three blocks high and down again. */
+    private static Stage slabs(Body body) {
+        List<Ground> ground = new ArrayList<>();
+        for (int x = 16; x < 42; x++) {
+            int halves = Math.min(Math.min((x - 16) / 2, (41 - x) / 2) + 1, 6);
+            for (int z = 0; z < STRIP_BLOCKS; z++) {
+                for (int y = 0; y < halves / 2; y++) {
+                    ground.add(new Ground(cell(x, z).above(y), Blocks.STONE.defaultBlockState()));
+                }
+                if (halves % 2 == 1) {
+                    BlockState slab = Blocks.SMOOTH_STONE_SLAB.defaultBlockState();
+                    ground.add(new Ground(cell(x, z).above(halves / 2), slab));
+                }
+            }
+        }
+        return over("slabs", body, MIDDLE + 6, ground);
+    }
+
+    /** A walk of 48 blocks over ground that is not level, to a goal in some row. */
+    private static Stage over(String name, Body body, int goalRow, List<Ground> ground) {
+        int from = 6;
+        int blocks = 48;
+        return new Stage(
+                name,
+                body,
+                feet(body.middle(from), body.middle(MIDDLE)),
+                cell(from + blocks, goalRow),
+                List.of(),
+                new Built(List.of(), null, List.copyOf(ground)),
+                (limits, speed) -> MoveMetrics.Feasible.alongBends(limits, speed, 0, blocks));
+    }
+
     private static List<Stage> corners(Body body, Verdict verdict) {
         return Corners.ALL.stream()
                 .filter(corner -> corner.verdict() == verdict && corner.body().equals(body.name()))
@@ -674,17 +949,33 @@ public final class WalkMeasureGameTests {
 
     // The walks.
 
+    /** What a walk has to do besides being recorded. */
+    private enum Mark {
+        /** Nothing. */
+        NONE,
+        /** It arrives, stops nowhere on its way, and never turns where it stands. */
+        ARRIVES,
+        /** It arrives by another way or ends in "no way", and never turns where it stands. */
+        ENDS
+    }
+
     /** The walks of one test, dealt out to the strips of the field. */
     private static final class Board {
         private final GameTestHelper helper;
         private final Deque<Run> waiting = new ArrayDeque<>();
         private final @Nullable Run[] strips = new Run[STRIPS];
 
-        Board(GameTestHelper helper, List<Stage> stages) {
+        /**
+         * Makes the walks. A walk to a corner that is known to have no way has the mark {@link
+         * Mark#ENDS}, whatever the others have.
+         */
+        Board(GameTestHelper helper, List<Stage> stages, Mark mark) {
             this.helper = helper;
             for (Stage stage : stages) {
+                Corner corner = stage.built().corner();
+                boolean hasWay = corner == null || corner.verdict() == Verdict.PASSES;
                 for (Pace pace : Pace.values()) {
-                    this.waiting.add(new Run(helper, stage, pace));
+                    this.waiting.add(new Run(helper, stage, pace, hasWay ? mark : Mark.ENDS));
                 }
             }
         }
@@ -728,6 +1019,7 @@ public final class WalkMeasureGameTests {
         private final GameTestHelper helper;
         private final Stage stage;
         private final Pace pace;
+        private final Mark mark;
 
         /** The first row of its strip. */
         private int north;
@@ -737,12 +1029,18 @@ public final class WalkMeasureGameTests {
         private MoveMetrics.Watch watch;
         private MoveMetrics.Feasible feasible;
         private boolean reaches;
+
+        /** The pace of the walk, in blocks per tick, and the length of its first path. */
+        private double speed;
+
+        private double pathBlocks;
         private int idleTicks;
 
-        Run(GameTestHelper helper, Stage stage, Pace pace) {
+        Run(GameTestHelper helper, Stage stage, Pace pace, Mark mark) {
             this.helper = helper;
             this.stage = stage;
             this.pace = pace;
+            this.mark = mark;
         }
 
         void build(int firstRow) {
@@ -765,6 +1063,11 @@ public final class WalkMeasureGameTests {
                 BlockPos to = this.place(cell(wall.toX(), wall.toZ())).above(WALL_BLOCKS - 1);
                 BlockPos.betweenClosed(from, to).forEach(pos -> this.helper.setBlock(pos, block));
             }
+            for (Ground ground : this.stage.built().ground()) {
+                BlockState state =
+                        block == Blocks.AIR ? Blocks.AIR.defaultBlockState() : ground.state();
+                this.helper.setBlock(this.place(ground.pos()), state);
+            }
         }
 
         /** Returns a place of the strip as one of the test. */
@@ -786,12 +1089,15 @@ public final class WalkMeasureGameTests {
             this.watch.tick();
             MoveMetrics.Walk walk = this.watch.walk();
             this.idleTicks = this.animal.getNavigation().isDone() ? this.idleTicks + 1 : 0;
+            boolean ends = this.mark == Mark.ENDS;
             String end = null;
             if (this.idleTicks > 0 && walk.isAtGoal(this.stage.body().arrivalBlocks())) {
                 end = "arrived";
-            } else if (this.idleTicks >= GIVEN_UP_TICKS) {
+            } else if (ends && this.animal.orderProgress().answer() == Answer.NO_WAY) {
+                end = "no_way";
+            } else if (!ends && this.idleTicks >= GIVEN_UP_TICKS) {
                 end = "given_up";
-            } else if (walk.ticks() >= RECORD_FACTOR * this.deadline()) {
+            } else if (walk.ticks() >= RECORD_FACTOR * this.deadline() + this.tryTicks()) {
                 end = "on_its_way";
             }
             if (end == null) {
@@ -799,7 +1105,31 @@ public final class WalkMeasureGameTests {
             }
             walk.endOrder(end.equals("arrived"));
             this.log(end);
+            if (this.mark == Mark.ARRIVES) {
+                this.helper.assertTrue(end.equals("arrived"), this.name() + " is " + end);
+                this.helper.assertValueEqual(
+                        walk.stopTicks(), 0, this.name() + ": the ticks in which it stopped");
+            } else if (ends) {
+                this.helper.assertFalse(end.equals("on_its_way"), this.name() + " is " + end);
+            }
+            if (this.mark != Mark.NONE) {
+                int turned = walk.standingTurnTicks() + walk.standingBodyTurnTicks();
+                this.helper.assertValueEqual(
+                        turned, 0, this.name() + ": the ticks in which it turned and stood");
+            }
             return true;
+        }
+
+        /**
+         * Returns the time that a walk has besides, when it may end in "no way": the time before
+         * its first try and that of its 3 tries, and the time for a way round all the walls, at
+         * half the pace. A path into a closed lane ends beside the goal, behind the far wall.
+         */
+        private int tryTicks() {
+            if (this.mark != Mark.ENDS) {
+                return 0;
+            }
+            return 4 * OrderProgress.OVERDUE_TICKS + Mth.ceil(2 * this.pathBlocks / this.speed);
         }
 
         private int deadline() {
@@ -818,6 +1148,10 @@ public final class WalkMeasureGameTests {
                             ? this.animal.getNavigation().createPath(goal, 0)
                             : this.givenPath(goal);
             this.reaches = path != null && path.canReach();
+            this.speed = speed;
+            for (int i = 1; path != null && i < path.getNodeCount(); i++) {
+                this.pathBlocks += path.getNode(i).distanceTo(path.getNode(i - 1));
+            }
             this.watch = new MoveMetrics.Watch(this.animal);
             Body body = this.stage.body();
             this.watch
@@ -828,6 +1162,17 @@ public final class WalkMeasureGameTests {
                             Pace.WALK.speed(this.animal),
                             Mth.ceil(speed / limits.speedUp()),
                             Mth.ceil(speed / limits.brake()));
+            if (this.pace == Pace.RUN) {
+                WalkScenes.letSprintAfterPrey(
+                        this.helper, this.animal, this.place(this.stage.goal()));
+            }
+            if (this.mark == Mark.ENDS) {
+                // An order is a walk target: with one it has its three tries.
+                BrainUtil.setMemory(
+                        this.animal,
+                        MemoryModuleType.WALK_TARGET,
+                        new WalkTarget(goal, (float) this.pace.modifier(this.animal), 0));
+            }
             this.animal.getNavigation().moveTo(path, this.pace.modifier(this.animal));
         }
 
@@ -848,7 +1193,7 @@ public final class WalkMeasureGameTests {
         private void assertBuilt() {
             Body body = this.stage.body();
             this.assertNear(this.animal.getBbWidth(), body.width(), "the width");
-            this.assertNear(this.animal.turnRadiusBlocks(), body.radius(), "the circle");
+            this.assertNear(this.animal.turnLimits().radius(), body.radius(), "the circle");
             Vec3 place = this.helper.relativeVec(this.animal.position());
             this.assertNear(place.x, this.stage.start().x, "its start x");
             this.assertNear(place.z, this.north + this.stage.start().z, "its start z");
@@ -968,12 +1313,10 @@ public final class WalkMeasureGameTests {
                 new SpeciesData.Movement(
                         old.walkSpeed(),
                         old.runSpeed(),
-                        old.walkToRunSwitchSpeed(),
                         old.turnRateDegPerTick(),
                         old.hatchlingTurnRateDegPerTick(),
                         old.twoBlockJump(),
                         radius,
-                        old.walkTurnRadiusBlocks(),
                         old.adultStepHeightBlocks(),
                         old.pathNodeCap(),
                         old.leaves(),

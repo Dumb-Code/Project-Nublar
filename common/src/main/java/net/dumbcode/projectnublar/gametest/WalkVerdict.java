@@ -98,6 +98,7 @@ final class WalkVerdict {
         }
         this.checkBody(animal);
         this.checkStep(animal);
+        this.countBackwardStart(animal);
     }
 
     /**
@@ -119,6 +120,14 @@ final class WalkVerdict {
      */
     double walkedBlocks(Dinosaur animal) {
         return this.trackOf(animal).walkedBlocks;
+    }
+
+    /**
+     * Returns how many times the animal began to walk backward since its first check. An animal
+     * goes backward at most once for the room of a turn, and never back and forth.
+     */
+    int backwardStarts(Dinosaur animal) {
+        return this.trackOf(animal).backwardStarts;
     }
 
     /** Returns how many times an animal was checked. */
@@ -154,6 +163,13 @@ final class WalkVerdict {
                         animal);
             }
         }
+    }
+
+    private void countBackwardStart(Dinosaur animal) {
+        Track track = this.trackOf(animal);
+        boolean isBackward = animal.getEntityData().get(Dinosaur.REVERSING);
+        track.backwardStarts += isBackward && !track.wasBackward ? 1 : 0;
+        track.wasBackward = isBackward;
     }
 
     private void checkStep(Dinosaur animal) {
@@ -195,6 +211,8 @@ final class WalkVerdict {
         private boolean isLongStepAllowed;
         private int longSteps;
         private boolean isDiscarded;
+        private boolean wasBackward;
+        private int backwardStarts;
 
         Track(Vec3 place) {
             this.place = place;

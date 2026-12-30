@@ -51,14 +51,6 @@ public final class TravelKeys {
     }
 
     /**
-     * Returns how far in blocks beside the middle of an open gate an animal may be to line up with
-     * it ({@code ai.path.gate_lateral_blocks}).
-     */
-    public static double pathGateLateralBlocks() {
-        return NublarConfig.species().pathGateLateralBlocks();
-    }
-
-    /**
      * Returns how far in blocks the last step against being stuck moves an animal to a free place
      * ({@code ai.stuck.snap_reach_blocks}).
      */

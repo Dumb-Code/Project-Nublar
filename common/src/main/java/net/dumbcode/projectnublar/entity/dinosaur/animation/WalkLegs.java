@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.animation;
 
 import com.geckolib.animation.state.AnimationPoint;
 import com.geckolib.animation.state.ControllerState;
+import com.geckolib.cache.animation.Animation;
 import com.geckolib.cache.animation.BoneAnimation;
 import com.geckolib.cache.animation.Keyframe;
 import com.geckolib.cache.animation.KeyframeStack;
@@ -25,18 +26,12 @@ import org.jetbrains.annotations.Nullable;
  * @param startLift how much of its {@link Lift} such a leg gets in that start: less than on the way
  *     to the default pose where the walk itself lifts it too
  * @param bodyBones the bones that carry the legs
- * @param hips the uppermost bone of each leg, and the bone of the body that carries it and moves in
- *     the walk; empty when none moves
  * @param steps the step of each leg, in the order in which the feet land in the walk
  */
-record WalkLegs(
-        double startPhase,
-        double startLift,
-        Set<String> bodyBones,
-        Map<String, String> hips,
-        Map<Leg, Step> steps) {
+public record WalkLegs(
+        double startPhase, double startLift, Set<String> bodyBones, Map<Leg, Step> steps) {
     /** One leg. The two legs of a biped are hind legs. */
-    enum Leg {
+    public enum Leg {
         LEFT,
         RIGHT,
         FRONT_LEFT,
@@ -80,10 +75,35 @@ record WalkLegs(
         }
     }
 
+    /** Returns whether a clip has keys for a hind leg: it takes the legs from any other clip. */
+    static boolean areMovedBy(Animation clip) {
+        for (BoneAnimation bone : clip.boneAnimations()) {
+            Leg leg = Leg.ofBone(bone.boneName());
+            if (leg == Leg.LEFT || leg == Leg.RIGHT) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** The farthest turn of a leg bone and of a body bone in {@link #canStandIn}, in degrees. */
     private static final double MOST_LEG_TURN = 24;
 
     private static final double MOST_BODY_TURN = 12;
+
+    /**
+     * The time of the step in which a leg goes back to its default pose, in swings of the leg in
+     * the walk clip, and the part of it that is over when the next leg starts. A biped has one foot
+     * on the ground at all times. Guesses.
+     */
+    private static final double BIPED_STEP_SWINGS = 1.7;
+
+    private static final double BIPED_NEXT_STEP = 0.82;
+    private static final double QUADRUPED_STEP_SWINGS = 1.15;
+    private static final double QUADRUPED_NEXT_STEP = 0.6;
+
+    /** The shortest such step: the swing of a small animal is too quick for a calm one. A guess. */
+    private static final double LEAST_STEP_SECONDS = 0.85;
 
     private static final Set<String> FRONT_BONES = Set.of("delt", "bicep", "forearm");
     private static final Set<String> HIND_BONES =
@@ -97,7 +117,7 @@ record WalkLegs(
      *     until it lifts or its toes turn into the ground
      * @param lift the pose that takes the foot of a standing animal off the ground
      */
-    record Step(double lands, double onGround, Lift lift) {
+    public record Step(double lands, double onGround, Lift lift) {
         /**
          * Returns the phase of the leg when the animal stands still in a phase of the walk. A foot
          * on the ground stays where it is. A foot in the air is put down below the place where it
@@ -134,7 +154,7 @@ record WalkLegs(
      *     little
      * @param isMirrored whether it is the bend of the leg on the other side, mirrored
      */
-    record Lift(String clip, double phase, double share, boolean isMirrored) {}
+    public record Lift(String clip, double phase, double share, boolean isMirrored) {}
 
     /**
      * By registry id. The Velociraptor calls its left thigh {@code thighLeft} and its right one
@@ -148,7 +168,6 @@ record WalkLegs(
                                     0.813,
                                     1,
                                     Set.of("root", "root_main"),
-                                    Map.of("thighLeft", "root_main", "legUpperRight", "root_main"),
                                     mirroredStep(0.932, 0.646, "pounce", 0.538, 0.45),
                                     mirroredStep(0.417, 0.714, "drink", 0.25, 0.55)),
                     "gallimimus",
@@ -156,7 +175,6 @@ record WalkLegs(
                                     0.938,
                                     1,
                                     Set.of("root"),
-                                    Map.of("legUpperLeft", "root", "legUpperRight", "root"),
                                     mirroredStep(0, 0.568, "drink", 0.16, 0.85),
                                     step(0.526, 0.516, "drink", 0.16, 0.85)),
                     "dilophosaurus",
@@ -164,7 +182,6 @@ record WalkLegs(
                                     0.188,
                                     1,
                                     Set.of("bone"),
-                                    Map.of("thighLeft", "bone", "thighRight", "bone"),
                                     mirroredStep(0.193, 0.526, "eat1", 0.845, 1.4),
                                     step(0.693, 0.526, "eat1", 0.845, 1.4)),
                     "tyrannosaurus_rex",
@@ -172,7 +189,6 @@ record WalkLegs(
                                     0.333,
                                     1,
                                     Set.of("root", "root_low"),
-                                    Map.of(),
                                     mirroredStep(0.948, 0.583, "getup", 0.642, 0.28),
                                     step(0.453, 0.578, "getup", 0.642, 0.28)),
                     "triceratops",
@@ -180,7 +196,6 @@ record WalkLegs(
                                     0.083,
                                     0.6,
                                     Set.of("Root"),
-                                    Map.of(),
                                     Map.of(
                                             Leg.LEFT, step(0.422, 0.578, "move.walk", 0.233, 0.8),
                                             Leg.RIGHT,
@@ -195,7 +210,6 @@ record WalkLegs(
                                     0.083,
                                     0.75,
                                     Set.of("Root", "hips"),
-                                    Map.of("deltLeft", "hips", "deltRight", "hips"),
                                     Map.of(
                                             Leg.LEFT,
                                                     mirroredStep(0.276, 0.724, "rest2", 0.08, 0.55),
@@ -205,7 +219,7 @@ record WalkLegs(
                                                     step(0.51, 0.661, "sniffground", 0.97, 0.65))));
 
     /** Keeps the legs in the order in which their feet land in the walk. */
-    WalkLegs {
+    public WalkLegs {
         List<Map.Entry<Leg, Step>> inOrder = new ArrayList<>(steps.entrySet());
         inOrder.sort(Comparator.comparingDouble(leg -> leg.getValue().lands()));
         Map<Leg, Step> sorted = new LinkedHashMap<>();
@@ -214,19 +228,14 @@ record WalkLegs(
     }
 
     /** Returns the legs of a species by its registry id, or {@code null} for one not measured. */
-    static @Nullable WalkLegs of(String speciesId) {
+    public static @Nullable WalkLegs of(String speciesId) {
         return SPECIES.get(speciesId);
     }
 
     private static WalkLegs biped(
-            double startPhase,
-            double startLift,
-            Set<String> bodyBones,
-            Map<String, String> hips,
-            Step left,
-            Step right) {
+            double startPhase, double startLift, Set<String> bodyBones, Step left, Step right) {
         return new WalkLegs(
-                startPhase, startLift, bodyBones, hips, Map.of(Leg.LEFT, left, Leg.RIGHT, right));
+                startPhase, startLift, bodyBones, Map.of(Leg.LEFT, left, Leg.RIGHT, right));
     }
 
     private static Step step(
@@ -241,16 +250,41 @@ record WalkLegs(
     }
 
     /**
-     * Returns the phase of a bone when the animal stands still in a phase of the walk, or NaN for a
-     * bone that carries no foot.
+     * Returns the time that the legs of a standing animal need to go back to their default pose,
+     * one step after the other, in seconds.
+     *
+     * @param walkSeconds the length of the walk clip
      */
-    double standingPhase(String bone, double phase) {
-        if (this.bodyBones.contains(bone)) {
-            return phase;
+    public double returnSeconds(double walkSeconds) {
+        double start = 0;
+        double end = 0;
+        for (Step step : this.steps.values()) {
+            double seconds = returnStepSeconds(step, walkSeconds);
+            end = start + seconds;
+            start += nextReturnStep(seconds);
         }
+        return end;
+    }
+
+    /** Returns how long the step of one leg back to its default pose is, in seconds. */
+    double returnStepSeconds(Step step, double walkSeconds) {
+        double swings = isBiped() ? BIPED_STEP_SWINGS : QUADRUPED_STEP_SWINGS;
+        return Math.max(LEAST_STEP_SECONDS, swings * step.inTheAir() * walkSeconds);
+    }
+
+    /** Returns how long after the start of such a step the next leg starts its own, in seconds. */
+    double nextReturnStep(double stepSeconds) {
+        return (isBiped() ? BIPED_NEXT_STEP : QUADRUPED_NEXT_STEP) * stepSeconds;
+    }
+
+    private boolean isBiped() {
+        return this.steps.size() == 2;
+    }
+
+    /** Returns whether a bone moves a foot: one that carries the legs, or one of a leg. */
+    private boolean carriesFoot(String bone) {
         Leg leg = Leg.ofBone(bone);
-        Step step = leg == null ? null : this.steps.get(leg);
-        return step == null ? Double.NaN : step.standingPhase(phase);
+        return this.bodyBones.contains(bone) || leg != null && this.steps.containsKey(leg);
     }
 
     /**
@@ -267,7 +301,7 @@ record WalkLegs(
                         clip, null, -1, 0, false, null, null, new Reference2DoubleOpenHashMap<>());
         for (BoneAnimation bone : clip.animation().boneAnimations()) {
             // The arms of a biped, the neck and the tail move no foot.
-            if (Double.isNaN(standingPhase(bone.boneName(), 0))) {
+            if (!carriesFoot(bone.boneName())) {
                 continue;
             }
             boolean isBody = this.bodyBones.contains(bone.boneName());

@@ -16,9 +16,7 @@ import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.ReverseMove;
-import net.dumbcode.projectnublar.entity.dinosaur.ReverseMove.Trigger;
-import net.dumbcode.projectnublar.entity.dinosaur.animation.ReversedClip;
+import net.dumbcode.projectnublar.entity.dinosaur.DinoMoveControl;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -272,12 +270,7 @@ public final class MotionClientGameTest implements FabricClientGameTest {
                         1,
                         new Vec3(FEEDER_SIDE + FEEDER_GAP + HALF_WIDTH, GROUND_Y, ROW),
                         WEST);
-        scene.runOnServer(
-                id,
-                animal ->
-                        require(
-                                ReverseMove.tryStart(animal, Trigger.TIGHT_TURN, FEEDER),
-                                "The reverse does not start"));
+        scene.runOnServer(id, MotionClientGameTest::driveBack);
         scene.waitForClient(id, MotionClientGameTest::isReversing, REVERSE_TICKS, "it backs");
         double start = scene.onClient(id, Dinosaur::getX);
         float yaw = scene.onClient(id, animal -> animal.yBodyRot);
@@ -285,12 +278,11 @@ public final class MotionClientGameTest implements FabricClientGameTest {
         int ticks = 0;
         int walking = 0;
         double farthest = start;
-        while (scene.onClient(id, MotionClientGameTest::isReversing)) {
-            require(ticks < REVERSE_TICKS, "The reverse does not end");
+        while (ticks < REVERSE_TICKS) {
+            scene.runOnServer(id, MotionClientGameTest::driveBack);
             scene.context.waitTick();
             ticks++;
-            walking +=
-                    scene.onClient(id, AnimalScene::clips).contains(ReversedClip.WALK_BACK) ? 1 : 0;
+            walking += scene.onClient(id, AnimalScene::clips).contains(AnimalScene.GAIT) ? 1 : 0;
             farthest = Math.max(farthest, scene.onClient(id, Dinosaur::getX));
             if (ticks == REVERSE_GAP_TICKS || ticks == 2 * REVERSE_GAP_TICKS) {
                 scene.capture("f21_reverse_" + ticks / REVERSE_GAP_TICKS, id);
@@ -307,6 +299,11 @@ public final class MotionClientGameTest implements FabricClientGameTest {
         require(walking >= LEAST_WALK_TICKS, "Its legs walk in only " + walking + " ticks");
         float turned = scene.onClient(id, animal -> Mth.degreesDifferenceAbs(animal.yBodyRot, yaw));
         require(turned < SAME_DIRECTION_DEGREES, "It turned by " + turned + " degrees");
+    }
+
+    private static void driveBack(Dinosaur animal) {
+        DinoMoveControl control = animal.ownMoveControl();
+        control.drive(-control.backPace(), 0, false);
     }
 
     private static void placeFeeder(AnimalScene scene) {
@@ -539,7 +536,7 @@ public final class MotionClientGameTest implements FabricClientGameTest {
                 CHASE_TICKS,
                 "it is near the player who sprints");
         requireSprint(scene, "when the hunter is near");
-        require(scene.onClient(id, AnimalScene::clips).contains("run"), "No run clip in the chase");
+        require(scene.onClient(id, AnimalScene::runShare) > 0, "No run clip in the chase");
         scene.capture("f21_chase_1", id);
         noteChase(scene, id);
 

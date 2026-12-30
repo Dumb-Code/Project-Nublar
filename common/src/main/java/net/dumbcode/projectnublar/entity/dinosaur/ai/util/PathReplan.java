@@ -5,12 +5,15 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import net.dumbcode.projectnublar.entity.dinosaur.BodyRoom;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ProbeGrid;
 import net.dumbcode.projectnublar.entity.dinosaur.TravelKeys;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchResult;
 import net.dumbcode.projectnublar.world.FenceReports;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
@@ -85,6 +88,12 @@ final class PathReplan {
     /** The path of the corridor. */
     private @Nullable Path corridorPath;
 
+    /**
+     * So many rows over the range of the corridor a block still hangs in the head room of the
+     * animal. In game a Brachiosaurus plans again when a roof 12 blocks up comes over its way.
+     */
+    private int headRows;
+
     /** The path that was given up and that is not walked any more, or null for none. */
     private @Nullable Path givenUp;
 
@@ -142,6 +151,7 @@ final class PathReplan {
         if (!this.isWalker) {
             return false;
         }
+        places.forEach(this.navigation.orderProgress()::noteChange);
         Path path = this.navigation.getPath();
         RouteCorridor route = this.corridorOf(path);
         Vec3 feet = this.navigation.getTempMobPos();
@@ -165,15 +175,23 @@ final class PathReplan {
         }
     }
 
-    /** Marks the path in use when a block that changed lies beside the rest of its way. */
+    /**
+     * Opens the ways of the order that a changed block can have opened, and marks the path in use
+     * when the block lies beside the rest of its way.
+     */
     void noteChange(BlockPos changed) {
+        this.navigation.orderProgress().noteChange(changed);
         if (this.navigation.isDone() || TravelKeys.pathInvalidateRangeBlocks() <= 0) {
             return;
         }
         Path path = this.navigation.getPath();
         RouteCorridor route = this.corridorOf(path);
+        Vec3 feet = this.navigation.getTempMobPos();
         if (!route.isMarked()) {
-            route.noteChange(changed, this.navigation.getTempMobPos(), path.getNextNodeIndex());
+            route.noteChange(changed, feet, path.getNextNodeIndex());
+        }
+        if (this.headRows > 0) {
+            route.noteChange(changed.below(this.headRows), feet, path.getNextNodeIndex());
         }
     }
 
@@ -196,10 +214,19 @@ final class PathReplan {
             places[3 * i + 1] = place.y;
             places[3 * i + 2] = place.z;
         }
-        RouteCorridor made = new RouteCorridor(places, TravelKeys.pathInvalidateRangeBlocks());
+        double range = TravelKeys.pathInvalidateRangeBlocks();
+        RouteCorridor made = new RouteCorridor(places, range);
+        this.headRows =
+                this.mob instanceof Dinosaur animal
+                        ? Mth.ceil(Math.max(0, headRoom(animal) - range))
+                        : 0;
         this.corridor = made;
         this.corridorPath = path;
         return made;
+    }
+
+    private static double headRoom(Dinosaur animal) {
+        return BodyRoom.headRoom(animal, animal.getX(), animal.getY(), animal.getZ());
     }
 
     private boolean isMarked() {

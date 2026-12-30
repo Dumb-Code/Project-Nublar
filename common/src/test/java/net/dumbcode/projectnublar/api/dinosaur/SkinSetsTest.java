@@ -38,7 +38,6 @@ class SkinSetsTest {
                             new SkinProfile.MovementValues(
                                     Optional.of(2.5),
                                     Optional.empty(),
-                                    Optional.empty(),
                                     Optional.of(12.0),
                                     Optional.empty()),
                             new SkinProfile.BodyValues(
@@ -135,23 +134,16 @@ class SkinSetsTest {
         assertEquals(species.movement().options(), profile.movement().options());
         assertEquals(Optional.of(3.78), profile.growth().heightRangeMin());
         assertEquals(45, profile.growth().growthDays());
-        assertEquals(Optional.of(4.0), profile.movement().walkToRunSwitchSpeed());
         assertEquals(new BodyProfile(400, 30, 0.55, 0.5), profile.body());
     }
 
     /** The adult rate is the hatchling's in a species that names no hatchling rate. */
     @Test
     void aTurnRateOfASetIsAlsoTheOneOfItsHatchlings() {
-        var movement =
-                new SpeciesData.Movement(
-                        Optional.empty(), Optional.empty(), Optional.empty(), 10, 10, false);
+        var movement = new SpeciesData.Movement(Optional.empty(), Optional.empty(), 10, 10, false);
         var values =
                 new SkinProfile.MovementValues(
-                        Optional.empty(),
-                        Optional.empty(),
-                        Optional.empty(),
-                        Optional.of(14.0),
-                        Optional.empty());
+                        Optional.empty(), Optional.empty(), Optional.of(14.0), Optional.empty());
 
         SpeciesData.Movement own = values.over(movement);
 

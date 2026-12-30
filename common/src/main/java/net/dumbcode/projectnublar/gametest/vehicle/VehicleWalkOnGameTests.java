@@ -151,6 +151,13 @@ public final class VehicleWalkOnGameTests {
     /** A heavy animal on the flat ground pushes the Jeep ahead of it and does not climb it. */
     public static void aTriceratopsStillShovesAParkedJeep(GameTestHelper helper) {
         VehicleDriveGameTests.layRoad(helper, TRACK_LENGTH);
+        // A lane that the Jeep closes: in open land the animal goes round it.
+        for (int z : new int[] {14, 23}) {
+            for (BlockPos pos :
+                    BlockPos.betweenClosed(0, FLOOR, z, TRACK_LENGTH - 1, FLOOR + 3, z)) {
+                helper.setBlock(pos, Blocks.STONE);
+            }
+        }
         VehicleEntity jeep = jeepAt(helper, 20.0);
         double start = jeep.getX();
         Mob triceratops =

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_apathleadsaheavyanimalthroughthegatewithnojeep",
+  "function": "projectnublar:vehicle_apathleadsaheavyanimalthroughthegatewithnojeep",
+  "max_ticks": 100,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

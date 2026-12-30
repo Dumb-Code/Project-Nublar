@@ -82,6 +82,9 @@ import net.tslat.smartbrainlib.util.BrainUtil;
  * server file or moves the day time has an environment of its own.
  */
 public final class GrowthGameTests {
+    /** The yaw of an animal that looks to higher x, in degrees. */
+    private static final float EAST = -90;
+
     /** First walkable layer of the arena. */
     private static final int FLOOR_Y = 1;
 
@@ -2153,9 +2156,15 @@ public final class GrowthGameTests {
         return animal;
     }
 
+    /**
+     * The animal looks to higher x, along nearly every lane of these tests. No dinosaur turns on
+     * the spot, so one that looks to the side of a narrow lane has to back out of it first.
+     */
     private static void moveTo(GameTestHelper helper, Dinosaur animal, BlockPos pos) {
         Vec3 at = helper.absoluteVec(Vec3.atBottomCenterOf(pos));
-        animal.snapTo(at.x, at.y, at.z, 0F, 0F);
+        animal.snapTo(at.x, at.y, at.z, EAST, 0F);
+        animal.setYBodyRot(EAST);
+        animal.setYHeadRot(EAST);
     }
 
     /**
@@ -2349,7 +2358,6 @@ public final class GrowthGameTests {
                     new SpeciesData.Movement(
                             Optional.empty(),
                             Optional.empty(),
-                            movement.walkToRunSwitchSpeed(),
                             movement.turnRateDegPerTick(),
                             movement.hatchlingTurnRateDegPerTick(),
                             movement.twoBlockJump()));

@@ -1,22 +1,33 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.function.Predicate;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl.StuckRung;
-import net.dumbcode.projectnublar.entity.dinosaur.StuckDetector.Doing;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
+import net.dumbcode.projectnublar.entity.dinosaur.DinoMoveControl.StuckRung;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchResult;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.ChaseWalk;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Curve;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Limits;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.FenceAwareNavigation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.FenceAwareNodeEvaluator;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress.Answer;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.SweptBody;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -26,33 +37,36 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * What an animal that blocks hold does to get free. The {@link StuckDetector} tells that it is
- * stuck. Then it goes up one rung after the other. Each rung has the {@value
- * StuckDetector#WINDOW_TICKS} counted ticks of a window to bring it on, a slow animal some more;
- * when it gets on, the ladder ends.
+ * What an animal does whose order does not get on (F2.2, rule 7). It keeps the order ({@link
+ * OrderProgress}) of its walk target, or of the path that it goes along with no walk target: the
+ * order begins, hears once per tick how far the animal is, and ends here. The order counts the
+ * tries and their time; each of its three tries is another step:
  *
  * <ol>
  *   <li><b>A new path</b> to the same goal, round the place that it did not get to ({@link
  *       #askPath}).
- *   <li><b>The free way</b>: it walks to the end of the longest free run of the 8 directions
- *       ({@link #longestRun}), also while it has a path.
- *   <li><b>The snap</b>: it is set on a free spot at most a block or so away ({@link SnapRung}).
- *       Then the ladder waits {@value #WAIT_TICKS} ticks and starts again.
+ *   <li><b>The free way</b>: it walks to the end of the longest free run of the 8 directions to
+ *       which it can turn ({@link #longestRun}), and asks its path from there.
+ *   <li><b>The snap</b>: it is set on a free spot at most a block or so away ({@link SnapRung}),
+ *       and asks its path from there. That is for an animal that something holds: it did not get on
+ *       along a whole path to its goal, or it has no way out to any side. One that got away on its
+ *       free way, and one whose paths only end short of the goal, are not set anywhere.
  * </ol>
  *
- * <p>After the second and the third rung the animal stands in another place, and its path began in
- * the old one. So it asks a new path to the same goal there too.
+ * <p>A try is due when the order is overdue, when a corner of its way failed, or when its path
+ * ended short of the goal. A new path that ends no nearer to the goal than the last one is not
+ * walked, and the next try follows in the next tick. With no try left an animal that ducks has one
+ * more search ({@link FenceAwareNavigation#searchLast}). Then the order ends with "no way" ({@link
+ * #endWithNoWay}).
  *
- * <p>An animal that stands on purpose, takes a turn, swims, rides, has a rider or is on a lead is
- * not stuck ({@link #doing}), and neither is one that has arrived or rests ({@link #isAtRest}). The
- * ladder has no goal of its own: each rung begins only while the animal wants to get somewhere, and
- * the new path goes to where it wants to go in that tick.
+ * <p>The clock stands while the animal eats, drinks, attacks, rests, rides, has a rider, is on a
+ * lead or waits for a search. A swimmer has no free way and no snap: each try of it is a new path.
  *
- * <p>A part of {@link HerdMoveControl}, which keeps the order of the tick. The server thread only.
+ * <p>A part of {@link DinoMoveControl}, which keeps the order of the tick. The server thread only.
  *
- * <p>Cost: one look at the path and at the walk target every 2 ticks for each animal, so it grows
- * with their number. A rung costs more, once in {@value StuckDetector#WINDOW_TICKS} ticks for an
- * animal that stays stuck: one path search, or at most 64 stand tests, or one {@link SnapRung}.
+ * <p>Cost: one look at the path and at the walk target in each tick for each animal, so it grows
+ * with their number. A try costs one path search, and the second one 64 stand tests at most and the
+ * tests of a curve for each direction to which the animal cannot turn.
  */
 final class StuckLadder {
     /**
@@ -61,23 +75,20 @@ final class StuckLadder {
      */
     private static final Logger LOG = LoggerFactory.getLogger(Constants.MOD_NAME);
 
-    /** The ticks after the last rung until the ladder starts again. */
-    private static final int WAIT_TICKS = 200;
+    /** A path that ends so near to a goal on each axis is one to that goal: the library's rule. */
+    private static final int SAME_GOAL_BLOCKS = 2;
 
-    /** A target this much farther away than the width of the body is still to be reached. */
-    private static final double TARGET_BLOCKS = 2;
+    /** With its bends a longer way takes this many times the time of a straight one (a guess). */
+    private static final double DETOUR_TIME = 2;
 
-    /**
-     * A path whose end is nearer than this is walked to its end (start value). A hunter at the foot
-     * of a pillar gets one such path after the other, and no block holds it.
-     */
-    private static final double PATH_END_BLOCKS = 1;
+    /** An animal that walks so far on its free way is held by no block, in blocks (a guess). */
+    private static final double FREED_BLOCKS = 2;
 
-    /**
-     * An animal with no goal for so long rests. The walk of the library pauses for up to 39 ticks
-     * before it takes the next target, and that is no rest.
-     */
-    private static final int REST_TICKS = 40;
+    /** A run of fewer steps is no way out, so an animal with no such run is held. */
+    private static final int LEAST_RUN_STEPS = 2;
+
+    /** Two bodies with a gap of this touch, in blocks (a guess): each tick they push apart. */
+    private static final double TOUCH_BLOCKS = 0.1;
 
     /** The most steps of a run, of a block each. */
     private static final int MAX_RUN_STEPS = 8;
@@ -85,26 +96,14 @@ final class StuckLadder {
     /** A run goes down at most so far in one step, in blocks. */
     private static final double MAX_RUN_DROP = 2;
 
-    /** The animal walks to the end of a run for at most so many counted ticks. */
+    /** The animal walks to the end of a run for at most so many ticks. */
     private static final int RUN_TICKS = 60;
-
-    /**
-     * A run ends after so many ticks at the latest, also when the animal waits in it: those ticks
-     * do not count.
-     */
-    private static final int MAX_RUN_TICKS = 120;
-
-    /**
-     * A goal so far from the one at the start of a run is a new one, in blocks (start value: the
-     * length of a run). A goal that moves, such as prey, stays the same one.
-     */
-    private static final double NEW_GOAL_BLOCKS = 8;
 
     /** An animal so near the end of its run stands there, in blocks (start value). */
     private static final double RUN_END_BLOCKS = 0.5;
 
-    /** The speed modifier of the walk to the end of a run: the walk of the animal. */
-    private static final double RUN_MODIFIER = 1;
+    /** A curve to the end of a run is tested in parts of this length, in blocks. */
+    private static final double CURVE_STEP_BLOCKS = 0.25;
 
     /** The part of a slanted step along x and along z: the step is a block long too. */
     private static final double SLANT = Math.sqrt(0.5);
@@ -115,26 +114,52 @@ final class StuckLadder {
     };
 
     private final Dinosaur dinosaur;
-    private final HerdMoveControl control;
-    private final StuckDetector detector = new StuckDetector();
-    private StuckRung rung = StuckRung.NONE;
+    private final DinoMoveControl control;
 
-    /** The walk target and the path of the last look at which the animal tried; else null. */
-    private @Nullable WalkTarget lastWalk;
+    /** The number of the order that the fields below belong to ({@link OrderProgress#order}). */
+    private int order;
 
-    private @Nullable Path lastPath;
+    /** Where the animal was at the last look. */
+    private Vec3 lastPlace = Vec3.ZERO;
 
-    /** For how long the animal has had no goal, in ticks. */
-    private int noGoalTicks;
+    /** Where its goal was at the last look. */
+    private BlockPos goal = BlockPos.ZERO;
 
-    /** The animal was found stuck, and the next rung has not begun yet. */
-    private boolean isRungDue;
+    /** How far the goal went away from the animal while it had a way to it, in blocks. */
+    private double goalMoved;
 
-    /** The place that the animal did not get to, which the new path goes round. */
-    private BlockPos heldAt = BlockPos.ZERO;
+    /** Whether this order had a path to its goal. */
+    private boolean hadWay;
+
+    /**
+     * Whether an animal that had a path to its goal found no way there. Then the next such path
+     * does not end the time since which it finds none: that order would fail again.
+     */
+    private boolean isWayUseless;
+
+    /** The path of the last look, its next place then, and the way from there to the goal. */
+    private @Nullable Path path;
+
+    private int place;
+    private double blocksBehindPlace;
 
     /** A new path is asked for, and no search has run for it yet. */
     private boolean asksPath;
+
+    /** Whether that is the last search of the order. */
+    private boolean isLastAsk;
+
+    /** Whether the last try brought nothing, so the next one is due. */
+    private boolean hasTryFailed;
+
+    /**
+     * Whether the animal did not get on along a whole path to its goal since its last progress, and
+     * no other body was in its way.
+     */
+    private boolean isHeld;
+
+    /** The place that the animal did not get to, which the new path goes round. */
+    private BlockPos heldAt = BlockPos.ZERO;
 
     /** The goal of the last search that was refused, or null when none waits. */
     private @Nullable BlockPos askedGoal;
@@ -142,185 +167,89 @@ final class StuckLadder {
     /** The end of the run to which the animal walks, or null while it walks none. */
     private @Nullable Vec3 runEnd;
 
-    private int runTicks;
+    /** How far the animal walked on its run. */
+    private double runBlocks;
 
     /** The game time at which the run ends, whatever holds the animal. */
     private long runLimit;
 
-    /** Where the animal wanted to go when the run began. */
-    private BlockPos runGoal = BlockPos.ZERO;
+    /** Whether the run goes straight back. */
+    private boolean isRunBack;
 
-    /** The game time from which the ladder may start again after its last rung. */
-    private long waitEnd;
+    /** Whether the animal got away on its last run, and has no new way since. */
+    private boolean hasRunFree;
 
-    StuckLadder(Dinosaur dinosaur, HerdMoveControl control) {
+    StuckLadder(Dinosaur dinosaur, DinoMoveControl control) {
         this.dinosaur = dinosaur;
         this.control = control;
     }
 
-    /** Returns the rung on which the animal is, {@code NONE} while it is not stuck. */
+    /** Returns the try of the order that the animal is at, {@code NONE} while it gets on. */
     StuckRung rung() {
-        return this.rung;
+        OrderProgress order = this.dinosaur.orderProgress();
+        if (!order.isRunning() && order.answer() != Answer.NO_WAY) {
+            return StuckRung.NONE;
+        }
+        return switch (order.triesLeft()) {
+            case 0 -> StuckRung.SNAP;
+            case 1 -> StuckRung.FREE_WAY;
+            case 2 -> StuckRung.NEW_PATH;
+            default -> StuckRung.NONE;
+        };
     }
 
+    // The tick.
+
     /**
-     * Step 6 of the tick, after the body has its input. While a new path waits for its search the
-     * counts stand still: the search is no failed rung.
+     * The last step of the tick, after the body has its own step.
+     *
+     * @param ownMove the signed way that the body made by its own power in the last tick
      */
-    void tick(ServerLevel level) {
-        if (this.asksPath && this.gotOnBeforeItsPath()) {
-            this.dropAsk();
+    void tick(ServerLevel level, double ownMove) {
+        OrderProgress order = this.dinosaur.orderProgress();
+        long now = level.getGameTime();
+        if (this.dinosaur.isPassenger()) {
+            // Its navigation is now that of the mob that it rides.
+            order.pause(now);
+            return;
+        }
+        double way = this.wayMade(ownMove);
+        BlockPos goal = this.goal();
+        if (goal == null || this.isThere(goal)) {
+            this.rest(order, goal == null ? Answer.NONE : Answer.ARRIVED);
+            return;
+        }
+        this.follow(order, goal, now);
+        if (this.isBusy()) {
+            order.pause(now);
+            this.endRun(true);
+            this.leaveLine();
+            return;
+        }
+        if (this.navigation().isWaitingForSearch()) {
+            order.pause(now);
+        }
+        this.noteWay(order, way, now);
+        this.runBlocks += Math.abs(way);
+        if (this.runEnd != null && this.isRunOver(now)) {
+            this.endRun(true);
         }
         if (this.asksPath) {
             this.askPath(level);
-            if (this.asksPath) {
-                return;
-            }
-        }
-        if (this.runEnd != null && this.isRunOver(level)) {
-            this.endRun();
-        }
-        if (this.detector.isDue()) {
-            this.look(level);
+        } else if (this.runEnd == null
+                && !this.navigation().isBackingOut()
+                && this.isTryDue(order, way, now)) {
+            this.nextTry(level);
         }
     }
 
-    /**
-     * Whether the animal got on while the new path of the first rung waits for its search. That
-     * path would lead it round a place that does not hold it any more. After the other rungs the
-     * animal stands in another place on purpose, and needs its new path.
-     */
-    private boolean gotOnBeforeItsPath() {
-        return this.rung == StuckRung.NEW_PATH
-                && this.detector.hasGotOn(this.dinosaur.position(), this.control.wantedPace());
-    }
-
-    private void look(ServerLevel level) {
-        Doing doing = this.doing();
-        if (this.isAtRest(doing)) {
-            this.forget();
-            return;
-        }
-        if (doing == Doing.TRIES) {
-            this.lastWalk = this.walkTarget();
-            this.lastPath = this.dinosaur.getNavigation().getPath();
-        }
-        if (doing == Doing.TRIES && this.runEnd != null) {
-            this.runTicks += StuckDetector.LOOK_TICKS;
-        }
-        int windowTicks =
-                StuckDetector.windowTicks(
-                        this.dinosaur.getAttributeValue(Attributes.MOVEMENT_SPEED));
-        switch (this.detector.look(
-                this.dinosaur.position(), this.control.wantedPace(), windowTicks, doing)) {
-            case NOTHING -> {}
-            // A run goes on to its end, so that the animal is clear of the place that held it.
-            case PROGRESS -> {
-                this.leaveLadder();
-                this.waitEnd = 0;
-            }
-            case CALM -> this.leaveLadder();
-            case STUCK -> this.isRungDue = true;
-        }
-        if (this.isRungDue && (this.isBusy() || this.control.swims())) {
-            this.isRungDue = false;
-        }
-        if (this.isRungDue && this.mayClimb(level, doing)) {
-            this.isRungDue = false;
-            this.climb(level);
-        }
-        if (this.runTicks >= RUN_TICKS) {
-            this.endRun();
-        }
-    }
-
-    /**
-     * Whether the next rung may begin now: the animal wants to get somewhere, and the wait after
-     * the last rung is over.
-     */
-    private boolean mayClimb(ServerLevel level, Doing doing) {
-        boolean isFirstRung = this.rung == StuckRung.NONE || this.rung == StuckRung.SNAP;
-        return doing == Doing.TRIES
-                && this.goal() != null
-                && (!isFirstRung || level.getGameTime() >= this.waitEnd);
-    }
-
-    private void leaveLadder() {
-        this.rung = StuckRung.NONE;
-        this.isRungDue = false;
-    }
-
-    /** The animal is not stuck: both counts begin again, and nothing of its last walk is kept. */
-    private void forget() {
-        this.leaveLadder();
-        this.lastWalk = null;
-        this.lastPath = null;
-        this.detector.restart(this.dinosaur.position());
-    }
-
-    // What the animal does.
-
-    private Doing doing() {
-        if (this.control.swims()) {
-            return Doing.SWIMS;
-        }
-        if (this.isBusy() || waitsForItsTurn(this.control.turnVerdict())) {
-            return Doing.WAITS;
-        }
-        return this.isTrying() ? Doing.TRIES : Doing.RESTS;
-    }
-
-    /**
-     * Whether the animal has a part of its turn left. It hardly gets on then, and no block holds
-     * it. A Brachiosaurus that turned and set off in the open used up its window with that.
-     */
-    static boolean waitsForItsTurn(TurnGate.Verdict verdict) {
-        return verdict != TurnGate.Verdict.WALK;
-    }
-
-    /**
-     * Whether something else has the animal: what it does on purpose, its seat, its rider or its
-     * lead.
-     */
-    private boolean isBusy() {
-        return this.dinosaur.isPassenger()
-                || this.dinosaur.isVehicle()
-                || this.dinosaur.isLeashed()
-                || this.dinosaur.isStandingOnPurpose();
-    }
-
-    /**
-     * Whether the animal has arrived or rests, so that no block holds it. It has arrived when its
-     * goal is near, or when its last walk ended there. A walk that ended elsewhere can be one that
-     * was held, so it is a rest only when no other one follows.
-     */
-    private boolean isAtRest(Doing doing) {
-        if (doing != Doing.RESTS) {
-            this.noGoalTicks = 0;
-            return false;
-        }
-        if (this.hasGoal() || this.hasEndedItsWalk()) {
-            return true;
-        }
-        this.noGoalTicks += StuckDetector.LOOK_TICKS;
-        return this.noGoalTicks >= REST_TICKS;
-    }
-
-    /** Whether the last walk came to its goal, by the rule of the library or by its path. */
-    private boolean hasEndedItsWalk() {
-        if (this.lastPath != null && this.lastPath.isDone() && this.lastPath.canReach()) {
-            return true;
-        }
-        return this.lastWalk != null
-                && this.lastWalk
-                                .getTarget()
-                                .currentBlockPosition()
-                                .distManhattan(this.dinosaur.blockPosition())
-                        <= this.lastWalk.getCloseEnoughDist();
-    }
-
-    private boolean hasGoal() {
-        return this.walkTarget() != null || this.dinosaur.getNavigation().isInProgress();
+    /** The own way of the last tick, as far as it lasted: an animal that is set back made none. */
+    private double wayMade(double ownMove) {
+        Vec3 here = this.dinosaur.position();
+        double moved = Math.hypot(here.x - this.lastPlace.x, here.z - this.lastPlace.z);
+        double blocks = Math.min(Math.abs(ownMove), moved);
+        this.lastPlace = here;
+        return Math.copySign(blocks, ownMove);
     }
 
     /** Where the animal wants to go now, or null when it wants to go nowhere. */
@@ -329,66 +258,214 @@ final class StuckLadder {
         if (walk != null) {
             return walk.getTarget().currentBlockPosition();
         }
-        Path path = this.dinosaur.getNavigation().getPath();
+        Path path = this.navigation().getPath();
         return path != null && !path.isDone() ? path.getTarget() : null;
-    }
-
-    /**
-     * Whether the animal wants to get somewhere: it has a part of its path before it, or its target
-     * is not near. Distances to a target are measured over the ground, because no walk brings an
-     * animal nearer to what is above it.
-     */
-    private boolean isTrying() {
-        if (this.runEnd != null) {
-            return true;
-        }
-        Path path = this.dinosaur.getNavigation().getPath();
-        if (path != null && !path.isDone()) {
-            Vec3 end = ProbeGrid.placeOnPath(path, path.getNodeCount() - 1, this.dinosaur);
-            if (this.isBeyond(end, PATH_END_BLOCKS)
-                    || Math.abs(end.y - this.dinosaur.getY()) > PATH_END_BLOCKS) {
-                return true;
-            }
-        }
-        double near = this.dinosaur.getBbWidth() + TARGET_BLOCKS;
-        WalkTarget walk = this.walkTarget();
-        return walk != null && this.isBeyond(walk.getTarget().currentPosition(), near);
     }
 
     private @Nullable WalkTarget walkTarget() {
         return BrainUtil.getMemory(this.dinosaur, MemoryModuleType.WALK_TARGET);
     }
 
-    /** Whether a place is farther away over the ground than some blocks. */
-    private boolean isBeyond(Vec3 place, double blocks) {
-        return this.isBeyond(place.x, place.z, blocks);
+    /** Whether the walk is over: by the rule of its behaviour, or at the end of a path to there. */
+    private boolean isThere(BlockPos goal) {
+        WalkTarget walk = this.walkTarget();
+        if (walk != null && ChaseWalk.isThere(this.dinosaur, walk)) {
+            return true;
+        }
+        Path path = this.navigation().getPath();
+        return path != null && path.isDone() && path.canReach() && leadsTo(path, goal);
     }
 
-    private boolean isBeyond(double x, double z, double blocks) {
-        double dx = x - this.dinosaur.getX();
-        double dz = z - this.dinosaur.getZ();
-        return dx * dx + dz * dz > blocks * blocks;
+    /** Whether a path is one to a goal, which can have moved a little since. */
+    private static boolean leadsTo(Path path, BlockPos goal) {
+        BlockPos target = path.getTarget();
+        return Math.abs(target.getX() - goal.getX()) <= SAME_GOAL_BLOCKS
+                && Math.abs(target.getZ() - goal.getZ()) <= SAME_GOAL_BLOCKS;
     }
 
-    // The rungs.
-
-    /** Goes up to the next rung. */
-    private void climb(ServerLevel level) {
-        this.endRun();
-        switch (this.rung) {
-            case NONE, SNAP -> this.startNewPath();
-            case NEW_PATH -> this.startRun(level);
-            case FREE_WAY -> this.snap(level);
+    /** The animal wants to get nowhere now, or it is there. */
+    private void rest(OrderProgress order, Answer answer) {
+        this.hasTryFailed = false;
+        this.dropAsk();
+        this.endRun(false);
+        this.path = null;
+        if (order.isRunning()) {
+            order.end(answer);
         }
     }
 
-    /** Rung 1. */
-    private void startNewPath() {
-        this.rung = StuckRung.NEW_PATH;
-        this.heldAt = this.placeAhead(this.goal());
-        this.asksPath = true;
-        logEpisode(this.dinosaur, "is stuck and asks a new path");
+    /** Begins the order of a goal, or goes on with the one that runs. */
+    private void follow(OrderProgress order, BlockPos goal, long now) {
+        WalkTarget walk = this.walkTarget();
+        order.begin(walk == null ? this.navigation().getPath() : walk, null, goal, now);
+        if (order.order() != this.order) {
+            this.order = order.order();
+            this.goalMoved = 0;
+            this.hadWay = false;
+            this.isLastAsk = false;
+            this.hasTryFailed = false;
+            this.path = null;
+            this.dropAsk();
+            // Its behaviour can have set it on its way to the new goal already.
+            this.endRun(this.navigation().isDone());
+            this.hasRunFree = false;
+        } else if (this.path != null && this.path.canReach()) {
+            this.goalMoved += this.blocksTo(goal) - this.blocksTo(this.goal);
+        }
+        this.goal = goal;
     }
+
+    /** Returns how far the animal is from the middle of a block, on the level. */
+    private double blocksTo(BlockPos pos) {
+        double x = pos.getX() + 0.5 - this.dinosaur.getX();
+        double z = pos.getZ() + 0.5 - this.dinosaur.getZ();
+        return Math.hypot(x, z);
+    }
+
+    private static double levelDistance(BlockPos one, BlockPos other) {
+        return Math.hypot(one.getX() - other.getX(), one.getZ() - other.getZ());
+    }
+
+    /** Whether something else has the animal: what it does on purpose, its rider or its lead. */
+    private boolean isBusy() {
+        return this.dinosaur.isVehicle()
+                || this.dinosaur.isLeashed()
+                || this.dinosaur.isStandingOnPurpose();
+    }
+
+    // How far it is.
+
+    /**
+     * Tells the order the way that is left: along the path, and from its end to the goal. The way
+     * that the goal went away from an animal with a way to it does not count, so a hunter gets on
+     * as long as it keeps up with its prey. Prey that walks to and fro goes nowhere. On a free run
+     * the animal has no way to the goal.
+     */
+    private void noteWay(OrderProgress order, double way, long now) {
+        Path path = this.navigation().getPath();
+        if (path == null || path.isDone() || this.runEnd != null) {
+            order.noteWayLeft(Double.POSITIVE_INFINITY, 0, now);
+            return;
+        }
+        boolean isNew = path != this.path;
+        if (isNew || path.getNextNodeIndex() != this.place) {
+            this.path = path;
+            this.place = path.getNextNodeIndex();
+            this.blocksBehindPlace = blocksFrom(path, this.place);
+        }
+        double width = this.dinosaur.getBbWidth();
+        Node next = path.getNextNode();
+        double blocks =
+                Math.hypot(
+                                ProbeGrid.nodeCentre(next.x, width) - this.dinosaur.getX(),
+                                ProbeGrid.nodeCentre(next.z, width) - this.dinosaur.getZ())
+                        + this.blocksBehindPlace
+                        + levelDistance(path.getEndNode().asBlockPos(), this.goal)
+                        - this.goalMoved;
+        if (isNew) {
+            this.noteNewPath(order, blocks, now);
+        }
+        order.noteWayLeft(blocks, way, now);
+    }
+
+    private static double blocksFrom(Path path, int place) {
+        double blocks = 0;
+        for (int i = place + 1; i < path.getNodeCount(); i++) {
+            Node from = path.getNode(i - 1);
+            Node to = path.getNode(i);
+            blocks += Math.hypot(to.x - from.x, to.z - from.z);
+        }
+        return blocks;
+    }
+
+    private void noteNewPath(OrderProgress order, double blocks, long now) {
+        this.hasRunFree = false;
+        // An effect can take all speed from an animal.
+        double pace = Math.max(this.control.wantedPace(), GroundSpeed.MIN_WALK_BLOCKS_PER_TICK);
+        order.grantDetour(blocks, DETOUR_TIME / pace, now);
+        if (!this.path.canReach()) {
+            order.mayWalk(false, this.endBlocks(this.path));
+            return;
+        }
+        if (this.walkTarget() == null || !leadsTo(this.path, this.goal)) {
+            return;
+        }
+        this.hadWay = true;
+        if (!BrainUtil.hasMemory(this.dinosaur, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE)) {
+            this.isWayUseless = false;
+        } else if (!this.isWayUseless) {
+            BrainUtil.clearMemory(this.dinosaur, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
+        }
+    }
+
+    /** How far from the goal a path ends. */
+    private double endBlocks(Path path) {
+        return levelDistance(path.getEndNode().asBlockPos(), this.goal);
+    }
+
+    /**
+     * Whether the next try is due: the last one brought nothing, the path ended short, or the order
+     * has got no farther in its time. An animal in the middle of a long turn has the time of that
+     * turn too, once.
+     */
+    private boolean isTryDue(OrderProgress order, double way, long now) {
+        Path path = this.navigation().getPath();
+        boolean endedShort = path != null && path.isDone() && !path.canReach();
+        if (this.hasTryFailed || (endedShort && leadsTo(path, this.goal))) {
+            return true;
+        }
+        if (!order.isOverdue(now)) {
+            return false;
+        }
+        int turnTicks = way == 0 ? 0 : this.navigation().curveTicks();
+        return turnTicks == 0 || !order.grantTime(turnTicks, now);
+    }
+
+    private FenceAwareNavigation navigation() {
+        return (FenceAwareNavigation) this.dinosaur.getNavigation();
+    }
+
+    // The tries.
+
+    /** Uses the next try of the order. With none left the order ends. */
+    private void nextTry(ServerLevel level) {
+        OrderProgress order = this.dinosaur.orderProgress();
+        Path path = this.navigation().getPath();
+        boolean isHeldNow =
+                !this.hasTryFailed
+                        && path != null
+                        && !path.isDone()
+                        && path.canReach()
+                        && !this.isBehindOther(path);
+        this.isHeld = isHeldNow || (this.isHeld && order.triesLeft() < OrderProgress.TRIES);
+        this.hasTryFailed = false;
+        if (!order.useTry(level.getGameTime())) {
+            this.askLast(level);
+            return;
+        }
+        logEpisode(this.dinosaur, "does not get on; tries left: " + order.triesLeft());
+        if (this.control.swims() || order.triesLeft() == 2) {
+            this.askPathRound(level, this.placeAhead(this.goal));
+        } else if (order.triesLeft() == 1) {
+            this.startRun(level);
+        } else {
+            this.snap(level);
+        }
+    }
+
+    /**
+     * Whether another animal or a player touches this one, or stands in its next step along a path.
+     * It goes away some time, so nothing sets this animal past it.
+     */
+    private boolean isBehindOther(Path path) {
+        Vec3 next = ProbeGrid.placeOnPath(path, path.getNextNodeIndex(), this.dinosaur);
+        Vec3 way = next.subtract(this.dinosaur.position()).horizontal();
+        Vec3 step = way.length() > 1 ? way.normalize() : way;
+        AABB room = this.dinosaur.bodyBoxInWorld().expandTowards(step).inflate(TOUCH_BLOCKS);
+        return SweptBody.isBodyIn(this.dinosaur, room);
+    }
+
+    // A new path.
 
     /**
      * Returns the cell that the animal did not get into: the next place of its path, or the next
@@ -397,7 +474,7 @@ final class StuckLadder {
      */
     private BlockPos placeAhead(BlockPos goal) {
         BlockPos here = this.dinosaur.blockPosition();
-        Path path = this.dinosaur.getNavigation().getPath();
+        Path path = this.navigation().getPath();
         if (path != null && !path.isDone()) {
             int next = path.getNextNodeIndex();
             boolean isHere = path.getNodePos(next).equals(here);
@@ -413,48 +490,71 @@ final class StuckLadder {
                         this.dinosaur.getZ() + way.z / blocks);
     }
 
+    private void askPathRound(ServerLevel level, BlockPos cell) {
+        this.heldAt = cell;
+        this.asksPath = true;
+        this.askPath(level);
+    }
+
+    /** One more search for an animal that ducks; any other one has no way. */
+    private void askLast(ServerLevel level) {
+        if (this.isLastAsk) {
+            this.endWithNoWay(level);
+            return;
+        }
+        this.navigation().stop();
+        this.isLastAsk = true;
+        this.asksPath = true;
+        this.askPath(level);
+    }
+
     /**
      * Asks for the new path to where the animal wants to go now. A search that the budget refused
-     * is asked again in the next tick, and the animal keeps its old path until then. An animal that
-     * wants to go nowhere any more gets no path. The walk behaviour takes the new path over from
-     * the navigation when the animal has a walk target.
+     * is asked again in the next tick, and the animal keeps its old path until then; so does an
+     * animal in the air. The walk behaviour takes the new path over from the navigation.
      */
     private void askPath(ServerLevel level) {
-        SearchControl search = SearchControl.of(this.dinosaur);
-        if (search == null) {
-            this.asksPath = false;
+        FenceAwareNavigation search = this.navigation();
+        if (!this.dinosaur.onGround() && !this.dinosaur.isInLiquid()) {
             return;
         }
-        BlockPos goal = this.goal();
-        if (goal == null || this.isBusy() || this.control.swims()) {
-            this.dropAsk();
-            return;
-        }
-        Path path = search.searchAvoiding(goal, this.heldAt);
+        Path path =
+                this.isLastAsk
+                        ? search.searchLast(this.goal)
+                        : search.searchAvoiding(this.goal, this.heldAt);
+        OrderProgress order = this.dinosaur.orderProgress();
         if (search.lastResult() == SearchResult.REFUSED) {
-            this.askedGoal = goal;
+            this.askedGoal = this.goal;
+            order.pause(level.getGameTime());
             return;
         }
         this.asksPath = false;
         this.askedGoal = null;
-        if (path != null && !this.leadsThroughFence(level, path)) {
-            WalkTarget walk = this.walkTarget();
-            double speed = walk == null ? this.control.wantedModifier() : walk.getSpeedModifier();
-            this.dinosaur.getNavigation().moveTo(path, speed);
+        if (path == null
+                || this.leadsThroughFence(level, path)
+                || !order.mayWalk(path.canReach(), this.endBlocks(path))) {
+            this.hasTryFailed = true;
+            return;
         }
+        WalkTarget walk = this.walkTarget();
+        double speed = walk == null ? this.control.wantedModifier() : walk.getSpeedModifier();
+        search.moveTo(path, speed);
     }
 
     /**
-     * The animal wants its new path no more. Only the request of the ladder leaves the line: the
+     * The animal wants its new path no more. Only the request of the tries leaves the line: the
      * open one can be that of another asker.
      */
     private void dropAsk() {
         this.asksPath = false;
-        SearchControl search = SearchControl.of(this.dinosaur);
-        if (search != null && this.askedGoal != null) {
-            search.withdrawRequestTo(this.askedGoal);
+        this.leaveLine();
+    }
+
+    private void leaveLine() {
+        if (this.askedGoal != null) {
+            this.navigation().withdrawRequestTo(this.askedGoal);
+            this.askedGoal = null;
         }
-        this.askedGoal = null;
     }
 
     /**
@@ -487,27 +587,87 @@ final class StuckLadder {
                 || state.is(BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get());
     }
 
-    /** Rung 2: a run of one step is no way out. */
+    // The free way.
+
     private void startRun(ServerLevel level) {
-        this.rung = StuckRung.FREE_WAY;
-        this.runTicks = 0;
-        this.runLimit = level.getGameTime() + MAX_RUN_TICKS;
-        this.runGoal = this.goal();
-        BodyFit fit = BodyFit.of(this.dinosaur);
-        SnapRung.Body body = SnapRung.Body.of(level, this.dinosaur);
         Run run =
                 longestRun(
-                        (from, x, z) -> this.nextFeet(level, fit, body, from, x, z),
+                        this.ground(level),
+                        this::canDriveTo,
                         this.dinosaur.position(),
                         this.dinosaur.getRandom());
-        this.runEnd = run.steps() > 1 ? run.end() : null;
-        logEpisode(this.dinosaur, "is still stuck; its longest free way has " + run.steps());
+        logEpisode(this.dinosaur, "has a longest free way of " + run.steps());
+        if (run.steps() < LEAST_RUN_STEPS) {
+            this.hasTryFailed = true;
+            return;
+        }
+        this.navigation().stop();
+        this.runBlocks = 0;
+        this.runEnd = run.end();
+        this.runLimit = level.getGameTime() + RUN_TICKS;
+        this.isRunBack = this.isStraightBehind(run.end());
+    }
+
+    /** Returns the ground on which the animal stands, for its steps to each side. */
+    private Ground ground(ServerLevel level) {
+        BodyFit fit = BodyFit.of(this.dinosaur);
+        SnapRung.Body body = SnapRung.Body.of(level, this.dinosaur);
+        return (from, x, z) -> this.nextFeet(level, fit, body, from, x, z);
+    }
+
+    /**
+     * Whether the animal can go to the end of a run: straight back, or on a curve of its smallest
+     * circle, on which nothing stands in its way. In a narrow lane it cannot turn into another one.
+     */
+    private boolean canDriveTo(Vec3 end) {
+        if (this.isStraightBehind(end)) {
+            return true;
+        }
+        Pose from = this.control.pose();
+        Limits limits = this.control.limits();
+        double pace = limits.slowestPace();
+        Curve curve = CurveStep.curveTo(from, end.x, end.z, Double.NaN, pace, 0, limits, false);
+        if (curve == null) {
+            return false;
+        }
+        Pose at = from;
+        while (!CurveStep.isAtEnd(curve, at)) {
+            Pose next = at;
+            double way = 0;
+            while (way < CURVE_STEP_BLOCKS && !CurveStep.isAtEnd(curve, next)) {
+                next = CurveStep.along(curve, next, limits);
+                way += next.speed();
+            }
+            if (!SweptBody.isFree(this.dinosaur, at, next, 0, false)) {
+                return false;
+            }
+            at = next;
+        }
+        return true;
+    }
+
+    /** Whether a place lies straight behind the animal, and its first step back is free. */
+    private boolean isStraightBehind(Vec3 end) {
+        Pose from = this.control.pose();
+        double x = end.x - from.x();
+        double z = end.z - from.z();
+        double ahead = z * Math.cos(from.yaw()) - x * Math.sin(from.yaw());
+        double beside = z * Math.sin(from.yaw()) + x * Math.cos(from.yaw());
+        double pace = this.control.backPace();
+        if (ahead >= 0 || Math.abs(beside) > RUN_END_BLOCKS || pace == 0) {
+            return false;
+        }
+        double toX = from.x() + pace * Math.sin(from.yaw());
+        double toZ = from.z() - pace * Math.cos(from.yaw());
+        Pose to = new Pose(toX, toZ, from.yaw(), -pace, 0);
+        return SweptBody.isFree(this.dinosaur, from, to, 0, false)
+                && !SweptBody.meetsBody(this.dinosaur, from, to);
     }
 
     /**
      * Returns the height of the feet one step farther on, or NaN when a run ends before that place:
-     * the body has no room or no ground there, it would touch a hazard there or on the way, or a
-     * fence lies between.
+     * the body has no room, no head room or no ground there, it would come to a new hazard there or
+     * on the way, or a fence lies between.
      */
     private double nextFeet(
             ServerLevel level, BodyFit fit, SnapRung.Body body, Vec3 from, double x, double z) {
@@ -516,9 +676,11 @@ final class StuckLadder {
             return Double.NaN;
         }
         AABB box = BodyFit.boxAt(this.dinosaur, x, z, feet, feet + this.dinosaur.getBbHeight());
+        double headRoom = BodyRoom.headRoom(this.dinosaur, from.x, from.y, from.z);
         Vec3 to = new Vec3(x, feet, z);
         boolean isSafe =
-                isStepSafe(level, box, from.y, this.dinosaur.blockFilter())
+                fit.isFreeAt(level, this.dinosaur, x, feet, z, headRoom)
+                        && isStepSafe(level, body.boxAt(from), box, from.y, body.filter())
                         && !cutsHazard(level, body, from, to)
                         && !SnapRung.crossesFence(level, body, from, to, body.isFence());
         return isSafe ? feet : Double.NaN;
@@ -526,20 +688,22 @@ final class StuckLadder {
 
     /**
      * Whether a body may take a step of its run into a box: it goes down at most {@link
-     * #MAX_RUN_DROP}, and it touches no fire, cactus, honey, powder snow or other block that a path
-     * never takes.
+     * #MAX_RUN_DROP}, and it comes to no fire, cactus, honey, powder snow or other block that a
+     * path never takes, but for the patch in which it stands ({@link BlockReads#entersHazard}).
      *
+     * @param before the box of the body before the step
      * @param box the box of the body after the step, with its bottom at the feet
      * @param feetY the height of the feet before the step
      */
-    static boolean isStepSafe(BlockGetter level, AABB box, double feetY, BlockFilter filter) {
-        return feetY - box.minY <= MAX_RUN_DROP && !BlockReads.touchesHazard(level, box, filter);
+    static boolean isStepSafe(
+            BlockGetter level, AABB before, AABB box, double feetY, BlockFilter filter) {
+        return feetY - box.minY <= MAX_RUN_DROP
+                && !BlockReads.entersHazard(level, before, box, filter);
     }
 
     /**
-     * Whether a step of a run takes a body through a column with a hazard in it that the body does
-     * not touch before the step: on a slanted step it cuts the corner of a block that neither end
-     * of the step touches.
+     * Whether a step of a run takes a body through a column with a hazard in it that is new to the
+     * body: on a slanted step it cuts the corner of a block that neither end of the step touches.
      *
      * @param from where the feet are before the step
      * @param to where they are after it
@@ -555,7 +719,7 @@ final class StuckLadder {
                 AABB column = new AABB(bx, zone.minY, bz, bx + 1, zone.maxY, bz + 1);
                 if (!column.intersects(before)
                         && before.collidedAlongVector(way, List.of(column))
-                        && BlockReads.touchesHazard(level, column, body.filter())) {
+                        && BlockReads.entersHazard(level, before, column, body.filter())) {
                     return true;
                 }
             }
@@ -583,28 +747,47 @@ final class StuckLadder {
     }
 
     /**
-     * Returns the longest run of the 8 directions, each tested once and to at most {@link
-     * #MAX_RUN_STEPS} steps. Of equal runs it takes one by chance, so that an animal does not try
-     * the same lane again and again.
+     * Returns the longest run of the 8 directions to whose end the body can go; one with no step
+     * for none. Each direction is tested once and to at most {@link #MAX_RUN_STEPS} steps. Of equal
+     * runs it takes one by chance, so that an animal does not try the same lane again and again.
+     *
+     * @param canDriveTo whether the body can go to the end of a run; asked for the longest first
      */
-    static Run longestRun(Ground ground, Vec3 from, RandomSource random) {
-        Run best = new Run(0, from);
-        int equal = 0;
+    static Run longestRun(
+            Ground ground, Predicate<Vec3> canDriveTo, Vec3 from, RandomSource random) {
+        List<Run> runs = new ArrayList<>();
         for (int i = 0; i < DIRECTIONS.length; i += 2) {
-            Run run = runAlong(ground, from, DIRECTIONS[i], DIRECTIONS[i + 1]);
-            if (run.steps() > best.steps()) {
-                best = run;
-                equal = 1;
-            } else if (run.steps() == best.steps() && random.nextInt(++equal) == 0) {
-                best = run;
+            runs.add(runAlong(ground, from, DIRECTIONS[i], DIRECTIONS[i + 1], MAX_RUN_STEPS));
+        }
+        Util.shuffle(runs, random);
+        runs.sort(Comparator.comparingInt(Run::steps).reversed());
+        for (Run run : runs) {
+            if (run.steps() > 0 && canDriveTo.test(run.end())) {
+                return run;
             }
         }
-        return best;
+        return new Run(0, from);
     }
 
-    private static Run runAlong(Ground ground, Vec3 from, double dirX, double dirZ) {
+    /**
+     * Returns whether a body has a way out: a run of {@value #LEAST_RUN_STEPS} steps in one of the
+     * 8 directions, also in one to which it cannot turn.
+     */
+    static boolean hasWayOut(Ground ground, Vec3 from) {
+        for (int i = 0; i < DIRECTIONS.length; i += 2) {
+            Run run =
+                    runAlong(ground, from, DIRECTIONS[i], DIRECTIONS[i + 1], LEAST_RUN_STEPS);
+            if (run.steps() == LEAST_RUN_STEPS) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Run runAlong(
+            Ground ground, Vec3 from, double dirX, double dirZ, int mostSteps) {
         Vec3 end = from;
-        for (int step = 1; step <= MAX_RUN_STEPS; step++) {
+        for (int step = 1; step <= mostSteps; step++) {
             double x = from.x + dirX * step;
             double z = from.z + dirZ * step;
             double feetY = ground.feetAt(end, x, z);
@@ -613,72 +796,91 @@ final class StuckLadder {
             }
             end = new Vec3(x, feetY, z);
         }
-        return new Run(MAX_RUN_STEPS, end);
+        return new Run(mostSteps, end);
     }
 
     /**
-     * Whether rung 2 leads the walk of this tick. It wins over a path, and it takes neither the
-     * path nor the walk target away.
+     * Returns the end of the run, to which the planner drives the animal; null with no run. It wins
+     * over a path.
      */
-    boolean leadsWalk() {
-        return this.runEnd != null && !this.control.swims() && !this.isBusy();
+    @Nullable
+    Vec3 runEnd() {
+        return this.runEnd;
+    }
+
+    /** Whether the run goes straight back: the animal keeps its facing, and turns after it. */
+    boolean isRunBack() {
+        return this.runEnd != null && this.isRunBack;
+    }
+
+    /** Whether the run has come to its end, or something broke it. */
+    private boolean isRunOver(long now) {
+        double x = this.runEnd.x - this.dinosaur.getX();
+        double z = this.runEnd.z - this.dinosaur.getZ();
+        return Math.hypot(x, z) <= RUN_END_BLOCKS || now >= this.runLimit || this.control.swims();
     }
 
     /**
-     * Step 3 of the tick, after all others: gives the end of the run as the place to walk to. The
-     * way beside the run is not tested, so the animal turns on the spot as before a danger, and
-     * then walks.
+     * Ends the run.
+     *
+     * @param goesOn whether the animal asks the way to its goal from here
      */
-    void leadToRunEnd() {
-        Vec3 end = this.runEnd;
-        this.control.walkOnPath(end.x, end.y, end.z, RUN_MODIFIER, Double.POSITIVE_INFINITY, true);
-    }
-
-    /**
-     * Whether the run has come to its end, or something broke it. After a lead, a seat, a swim or a
-     * rest its line begins in another place, which nothing has tested. A goal that is gone breaks
-     * no run: the walk behaviour pauses between two walks.
-     */
-    private boolean isRunOver(ServerLevel level) {
-        if (!this.isBeyond(this.runEnd, RUN_END_BLOCKS)
-                || level.getGameTime() >= this.runLimit
-                || this.isBusy()
-                || this.control.swims()) {
-            return true;
+    private void endRun(boolean goesOn) {
+        if (this.runEnd == null) {
+            return;
         }
-        BlockPos goal = this.goal();
-        return goal != null && !goal.closerThan(this.runGoal, NEW_GOAL_BLOCKS);
+        this.runEnd = null;
+        this.hasRunFree = this.runBlocks >= FREED_BLOCKS;
+        // What held it is behind it. When that holds it again, it counts again.
+        this.isHeld &= !this.hasRunFree;
+        this.asksPath = goesOn;
     }
 
-    private void endRun() {
-        this.runTicks = 0;
-        if (this.runEnd != null) {
-            this.runEnd = null;
-            this.askPathFromHere();
-        }
-    }
+    // The last steps.
 
-    /** A path in use began in another place, so the animal asks the way to its goal again. */
-    private void askPathFromHere() {
-        this.asksPath = this.dinosaur.getNavigation().isInProgress();
-    }
-
-    /** Rung 3. With no spot the animal stays where it is. */
     private void snap(ServerLevel level) {
-        this.rung = StuckRung.SNAP;
-        this.waitEnd = level.getGameTime() + WAIT_TICKS;
+        Vec3 place = this.dinosaur.position();
+        boolean needsSnap =
+                !this.hasRunFree && (this.isHeld || !hasWayOut(this.ground(level), place));
         Vec3 spot =
-                SnapRung.find(
-                        level,
-                        SnapRung.Body.of(level, this.dinosaur),
-                        this.dinosaur.position(),
-                        TravelKeys.stuckSnapReachBlocks());
-        logEpisode(
-                this.dinosaur, spot == null ? "finds no spot to be set on" : "is set on " + spot);
-        if (spot != null) {
-            this.control.setDown(spot);
-            this.detector.restart(spot);
-            this.askPathFromHere();
+                needsSnap
+                        ? SnapRung.find(
+                                level,
+                                SnapRung.Body.of(level, this.dinosaur),
+                                place,
+                                Vec3.directionFromRotation(0, this.dinosaur.getYRot()),
+                                TravelKeys.stuckSnapReachBlocks())
+                        : null;
+        logEpisode(this.dinosaur, spot == null ? "is set nowhere" : "is set on " + spot);
+        if (spot == null) {
+            this.hasTryFailed = true;
+            return;
+        }
+        this.navigation().stop();
+        this.control.setDown(spot);
+        this.askPathRound(level, this.heldAt);
+    }
+
+    /**
+     * Ends the order: its behaviour hears "no way" and leaves the goal for a while. It reads that
+     * from the order, or by the time since which the animal finds no way.
+     */
+    private void endWithNoWay(ServerLevel level) {
+        logEpisode(this.dinosaur, "has no way to " + this.goal);
+        this.dropAsk();
+        this.isWayUseless |= this.hadWay;
+        this.dinosaur.orderProgress().end(Answer.NO_WAY);
+        this.navigation().stop();
+        if (this.walkTarget() == null) {
+            // Whoever set it on that path sees that it is gone.
+            return;
+        }
+        BrainUtil.clearMemory(this.dinosaur, MemoryModuleType.WALK_TARGET);
+        if (!BrainUtil.hasMemory(this.dinosaur, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE)) {
+            BrainUtil.setMemory(
+                    this.dinosaur,
+                    MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE,
+                    level.getGameTime());
         }
     }
 

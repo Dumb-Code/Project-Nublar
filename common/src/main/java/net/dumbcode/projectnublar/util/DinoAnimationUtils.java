@@ -19,8 +19,6 @@ import static net.dumbcode.projectnublar.entity.dinosaur.Dinosaur.IS_DEAD_STATE;
 import static net.dumbcode.projectnublar.entity.dinosaur.Dinosaur.IS_SWIMMING_STATE;
 import static net.dumbcode.projectnublar.entity.dinosaur.Dinosaur.LOOKING_LEFT_STATE;
 import static net.dumbcode.projectnublar.entity.dinosaur.Dinosaur.LOOKING_RIGHT_STATE;
-import static net.dumbcode.projectnublar.entity.dinosaur.Dinosaur.TURNING_LEFT_STATE;
-import static net.dumbcode.projectnublar.entity.dinosaur.Dinosaur.TURNING_RIGHT_STATE;
 
 /**
  * Synched animation flags for dinosaurs. Animation name
@@ -59,8 +57,6 @@ public class DinoAnimationUtils {
         animationMap.put("swim", IS_SWIMMING_STATE);
         animationMap.put("look_left", LOOKING_LEFT_STATE);
         animationMap.put("look_right", LOOKING_RIGHT_STATE);
-        animationMap.put("turn_left", TURNING_LEFT_STATE);
-        animationMap.put("turn_right", TURNING_RIGHT_STATE);
         return animationMap;
     }
 

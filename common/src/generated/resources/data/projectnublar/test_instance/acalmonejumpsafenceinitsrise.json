@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:growth",
+  "function": "projectnublar:acalmonejumpsafenceinitsrise",
+  "max_ticks": 2400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

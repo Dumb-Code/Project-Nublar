@@ -1248,6 +1248,59 @@ public final class VehicleTestInit {
                 "aTriceratopsStillShovesAParkedJeep",
                 VehicleWalkOnGameTests::aTriceratopsStillShovesAParkedJeep);
 
+        // Paths past and over a parked vehicle (F2.2 W18).
+        test("aPathLeadsRoundAParkedJeep", VehiclePathGameTests::aPathLeadsRoundAParkedJeep);
+        test(
+                "aFarGoalIsNoReasonToShoveATruck",
+                VehiclePathGameTests::aFarGoalIsNoReasonToShoveATruck);
+        test(
+                "aPathLeadsAHeavyAnimalRoundAParkedJeep",
+                VehiclePathGameTests::aPathLeadsAHeavyAnimalRoundAParkedJeep);
+        test(
+                "anAdultTriceratopsShovesItsWayOutOfAPenThatAJeepCloses",
+                VehiclePathGameTests::anAdultTriceratopsShovesItsWayOutOfAPenThatAJeepCloses);
+        test(
+                "aPathLeadsAHeavyAnimalThroughTheGateWithNoJeep",
+                VehiclePathGameTests::aPathLeadsAHeavyAnimalThroughTheGateWithNoJeep);
+        test(
+                "aStepUpAtAJeepIsAWayForWhoShovesIt",
+                VehiclePathGameTests::aStepUpAtAJeepIsAWayForWhoShovesIt);
+        test(
+                "aStepDownAtAJeepIsAWayForWhoShovesIt",
+                VehiclePathGameTests::aStepDownAtAJeepIsAWayForWhoShovesIt);
+        test("aPathLeadsASwimmerRoundAJeep", VehiclePathGameTests::aPathLeadsASwimmerRoundAJeep);
+        test(
+                "aJeepWithAPlayerInItClosesAPenForAll",
+                VehiclePathGameTests::aJeepWithAPlayerInItClosesAPenForAll);
+        test("tenParkedVehiclesAreAllSeen", VehiclePathGameTests::tenParkedVehiclesAreAllSeen);
+        test(
+                "aTruckThatRollsIsNoWallAndNoFloor",
+                VehiclePathGameTests::aTruckThatRollsIsNoWallAndNoFloor);
+        test(
+                "aJeepOnATruckThatRollsDoesNotStand",
+                VehiclePathGameTests::aJeepOnATruckThatRollsDoesNotStand);
+        test(
+                "aPenThatOnlyAJeepClosesGivesNoWay",
+                VehiclePathGameTests::aPenThatOnlyAJeepClosesGivesNoWay);
+        test(
+                "aCowFindsItsWayOverAParkedVehicle",
+                VehiclePathGameTests::aCowFindsItsWayOverAParkedVehicle);
+        test(
+                "aChickenFindsItsWayOverAParkedVehicle",
+                VehiclePathGameTests::aChickenFindsItsWayOverAParkedVehicle);
+        test(
+                "aGallimimusFindsItsWayOverAParkedVehicle",
+                VehiclePathGameTests::aGallimimusFindsItsWayOverAParkedVehicle);
+        test(
+                "aCowWalksOverAParkedVehicleUpToAPlayer",
+                VehiclePathGameTests::aCowWalksOverAParkedVehicleUpToAPlayer);
+        test(
+                "aChickenWalksOverAParkedVehicleUpToAPlayer",
+                VehiclePathGameTests::aChickenWalksOverAParkedVehicleUpToAPlayer);
+        test(
+                "aPathFromTheDeckDoesNotLeadDownThroughTheCab",
+                VehiclePathGameTests::aPathFromTheDeckDoesNotLeadDownThroughTheCab);
+
         // A click on a vehicle as it is drawn, on a slope and on a wheel (F1.15 V3).
         test(
                 "aClickOnTheDrawnDoorOfAJeepOnASlope",

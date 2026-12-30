@@ -852,8 +852,6 @@ public record SpeciesData(
      *                             at the speed modifier 1.0; a file has both speeds or neither
      * @param runSpeed             {@code run_speed}: the run of an adult to its attack target, at
      *                             or above {@code walkSpeed}
-     * @param walkToRunSwitchSpeed {@code walk_to_run_switch_speed}: the speed at which the walk
-     *                             becomes a run
      * @param turnRateDegPerTick   {@code turn_rate_deg_per_tick}: the top turn rate of an adult, in
      *                             degrees per tick; {@link #DEFAULT_TURN_RATE} when the key is
      *                             absent
@@ -862,13 +860,8 @@ public record SpeciesData(
      *                             is absent
      * @param twoBlockJump         {@code two_block_jump}: whether the species jumps a rise of two
      *                             blocks; only the Velociraptor and the Gallimimus may have it
-     * @param turnRadiusBlocks     {@code turn_radius_blocks}: the radius of the tightest circle of
-     *                             an adult at its run speed; 0 for no limit
-     * @param walkTurnRadiusBlocks {@code walk_turn_radius_blocks}: the radius of the curve on which
-     *                             an adult turns at its walk in open ground; 0 for the curve that
-     *                             its slow turn on the spot gives. It is never wider than the
-     *                             circle at the run. With a tighter curve than that of the slow
-     *                             turn the species also turns faster on the spot
+     * @param turnRadiusBlocks     {@code turn_radius_blocks}: the radius of the smallest circle of
+     *                             an adult at every speed; 0 for one of half a block
      * @param adultStepHeightBlocks {@code adult_step_height_blocks}: the highest step of an adult;
      *                             empty for the step that the height of the movement box gives
      * @param pathNodeCap          {@code path_node_cap}: the most places that one path search of
@@ -888,12 +881,10 @@ public record SpeciesData(
     public record Movement(
             Optional<Double> walkSpeed,
             Optional<Double> runSpeed,
-            Optional<Double> walkToRunSwitchSpeed,
             double turnRateDegPerTick,
             double hatchlingTurnRateDegPerTick,
             boolean twoBlockJump,
             double turnRadiusBlocks,
-            double walkTurnRadiusBlocks,
             Optional<Double> adultStepHeightBlocks,
             int pathNodeCap,
             LeafRule leaves,
@@ -905,26 +896,21 @@ public record SpeciesData(
         /** The adult's top turn rate in a file that names none, in degrees per tick. */
         public static final double DEFAULT_TURN_RATE = 10;
 
-        /** The turning circle of a file that names none: no limit. */
+        /** The smallest circle of a file that names none: half a block. */
         public static final double DEFAULT_TURN_RADIUS_BLOCKS = 0;
-
-        /** The curve at the walk of a file that names none: that of its slow turn on the spot. */
-        public static final double DEFAULT_WALK_TURN_RADIUS_BLOCKS = 0;
 
         /** The node cap of a path search in a file that names none. */
         public static final int DEFAULT_PATH_NODE_CAP = 200;
 
         /** A file with no {@code movement} block: every speed absent, no jump. */
         public static final Movement NONE = new Movement(Optional.empty(), Optional.empty(),
-                Optional.empty(), DEFAULT_TURN_RATE, DEFAULT_TURN_RATE, false);
+                DEFAULT_TURN_RATE, DEFAULT_TURN_RATE, false);
 
         /** The keys of the {@code movement} block. */
         public static final MapCodec<Movement> MAP_CODEC = RecordCodecBuilder.mapCodec(
                 instance -> instance.group(
                         Codec.DOUBLE.optionalFieldOf("walk_speed").forGetter(Movement::walkSpeed),
                         Codec.DOUBLE.optionalFieldOf("run_speed").forGetter(Movement::runSpeed),
-                        Codec.DOUBLE.optionalFieldOf("walk_to_run_switch_speed")
-                                .forGetter(Movement::walkToRunSwitchSpeed),
                         Codec.DOUBLE.optionalFieldOf("turn_rate_deg_per_tick", DEFAULT_TURN_RATE)
                                 .forGetter(Movement::turnRateDegPerTick),
                         Codec.DOUBLE.optionalFieldOf("hatchling_turn_rate_deg_per_tick")
@@ -934,10 +920,6 @@ public record SpeciesData(
                         Codec.DOUBLE
                                 .optionalFieldOf("turn_radius_blocks", DEFAULT_TURN_RADIUS_BLOCKS)
                                 .forGetter(Movement::turnRadiusBlocks),
-                        Codec.DOUBLE
-                                .optionalFieldOf("walk_turn_radius_blocks",
-                                        DEFAULT_WALK_TURN_RADIUS_BLOCKS)
-                                .forGetter(Movement::walkTurnRadiusBlocks),
                         Codec.DOUBLE.optionalFieldOf("adult_step_height_blocks")
                                 .forGetter(Movement::adultStepHeightBlocks),
                         WholeNumber.CODEC.optionalFieldOf("path_node_cap", DEFAULT_PATH_NODE_CAP)
@@ -959,7 +941,6 @@ public record SpeciesData(
         public Movement {
             Objects.requireNonNull(walkSpeed, "walkSpeed");
             Objects.requireNonNull(runSpeed, "runSpeed");
-            Objects.requireNonNull(walkToRunSwitchSpeed, "walkToRunSwitchSpeed");
             Objects.requireNonNull(adultStepHeightBlocks, "adultStepHeightBlocks");
             Objects.requireNonNull(leaves, "leaves");
             Objects.requireNonNull(pace, "pace");
@@ -973,29 +954,27 @@ public record SpeciesData(
          * and logs, no pace, no heights and no gait.
          */
         public Movement(Optional<Double> walkSpeed, Optional<Double> runSpeed,
-                        Optional<Double> walkToRunSwitchSpeed, double turnRateDegPerTick,
-                        double hatchlingTurnRateDegPerTick, boolean twoBlockJump) {
-            this(walkSpeed, runSpeed, walkToRunSwitchSpeed, turnRateDegPerTick,
+                        double turnRateDegPerTick, double hatchlingTurnRateDegPerTick,
+                        boolean twoBlockJump) {
+            this(walkSpeed, runSpeed, turnRateDegPerTick,
                     hatchlingTurnRateDegPerTick, twoBlockJump, DEFAULT_TURN_RADIUS_BLOCKS,
-                    DEFAULT_WALK_TURN_RADIUS_BLOCKS, Optional.empty(), DEFAULT_PATH_NODE_CAP,
+                    Optional.empty(), DEFAULT_PATH_NODE_CAP,
                     LeafRule.DEFAULT, false, Optional.empty(), Optional.empty(), Optional.empty(),
                     MovementOptions.DEFAULT);
         }
 
         private static Movement fromFile(Optional<Double> walkSpeed, Optional<Double> runSpeed,
-                                         Optional<Double> walkToRunSwitchSpeed,
                                          double turnRateDegPerTick,
                                          Optional<Double> hatchlingTurnRate,
                                          boolean twoBlockJump, double turnRadiusBlocks,
-                                         double walkTurnRadiusBlocks,
                                          Optional<Double> adultStepHeightBlocks,
                                          int pathNodeCap, LeafRule leaves,
                                          boolean breaksLogsOnCharge, Optional<Pace> pace,
                                          Optional<Heights> heights, Optional<SpeciesGait> gait,
                                          MovementOptions options) {
-            return new Movement(walkSpeed, runSpeed, walkToRunSwitchSpeed, turnRateDegPerTick,
+            return new Movement(walkSpeed, runSpeed, turnRateDegPerTick,
                     hatchlingTurnRate.orElse(turnRateDegPerTick), twoBlockJump, turnRadiusBlocks,
-                    walkTurnRadiusBlocks, adultStepHeightBlocks, pathNodeCap, leaves,
+                    adultStepHeightBlocks, pathNodeCap, leaves,
                     breaksLogsOnCharge, pace, heights, gait, options);
         }
 

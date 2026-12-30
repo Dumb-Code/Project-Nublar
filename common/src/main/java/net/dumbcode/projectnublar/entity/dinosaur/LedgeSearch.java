@@ -60,6 +60,12 @@ final class LedgeSearch {
     /** An animal so near below a ledge has no way inland that could be told, in blocks. */
     private static final double LEAST_WAY_BLOCKS = 0.5;
 
+    /** So many places of its path a swimmer looks ahead for a ledge: as far as its planner does. */
+    private static final int PLACES_AHEAD = 16;
+
+    /** So many places behind the next one a ledge is still that of its bank (a guess). */
+    private static final int PLACES_AT_BANK = 1;
+
     /** A search that waited longer than this for its next call begins again. In ticks. */
     private static final int KEPT_TICKS = 20;
 
@@ -108,13 +114,14 @@ final class LedgeSearch {
         this.animal = animal;
     }
 
-    /** Notes a try to climb: with one that starts, the last path was good. */
-    void noteKick(boolean hasStarted) {
-        if (hasStarted) {
-            this.lastExit = null;
-        } else {
-            this.wasKickRefused = true;
-        }
+    /**
+     * Notes a try to climb: with one that starts, the last path was good.
+     *
+     * @param path the path in use: a new plan can lead over another exit than the last one here
+     */
+    void noteKick(Path path, boolean hasStarted) {
+        this.lastExit = hasStarted ? null : this.findExit(path);
+        this.wasKickRefused = !hasStarted;
     }
 
     /**
@@ -382,6 +389,48 @@ final class LedgeSearch {
     }
 
     /**
+     * Looks for a ledge that a kick reaches in a direction.
+     *
+     * @param animal a swimmer
+     * @param direction the level direction of the kick, 1 long
+     * @return the free block on top of the ledge; {@code null} for none
+     */
+    static @Nullable BlockPos findLedgeToward(Dinosaur animal, Vec3 direction) {
+        Heights bank = Heights.ofBank(animal);
+        Heights shelf = Heights.ofShelf(animal);
+        double lowest = Math.min(bank.lowest, shelf.lowest);
+        Predicate<BlockState> readAsAir = ThinCover.readAsAir(animal);
+        BlockFilter filter = animal.blockFilter();
+        AABB over = ClimbOut.afterKick(animal.getBoundingBox(), direction);
+        for (BlockPos pos :
+                BlockPos.betweenClosed(
+                        BlockPos.containing(over.minX, lowest, over.minZ),
+                        BlockPos.containing(over.maxX, bank.highest + 1, over.maxZ))) {
+            if (isLedge(animal.level(), pos, bank, readAsAir, filter)
+                    || isLedge(animal.level(), pos, shelf, readAsAir, filter)) {
+                return pos.immutable();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Whether a path goes on over a ledge out of the water: for a body that touches the bank
+     * anywhere before it, and for one that stands in the next places.
+     */
+    static boolean leadsOntoLedge(Dinosaur animal, Path path) {
+        int first = path.getNextNodeIndex();
+        int places = animal.horizontalCollision ? PLACES_AHEAD : PLACES_AT_BANK;
+        int last = Math.min(first + places, path.getNodeCount() - 1);
+        for (int i = first; i <= last; i++) {
+            if (findLedgeAt(animal, path, i) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * The heights of the ground that is a ledge for a swimmer: above the first, up to the second.
      * With no water the second is NaN, and no height passes.
      *
@@ -392,17 +441,13 @@ final class LedgeSearch {
         static Heights ofBank(Dinosaur animal) {
             // Ground below the highest water block is dry only behind a wall, such as in a cave.
             double lowest = Math.max(animal.waterColumn().waterTopY() - 1, animal.getY());
-            return new Heights(lowest, highestGround(animal), false);
+            return new Heights(lowest, ClimbOut.highestLedge(animal), false);
         }
 
         /** Ground, also under water, that one step does not reach. */
         static Heights ofShelf(Dinosaur animal) {
             double lowest = animal.getY() + animal.maxUpStep() + ClimbOut.TOUCH;
-            return new Heights(lowest, highestGround(animal), true);
-        }
-
-        private static double highestGround(Dinosaur animal) {
-            return Math.min(ClimbOut.highestFeet(animal), animal.getY() + ClimbOut.MAX_LIFT);
+            return new Heights(lowest, ClimbOut.highestLedge(animal), true);
         }
     }
 

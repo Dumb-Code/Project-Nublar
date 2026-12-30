@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:abrachiosauruseatsatanopenfeederontwosides",
   "function": "projectnublar:abrachiosauruseatsatanopenfeederontwosides",
-  "max_ticks": 900,
+  "max_ticks": 1500,
   "sky_access": true,
-  "structure": "projectnublar:herd_arena"
+  "structure": "projectnublar:herd_field"
 }

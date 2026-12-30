@@ -11,14 +11,15 @@ import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.entity.dinosaur.CalfFollow;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.DinoMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.PathCosts;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.SetWalkTargetToWaterSource;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.BodyMove;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.MoveOperation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -162,21 +163,21 @@ public final class WaterPathGameTests {
     }
 
     private static void takesTheLane(GameTestHelper helper, double toll, boolean isOneCrossing) {
-        fill(helper, 7, 16, FLOOR_Y, FLOOR_Y + 2, FIRST_ROW, LAST_ROW, Blocks.STONE);
+        fill(helper, 10, 19, FLOOR_Y, FLOOR_Y + 2, FIRST_ROW, LAST_ROW, Blocks.STONE);
         for (int z : new int[] {MIDDLE_ROW - 1, MIDDLE_ROW + 1}) {
-            fill(helper, 7, 16, FLOOR_Y, FLOOR_Y + 2, z, z, Blocks.AIR);
+            fill(helper, 10, 19, FLOOR_Y, FLOOR_Y + 2, z, z, Blocks.AIR);
         }
-        fillWater(helper, 8, 15, MIDDLE_ROW - 1, MIDDLE_ROW - 1, 1);
-        fillWater(helper, 8, 9, MIDDLE_ROW + 1, MIDDLE_ROW + 1, 1);
-        fillWater(helper, 14, 15, MIDDLE_ROW + 1, MIDDLE_ROW + 1, 1);
+        fillWater(helper, 11, 18, MIDDLE_ROW - 1, MIDDLE_ROW - 1, 1);
+        fillWater(helper, 11, 12, MIDDLE_ROW + 1, MIDDLE_ROW + 1, 1);
+        fillWater(helper, 17, 18, MIDDLE_ROW + 1, MIDDLE_ROW + 1, 1);
         Dinosaur raptor =
                 LandPathGameTests.walker(helper, EntityInit.VELOCIRAPTOR.get(), BEFORE_STREAMS, 1);
         Route route = new Route(helper, raptor);
-        BlockPos goal = new BlockPos(19, FLOOR_Y, MIDDLE_ROW);
+        BlockPos goal = new BlockPos(22, FLOOR_Y, MIDDLE_ROW);
         walk(helper, route, () -> withPrice("water.bank_toll", toll, () -> route.start(goal)))
                 .thenExecute(() -> {
                     helper.assertValueEqual(
-                            route.zAt(12) < MIDDLE_ROW, isOneCrossing, "it took the wet lane");
+                            route.zAt(15) < MIDDLE_ROW, isOneCrossing, "it took the wet lane");
                     end(helper, raptor);
                 })
                 .thenSucceed();
@@ -782,7 +783,7 @@ public final class WaterPathGameTests {
         BlockPos start = new BlockPos(6, WATER_Y, MIDDLE_ROW);
         Dinosaur raptor =
                 LandPathGameTests.walker(helper, EntityInit.VELOCIRAPTOR.get(), start.below(), 1);
-        HerdMoveControl control = (HerdMoveControl) raptor.getMoveControl();
+        DinoMoveControl control = raptor.ownMoveControl();
         PathNavigation navigation = raptor.getNavigation();
         BlockPos goal = new BlockPos(15, WATER_Y, MIDDLE_ROW);
         Lift lift = new Lift();
@@ -921,8 +922,8 @@ public final class WaterPathGameTests {
     }
 
     /**
-     * The bridge lies 2 blocks over the water and ends before the bank. On the shelf the head of
-     * the animal is 0.4 blocks under it. One step over the water the body has no room.
+     * The bridge lies 3 blocks over the water and ends before the bank. On the shelf 4 blocks are
+     * free, as many as the animal needs to wade. One step over the water the body has no room.
      */
     public static void aGallimimusGetsOntoAShelfUnderALowBridge(GameTestHelper helper) {
         helper.runBeforeTestEnd(() -> fillLowBridge(helper, Blocks.AIR));
@@ -931,7 +932,40 @@ public final class WaterPathGameTests {
     }
 
     private static void fillLowBridge(GameTestHelper helper, Block block) {
-        fill(helper, 7, 13, WATER_Y + 3, WATER_Y + 3, FIRST_ROW, LAST_ROW, block);
+        fill(helper, 7, 13, WATER_Y + 4, WATER_Y + 4, FIRST_ROW, LAST_ROW, block);
+    }
+
+    /**
+     * The deck begins at the edge of the water, 3 blocks over the bank: too low for a walk of both
+     * animals. In the water they need room for their bodies only, so they go in under it. The
+     * Triceratops is two columns wide and stands with one of them over the water before it swims.
+     */
+    public static void aGallimimusAndATriceratopsGoIntoWaterUnderALowDeck(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        fillWater(helper, 9, LAST_ROW, FIRST_ROW, LAST_ROW, DEEP);
+        TestCleanup.atEnd(helper, () -> fillDeck(helper, Blocks.AIR));
+        fillDeck(helper, Blocks.STONE);
+        Route narrow = deckRoute(helper, EntityInit.GALLIMIMUS.get(), 6);
+        Route wide = deckRoute(helper, EntityInit.TRICERATOPS.get(), 16);
+        walkTo(helper, narrow, new BlockPos(16, WATER_Y, 6))
+                .thenExecute(() -> wide.start(new BlockPos(16, WATER_Y, 16)))
+                .thenWaitUntil(wide::assertArrived)
+                .thenExecute(() -> {
+                    helper.assertTrue(narrow.modes.contains(Mode.SWIM), "the Gallimimus is dry");
+                    helper.assertTrue(wide.modes.contains(Mode.SWIM), "the Triceratops is dry");
+                    end(helper, narrow.animal, wide.animal);
+                })
+                .thenSucceed();
+    }
+
+    private static Route deckRoute(
+            GameTestHelper helper, EntityType<? extends Dinosaur> type, int row) {
+        BlockPos start = new BlockPos(4, FLOOR_Y, row);
+        return new Route(helper, LandPathGameTests.walker(helper, type, start, 1));
+    }
+
+    private static void fillDeck(GameTestHelper helper, Block block) {
+        fill(helper, 9, LAST_ROW, FLOOR_Y + 3, FLOOR_Y + 3, FIRST_ROW, LAST_ROW, block);
     }
 
     /**
@@ -977,7 +1011,7 @@ public final class WaterPathGameTests {
         private boolean isKicking;
 
         KickCount(GameTestHelper helper, Dinosaur animal) {
-            HerdMoveControl control = (HerdMoveControl) animal.getMoveControl();
+            DinoMoveControl control = animal.ownMoveControl();
             helper.onEachTick(() -> {
                 boolean wasKicking = this.isKicking;
                 this.isKicking = control.moveOperation() == MoveOperation.CLIMB_OUT;
@@ -1045,7 +1079,9 @@ public final class WaterPathGameTests {
                             }
                         })
                 .thenWaitUntil(() -> {
-                    helper.assertTrue(navigation.isStuck(), "the animal is not stuck");
+                    helper.assertTrue(
+                            raptor.animal.orderProgress().triesLeft() < OrderProgress.TRIES,
+                            "the animal is not stuck");
                     helper.assertTrue(navigation.isDone(), "it keeps its path");
                 })
                 .thenExecute(() -> {

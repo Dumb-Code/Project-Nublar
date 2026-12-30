@@ -85,10 +85,6 @@ class SpeciesCoreConfigTest {
         assertEquals(8.0, config.swimCost(), TOLERANCE);
         assertEquals(1.0, config.wadeCost(), TOLERANCE);
         assertEquals(8.0, config.dangerFireCost(), TOLERANCE);
-        assertEquals(3.0, config.reverseMaxBlocks(), TOLERANCE);
-        assertEquals(60, config.reverseMaxTicks());
-        assertEquals(100, config.reverseCooldownTicks());
-        assertEquals(2.0, config.reverseDepartureClearBlocks(), TOLERANCE);
         assertEquals(10, config.jumpGapTicks());
         assertTravelKeysGiveTheirDefaults();
     }
@@ -108,7 +104,6 @@ class SpeciesCoreConfigTest {
         assertEquals(8.0, config.pathInvalidateRangeBlocks(), TOLERANCE);
         assertEquals(4, config.pathGateLookaheadNodes());
         assertEquals(3.0, config.pathGateAlignBlocks(), TOLERANCE);
-        assertEquals(1.0, config.pathGateLateralBlocks(), TOLERANCE);
         assertEquals(1.5, config.stuckSnapReachBlocks(), TOLERANCE);
         assertEquals(1024, config.roomFillCellsPerTick());
         assertEquals(200, config.roomRefillGapTicks());
@@ -119,7 +114,6 @@ class SpeciesCoreConfigTest {
         assertEquals(8.0, TravelKeys.pathInvalidateRangeBlocks(), TOLERANCE);
         assertEquals(4, TravelKeys.pathGateLookaheadNodes());
         assertEquals(3.0, TravelKeys.pathGateAlignBlocks(), TOLERANCE);
-        assertEquals(1.0, TravelKeys.pathGateLateralBlocks(), TOLERANCE);
         assertEquals(1.5, TravelKeys.stuckSnapReachBlocks(), TOLERANCE);
         assertEquals(1024, TravelKeys.roomFillCellsPerTick());
         assertEquals(200, TravelKeys.roomRefillGapTicks());
@@ -155,10 +149,6 @@ class SpeciesCoreConfigTest {
         file.set("water.swim_cost", 2.5);
         file.set("water.wade_cost", 3.5);
         file.set("path.danger_fire_cost", 4.5);
-        file.set("movement.reverse.max_blocks", 2.0);
-        file.set("movement.reverse.max_ticks", 40);
-        file.set("movement.reverse.cooldown_ticks", 50);
-        file.set("movement.reverse.departure_clear_blocks", 1.5);
         file.set("movement.jump_gap_ticks", 20);
         setTravelKeys(file);
         load(file);
@@ -190,10 +180,6 @@ class SpeciesCoreConfigTest {
         assertEquals(2.5, config.swimCost(), TOLERANCE);
         assertEquals(3.5, config.wadeCost(), TOLERANCE);
         assertEquals(4.5, config.dangerFireCost(), TOLERANCE);
-        assertEquals(2.0, config.reverseMaxBlocks(), TOLERANCE);
-        assertEquals(40, config.reverseMaxTicks());
-        assertEquals(50, config.reverseCooldownTicks());
-        assertEquals(1.5, config.reverseDepartureClearBlocks(), TOLERANCE);
         assertEquals(20, config.jumpGapTicks());
         assertTravelKeysGiveTheirLoadedValues();
     }
@@ -204,7 +190,6 @@ class SpeciesCoreConfigTest {
         file.set("ai.path.invalidate_range_blocks", 5.5);
         file.set("ai.path.gate_lookahead_nodes", 3);
         file.set("ai.path.gate_align_blocks", 2.5);
-        file.set("ai.path.gate_lateral_blocks", 0.75);
         file.set("ai.stuck.snap_reach_blocks", 1.25);
         file.set("room.fill_cells_per_tick", 512);
         file.set("room.refill_gap_ticks", 160);
@@ -220,7 +205,6 @@ class SpeciesCoreConfigTest {
         assertEquals(5.5, config.pathInvalidateRangeBlocks(), TOLERANCE);
         assertEquals(3, config.pathGateLookaheadNodes());
         assertEquals(2.5, config.pathGateAlignBlocks(), TOLERANCE);
-        assertEquals(0.75, config.pathGateLateralBlocks(), TOLERANCE);
         assertEquals(1.25, config.stuckSnapReachBlocks(), TOLERANCE);
         assertEquals(512, config.roomFillCellsPerTick());
         assertEquals(160, config.roomRefillGapTicks());
@@ -231,7 +215,6 @@ class SpeciesCoreConfigTest {
         assertEquals(5.5, TravelKeys.pathInvalidateRangeBlocks(), TOLERANCE);
         assertEquals(3, TravelKeys.pathGateLookaheadNodes());
         assertEquals(2.5, TravelKeys.pathGateAlignBlocks(), TOLERANCE);
-        assertEquals(0.75, TravelKeys.pathGateLateralBlocks(), TOLERANCE);
         assertEquals(1.25, TravelKeys.stuckSnapReachBlocks(), TOLERANCE);
         assertEquals(512, TravelKeys.roomFillCellsPerTick());
         assertEquals(160, TravelKeys.roomRefillGapTicks());
@@ -261,10 +244,6 @@ class SpeciesCoreConfigTest {
         assertRange("water.bank_search_radius", 8, 64);
         assertRange("water.bank_retry_ticks", 20, 2400);
         assertRange("water.bank_resume_share", 0.34, 1);
-        assertRange("movement.reverse.max_blocks", 0, 6);
-        assertRange("movement.reverse.max_ticks", 0, 200);
-        assertRange("movement.reverse.cooldown_ticks", 0, 1200);
-        assertRange("movement.reverse.departure_clear_blocks", 0.5, 3);
         assertRange("movement.jump_gap_ticks", 0, 100);
         for (Limits limits : limitsOfTravelKeys()) {
             assertRange(limits.path(), limits.min(), limits.max());
@@ -300,7 +279,6 @@ class SpeciesCoreConfigTest {
                         config::pathInvalidateRangeBlocks),
                 new Limits("ai.path.gate_lookahead_nodes", 0, 16, config::pathGateLookaheadNodes),
                 new Limits("ai.path.gate_align_blocks", 0.5, 8, config::pathGateAlignBlocks),
-                new Limits("ai.path.gate_lateral_blocks", 0.1, 4, config::pathGateLateralBlocks),
                 new Limits("ai.stuck.snap_reach_blocks", 0, 4, config::stuckSnapReachBlocks),
                 new Limits("room.fill_cells_per_tick", 16, 16_384, config::roomFillCellsPerTick),
                 new Limits("room.refill_gap_ticks", 20, 2400, config::roomRefillGapTicks),

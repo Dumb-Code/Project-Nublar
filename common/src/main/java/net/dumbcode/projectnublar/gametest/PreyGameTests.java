@@ -604,7 +604,13 @@ public final class PreyGameTests {
     public static void aStarvingAnimalThatIsNotTiredStillGetsUpAtOnce(GameTestHelper helper) {
         WalkScenes.requireClockChangeAllowed(helper);
         removeLeftovers(helper);
-        Dinosaur animal = loadAnimal(helper, EntityInit.TRICERATOPS.get(), HUNGRY, HUNTER_POS);
+        // Fed: a hungry one sometimes goes to graze before it lies down.
+        Dinosaur animal =
+                loadAnimal(
+                        helper,
+                        EntityInit.TRICERATOPS.get(),
+                        DrinkGameTests.FULL_PERCENT,
+                        HUNTER_POS);
         helper.startSequence()
                 .thenExecuteAfter(
                         GrowthGameTests.SETTLE_TICKS,
@@ -737,6 +743,7 @@ public final class PreyGameTests {
         helper.setTime(MORNING);
         Dinosaur hunter = GrowthGameTests.spawn(helper, EntityInit.TYRANNOSAURUS_REX.get(), pos, 1);
         hunter.setNoAi(false);
+        MoveMetrics.noStandingTurn(helper, hunter);
         return hunter;
     }
 
@@ -747,6 +754,7 @@ public final class PreyGameTests {
         helper.setTime(MORNING);
         Dinosaur hunter = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), pos, 1);
         hunter.setNoAi(false);
+        MoveMetrics.noStandingTurn(helper, hunter);
         return hunter;
     }
 
@@ -790,6 +798,7 @@ public final class PreyGameTests {
         Meal.placeFeeder(helper, EAST_POS, food);
         Meal meal = new Meal(helper, EntityInit.TYRANNOSAURUS_REX.get(), HUNTER_POS);
         meal.start();
+        MoveMetrics.noStandingTurn(helper, meal.animal());
         return meal;
     }
 
@@ -813,7 +822,9 @@ public final class PreyGameTests {
         tag.putInt(DAY_COUNT_KEY, 0);
         DinosaurSaveGameTests.putTimes(tag, HUNGER_TIMES_KEY, List.of());
         DinosaurSaveGameTests.putTimes(tag, THIRST_TIMES_KEY, List.of());
-        return WalkScenes.loadDinosaur(helper, type, tag, pos);
+        Dinosaur animal = WalkScenes.loadDinosaur(helper, type, tag, pos);
+        MoveMetrics.noStandingTurn(helper, animal);
+        return animal;
     }
 
     /** An animal with no AI, so it stays in its place. */
@@ -1040,6 +1051,7 @@ public final class PreyGameTests {
         /** Loads the hunter 6 blocks from the pillar. */
         void start() {
             this.hunter = TargetGameTests.loadStarvingToday(this.helper, this.pillar.east(6));
+            MoveMetrics.noStandingTurn(this.helper, this.hunter);
             this.helper.onEachTick(this::tick);
         }
 

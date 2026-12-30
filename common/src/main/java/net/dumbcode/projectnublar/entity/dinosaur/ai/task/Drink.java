@@ -80,7 +80,7 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
         Vec3 middle = Vec3.atCenterOf(water);
         return new Aim(
                 middle,
-                animal -> animal.distanceToSqr(middle) <= REACH_SQR,
+                (animal, feet) -> feet.distanceToSqr(middle) <= REACH_SQR,
                 ActReach.HALF_ANGLE);
     }
 

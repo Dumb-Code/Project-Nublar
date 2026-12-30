@@ -14,6 +14,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -74,17 +75,17 @@ public final class GrazeScan {
      * @param slack what the reach to the column is longer than at the start of a meal, in blocks
      */
     public static Reach reachTo(PlantFood food, BlockPos plant, double slack) {
-        return animal ->
-                isNear(animal, plant, slack)
-                        && Band.of(food, animal.getY(), animal.getGrowthFraction())
-                                .holds(plant.getY());
+        return (animal, feet) ->
+                isNear(animal, feet, plant, slack)
+                        && Band.of(food, feet.y, animal.getGrowthFraction()).holds(plant.getY());
     }
 
     /** Returns whether the column of a plant is as near to the body as a feeder must be. */
-    static boolean isNear(Dinosaur animal, BlockPos plant, double slack) {
+    static boolean isNear(Dinosaur animal, Vec3 feet, BlockPos plant, double slack) {
         double reach = ActReach.foodBlocks(animal) + slack;
-        Vec3 column = new Vec3(plant.getX() + 0.5, animal.getY(), plant.getZ() + 0.5);
-        return animal.bodyBoxInWorld().distanceToSqr(column) <= reach * reach;
+        Vec3 column = new Vec3(plant.getX() + 0.5, feet.y, plant.getZ() + 0.5);
+        AABB body = animal.bodyBox().makeBoundingBox(feet);
+        return body.distanceToSqr(column) <= reach * reach;
     }
 
     /**

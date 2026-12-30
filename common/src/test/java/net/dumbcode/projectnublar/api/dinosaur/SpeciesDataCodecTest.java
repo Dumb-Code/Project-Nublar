@@ -124,9 +124,8 @@ class SpeciesDataCodecTest {
                 new SpeciesData.Fossil("cretaceous", Optional.of(40), Optional.of(75),
                         Map.of("desert", 75, "plains", 35), Optional.of("biped"),
                         Optional.of(0.05)),
-                new SpeciesData.Movement(Optional.of(2.0), Optional.of(6.0), Optional.of(4.0), 8,
-                        16, false, 5, 3.5, Optional.of(2.5), 300,
-                        new LeafRule(LeafRule.Mode.BREAK, 0.75), true,
+                new SpeciesData.Movement(Optional.of(2.0), Optional.of(6.0), 8, 16, false, 5, Optional.of(2.5),
+                        300, new LeafRule(LeafRule.Mode.BREAK, 0.75), true,
                         Optional.of(new SpeciesData.Pace(1.5, 4, 2.9, 4.1)),
                         Optional.of(new SpeciesData.Heights(4, Optional.of(3.0))),
                         Optional.of(gait()),
@@ -140,8 +139,8 @@ class SpeciesDataCodecTest {
                                         new SkinProfile.GrowthValues(Optional.of(4.2),
                                                 Optional.of(3.9), Optional.of(5.8)),
                                         new SkinProfile.MovementValues(Optional.of(2.1),
-                                                Optional.of(6.4), Optional.of(4.1),
-                                                Optional.of(9.0), Optional.of(14.0)),
+                                                Optional.of(6.4), Optional.of(9.0),
+                                                Optional.of(14.0)),
                                         new SkinProfile.BodyValues(Optional.of(17),
                                                 Optional.of(0.5), Optional.of(0.4))))),
                         List.of(new Palette.Layer(VariantLayer.ownSet("body"), Optional.empty(),
@@ -165,13 +164,15 @@ class SpeciesDataCodecTest {
     /** A gait whose every number is different, of an animal on four legs. */
     private static SpeciesGait gait() {
         return new SpeciesGait(Optional.of(1.5), 2.81, 6.64, 4.70, 8.30, 0.505,
-                new SpeciesGait.LegShifts(0.013, -0.010, Optional.of(0.140), Optional.of(-0.180)));
+                new SpeciesGait.LegShifts(0.013, -0.010, Optional.of(0.140), Optional.of(-0.180)),
+                Optional.of(5.95));
     }
 
     /** The gait of another model, on two legs, whose feet stay as they landed. */
     private static SpeciesGait gaitOfPlain() {
         return new SpeciesGait(Optional.empty(), 2.55, 6.57, 4.25, 8.21, 0.405,
-                new SpeciesGait.LegShifts(0.003, 0.002, Optional.empty(), Optional.empty()));
+                new SpeciesGait.LegShifts(0.003, 0.002, Optional.empty(), Optional.empty()),
+                Optional.empty());
     }
 
     /** Numbers with the amble and the gaits of {@link #full()}. */
@@ -241,7 +242,7 @@ class SpeciesDataCodecTest {
         entry.add("overrides", JsonParser.parseString("""
                 {"growth": {"base_height_blocks": 4.2, "height_range_min": 3.9,
                             "height_range_max": 5.8},
-                 "movement": {"walk_speed": 2.1, "run_speed": 6.4, "walk_to_run_switch_speed": 4.1,
+                 "movement": {"walk_speed": 2.1, "run_speed": 6.4,
                               "turn_rate_deg_per_tick": 9, "hatchling_turn_rate_deg_per_tick": 14},
                  "body": {"acceleration_ticks": 17, "wade_share": 0.5, "waterline": 0.4}}"""));
         SpeciesData.Variant set = parse(json).getOrThrow().look().variants().getFirst();
@@ -255,7 +256,7 @@ class SpeciesDataCodecTest {
         assertEquals(new SkinProfile.GrowthValues(Optional.of(4.2), Optional.of(3.9),
                 Optional.of(5.8)), set.overrides().growth());
         assertEquals(new SkinProfile.MovementValues(Optional.of(2.1), Optional.of(6.4),
-                Optional.of(4.1), Optional.of(9.0), Optional.of(14.0)),
+                Optional.of(9.0), Optional.of(14.0)),
                 set.overrides().movement());
         assertEquals(new SkinProfile.BodyValues(Optional.of(17), Optional.of(0.5),
                 Optional.of(0.4)), set.overrides().body());
@@ -572,15 +573,6 @@ class SpeciesDataCodecTest {
         }
     }
 
-    /** The key has no range until a clip reads it: a file with any number keeps loading. */
-    @Test
-    void anySwitchSpeedOfTheSpeciesLoads() {
-        for (double speed : new double[] {-1, 0, 0.4, 20}) {
-            assertEquals(List.of(), breaksWith("movement", "walk_to_run_switch_speed", speed),
-                    "switch speed " + speed);
-        }
-    }
-
     @Test
     void aWalkSpeedOutsideHalfToEightFails() {
         assertOneBreak(breaksWithSpeeds(0.4, 9), "movement.walk_speed", "0.4");
@@ -830,7 +822,6 @@ class SpeciesDataCodecTest {
         assertEquals(Optional.of(4.25), group.pitchTightBlocks());
         SpeciesData.Movement movement = data.movement();
         assertEquals(5, movement.turnRadiusBlocks(), DELTA);
-        assertEquals(3.5, movement.walkTurnRadiusBlocks(), DELTA);
         assertEquals(Optional.of(2.5), movement.adultStepHeightBlocks());
         assertEquals(300, movement.pathNodeCap());
         assertEquals(new LeafRule(LeafRule.Mode.BREAK, 0.75), movement.leaves());
@@ -841,8 +832,8 @@ class SpeciesDataCodecTest {
                 "band_size", "band_gap_blocks", "roams_freely", "pitch_open_blocks",
                 "pitch_tight_blocks"), json.getAsJsonObject("group").keySet());
         assertTrue(json.getAsJsonObject("movement").keySet().containsAll(List.of(
-                "turn_radius_blocks", "walk_turn_radius_blocks", "adult_step_height_blocks",
-                "path_node_cap", "leaves", "breaks_logs_on_charge")));
+                "turn_radius_blocks", "adult_step_height_blocks", "path_node_cap",
+                "leaves", "breaks_logs_on_charge")));
         assertEquals("break", json.getAsJsonObject("movement").getAsJsonObject("leaves")
                 .get("mode").getAsString());
         assertEquals(Set.of("nose_reach", "chest_reach", "hip_reach", "tail_reach", "half_width",
@@ -991,7 +982,6 @@ class SpeciesDataCodecTest {
                 "behaviour.idle.acts", "movement.two_block_jump", "diet.avoids",
                 "body.spine", "body.spine.nose_reach", "body.spine.trunk",
                 "body.spine.trunk.ahead", "body.spine.trunk.top", "movement.turn_radius_blocks",
-                "movement.walk_turn_radius_blocks",
                 "movement.adult_step_height_blocks", "movement.path_node_cap", "movement.leaves",
                 "movement.leaves.mode", "movement.leaves.break_from_growth",
                 "movement.pace.amble_speed", "movement.heights.duck", "movement.gait.run_shift",
@@ -1159,7 +1149,6 @@ class SpeciesDataCodecTest {
         assertEquals(10, fallback.movement().hatchlingTurnRateDegPerTick(), DELTA);
         assertFalse(fallback.movement().twoBlockJump());
         assertEquals(0, fallback.movement().turnRadiusBlocks(), DELTA);
-        assertEquals(0, fallback.movement().walkTurnRadiusBlocks(), DELTA);
         assertEquals(Optional.empty(), fallback.movement().adultStepHeightBlocks());
         assertEquals(200, fallback.movement().pathNodeCap());
         assertEquals(new LeafRule(LeafRule.Mode.PASS, 0), fallback.movement().leaves());

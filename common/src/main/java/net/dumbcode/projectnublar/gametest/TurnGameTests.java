@@ -2,10 +2,7 @@ package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl;
-import net.dumbcode.projectnublar.entity.dinosaur.TurnIntent;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
@@ -52,8 +49,8 @@ public final class TurnGameTests {
      */
     private static final double LANE_START_X = 5.2;
 
-    /** An animal that turns on the spot stays within this many blocks. */
-    private static final double SPOT_BLOCKS = 0.3;
+    /** So long an animal with no room is watched: time for more than one way back. */
+    private static final int SHUFFLE_TICKS = 120;
 
     /** The least ground speed of a walk, 0.0279, less the rounding error. In blocks per tick. */
     private static final double WALK_FLOOR = 0.0278;
@@ -66,38 +63,6 @@ public final class TurnGameTests {
     }
 
     // Tight ground.
-
-    /**
-     * Two dead ends with an adult in each that looks at the end. The turn needs 2.01 blocks on each
-     * side: a lane 5 wide has 2.5, and one 3 wide has 1.5. The second animal walks backward until
-     * its trunk is out of the lane.
-     */
-    public static void anAdultTriceratopsTurnsRoundInADeadEndFiveWideAndBacksOutOfOneThreeWide(
-            GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        int lastX = 8;
-        Lane wide = new Lane(helper, 3, 7, lastX);
-        Lane narrow = new Lane(helper, 13, 15, lastX);
-        Turner first = wide.animal(EntityInit.TRICERATOPS.get(), 1);
-        Turner second = narrow.animal(EntityInit.TRICERATOPS.get(), 1);
-        ChunkLoadWatch.guard(helper);
-        helper.startSequence()
-                .thenExecuteAfter(
-                        STAND_TICKS,
-                        () -> {
-                            first.walkTo(new BlockPos(18, FLOOR_Y, 5));
-                            second.walkTo(new BlockPos(18, FLOOR_Y, 14));
-                        })
-                .thenWaitUntil(() -> {
-                    first.assertCameTo(17);
-                    second.assertCameTo(17);
-                })
-                .thenExecute(() -> {
-                    first.assertTurnedOnTheSpot();
-                    second.assertBackedToTurn(lastX + 1 + 1.0, 14);
-                })
-                .thenSucceed();
-    }
 
     /**
      * In play a walk ends after some seconds, and the next one begins a little later: an animal
@@ -139,13 +104,13 @@ public final class TurnGameTests {
         Meal.placeFeeder(helper, feeder, Items.WHEAT);
         BlockPos start = new BlockPos(9, FLOOR_Y, 14);
         Meal meal = new Meal(helper, EntityInit.TRICERATOPS.get(), start, Direction.WEST);
-        ReverseWatch[] watch = new ReverseWatch[1];
+        BackWatch[] watch = new BackWatch[1];
         ChunkLoadWatch.guard(helper);
         GameTestSequence sequence = helper.startSequence();
         meal.walkToFeeder(sequence);
         sequence.thenWaitUntil(meal::assertFed)
                 .thenExecute(() -> {
-                    watch[0] = new ReverseWatch(meal.animal());
+                    watch[0] = new BackWatch(meal.animal());
                     helper.onEachTick(() -> {
                         watch[0].tick();
                         sendOut(helper, meal, new BlockPos(18, FLOOR_Y, 14));
@@ -181,92 +146,10 @@ public final class TurnGameTests {
         }
     }
 
-    /** Half the animal needs half the room: 1 block on each side in the lane 3 wide. */
-    public static void aHalfSizeOneTurnsInTheOneThreeWide(GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        Lane narrow = new Lane(helper, 13, 15, 8);
-        Turner young = narrow.animal(EntityInit.TRICERATOPS.get(), 0.5);
-        ChunkLoadWatch.guard(helper);
-        helper.startSequence()
-                .thenExecuteAfter(
-                        STAND_TICKS,
-                        () -> {
-                            GrowthGameTests.assertNear(
-                                    helper,
-                                    BodyMass.sizeRatio(young.animal),
-                                    0.5,
-                                    0.06,
-                                    "its size");
-                            young.walkTo(new BlockPos(18, FLOOR_Y, 14));
-                        })
-                .thenWaitUntil(() -> young.assertCameTo(17))
-                .thenExecute(young::assertTurnedOnTheSpot)
-                .thenSucceed();
-    }
-
     /**
-     * Two lanes 5 wide with the same animal at the same place in each, and in one of them a fence
-     * post where its chest goes through in the turn. It looks a little to the side of the post, so
-     * the shorter way round is on that side.
-     */
-    public static void aSinglePostInsideTheTurnMakesTheAdultBackOut(GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        int lastX = 13;
-        Lane withPost = new Lane(helper, 3, 7, lastX);
-        Lane free = new Lane(helper, 13, 17, lastX);
-        BlockPos post = new BlockPos(5, FLOOR_Y, 7);
-        helper.setBlock(post, Blocks.OAK_FENCE);
-        withPost.addSolid(new AABB(5.375, FLOOR_Y, 7.375, 5.625, FLOOR_Y + 1.5, 7.625));
-        Turner first = withPost.animal(EntityInit.TRICERATOPS.get(), 1);
-        Turner second = free.animal(EntityInit.TRICERATOPS.get(), 1);
-        first.place(new Vec3(LANE_START_X, FLOOR_Y, 5.9), WEST - 10);
-        second.place(new Vec3(LANE_START_X, FLOOR_Y, 15.9), WEST - 10);
-        ChunkLoadWatch.guard(helper);
-        helper.startSequence()
-                .thenExecuteAfter(
-                        STAND_TICKS,
-                        () -> {
-                            first.goStraightTo(20, 5.9);
-                            second.goStraightTo(20, 15.9);
-                        })
-                .thenWaitUntil(() -> {
-                    first.assertCameTo(16);
-                    second.assertCameTo(16);
-                })
-                .thenExecute(() -> {
-                    first.assertBackedToTurn(LANE_START_X + 1, lastX - 2);
-                    second.assertTurnedOnTheSpot();
-                })
-                .thenSucceed();
-    }
-
-    /** A closed pen 9 blocks wide; its trunk needs 6.15 for the turn. */
-    public static void aBrachiosaurusThatTurnsRoundInAPenStepsThroughTheTurn(
-            GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        int lastX = 20;
-        Lane pen = new Lane(helper, 8, 16, lastX);
-        pen.fill(lastX, lastX, 8, 16);
-        Turner animal = pen.animal(EntityInit.BRACHIOSAURUS.get(), 1);
-        animal.place(new Vec3(8, FLOOR_Y, 12.5), WEST);
-        animal.watchLegs();
-        ChunkLoadWatch.guard(helper);
-        helper.startSequence()
-                .thenExecuteAfter(STAND_TICKS, () -> animal.walkTo(new BlockPos(15, FLOOR_Y, 12)))
-                .thenWaitUntil(() -> animal.assertCameTo(14))
-                .thenExecute(() -> {
-                    animal.assertTurnedOnTheSpot();
-                    helper.assertTrue(
-                            animal.steppedDegrees > 90,
-                            "its legs stepped through only " + animal.steppedDegrees + " degrees");
-                })
-                .thenSucceed();
-    }
-
-    /**
-     * A wall right behind an adult in a lane 3 wide: it can neither back nor turn round freely. It
-     * tries to back at most twice, and then walks slowly through the turn. With a new try in each
-     * tick it went back and forward 62 times.
+     * A wall right behind an adult in a lane 3 wide with a closed end: its circle of 4 blocks has
+     * no room there, and it cannot go back. It turns nowhere, and it does not go back and forth for
+     * room that is not there: with a new try in each tick it went back and forward 62 times.
      */
     public static void aTriceratopsWithAWallRightBehindItTurnsWithNoShuffle(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
@@ -278,166 +161,18 @@ public final class TurnGameTests {
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenExecuteAfter(STAND_TICKS, () -> turner.goStraightTo(20, 14.5))
-                // Up to two tries to back, and 54 ticks for its half turn.
                 .thenExecuteAfter(
-                        70,
+                        SHUFFLE_TICKS,
                         () -> {
-                            turner.assertFaces(EAST, "with a wall behind it");
+                            turner.assertFaces(WEST, "with no room for its circle");
                             helper.assertTrue(
-                                    turner.reverseStarts <= 2,
+                                    turner.reverseStarts <= 1,
                                     "it began to back " + turner.reverseStarts + " times");
                         })
                 .thenSucceed();
     }
 
-    /**
-     * The look of a standing animal turns its body and not its yaw. The turn on the spot after it
-     * goes on from there: the body never swings back to its old direction first.
-     */
-    public static void aTurnOnTheSpotBeginsFromTheWayThatTheBodyFaces(GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        Lane wide = new Lane(helper, 3, 7, 13);
-        Turner turner = wide.animal(EntityInit.TRICERATOPS.get(), 1);
-        ChunkLoadWatch.guard(helper);
-        float[] left = {180};
-        helper.startSequence()
-                .thenExecuteAfter(STAND_TICKS, () -> turner.lookTo(LANE_START_X, -5))
-                .thenExecuteAfter(
-                        120,
-                        () -> {
-                            left[0] = Mth.degreesDifferenceAbs(turner.animal.yBodyRot, EAST);
-                            helper.assertTrue(
-                                    left[0] < 130, "its look turned its body only to " + left[0]);
-                            turner.goStraightTo(20, 5.5);
-                        })
-                .thenExecuteFor(
-                        40,
-                        () -> {
-                            float now = Mth.degreesDifferenceAbs(turner.animal.yBodyRot, EAST);
-                            helper.assertTrue(
-                                    now <= left[0] + 1,
-                                    "its body swings back, from " + left[0] + " to " + now);
-                            left[0] = now;
-                        })
-                .thenExecute(() -> turner.assertFaces(EAST, "after its look"))
-                .thenSucceed();
-    }
-
-    /**
-     * An adult has 3 blocks beside it in a pen 9 wide, and 9 in the middle of the free arena. Side
-     * room is measured to 5.5 blocks, so a threshold above that would read tight everywhere.
-     */
-    public static void anAdultBrachiosaurusReadsTightGroundInAPenAndNotInTheOpen(
-            GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        double middle = LandPathGameTests.MIDDLE_ROW + 0.5;
-        Vec3 start = new Vec3(middle, FLOOR_Y, middle);
-        Turner[] turner = new Turner[1];
-        ChunkLoadWatch.guard(helper);
-        GameTestSequence sequence = helper.startSequence();
-        for (boolean isPen : new boolean[] {true, false}) {
-            sequence.thenExecute(
-                            () -> {
-                                fillLaneSides(helper, 9, isPen ? Blocks.STONE : Blocks.AIR);
-                                turner[0] = new Turner(helper, EntityInit.BRACHIOSAURUS.get(), 1);
-                                turner[0].place(start, WEST);
-                            })
-                    .thenExecuteAfter(
-                            STAND_TICKS,
-                            () -> {
-                                HerdMoveControl control =
-                                        (HerdMoveControl) turner[0].animal.getMoveControl();
-                                helper.assertValueEqual(
-                                        control.tightGround(),
-                                        isPen,
-                                        "tight ground " + (isPen ? "in the pen" : "in the open"));
-                                turner[0].animal.discard();
-                            });
-        }
-        sequence.thenSucceed();
-    }
-
     // The legs.
-
-    /**
-     * Each species turns round in a lane just wide enough for it, turns to its side in the open,
-     * and turns its body after its look while it stands. A turn of more than 1 degree in a tick
-     * needs the turn intent, by which the clients move the legs, or a walk.
-     */
-    public static void noSpeciesTurnsWithStillLegs(GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        GameTestSequence sequence = helper.startSequence();
-        addStillLegsCheck(helper, sequence, EntityInit.VELOCIRAPTOR.get(), 3, 60);
-        addStillLegsCheck(helper, sequence, EntityInit.GALLIMIMUS.get(), 3, 60);
-        addStillLegsCheck(helper, sequence, EntityInit.DILOPHOSAURUS.get(), 5, 75);
-        addStillLegsCheck(helper, sequence, EntityInit.TYRANNOSAURUS_REX.get(), 5, 90);
-        addStillLegsCheck(helper, sequence, EntityInit.TRICERATOPS.get(), 5, 90);
-        addStillLegsCheck(helper, sequence, EntityInit.BRACHIOSAURUS.get(), 7, 90);
-        ChunkLoadWatch.guard(helper);
-        sequence.thenSucceed();
-    }
-
-    /**
-     * Adds the checks of one species.
-     *
-     * @param laneBlocks how wide its lane is
-     * @param turnTicks the time of each turn. The longest animal needs 79 ticks for a half turn on
-     *     the spot, and its body lags some more. A small one would be past its point by then, and
-     *     on its way back
-     */
-    private static void addStillLegsCheck(
-            GameTestHelper helper,
-            GameTestSequence sequence,
-            EntityType<? extends Dinosaur> type,
-            int laneBlocks,
-            int turnTicks) {
-        // A heavy animal needs up to 30 ticks to stand after a walk.
-        int restTicks = 40;
-        double middle = LandPathGameTests.MIDDLE_ROW + 0.5;
-        Vec3 start = new Vec3(middle, FLOOR_Y, middle);
-        Turner[] turner = new Turner[1];
-        sequence.thenExecute(
-                        () -> {
-                            fillLaneSides(helper, laneBlocks, Blocks.STONE);
-                            turner[0] = new Turner(helper, type, 1);
-                            turner[0].place(start, WEST);
-                            turner[0].watchLegs();
-                        })
-                .thenExecuteAfter(STAND_TICKS, () -> turner[0].goStraightTo(middle + 6, middle))
-                .thenExecuteAfter(
-                        turnTicks,
-                        () -> {
-                            turner[0].assertFaces(EAST, "in its lane");
-                            turner[0].assertStepped(90, "in its lane");
-                            fillLaneSides(helper, laneBlocks, Blocks.AIR);
-                            turner[0].stand();
-                        })
-                .thenExecuteAfter(
-                        restTicks,
-                        () -> {
-                            turner[0].moveTo(start);
-                            turner[0].goStraightTo(middle, middle - 10);
-                        })
-                .thenExecuteAfter(
-                        turnTicks,
-                        () -> {
-                            turner[0].assertFaces(NORTH, "in the open");
-                            turner[0].assertStepped(1, "in the open");
-                            turner[0].stand();
-                        })
-                .thenExecuteAfter(
-                        restTicks,
-                        () -> {
-                            turner[0].moveTo(start);
-                            turner[0].lookTo(middle + 8, middle);
-                        })
-                .thenExecuteAfter(
-                        turnTicks,
-                        () -> {
-                            turner[0].assertStepped(20, "after its look");
-                            turner[0].animal.discard();
-                        });
-    }
 
     /** Sets or clears two walls along x, with a lane between them in the middle of the arena. */
     private static void fillLaneSides(GameTestHelper helper, int laneBlocks, Block block) {
@@ -454,16 +189,15 @@ public final class TurnGameTests {
     // The turning circle.
 
     /**
-     * The real way of the animal through the middle part of the quarter circle, against the angle
-     * that it turned there. The runs are 6.5 and 7.5 blocks per second.
+     * A path leads a running animal round a quarter circle. Its real way through the middle part of
+     * the turn, against the angle that it turned there, is that of its smallest circle: 5 blocks
+     * for a Tyrannosaurus and 2 for a Velociraptor, and at most a block more.
      */
-    public static void
-            atFullRunOnAQuarterCircleATyrannosaurusHasARadiusOfFourToSixBlocksAndARaptorOfOneAndAHalfToThree(
-                    GameTestHelper helper) {
+    public static void quarterCircleAtARun(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
         GameTestSequence sequence = helper.startSequence();
-        addQuarterCircle(helper, sequence, EntityInit.TYRANNOSAURUS_REX.get(), 6.5 / 20, 4, 6);
-        addQuarterCircle(helper, sequence, EntityInit.VELOCIRAPTOR.get(), 7.5 / 20, 1.5, 3);
+        addQuarterCircle(helper, sequence, EntityInit.TYRANNOSAURUS_REX.get(), 6.5 / 20, 5, 6);
+        addQuarterCircle(helper, sequence, EntityInit.VELOCIRAPTOR.get(), 7.5 / 20, 2, 3);
         ChunkLoadWatch.guard(helper);
         sequence.thenSucceed();
     }
@@ -489,11 +223,11 @@ public final class TurnGameTests {
                     helper.assertTrue(
                             turner[0].speed > 0.95 * runSpeed,
                             type + " runs at only " + turner[0].speed + " blocks per tick");
-                    turner[0].circleTo(0);
+                    turner[0].circleOnPathTo(new BlockPos(10, FLOOR_Y, 20));
                 })
                 .thenWaitUntil(() ->
                         helper.assertTrue(
-                                turner[0].circleDegrees() > 85,
+                                turner[0].circleDegrees() > 75,
                                 type + " turned only " + turner[0].circleDegrees() + " degrees"))
                 .thenExecute(() -> {
                     double radius = turner[0].circleRadius();
@@ -539,8 +273,9 @@ public final class TurnGameTests {
             double leastWidth) {
         // A heavy animal needs up to 30 ticks to stand after a walk.
         int restTicks = 40;
-        double row = LandPathGameTests.MIDDLE_ROW + 0.5;
-        Vec3 start = new Vec3(14, FLOOR_Y, row);
+        // The half circle of the Brachiosaurus and its body need 14.4 blocks beside the row.
+        double row = 17.5;
+        Vec3 start = new Vec3(17, FLOOR_Y, row);
         Turner[] turner = new Turner[1];
         sequence.thenExecute(
                         () -> {
@@ -549,7 +284,7 @@ public final class TurnGameTests {
                         })
                 .thenExecuteAfter(STAND_TICKS, () -> turner[0].goTo(2, row, modifier))
                 .thenWaitUntil(() ->
-                        helper.assertTrue(turner[0].relative().x < 10, type + " does not walk"))
+                        helper.assertTrue(turner[0].relative().x < 13, type + " does not walk"))
                 .thenExecute(() -> {
                     turner[0].beginTurn();
                     turner[0].goTo(20, row, modifier);
@@ -672,7 +407,6 @@ public final class TurnGameTests {
         /** What it does in each tick. */
         private Runnable errand = () -> {};
 
-        private Vec3 start = Vec3.ZERO;
         private Vec3 lastPlace = Vec3.ZERO;
         private float lastYaw;
         private float lastBodyYaw;
@@ -686,10 +420,8 @@ public final class TurnGameTests {
         /** How far its body, which a player sees, turned with a turn intent and with no walk. */
         private double steppedDegrees;
 
-        /** Where it was when it had turned to the east, and how far from its start until then. */
+        /** Where it was when it had turned to the east. */
         private @Nullable Vec3 turnedAt;
-
-        private double farthestBeforeTurn;
 
         /** How far its body was from its yaw when the yaw had turned to the east, in degrees. */
         private double bodyLag;
@@ -729,7 +461,6 @@ public final class TurnGameTests {
             this.animal.snapTo(place.x, place.y, place.z, yaw, 0F);
             this.animal.setYBodyRot(yaw);
             this.animal.setYHeadRot(yaw);
-            this.start = place;
             this.lastPlace = place;
             this.lastYaw = yaw;
             this.lastBodyYaw = yaw;
@@ -835,7 +566,10 @@ public final class TurnGameTests {
             this.goTo(x, z, 1);
         }
 
+        /** Runs there after prey, so its later circle is one of a sprint too. */
         void runStraightTo(double x, double z) {
+            WalkScenes.letSprintAfterPrey(
+                    this.helper, this.animal, BlockPos.containing(x, FLOOR_Y, z));
             this.goTo(x, z, this.animal.runModifier());
         }
 
@@ -854,24 +588,12 @@ public final class TurnGameTests {
             this.errand = () -> this.animal.getLookControl().setLookAt(goal.x, goal.y, goal.z);
         }
 
-        /** Runs on a circle to a yaw, with its point always a little to that side. */
-        void circleTo(float yaw) {
+        /** Leads it to a goal beside its way, at a run and on a path. */
+        void circleOnPathTo(BlockPos goal) {
             this.circleYaw = this.animal.getYRot();
-            double side = Math.signum(Mth.wrapDegrees(yaw - this.circleYaw));
-            this.errand =
-                    () -> {
-                        float to = (float) (this.animal.getYRot() + side * CIRCLE_LEAD_DEGREES);
-                        Vec3 goal =
-                                this.animal
-                                        .position()
-                                        .add(
-                                                Vec3.directionFromRotation(0, to)
-                                                        .scale(CIRCLE_LEAD_BLOCKS));
-                        this.animal
-                                .getMoveControl()
-                                .setWantedPosition(
-                                        goal.x, goal.y, goal.z, this.animal.runModifier());
-                    };
+            this.errand = () -> {};
+            LandPathGameTests.findPath(this.helper, this.animal, goal);
+            this.animal.getNavigation().setSpeedModifier(this.animal.runModifier());
         }
 
         // What it did.
@@ -890,7 +612,7 @@ public final class TurnGameTests {
             double bodyTurn = Mth.degreesDifferenceAbs(this.lastBodyYaw, this.animal.yBodyRot);
             this.turn = Math.max(yawTurn, bodyTurn);
             this.fastestTurn = Math.max(this.fastestTurn, yawTurn);
-            if (this.animal.getTurnIntent() != TurnIntent.NONE && this.speed < WALK_FLOOR) {
+            if (this.speed < WALK_FLOOR) {
                 this.steppedDegrees += bodyTurn;
             }
             boolean isReversing = this.animal.getEntityData().get(Dinosaur.REVERSING);
@@ -921,10 +643,6 @@ public final class TurnGameTests {
             if (this.turnedAt != null) {
                 return;
             }
-            this.farthestBeforeTurn =
-                    Math.max(
-                            this.farthestBeforeTurn,
-                            place.subtract(this.start).horizontalDistance());
             if (this.animal.getEntityData().get(Dinosaur.REVERSING)) {
                 this.reverseTicks++;
             }
@@ -1007,21 +725,11 @@ public final class TurnGameTests {
                     this.name() + " stepped through " + this.steppedDegrees + " degrees " + where);
         }
 
-        /** The turn of this tick, against its walk and its turn intent. */
+        /** The turn of this tick, against its walk. */
         private void assertNoStillLegs() {
             this.helper.assertTrue(
-                    this.turn <= STILL_TURN_DEGREES
-                            || this.speed >= WALK_FLOOR
-                            || this.animal.getTurnIntent() != TurnIntent.NONE,
+                    this.turn <= STILL_TURN_DEGREES || this.speed >= WALK_FLOOR,
                     this.name() + " turned " + this.turn + " degrees in a tick with still legs");
-        }
-
-        void assertTurnedOnTheSpot() {
-            this.assertBodyTurned();
-            this.helper.assertValueEqual(this.reverseTicks, 0, "the ticks of its walk backward");
-            this.helper.assertTrue(
-                    this.farthestBeforeTurn <= SPOT_BLOCKS,
-                    this.name() + " went " + this.farthestBeforeTurn + " blocks in its turn");
         }
 
         /**

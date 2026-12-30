@@ -52,10 +52,13 @@ public final class BodyFitGameTests {
     /** The place behind the wall to which the walks go. */
     private static final BlockPos BEHIND = new BlockPos(WALL_X + 5, FLOOR_Y, MIDDLE_ROW);
 
-    /** The pond: 7 x 7 blocks, 3 deep, so that a Triceratops swims in it. */
-    private static final int POND_FIRST = 8;
+    /**
+     * The pond: 13 x 13 blocks, 3 deep, so that a Triceratops swims in it and has room for its
+     * circle of 4 blocks before the exit.
+     */
+    private static final int POND_FIRST = 5;
 
-    private static final int POND_LAST = 14;
+    private static final int POND_LAST = 17;
     private static final int POND_DEPTH = 3;
 
     /** The low gap: from the top of a stonecutter to the underside of a trapdoor, 2.25 blocks. */
@@ -83,7 +86,8 @@ public final class BodyFitGameTests {
 
     /**
      * The row of hoppers or walls along which a Brachiosaurus walks, 9 blocks long. Its path lies
-     * one block beside the row, turns right behind the last block and goes on along z.
+     * one block beside the row, turns behind the last block and goes on along z. Between the row
+     * and the way along z there is just the room that its circle of 6 blocks needs.
      */
     private static final int ROW_FIRST_X = 5;
 
@@ -122,7 +126,7 @@ public final class BodyFitGameTests {
         lake.raiseBanks();
         lake.openBank(POND_LAST + 1, POND_LAST + 2, 10, 12);
         List<Dinosaur> animals = new ArrayList<>();
-        for (int x : new int[] {9, 12}) {
+        for (int x : new int[] {7, 10}) {
             for (int z : new int[] {9, 12}) {
                 Dinosaur animal = lake.dinosaur(EntityInit.TRICERATOPS.get(), 1, x, z);
                 animals.add(animal);
@@ -145,10 +149,10 @@ public final class BodyFitGameTests {
     }
 
     /**
-     * The gap is 3 blocks high with a carpet on its ground, so 2.94 are free for a Triceratops of
-     * 2.81. It has no room to step up a whole block there.
+     * The gap is 4 blocks high, as high as a Triceratops needs, and a carpet lies on its ground: it
+     * takes nothing off the head room. The animal has no room to step up a whole block there.
      */
-    public static void aCarpetUnderARoofThreeHighStopsNoTriceratops(GameTestHelper helper) {
+    public static void aCarpetUnderARoofFourHighStopsNoTriceratops(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
         WalkVerdict verdict = WalkVerdict.of(helper, placeWallWithGap(helper));
         for (int z = MIDDLE_ROW; z <= MIDDLE_ROW + 1; z++) {
@@ -175,13 +179,13 @@ public final class BodyFitGameTests {
     }
 
     /**
-     * The opening is one block higher than the door, for a body of 2.39 blocks. Beside the panel
-     * the body has 0.01 blocks to spare, and the wall has no other way through.
+     * The opening goes up to the top of the wall, because the animal needs 4 free blocks. Beside
+     * the panel the body has 0.01 blocks to spare, and the wall has no other way through.
      */
     public static void aGallimimusWalksThroughAnOpenDoor(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
         fillWall(helper);
-        clear(helper, MIDDLE_ROW, MIDDLE_ROW, WALL_BLOCKS - 1);
+        clear(helper, MIDDLE_ROW, MIDDLE_ROW, WALL_BLOCKS);
         placeOpenDoor(helper, new BlockPos(WALL_X, FLOOR_Y, MIDDLE_ROW));
         int top = FLOOR_Y + WALL_BLOCKS;
         WalkVerdict verdict =
@@ -190,7 +194,6 @@ public final class BodyFitGameTests {
                         List.of(
                                 wallBox(FLOOR_Y, top, FIRST_ROW, MIDDLE_ROW),
                                 wallBox(FLOOR_Y, top, MIDDLE_ROW + 1, LAST_ROW + 1),
-                                wallBox(top - 1, top, MIDDLE_ROW, MIDDLE_ROW + 1),
                                 wallBox(FLOOR_Y, FLOOR_Y + 2, MIDDLE_ROW, MIDDLE_ROW + 3.0 / 16)));
         Dinosaur animal = LandPathGameTests.walker(helper, EntityInit.GALLIMIMUS.get(), START, 1);
         verdict.watch(animal);
@@ -239,14 +242,27 @@ public final class BodyFitGameTests {
     // The way round a corner.
 
     /**
-     * The path turns right before a wall, and the box of a Gallimimus reaches the wall 0.1 blocks
-     * behind the middle of the place where it turns.
+     * The path turns before a wall in a lane of 3 blocks. The curve of 2.5 blocks needs 2.31 blocks
+     * of lane; a lane one wide has no room for it.
      */
-    public static void aGallimimusWalksRoundTheBendOfALaneOneWide(GameTestHelper helper) {
+    public static void aGallimimusWalksRoundTheBendOfALaneThreeWide(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
         Dinosaur animal = LandPathGameTests.walker(helper, EntityInit.GALLIMIMUS.get(), START, 1);
-        BlockPos first = new BlockPos(START.getX() - 2, FLOOR_Y, MIDDLE_ROW);
-        WalkScenes.placeCorner(helper, first, BEND_X, BEND_END_Z + 1, WALL_BLOCKS - 1);
+        for (int up = 0; up < WALL_BLOCKS - 1; up++) {
+            int y = FLOOR_Y + up;
+            for (int x = FIRST_ROW; x <= BEND_X + 2; x++) {
+                helper.setBlock(new BlockPos(x, y, MIDDLE_ROW - 2), Blocks.STONE);
+                if (x <= BEND_X - 2) {
+                    helper.setBlock(new BlockPos(x, y, MIDDLE_ROW + 2), Blocks.STONE);
+                }
+            }
+            for (int z = MIDDLE_ROW - 1; z <= BEND_END_Z + 1; z++) {
+                helper.setBlock(new BlockPos(BEND_X + 2, y, z), Blocks.STONE);
+                if (z >= MIDDLE_ROW + 2) {
+                    helper.setBlock(new BlockPos(BEND_X - 2, y, z), Blocks.STONE);
+                }
+            }
+        }
         walksRoundTheBend(helper, animal);
     }
 
@@ -401,7 +417,8 @@ public final class BodyFitGameTests {
      * The fence ends at a stone wall 3 blocks high, and the way of the animal leans to that wall.
      * So its box meets the fence and the higher wall at once. The step onto the fence is refused
      * there too. The animal faces its way from the start: its curve out of another heading would
-     * lead it round the end of the wall.
+     * lead it round the end of the wall. It starts less than a block before the fence, for beside
+     * the wall there is no room for a curve that leads it nearer.
      */
     public static void aBrachiosaurusDoesNotStepOntoAFenceThatEndsAtAStoneWall(
             GameTestHelper helper) {
@@ -414,7 +431,7 @@ public final class BodyFitGameTests {
         }
         Dinosaur animal =
                 LandPathGameTests.walker(helper, EntityInit.BRACHIOSAURUS.get(), START, 1);
-        startAgain(helper, animal);
+        placeAt(helper, animal, WALL_X - 2, MIDDLE_ROW + 0.5);
         animal.setYBodyRot(EAST);
         goTo(helper, animal, 18.5, MIDDLE_ROW + 2.5);
         ChunkLoadWatch.guard(helper);
@@ -458,8 +475,8 @@ public final class BodyFitGameTests {
     }
 
     /**
-     * A hopper is hollow, so no animal steps onto it. The path turns right behind the last hopper,
-     * and the wide body cuts that corner.
+     * A hopper is hollow, so no animal steps onto it. The path turns behind the last hopper, and
+     * the wide body cuts that corner on its curve.
      */
     public static void aBrachiosaurusWalksAlongARowOfHoppersAndRoundItsEnd(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
@@ -508,7 +525,7 @@ public final class BodyFitGameTests {
         WalkVerdict.of(helper, solids).watch(animal);
         // A path node is the block with the lowest x and z of the 3 x 3 blocks under the body.
         int besideTheRow = ROW_Z - 3;
-        int behindTheRow = ROW_LAST_X + 1;
+        int behindTheRow = ROW_LAST_X + 5;
         int end = ROW_Z + 5;
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
@@ -642,19 +659,23 @@ public final class BodyFitGameTests {
     }
 
     /**
-     * Sets a wall with one gap, 2 blocks wide and 3 high.
+     * Sets a wall with one gap, 2 blocks wide and 4 high.
      *
      * @return the boxes of the wall, relative to the test
      */
     private static List<AABB> placeWallWithGap(GameTestHelper helper) {
         fillWall(helper);
-        int height = WALL_BLOCKS - 1;
-        clear(helper, MIDDLE_ROW, MIDDLE_ROW + 1, height);
+        clear(helper, MIDDLE_ROW, MIDDLE_ROW + 1, WALL_BLOCKS);
         int top = FLOOR_Y + WALL_BLOCKS;
+        // The roof is above the arena, which vanilla does not clear.
+        TestCleanup.atEnd(helper, () -> fillRow(helper, top, Blocks.AIR));
+        for (int z = MIDDLE_ROW; z <= MIDDLE_ROW + 1; z++) {
+            helper.setBlock(new BlockPos(WALL_X, top, z), Blocks.STONE);
+        }
         return List.of(
                 wallBox(FLOOR_Y, top, FIRST_ROW, MIDDLE_ROW),
                 wallBox(FLOOR_Y, top, MIDDLE_ROW + 2, LAST_ROW + 1),
-                wallBox(FLOOR_Y + height, top, MIDDLE_ROW, MIDDLE_ROW + 2));
+                wallBox(top, top + 1, MIDDLE_ROW, MIDDLE_ROW + 2));
     }
 
     /** Sets a wall with the low gap and, some blocks beside it, the free passage. */

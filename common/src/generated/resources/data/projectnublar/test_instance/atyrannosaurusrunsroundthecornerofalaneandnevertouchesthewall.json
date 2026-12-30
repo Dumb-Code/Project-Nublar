@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:atyrannosaurusrunsroundthecornerofalaneandnevertouchesthewall",
+  "function": "projectnublar:atyrannosaurusrunsroundthecornerofalaneandnevertouchesthewall",
+  "max_ticks": 400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

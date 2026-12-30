@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.client.vehicle;
 
+import net.dumbcode.projectnublar.entity.dinosaur.DinoBodyRotationControl;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -87,6 +88,16 @@ final class DeckPlace {
     /** The yaw of the vehicle at the end of the last tick on it, in degrees. */
     private float vehicleYaw;
 
+    /** How far he is turned against the vehicle: by the last word, and as drawn, in degrees. */
+    private float wordYaw;
+
+    private float yaw;
+
+    /** The yaw of his body in the world, now and one tick ago, in degrees. */
+    private float bodyYaw;
+
+    private float oldBodyYaw;
+
     /** Whether the last tick had him on the vehicle, and how long he has been off it. */
     private boolean onBoard;
 
@@ -123,6 +134,15 @@ final class DeckPlace {
         word = new Vec3(forward, up, left);
     }
 
+    /**
+     * Takes how far he is turned against the vehicle, from a word that he rides on it.
+     *
+     * @param againstVehicle the yaw of his body less that of the vehicle, in degrees
+     */
+    void tellYaw(float againstVehicle) {
+        wordYaw = againstVehicle;
+    }
+
     /** Returns the entity id of the vehicle of the last word. */
     int vehicleId() {
         return vehicleId;
@@ -134,16 +154,47 @@ final class DeckPlace {
     }
 
     /**
-     * Takes the yaw of the vehicle in this tick. Call it before {@link #ride}.
+     * Takes the yaw of the vehicle in this tick, and turns his body with it. His drawn yaw stays
+     * where it is no farther from the word than the step of a packet: that is no turn of his. Call
+     * it before {@link #ride}.
      *
-     * @param yaw the yaw of the vehicle, in degrees
+     * @param vehicleNow the yaw of the vehicle, in degrees
      * @return how far the vehicle has turned him since the last tick, in degrees; 0 in the first
      *     tick on it
      */
-    float turnWith(float yaw) {
-        float turned = onBoard ? Mth.wrapDegrees(yaw - vehicleYaw) : 0.0F;
-        vehicleYaw = yaw;
+    float turnWith(float vehicleNow) {
+        float turned = onBoard ? Mth.wrapDegrees(vehicleNow - vehicleYaw) : 0.0F;
+        vehicleYaw = vehicleNow;
+        float drawn = onBoard ? yaw : Mth.wrapDegrees(bodyYaw - vehicleNow);
+        if (Mth.degreesDifferenceAbs(drawn, wordYaw) <= DinoBodyRotationControl.YAW_STEP) {
+            yaw = drawn;
+        } else {
+            yaw = onBoard ? Mth.rotLerp((float) STEP_SHARE, drawn, wordYaw) : wordYaw;
+        }
+        oldBodyYaw = bodyYaw;
+        bodyYaw = vehicleNow + yaw;
         return turned;
+    }
+
+    /** Goes on from the yaw with which the game has drawn his body, in degrees. */
+    void startBody(float drawnYaw) {
+        bodyYaw = drawnYaw;
+    }
+
+    /** Turns his body one tick nearer to its real yaw. Call it after {@link #leave}. */
+    void turnBack(float real) {
+        oldBodyYaw = bodyYaw;
+        bodyYaw = Mth.rotLerp((float) Math.min(leaveShare(), 1.0), bodyYaw, real);
+    }
+
+    /** Returns the yaw of his body in the world at the end of the last tick, in degrees. */
+    float bodyYaw() {
+        return bodyYaw;
+    }
+
+    /** Returns {@link #bodyYaw} one tick before. */
+    float oldBodyYaw() {
+        return oldBodyYaw;
     }
 
     /**
@@ -184,10 +235,14 @@ final class DeckPlace {
         }
         leavingTicks = onBoard ? 0 : leavingTicks + 1;
         onBoard = false;
-        double share = LEAVE_SHARE + LEAVE_GROWTH * leavingTicks;
+        double share = leaveShare();
         oldDrawn = drawn;
         drawn = drawn.lerp(real, Math.min(share, 1.0));
         return share < 1.0;
+    }
+
+    private double leaveShare() {
+        return LEAVE_SHARE + LEAVE_GROWTH * leavingTicks;
     }
 
     /**

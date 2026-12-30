@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:astepoutsideitsreachitcomestoitsfood",
+  "function": "projectnublar:astepoutsideitsreachitcomestoitsfood",
+  "max_ticks": 1500,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

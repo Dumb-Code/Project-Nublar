@@ -76,8 +76,8 @@ class SpeciesProjectionBudgetTest {
 
     /**
      * 10,186 bytes without the skin data; then 1 for the count of the sets, 190 for the base set,
-     * 222 for each of the 16 others, 84 for the gait of the species, 1,185 for those of eight more
-     * models (65 for each name and 83 for each gait) and 13 for the eyeshine; 17 for the size
+     * 222 for each of the 16 others, 93 for the gait of the species, 1,257 for those of eight more
+     * models (65 for each name and 92 for each gait) and 13 for the eyeshine; 17 for the size
      * weights of the two sexes; and 821 for the idle habits: 34 for each of 24 acts, 2 for each
      * calm number and 1 for the count. The medians are not in it: 8 bytes each, and all species
      * together have at most 1,024.
@@ -90,9 +90,9 @@ class SpeciesProjectionBudgetTest {
         SpeciesProjection.STREAM_CODEC.encode(buf, projection);
 
         assertEquals(17, projection.skins().sets().size());
-        assertEquals(16_049, buf.readableBytes());
-        assertEquals(16_049, projection.encodedBytes());
-        assertEquals(16_033, projection.withSizeWeights(Optional.empty()).encodedBytes());
+        assertEquals(16_130, buf.readableBytes());
+        assertEquals(16_130, projection.encodedBytes());
+        assertEquals(16_114, projection.withSizeWeights(Optional.empty()).encodedBytes());
         assertEquals(projection, SpeciesProjection.STREAM_CODEC.decode(buf));
     }
 
@@ -131,14 +131,17 @@ class SpeciesProjectionBudgetTest {
                 SpeciesSyncPayload.ofSnapshot(true, Integer.MAX_VALUE, List.of(largest));
 
         assertEquals(17, skins.sets().size());
-        assertEquals(16_552, largest.encodedBytes());
+        assertEquals(16_633, largest.encodedBytes());
         assertEquals(1, payloads.size());
         RegistryFriendlyByteBuf buf = encoded(payloads.getFirst());
         assertTrue(buf.readableBytes() <= BUDGET, "one species: " + buf.readableBytes());
         assertEquals(List.of(largest), SpeciesSyncPayload.STREAM_CODEC.decode(buf).species());
     }
 
-    /** The first 1,024 layer entries have a median: 10 whole species and 64 entries of the 11th. */
+    /**
+     * The first 1,024 layer entries have a median: 10 whole species and 64 entries of the 11th.
+     * With their 8,192 bytes the first 32 species need 524,352 bytes: 64 more than a chunk has.
+     */
     @Test
     void twoHundredFiftySixBoundSizedProjectionsGoOutInChunksOfAtMost524288Bytes() {
         List<SpeciesProjection> species = new ArrayList<>();
@@ -150,20 +153,20 @@ class SpeciesProjectionBudgetTest {
         List<SpeciesSyncPayload> payloads =
                 SpeciesSyncPayload.ofSnapshot(true, Integer.MAX_VALUE, species);
 
-        assertEquals(8, payloads.size());
+        assertEquals(9, payloads.size());
         List<SpeciesProjection> received = new ArrayList<>();
         int total = 0;
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < 9; i++) {
             RegistryFriendlyByteBuf buf = encoded(payloads.get(i));
             assertTrue(buf.readableBytes() <= BUDGET, "chunk " + i + ": " + buf.readableBytes());
             total += buf.readableBytes();
             SpeciesSyncPayload decoded = SpeciesSyncPayload.STREAM_CODEC.decode(buf);
-            assertEquals(new SpeciesSyncPayload.Chunk(Integer.MAX_VALUE, i, 8), decoded.chunk());
+            assertEquals(new SpeciesSyncPayload.Chunk(Integer.MAX_VALUE, i, 9), decoded.chunk());
             received.addAll(decoded.species());
         }
         assertEquals(species, received);
         assertEquals(1_024, SpeciesSyncPayload.medianCount(received));
-        Constants.LOG.info("256 bound-sized species projections take {} bytes in 8 chunks", total);
+        Constants.LOG.info("256 bound-sized species projections take {} bytes in 9 chunks", total);
     }
 
     @Test
@@ -358,7 +361,8 @@ class SpeciesProjectionBudgetTest {
                 2.51,
                 3.56,
                 0.01,
-                new SpeciesGait.LegShifts(-0.034, 0.084, Optional.of(-0.18), Optional.of(0.14)));
+                new SpeciesGait.LegShifts(-0.034, 0.084, Optional.of(-0.18), Optional.of(0.14)),
+                Optional.of(5.95));
     }
 
     private static SpeciesProjection boundSized(int species, int medians, SkinData skins) {

@@ -417,12 +417,10 @@ class BlockFilterTest {
         return new SpeciesData.Movement(
                 Optional.empty(),
                 Optional.empty(),
-                Optional.empty(),
                 none.turnRateDegPerTick(),
                 none.hatchlingTurnRateDegPerTick(),
                 none.twoBlockJump(),
                 none.turnRadiusBlocks(),
-                none.walkTurnRadiusBlocks(),
                 Optional.empty(),
                 none.pathNodeCap(),
                 new LeafRule(mode, FROM_GROWTH),

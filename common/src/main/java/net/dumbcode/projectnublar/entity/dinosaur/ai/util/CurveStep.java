@@ -43,6 +43,13 @@ public final class CurveStep {
     /** A body on the turn onto its line is at most this far off that turn, in radians (a guess). */
     private static final double ON_LINE_TURN = 0.6;
 
+    /**
+     * A smaller heading error, in radians, is only the rounding of a real body: its yaw is a float.
+     * It goes straight on with it. A body that corrected it would never quite stop turning, and its
+     * trunk would need room beside a straight way.
+     */
+    private static final double ROUNDING_TURN = 1.0E-5;
+
     /** Below this heading error, in radians, the way left is the straight one (a guess). */
     private static final double STRAIGHT_ERROR = 0.1;
 
@@ -90,6 +97,16 @@ public final class CurveStep {
             }
         }
 
+        /**
+         * Returns the way to a stand from a speed, with one tick more in which the body does not
+         * brake yet, in blocks.
+         *
+         * @param speed the speed, in blocks per tick
+         */
+        public double brakingWay(double speed) {
+            return speed * speed / (2 * this.brake) + Math.abs(speed);
+        }
+
         private double rate(boolean isSprint) {
             return isSprint ? this.topRate : this.calmRate;
         }
@@ -100,7 +117,7 @@ public final class CurveStep {
         }
 
         /** Returns the change of the bend for each block of way. */
-        private double easing() {
+        double easing() {
             return 1 / (EASE_RADII * this.radius * this.radius);
         }
     }
@@ -115,7 +132,22 @@ public final class CurveStep {
      * @param bend the bend of the way, in 1/blocks. Above 0 the yaw grows, below 0 it falls,
      *     forward and backward alike
      */
-    public record Pose(double x, double z, double yaw, double speed, double bend) {}
+    public record Pose(double x, double z, double yaw, double speed, double bend) {
+        /** A push of less than this moves a standing body nowhere else, in blocks (a guess). */
+        private static final double PUSH_BLOCKS = 0.05;
+
+        /**
+         * Returns whether a body stands at this pose and at another one, but for a small push. One
+         * that has just stopped in a curve still has its bend, and other ways than a tick later.
+         */
+        boolean isSameStand(Pose other) {
+            return this.speed == 0
+                    && other.speed == 0
+                    && this.yaw == other.yaw
+                    && this.bend == other.bend
+                    && Math.hypot(this.x - other.x, this.z - other.z) < PUSH_BLOCKS;
+        }
+    }
 
     /**
      * A planned turn and the stretch behind it, as its numbers. {@link #along} plays it.
@@ -142,6 +174,18 @@ public final class CurveStep {
 
         private boolean hasLine() {
             return !Double.isNaN(this.lineYaw);
+        }
+
+        private Curve toOtherSide() {
+            return new Curve(
+                    this.from,
+                    this.placeX,
+                    this.placeZ,
+                    this.lineYaw,
+                    this.wantedSpeed,
+                    this.arriveSpeed,
+                    -this.side,
+                    this.isSprint);
         }
 
         /** Returns the direction in which a body with this yaw goes: backward, that of the tail. */
@@ -227,13 +271,59 @@ public final class CurveStep {
 
         Curve curve =
                 new Curve(from, placeX, placeZ, lineYaw, wantedSpeed, arriveSpeed, 1, isSprint);
-        // The course to take does not depend on the side of the curve, so side 1 may ask for it.
-        if (wrap(wayCourse(curve, from.x, from.z, limits) - curve.course(from.yaw)) < 0) {
-            curve =
-                    new Curve(
-                            from, placeX, placeZ, lineYaw, wantedSpeed, arriveSpeed, -1, isSprint);
-        }
+        curve = onItsSide(curve, limits);
         return arrivalTicks(curve, limits) == Integer.MAX_VALUE ? null : curve;
+    }
+
+    /**
+     * Returns the curve of a calm or a fast walk onto a line whose first turn goes to the other
+     * side than that of {@link #curveTo}: the long way round.
+     *
+     * @param from the pose of the body
+     * @param placeX the place where it ends, in blocks
+     * @param placeZ the place where it ends, in blocks
+     * @param lineYaw the yaw of the line through that place, in radians
+     * @param speed the speed on the whole curve, in blocks per tick, above 0
+     * @param limits what the body can do
+     * @param isSprint whether the top rate of turn holds, not the calm one
+     * @return the curve, or null when it would turn more than 350° or miss its line
+     */
+    static @Nullable Curve longWayOnto(
+            Pose from,
+            double placeX,
+            double placeZ,
+            double lineYaw,
+            double speed,
+            Limits limits,
+            boolean isSprint) {
+        Curve curve = new Curve(from, placeX, placeZ, lineYaw, speed, speed, 1, isSprint);
+        curve = onItsSide(curve, limits).toOtherSide();
+        return arrivalTicks(curve, limits) == Integer.MAX_VALUE ? null : curve;
+    }
+
+    /** Returns a curve of side 1, or the one of side -1 when its way lies there. */
+    private static Curve onItsSide(Curve curve, Limits limits) {
+        Pose from = curve.from;
+        // The course to take does not depend on the side of the curve, so side 1 may ask for it.
+        double turn = wrap(wayCourse(curve, from.x, from.z, limits) - curve.course(from.yaw));
+        return turn >= 0 ? curve : curve.toOtherSide();
+    }
+
+    /**
+     * Returns about how long the way of a calm walk onto a line is, in blocks. It is summed up and
+     * not played, so it does not tell whether the curve arrives ({@link #curveTo}).
+     *
+     * @param from the pose of the body
+     * @param placeX the place where it ends, in blocks
+     * @param placeZ the place where it ends, in blocks
+     * @param lineYaw the yaw of the line through that place, in radians
+     * @param speed the speed of the walk, in blocks per tick, above 0
+     * @param limits what the body can do
+     */
+    static double wayOntoLine(
+            Pose from, double placeX, double placeZ, double lineYaw, double speed, Limits limits) {
+        Curve curve = new Curve(from, placeX, placeZ, lineYaw, speed, 0, 1, false);
+        return curveWay(onItsSide(curve, limits), from.x, from.z, from.yaw, limits);
     }
 
     /**
@@ -339,6 +429,14 @@ public final class CurveStep {
                 && Math.abs(wrap(curve.lineYaw - yaw)) <= LINE_ANGLE;
     }
 
+    /**
+     * Returns the way that is left to the end of a curve, in blocks; exact once its first turn is
+     * done.
+     */
+    static double wayLeft(Curve curve, Pose now, Limits limits) {
+        return curveWay(curve, now.x, now.z, now.yaw, limits);
+    }
+
     private static Pose moved(Pose now, double speed, double bend) {
         double turn = Math.abs(speed) * bend;
         double middle = now.yaw + turn / 2;
@@ -438,11 +536,14 @@ public final class CurveStep {
                         limits);
 
         double turn = easeTurn + curve.side * turnTo(curve.side, way - course - easeTurn);
+        if (Math.abs(wrap(turn)) <= ROUNDING_TURN) {
+            return 0;
+        }
         return Math.copySign(bendForTurn(Math.abs(turn), speed, limits), turn);
     }
 
     /** Returns the largest bend for a tick from which easing out turns no more than is left. */
-    private static double bendForTurn(double turn, double speed, Limits limits) {
+    static double bendForTurn(double turn, double speed, Limits limits) {
         if (speed == 0) {
             return 0;
         }

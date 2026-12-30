@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
 import net.tslat.smartbrainlib.util.BrainUtil;
@@ -27,12 +28,6 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends RoundMeal<E> {
     private static final MemoryTest MEMORY_REQUIREMENTS =
             MemoryTest.builder(2).hasMemory(MemoryModuleTypeInit.HAS_FOUND_FEEDER.get())
                     .hasMemory(MemoryModuleTypeInit.IS_HUNGRY.get());
-
-    /**
-     * An animal this near is beside the feeder, and its walk there ends: 1.41 blocks, squared, from
-     * the side of the body to the middle of the feeder block.
-     */
-    private static final double BESIDE_SQR = 2.0D;
 
     private DinosaurFeederBlockEntity feeder;
 
@@ -54,24 +49,24 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends RoundMeal<E> {
     static Aim aimOf(BlockPos feeder) {
         return new Aim(
                 Vec3.atCenterOf(feeder),
-                animal -> isNear(animal, feeder, 0),
+                (animal, feet) -> isNear(animal, feet, feeder, 0),
                 ActReach.HALF_ANGLE);
     }
 
-    private static boolean isNear(Dinosaur dinosaur, BlockPos feeder, double slack) {
+    private static boolean isNear(Dinosaur dinosaur, Vec3 feet, BlockPos feeder, double slack) {
         double reach = ActReach.foodBlocks(dinosaur) + slack;
-        return dinosaur.bodyBoxInWorld().distanceToSqr(Vec3.atCenterOf(feeder)) <= reach * reach;
+        AABB body = dinosaur.bodyBox().makeBoundingBox(feet);
+        return body.distanceToSqr(Vec3.atCenterOf(feeder)) <= reach * reach;
     }
 
     /**
-     * Whether the animal stands beside the feeder and can eat, so that a walk to it has nothing
-     * left to do.
+     * Whether the animal stands where it can eat, so that a walk to the feeder has nothing left to
+     * do.
      *
      * @param feeder the feeder ({@link #aimOf})
      */
-    static boolean isBeside(Dinosaur dinosaur, Aim feeder) {
-        return dinosaur.bodyBoxInWorld().distanceToSqr(feeder.place()) <= BESIDE_SQR
-                && ActReach.canAct(dinosaur, feeder);
+    static boolean standsAt(Dinosaur dinosaur, Aim feeder) {
+        return dinosaur.standsOrIsInWater() && ActReach.canAct(dinosaur, feeder);
     }
 
     @Override
@@ -82,10 +77,10 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends RoundMeal<E> {
         }
         if (this.feeder != found) {
             this.feeder = found;
-            this.setAim(Vec3.atCenterOf(pos), slack -> animal -> isNear(animal, pos, slack));
+            this.setAim(Vec3.atCenterOf(pos), slack -> (animal, feet) -> isNear(animal, feet, pos, slack));
         }
         return this.canBegin(dinosaur)
-                && (isBeside(dinosaur, this.firstAim()) || !isOnWalkTo(dinosaur, pos));
+                && (standsAt(dinosaur, this.firstAim()) || !isOnWalkTo(dinosaur, pos));
     }
 
     /** Whether the animal is on its walk to this feeder, which goes to a block beside it. */

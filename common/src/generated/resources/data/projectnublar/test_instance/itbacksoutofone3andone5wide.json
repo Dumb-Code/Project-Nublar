@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:itbacksoutofone3andone5wide",
+  "function": "projectnublar:itbacksoutofone3andone5wide",
+  "max_ticks": 1500,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

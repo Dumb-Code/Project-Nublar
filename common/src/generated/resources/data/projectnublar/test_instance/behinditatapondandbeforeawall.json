@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:behinditatapondandbeforeawall",
+  "function": "projectnublar:behinditatapondandbeforeawall",
+  "max_ticks": 5000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

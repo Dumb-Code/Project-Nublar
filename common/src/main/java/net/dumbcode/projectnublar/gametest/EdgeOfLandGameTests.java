@@ -46,14 +46,18 @@ public final class EdgeOfLandGameTests {
     /** The row in which the walker starts, in blocks from the north side of the land. */
     private static final int START_BLOCKS = 18;
 
-    /** Each walk goes this near to the last row that ticks. */
-    private static final int GOAL_BLOCKS = 3;
+    /**
+     * Each walk goes this near to the last row that ticks. A Gallimimus turns round on a circle 10
+     * blocks wide, and arrives up to 3 blocks behind its goal: on land that does not tick it would
+     * stop in the middle of its turn, as each animal of vanilla does.
+     */
+    private static final int GOAL_BLOCKS = 14;
 
     /**
      * The walker arrives within 3 blocks of its goal. From there a path search reads the land 51
      * blocks round it, its follow range of 35 and 16 more: past the 32 blocks that are loaded.
      */
-    private static final double AT_EDGE_BLOCKS = 7;
+    private static final double AT_EDGE_BLOCKS = 18;
 
     private static final int WALK_TICKS = 2_400;
 

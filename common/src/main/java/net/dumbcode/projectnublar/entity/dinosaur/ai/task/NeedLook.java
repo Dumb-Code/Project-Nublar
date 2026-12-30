@@ -32,8 +32,8 @@ final class NeedLook {
 
     /**
      * Ends the look of an animal at food or water that it knows, other than that at which it eats
-     * or drinks now. A walk to it can begin one tick before the meal, and the standing body would
-     * turn after the look for the whole meal.
+     * or drinks now. A walk to it can begin one tick before the meal, and the head would look there
+     * for the whole meal.
      *
      * @param animal the animal
      * @param own the block of the food or the water at which it is, null for none

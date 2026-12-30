@@ -4,9 +4,9 @@ import it.unimi.dsi.fastutil.doubles.DoubleArrayList;
 import it.unimi.dsi.fastutil.doubles.DoubleList;
 import java.util.ArrayList;
 import java.util.List;
+import net.dumbcode.projectnublar.entity.dinosaur.DinoMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.GroundSpeed;
-import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
@@ -17,6 +17,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
@@ -42,6 +43,9 @@ public final class SpeedGameTests {
     /** The first column of a run to higher x. */
     private static final int START_X = 3;
 
+    /** The column of the prey of an animal that sprints ahead, near the end of the track. */
+    private static final int PREY_X = 62;
+
     /** The yaw of an animal that looks to higher x. */
     private static final float AHEAD = -90F;
 
@@ -66,6 +70,9 @@ public final class SpeedGameTests {
 
     private static final double AT_REST = 0.1;
 
+    /** Three seconds of a brisk walk: 27 blocks. */
+    private static final int BRISK_TICKS = 60;
+
     private SpeedGameTests() {
         throw new AssertionError("No SpeedGameTests instances");
     }
@@ -88,18 +95,19 @@ public final class SpeedGameTests {
 
     private static List<Adult> adults() {
         return List.of(
-                new Adult(EntityInit.TYRANNOSAURUS_REX.get(), 3, 0.11, 20, 13),
-                new Adult(EntityInit.VELOCIRAPTOR.get(), 6, 0.11, 6, 4),
-                new Adult(EntityInit.DILOPHOSAURUS.get(), 9, 0.115, 8, 5),
-                new Adult(EntityInit.GALLIMIMUS.get(), 12, 0.14, 6, 4),
-                new Adult(EntityInit.TRICERATOPS.get(), 15, 0.07, 20, 13),
-                new Adult(EntityInit.BRACHIOSAURUS.get(), 19, 0.065, 30, 20));
+                new Adult(EntityInit.TYRANNOSAURUS_REX.get(), 3, 0.11, 15, 11),
+                new Adult(EntityInit.VELOCIRAPTOR.get(), 6, 0.11, 4, 3),
+                new Adult(EntityInit.DILOPHOSAURUS.get(), 9, 0.115, 6, 5),
+                new Adult(EntityInit.GALLIMIMUS.get(), 12, 0.14, 4, 3),
+                new Adult(EntityInit.TRICERATOPS.get(), 15, 0.07, 16, 11),
+                new Adult(EntityInit.BRACHIOSAURUS.get(), 19, 0.065, 29, 22));
     }
 
     // Starts and stops on an open field.
 
+    /** At the stroll: 1.46 and 3.14 blocks per second, after about 32 and about 5 ticks. */
     public static void
-            aBrachiosaurusReachesItsWalkSpeedAfterAboutThirtyTicksAndAGallimimusAfterAboutSix(
+            aBrachiosaurusReachesItsWalkSpeedAfterAboutThirtyTicksAndAGallimimusAfterAboutFour(
                     GameTestHelper helper) {
         Walk brachiosaurus = new Walk(helper, EntityInit.BRACHIOSAURUS.get(), 7);
         Walk gallimimus = new Walk(helper, EntityInit.GALLIMIMUS.get(), 16);
@@ -108,13 +116,48 @@ public final class SpeedGameTests {
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
                         () -> {
-                            brachiosaurus.sendAhead(1);
-                            gallimimus.sendAhead(1);
+                            brachiosaurus.stroll();
+                            gallimimus.stroll();
                         })
                 .thenIdle(STEADY_TICKS)
                 .thenExecute(() -> {
-                    assertBetween(helper, brachiosaurus.ticksToSpeed(0.065), 24, 36, "its start");
-                    assertBetween(helper, gallimimus.ticksToSpeed(0.14), 5, 8, "its start");
+                    assertBetween(helper, brachiosaurus.ticksToSpeed(0.073), 24, 36, "its start");
+                    assertBetween(helper, gallimimus.ticksToSpeed(0.157), 3, 6, "its start");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Two Gallimimus walk, one on soul sand and one on honey. Vanilla slows a walker there to 58
+     * percent of its walk, and the own step of a dinosaur is slowed alike.
+     */
+    public static void soulSandAndHoneySlowTheOwnStepAsInVanilla(GameTestHelper helper) {
+        List<Walk> walks = new ArrayList<>();
+        for (Block block : List.of(Blocks.SOUL_SAND, Blocks.HONEY_BLOCK)) {
+            int row = walks.isEmpty() ? 7 : 16;
+            for (BlockPos pos :
+                    BlockPos.betweenClosed(
+                            new BlockPos(1, FLOOR_Y - 1, row - 1),
+                            new BlockPos(22, FLOOR_Y - 1, row + 1))) {
+                helper.setBlock(pos, block);
+            }
+            walks.add(new Walk(helper, EntityInit.GALLIMIMUS.get(), row));
+        }
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> walks.forEach(walk -> walk.sendAhead(1)))
+                .thenIdle(STEADY_TICKS)
+                .thenExecute(() -> {
+                    for (Walk walk : walks) {
+                        GrowthGameTests.assertNear(
+                                helper,
+                                walk.lastStep(),
+                                0.0813,
+                                0.003,
+                                "its step in row " + walk.start.getZ());
+                    }
                 })
                 .thenSucceed();
     }
@@ -139,7 +182,7 @@ public final class SpeedGameTests {
                         int stop = walks.get(i).ticksToRest(walk);
                         double share = (double) stop / start;
                         helper.assertTrue(
-                                share >= 0.5 && share <= 0.8333,
+                                share >= 0.5 && share <= 0.84,
                                 adults.get(i).type()
                                         + " starts in "
                                         + start
@@ -219,8 +262,8 @@ public final class SpeedGameTests {
     /** The free rows of the lane along x and the free columns of the lane along z. */
     private static final int LANE_FIRST_Z = 2;
 
-    private static final int LANE_LAST_Z = 4;
-    private static final int LANE_FIRST_X = 17;
+    private static final int LANE_LAST_Z = 6;
+    private static final int LANE_FIRST_X = 15;
     private static final int LANE_LAST_X = 19;
     private static final int LANE_END_Z = 21;
     private static final int WALL_BLOCKS = 4;
@@ -229,13 +272,12 @@ public final class SpeedGameTests {
     private static final double TOUCH = 0.01;
 
     /**
-     * The lane is 3 blocks wide and turns by 90 degrees after 13 blocks. The animal walks on the
-     * two inner columns, where 1.22 blocks are free on the outer side. At its run of 0.325 blocks
-     * per tick it needs 2.1 blocks to stop, so without the brake it slides into the outer wall.
+     * The lane is 5 blocks wide and turns by 90 degrees. At its run of 0.325 blocks per tick the
+     * circle of the animal is 5.4 blocks, and circles of up to 11 blocks fit there. So it swings
+     * out and runs round the corner on one curve, with no brake.
      */
-    public static void
-            aTyrannosaurusThatRunsAlongAWallWithACornerSlowsBeforeItNeverTouchesTheWallSpeedsUpAndArrives(
-                    GameTestHelper helper) {
+    public static void aTyrannosaurusRunsRoundTheCornerOfALaneAndNeverTouchesTheWall(
+            GameTestHelper helper) {
         List<AABB> walls = placeLane(helper);
         Walk run =
                 new Walk(
@@ -250,26 +292,19 @@ public final class SpeedGameTests {
         // The middle of the body on the inner corner of the lane.
         Vec3 corner = new Vec3(LANE_FIRST_X + 1, FLOOR_Y, LANE_LAST_Z);
         helper.startSequence()
-                .thenExecuteAfter(
-                        LandPathGameTests.STAND_TICKS,
-                        () -> run.sendTo(goal, run.animal.runModifier()))
+                .thenExecuteAfter(LandPathGameTests.STAND_TICKS, () -> run.sprintTo(goal))
                 .thenWaitUntil(run::assertRestsAtGoal)
                 .thenExecute(() -> {
+                    double top = run.animal.runBlocksPerTick();
                     double before = run.greatestStep(place -> place.x < corner.x - 2);
-                    // Still in its row, so it has not begun to turn.
-                    double inRow =
-                            run.leastStep(place ->
-                                    place.distanceTo(corner) < 1 && place.z < corner.z + 0.3);
-                    double atCorner = run.leastStep(place -> place.distanceTo(corner) < 1);
+                    double atCorner = run.leastStep(place -> place.distanceTo(corner) < 2);
                     double after = run.greatestStep(place -> place.z > corner.z + 2);
-                    String speeds = before + ", " + inRow + ", " + atCorner + " and " + after;
+                    String speeds = before + ", " + atCorner + " and " + after;
                     helper.assertTrue(
-                            before >= 0.29 && after >= 0.29,
-                            "it does not run before and after the corner: " + speeds);
-                    helper.assertTrue(
-                            inRow <= 0.25, "it does not brake before it turns: " + speeds);
-                    helper.assertTrue(
-                            atCorner <= 0.13, "it does not slow down at the corner: " + speeds);
+                            before >= AT_SPEED * top
+                                    && atCorner >= AT_SPEED * top
+                                    && after >= AT_SPEED * top,
+                            "it does not run before, at and after the corner: " + speeds);
                     helper.assertTrue(
                             verdict.walkedBlocks(run.animal) > 24, "it did not walk the lane");
                 })
@@ -392,7 +427,7 @@ public final class SpeedGameTests {
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
                         () -> {
-                            BrainUtil.setTargetOfEntity(hunter.animal, prey);
+                            WalkScenes.letSprintAfter(hunter.animal, prey);
                             hunter.sendAlong(
                                     List.of(start, corner, end), hunter.animal.runModifier());
                         })
@@ -413,9 +448,8 @@ public final class SpeedGameTests {
     }
 
     /**
-     * The goal lies 4 blocks ahead and 4 to the side of a body that runs. A circle through it has a
-     * radius of 4 blocks, as the turning circle of the run, and at that speed the body would also
-     * go a block beyond the goal. It turns once, by 45 degrees and back onto its line.
+     * The goal lies 7 blocks ahead and 7 to the side of a body that runs, so its smallest circle of
+     * 4 blocks has room. It brakes, turns once and comes to the goal.
      */
     public static void aRunningTriceratopsReachesAGoalInOneCurveAndDoesNotCircleIt(
             GameTestHelper helper) {
@@ -425,14 +459,17 @@ public final class SpeedGameTests {
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
-                        () -> run.sendAhead(run.animal.runModifier()))
+                        () -> {
+                            WalkScenes.letSprintAfterPrey(
+                                    helper, run.animal, new BlockPos(PREY_X, FLOOR_Y, 8));
+                            run.sendAhead(run.animal.runModifier());
+                        })
                 .thenIdle(45)
                 .thenExecute(() -> {
                     helper.assertTrue(run.lastStep() > 0.18, "it does not run: " + run.lastStep());
                     run.letGo();
                     from[0] = run.place();
-                    run.sendTo(
-                            BlockPos.containing(from[0]).offset(4, 0, 4), run.animal.runModifier());
+                    run.sprintTo(BlockPos.containing(from[0]).offset(7, 0, 7));
                     run.restart();
                 })
                 .thenWaitUntil(run::assertRestsAtGoal)
@@ -453,7 +490,7 @@ public final class SpeedGameTests {
 
     /**
      * It wants its run all the time, as in a catch-up. At 40 percent of its stamina it runs, and
-     * below a third it walks: 0.14 blocks per tick is its walk.
+     * below a third it goes at its stroll: 0.157 blocks per tick.
      */
     public static void aTiredGallimimusFallsBackToAWalk(GameTestHelper helper) {
         Walk run = new Walk(helper, EntityInit.GALLIMIMUS.get(), 12);
@@ -476,7 +513,7 @@ public final class SpeedGameTests {
                         20,
                         () ->
                                 helper.assertTrue(
-                                        run.lastStep() > 0.1 && run.lastStep() <= 0.14,
+                                        run.lastStep() > 0.1 && run.lastStep() <= 0.16,
                                         "it is tired and moves " + run.lastStep()))
                 .thenExecute(() -> setStamina(run.animal, 1F))
                 .thenIdle(20)
@@ -484,6 +521,37 @@ public final class SpeedGameTests {
                         helper.assertTrue(
                                 run.lastStep() > 0.4,
                                 "it is fresh again and moves " + run.lastStep()))
+                .thenSucceed();
+    }
+
+    /**
+     * With no prey it goes at the speed of its run and loses the stamina of a walk: 1.5 points per
+     * second, taken once a second. A sprint costs 4.
+     */
+    public static void aBriskWalkDrainsAsAWalk(GameTestHelper helper) {
+        Walk walk = new Walk(helper, EntityInit.GALLIMIMUS.get(), 12);
+        ChunkLoadWatch.guard(helper);
+        float[] before = new float[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            setStamina(walk.animal, 1F);
+                            walk.sendAhead(walk.animal.runModifier());
+                        })
+                .thenIdle(30)
+                .thenExecute(() -> before[0] = DinoNeedsUtils.getCurrentStamina(walk.animal))
+                .thenExecuteFor(
+                        BRISK_TICKS,
+                        () ->
+                                helper.assertTrue(
+                                        walk.lastStep() > 0.4,
+                                        "it does not go at its run: " + walk.lastStep()))
+                .thenExecute(() -> {
+                    float lost = before[0] - DinoNeedsUtils.getCurrentStamina(walk.animal);
+                    helper.assertTrue(
+                            lost > 2.9 && lost < 6.1, "3 seconds of a walk cost it " + lost);
+                })
                 .thenSucceed();
     }
 
@@ -495,8 +563,9 @@ public final class SpeedGameTests {
     /**
      * A cow walks away in front of a Tyrannosaurus for 12 seconds, always near enough for a bite,
      * but no bite lands. The hunter has no path in all this time: it only keeps up with its prey.
-     * That costs it 1.5 points of stamina per second, as each walk of the species does. When the
-     * cow stands, the hunter rolls out, and that is no move of its own.
+     * That is a sprint, however slow the cow is: it costs the hunter twice the drain of its
+     * species, 4 points of stamina per second. When the cow stands, the hunter rolls out, and that
+     * is no move of its own.
      */
     public static void aHunterBesidePreyThatItCannotBiteDownTires(GameTestHelper helper) {
         Walk hunter = new Walk(helper, EntityInit.TYRANNOSAURUS_REX.get(), 12);
@@ -506,7 +575,7 @@ public final class SpeedGameTests {
         hunter.animal.setYBodyRot(AHEAD);
         hunter.animal.setYHeadRot(AHEAD);
         ChunkLoadWatch.guard(helper);
-        HerdMoveControl control = (HerdMoveControl) hunter.animal.getMoveControl();
+        DinoMoveControl control = hunter.animal.ownMoveControl();
         float[] full = new float[1];
         helper.startSequence()
                 .thenExecuteAfter(
@@ -529,11 +598,13 @@ public final class SpeedGameTests {
                             hunter.walkedBlocks() > 28,
                             "it kept up for only " + hunter.walkedBlocks() + " blocks");
                     float lost = full[0] - DinoNeedsUtils.getCurrentStamina(hunter.animal);
-                    helper.assertTrue(lost >= 15, "12 seconds cost it only " + lost + " stamina");
+                    // The drain of a walk takes 18.
+                    helper.assertTrue(lost >= 40, "12 seconds cost it only " + lost + " stamina");
                 })
                 .thenIdle(3)
+                // It brakes as in a sprint: from the pace of the cow it stands after 7 ticks.
                 .thenExecuteFor(
-                        5,
+                        3,
                         () -> {
                             helper.assertTrue(
                                     hunter.lastStep() > 0.02, "it does not roll out any more");
@@ -547,15 +618,14 @@ public final class SpeedGameTests {
     private static final double PLAYER_STEP = 0.216;
 
     /**
-     * A Tyrannosaurus stands beside a cow, which is 60 degrees off its way, and turns to it. Then
-     * the cow walks off at the pace of a player. The hunter follows it, and the cow stays in the
-     * reach of a bite that has begun. Before, only its body turned: it ran on 60 degrees beside the
-     * cow, and its body swung away from it.
+     * A Tyrannosaurus stands before a cow. Then the cow walks off at the pace of a player. The
+     * hunter has no path, and it follows the cow along its own heading: the cow stays in the reach
+     * of a bite that has begun.
      */
     public static void aHunterRunsAfterThePreyBesideItInTheWayThatItsBodyFaces(
             GameTestHelper helper) {
         Walk hunter = new Walk(helper, EntityInit.TYRANNOSAURUS_REX.get(), 12);
-        Cow prey = preyThatItLooksAt(helper, hunter, 60);
+        Cow prey = preyThatItLooksAt(helper, hunter, 0);
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenExecuteAfter(
@@ -578,26 +648,38 @@ public final class SpeedGameTests {
     }
 
     /**
-     * A Tyrannosaurus looks at a cow behind it until its body faces it. Then the cow is out of
-     * reach, and it runs after it. Before, its body swung back to its old way first.
+     * A cow stands 12 blocks off, 135 degrees beside the way that a Tyrannosaurus faces. It runs
+     * after it on one curve. From its first step its body turns to the cow by the short side, and
+     * swings to no other way first.
      */
     public static void aHunterStartsItsChaseFromTheWayThatItsBodyFaces(GameTestHelper helper) {
-        Walk hunter = new Walk(helper, EntityInit.TYRANNOSAURUS_REX.get(), 12);
+        BlockPos start = new BlockPos(START_X + 7, FLOOR_Y, 12);
+        Walk hunter = new Walk(helper, EntityInit.TYRANNOSAURUS_REX.get(), start);
         Cow prey = preyThatItLooksAt(helper, hunter, 135);
+        prey.setPos(prey.position().add(17, 0, 0));
+        double[] least = {180};
+        double[] swing = new double[1];
         double[] blocksBefore = new double[1];
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
-                .thenIdle(LandPathGameTests.STAND_TICKS)
-                .thenWaitUntil(() -> assertFaces(helper, hunter.animal, prey, 5))
-                .thenExecute(() -> {
-                    setStamina(hunter.animal, 1F);
-                    prey.setPos(prey.position().add(12, 0, 0));
-                    BrainUtil.setTargetOfEntity(hunter.animal, prey);
-                    hunter.sendAhead(hunter.animal.runModifier());
-                    blocksBefore[0] = hunter.animal.distanceTo(prey);
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            setStamina(hunter.animal, 1F);
+                            hunter.sendAlong(
+                                    List.of(start, start.east(10)), hunter.animal.runModifier());
+                            BrainUtil.setTargetOfEntity(hunter.animal, prey);
+                            blocksBefore[0] = hunter.animal.distanceTo(prey);
+                        })
+                .thenWaitUntil(() -> {
+                    double beside = degreesBeside(hunter.animal, prey);
+                    least[0] = Math.min(least[0], beside);
+                    swing[0] = Math.max(swing[0], beside - least[0]);
+                    assertFaces(helper, hunter.animal, prey, 10);
                 })
                 .thenExecuteFor(40, () -> assertFaces(helper, hunter.animal, prey, 10))
                 .thenExecute(() -> {
+                    helper.assertTrue(swing[0] < 2, "its body swings away by " + swing[0]);
                     double nearer = blocksBefore[0] - hunter.animal.distanceTo(prey);
                     helper.assertTrue(nearer > 2, "it came nearer by " + nearer + " blocks");
                 })
@@ -620,11 +702,15 @@ public final class SpeedGameTests {
 
     private static void assertFaces(
             GameTestHelper helper, Dinosaur hunter, Cow prey, double mostDegrees) {
-        Vec3 way = prey.position().subtract(hunter.position());
-        float yaw = (float) Math.toDegrees(Math.atan2(way.z, way.x)) - 90F;
-        float beside = Mth.degreesDifferenceAbs(hunter.yBodyRot, yaw);
+        float beside = degreesBeside(hunter, prey);
         helper.assertTrue(
                 beside <= mostDegrees, "its body faces " + beside + " degrees beside the cow");
+    }
+
+    private static float degreesBeside(Dinosaur hunter, Cow prey) {
+        Vec3 way = prey.position().subtract(hunter.position());
+        float yaw = (float) Math.toDegrees(Math.atan2(way.z, way.x)) - 90F;
+        return Mth.degreesDifferenceAbs(hunter.yBodyRot, yaw);
     }
 
     /**
@@ -739,6 +825,17 @@ public final class SpeedGameTests {
         void letGo() {
             this.modifier = 0;
             this.freeFrom = this.steps.size();
+        }
+
+        /** Lets it walk straight ahead from now on at its stroll. */
+        void stroll() {
+            this.sendAhead(this.animal.paceModifier(Dinosaur.STROLL));
+        }
+
+        /** Sends it to a goal at its run, after prey there. */
+        void sprintTo(BlockPos goal) {
+            WalkScenes.letSprintAfterPrey(this.helper, this.animal, goal);
+            this.sendTo(goal, this.animal.runModifier());
         }
 
         void sendTo(BlockPos goal, double pace) {

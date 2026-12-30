@@ -5,6 +5,7 @@ import com.geckolib.animation.object.LoopType;
 import com.geckolib.cache.animation.Animation;
 import com.geckolib.cache.animation.BakedAnimations;
 import net.dumbcode.projectnublar.api.animation.IdleHabits;
+import net.dumbcode.projectnublar.entity.dinosaur.GaitMix;
 import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
 import net.dumbcode.projectnublar.util.DinoAnimationLengths;
 import net.minecraft.resources.Identifier;
@@ -13,16 +14,15 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * What the {@link DinoAnimator} of one animal keeps of the animation file of the model that the
- * animal draws: the lengths of its walk and its run, the leg clips made from them, the picks among
- * its clips, and the clip that plays. An animal that gets another model gets a new object ({@link
- * #of}), and so does each animal after a resource reload. So nothing of the old file stays, and no
- * clip is asked for that the new file lacks.
+ * animal draws: the mix of its walk and its run, the picks among its clips, and the clip that
+ * plays. An animal that gets another model gets a new object ({@link #of}), and so does each animal
+ * after a resource reload. So nothing of the old file stays, and no clip is asked for that the new
+ * file lacks.
  *
  * <p>Two clips that a file may lack have a stand-in here: {@link #STAND_STILL} for the main idle,
  * and the lie-down clip, held on its last frame, for the rest ({@link #rest}).
  *
- * <p>Client thread only. After the first look-up of a file nothing here allocates per frame, except
- * the two leg clips at a new render scale.
+ * <p>Client thread only. After the first look-up of a file nothing here allocates per frame.
  */
 final class ModelClips {
     /**
@@ -46,9 +46,11 @@ final class ModelClips {
      */
     static final int LEAST_HOLD_TICKS = 40;
 
-    /** The back step: the walk of the file from its end ({@link ReversedClip}). */
-    private static final RawAnimation WALK_BACK =
-            RawAnimation.begin().thenLoop(ReversedClip.WALK_BACK);
+    /** The clip of an animal that ducks ({@code LowPose}). */
+    private static final String STALK_CLIP = "stalk";
+
+    /** The name of the made clip of {@link #stalk}. No animation file has it. */
+    static final String STALK = "move.stalk";
 
     /** The loaded files of the game. */
     private static final Files LOADED =
@@ -70,15 +72,11 @@ final class ModelClips {
     /** The file that the picks and lengths below come from; null while none is loaded. */
     private final @Nullable BakedAnimations file;
 
-    private final int walkCycleTicks;
-    private final int runCycleTicks;
-    private final MovementGait.Strides strides;
+    /** The answer of {@link #gait}; null before the first one, or when the file has no walk. */
+    private @Nullable MixedGait gait;
 
-    /** The render scale that the two leg clips are made for; NaN before the first. */
-    private float clipScale = Float.NaN;
-
-    private MovementGait.LegClip walkClip = MovementGait.LegClip.NOT_MEASURED;
-    private MovementGait.LegClip runClip = MovementGait.LegClip.NOT_MEASURED;
+    /** The answer of {@link #stalk}; null before the first one, or with no such clip. */
+    private @Nullable MixedGait stalk;
 
     /** The picks of the last attack, meal and drink; null before the first. */
     private @Nullable RawAnimation attackPick;
@@ -101,22 +99,14 @@ final class ModelClips {
     /** The last answer of {@link #idle} or {@link #mainIdle}; null before the first. */
     private @Nullable RawAnimation idle;
 
-    private ModelClips(
-            Identifier model, Identifier species, Files files, @Nullable BakedAnimations file) {
+    private ModelClips(Identifier model, Files files, @Nullable BakedAnimations file) {
         this.model = model;
         this.files = files;
         this.file = file;
-        this.walkCycleTicks = this.lengthTicks(AnimationChoice.WALK);
-        this.runCycleTicks = this.lengthTicks(AnimationChoice.RUN);
         this.actTicks = new int[AnimationChoice.IDLE.size()];
         for (int act = 0; act < this.actTicks.length; act++) {
             this.actTicks[act] = this.ticksOfAct(act);
         }
-        MovementGait.Strides measured = MovementGait.strides(model.getPath());
-        this.strides =
-                measured == MovementGait.Strides.NOT_MEASURED
-                        ? MovementGait.strides(species.getPath())
-                        : measured;
     }
 
     /**
@@ -124,26 +114,19 @@ final class ModelClips {
      *
      * @param before the clips of the animal until now; null for none
      * @param model the name of the model files ({@code Dinosaur.drawnModel})
-     * @param species the id of the species, whose strides count for a model that has none measured
      * @return {@code before} for the same model with the same loaded file, else a new object with
      *     no pick and no clip
      */
-    static ModelClips of(@Nullable ModelClips before, Identifier model, Identifier species) {
-        return of(before, model, species, LOADED);
+    static ModelClips of(@Nullable ModelClips before, Identifier model) {
+        return of(before, model, LOADED);
     }
 
-    /** {@link #of(ModelClips, Identifier, Identifier)} with the clips of each file given. */
-    static ModelClips of(
-            @Nullable ModelClips before, Identifier model, Identifier species, Files files) {
+    /** {@link #of(ModelClips, Identifier)} with the clips of each file given. */
+    static ModelClips of(@Nullable ModelClips before, Identifier model, Files files) {
         BakedAnimations file = files.loaded(model);
         return before != null && before.file == file && before.model.equals(model)
                 ? before
-                : new ModelClips(model, species, files, file);
-    }
-
-    /** Whether the loaded file has a clip of this name; false while none is loaded. */
-    boolean hasClip(String name) {
-        return this.file != null && this.file.getAnimation(name) != null;
+                : new ModelClips(model, files, file);
     }
 
     /**
@@ -166,20 +149,6 @@ final class ModelClips {
     }
 
     // The lengths, by the rules of DinoAnimationLengths, but of the file that the client plays.
-
-    /** The length of the first candidate of {@code choice} that the file has. */
-    private int lengthTicks(AnimationChoice choice) {
-        if (this.file == null) {
-            return DinoAnimationLengths.lengthTicks(this.model, choice);
-        }
-        for (int candidate = 0; candidate < choice.size(); candidate++) {
-            int ticks = this.lengthTicks(choice, candidate);
-            if (ticks != AnimationChoice.LENGTH_NOT_DEFINED) {
-                return ticks;
-            }
-        }
-        return AnimationChoice.LENGTH_NOT_DEFINED;
-    }
 
     /** The length of one candidate of {@code choice}. */
     private int lengthTicks(AnimationChoice choice, int candidate) {
@@ -204,36 +173,49 @@ final class ModelClips {
     // The legs.
 
     /**
-     * Makes the leg clips for a render scale. The scale grows with the animal (growth stage, SIZE
-     * gene), and the speeds that its leg clips are made for grow with it.
+     * Returns the mix of the walk clip and the run clip of the file. It is made once, at the first
+     * call.
+     *
+     * @param numbers the gait numbers of the animal
+     * @param phase the step of the animal, which the mix shows
+     * @return the mix, or null when no file is loaded or the file has no walk
      */
-    void followScale(float scale) {
-        if (scale == this.clipScale) {
-            return;
-        }
-        this.clipScale = scale;
-        this.walkClip = MovementGait.LegClip.of(this.strides.walk(), scale, this.walkCycleTicks);
-        // A model with no run clip plays its walk for a run, so its run is the walk clip.
-        this.runClip =
-                this.runCycleTicks == AnimationChoice.LENGTH_NOT_DEFINED
-                        ? this.walkClip
-                        : MovementGait.LegClip.of(this.strides.run(), scale, this.runCycleTicks);
-    }
-
-    /** The walk at the scale of the last {@link #followScale}. */
-    MovementGait.LegClip walkClip() {
-        return this.walkClip;
-    }
-
-    /** The run at the scale of the last {@link #followScale}. */
-    MovementGait.LegClip runClip() {
-        return this.runClip;
-    }
-
-    /** The clip of an animal that steps back, or null when the file has no walk. */
     @Nullable
-    RawAnimation walkBack() {
-        return this.first(AnimationChoice.WALK) == null ? null : WALK_BACK;
+    MixedGait gait(GaitMix.Numbers numbers, GaitMix.Phase phase) {
+        if (this.gait == null) {
+            Animation walk = this.legClip(AnimationChoice.WALK);
+            if (walk != null) {
+                this.gait = new MixedGait(walk, this.legClip(AnimationChoice.RUN), numbers, phase);
+            }
+        }
+        return this.gait;
+    }
+
+    /**
+     * Returns the stalk clip of the file for an animal in its low pose. It shows the step of the
+     * animal, as the mix does, and that step has the way per cycle of this clip ({@code
+     * GaitNumbers}). While the animal stands it stays in the step in which it stopped.
+     *
+     * @param numbers the gait numbers of the animal
+     * @param phase the step of the animal
+     * @return the clip, or null when no file is loaded or the file has no such clip
+     */
+    @Nullable
+    MixedGait stalk(GaitMix.Numbers numbers, GaitMix.Phase phase) {
+        if (this.stalk == null) {
+            Animation clip = this.file == null ? null : this.file.getAnimation(STALK_CLIP);
+            if (clip != null) {
+                this.stalk = MixedGait.of(STALK, clip, numbers, phase);
+            }
+        }
+        return this.stalk;
+    }
+
+    private @Nullable Animation legClip(AnimationChoice choice) {
+        RawAnimation first = this.first(choice);
+        return first == null || this.file == null
+                ? null
+                : this.file.getAnimation(first.getAnimationStages().getFirst().animationName());
     }
 
     // The picks.
@@ -363,11 +345,6 @@ final class ModelClips {
         this.playing = animation;
         this.restartTarget = null;
         return starts;
-    }
-
-    /** Whether the main controller was last asked for a clip or for {@link #STAND_STILL}. */
-    boolean isPlaying() {
-        return this.playing != null;
     }
 
     /** The main controller plays nothing from now on. */

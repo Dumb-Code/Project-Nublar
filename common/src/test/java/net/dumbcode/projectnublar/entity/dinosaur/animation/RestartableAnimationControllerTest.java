@@ -74,8 +74,6 @@ class RestartableAnimationControllerTest {
                     new BoneAnimation("leg", new KeyframeStack(ramp(0D, 2D, DEAD_END), ramp(0D, 0D), ramp(0D, 0D)),
                             KeyframeStack.EMPTY, KeyframeStack.EMPTY)},
             Animation.KeyframeMarkers.EMPTY);
-    /** The leg rate of a long-stride walk in a graze ({@link MovementGait#MIN_ANIMATION_SPEED}): about 0.25. */
-    private static final double GRAZE_RATE = 0.25D;
     /** Frames of walk that pass the first loop wrap: the blend (15 frames) plus the one-second clip (60 frames). */
     private static final int PAST_A_LOOP_WRAP = 90;
     /** Render frames per tick (60 fps). */
@@ -84,11 +82,8 @@ class RestartableAnimationControllerTest {
     private static final int BLEND_FRAMES = DinoAnimator.MOVEMENT_TRANSITION_TICKS * FRAMES_PER_TICK;
 
     private boolean moving;
-    /** The clip {@link #moving} plays, and its gait rate (1 plays the clip as made). */
+    /** The clip that {@link #moving} plays. */
     private RawAnimation walkClip = WALK;
-    private double gaitRate = 1D;
-    /** Plays the ease-in at the gait rate too: the speed rule before Task 56, to show the jump it gave. */
-    private boolean easeInAtGaitRate;
     /** Stops with GeckoLib's own {@code STOP}, not the blend to rest, to show the difference. */
     private boolean bareStop;
     /** A state that plays this clip in place of the walk, or null, and the age at which the state began. */
@@ -162,9 +157,8 @@ class RestartableAnimationControllerTest {
     }
 
     /**
-     * The controller's handler, as {@link DinoAnimator#movement}: while {@link #moving}, the walk by the Task 56
-     * speed rule (or, with {@link #easeInAtGaitRate}, the rule before it), else the blend to rest
-     * (or, with {@link #bareStop}, GeckoLib's own stop).
+     * The controller's handler, as {@link DinoAnimator#movement}: while {@link #moving}, the walk, else the blend to
+     * rest (or, with {@link #bareStop}, GeckoLib's own stop).
      */
     private PlayState handle(AnimationTest<Animatable> test) {
         if (this.stateClip != null) {
@@ -175,11 +169,7 @@ class RestartableAnimationControllerTest {
         if (!this.moving) {
             return this.bareStop ? PlayState.STOP : DinoAnimator.blendToRest(test);
         }
-        if (this.easeInAtGaitRate) {
-            test.controller().setAnimationSpeed(this.gaitRate);
-            return test.setAndContinue(this.walkClip);
-        }
-        return DinoAnimator.playGait(test, this.walkClip, this.gaitRate, null);
+        return DinoAnimator.playGait(test, this.walkClip, null);
     }
 
     /** One render frame: what the renderer asks the controller; {@code null} when it animates no bone. */
@@ -252,8 +242,7 @@ class RestartableAnimationControllerTest {
     /**
      * Why {@link DinoAnimator#blendToRest} stays on GeckoLib 5.5.8. GeckoLib's own stop blends to
      * rest from the clip's end pose, not from the pose on screen, so the leg jumps on the second
-     * frame. It also blends at the controller's speed, so after a grazing walk (rate 0.25) it lasts
-     * 60 frames, not 15. That walk stops in its first cycle, and its end pose is the rest.
+     * frame.
      */
     @Test
     void geckoLibsOwnStopIsNotTheBlendToRest() {
@@ -267,28 +256,6 @@ class RestartableAnimationControllerTest {
         assertEquals(0.653_33D, second, 0.05D, "the end pose, 0.7, one blend frame of 15 on");
         assertTrue(Math.abs(second - stopPose) > 0.2D,
                 "a jump from the stop pose: " + stopPose + " to " + second);
-        assertTrue(endsWithin(20), "the blend at speed 1 is over");
-
-        this.walkClip = STRIDE;
-        this.gaitRate = GRAZE_RATE;
-        double slowPose = walk(30);
-        assertTrue(Math.abs(slowPose) > 0.6D, "the leg is away from rest: " + slowPose);
-        this.moving = false;
-        for (int i = 0; i < 29; i++) {
-            assertNotNull(frame(), "the slow blend still plays on frame " + i);
-        }
-        assertEquals(0D, legAngle(frame()), 1.0E-5D, "the end pose, and no part of the stop pose");
-        assertTrue(endsWithin(40), "the slow blend is over within 70 frames");
-    }
-
-    /** Plays up to {@code frames} frames; returns whether the controller stopped on one of them. */
-    private boolean endsWithin(int frames) {
-        for (int i = 0; i < frames; i++) {
-            if (frame() == null) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** A stop when nothing plays has nothing to blend: it ends at once. */
@@ -325,29 +292,24 @@ class RestartableAnimationControllerTest {
         assertNotEquals(0D, played, "the walk plays");
     }
 
-    /**
-     * Task 56: a slow walk (a grazing Velociraptor, rate 0.25) that stops at the end of the gait's shortest hold
-     * ({@link MovementGait#HOLD_TICKS}) blends to rest from the pose on screen. Its ease-in played
-     * at speed 1 for five ticks, so it was over before the stop.
-     */
+    /** A walk that stops soon after its ease-in blends to rest from the pose on screen. */
     @Test
-    void aSlowWalkThatStopsAfterItsHoldBlendsToRestWithoutAJump() {
-        double lastWalkFrame = walkASlowStrideForTheHold();
-        assertFalse(this.controller.isTransitioning(), "the ease-in is over before the hold ends");
+    void aWalkThatStopsSoonAfterItsEaseInBlendsToRestWithoutAJump() {
+        this.walkClip = STRIDE;
+        double lastWalkFrame = walk(BLEND_FRAMES + 9);
+        assertFalse(this.controller.isTransitioning(), "the ease-in is over");
         this.moving = false;
         assertEquals(lastWalkFrame, legAngle(frame()), 1.0E-5D, "the first blend frame repeats the last walk frame");
     }
 
     /**
-     * The rule before Task 56 played the ease-in at the gait rate too: 5 / 0.25 = 20 ticks, so the same stop lands
-     * inside it. GeckoLib's own point there is the clip's first frame, about 60 % of its pose away
-     * from the pose shown (rest eased about 40 % of the way to that frame). The blend to rest
-     * starts from the pose shown.
+     * GeckoLib's own point in an ease-in is the clip's first frame, here about 60 % of its pose away from the pose
+     * shown (rest eased 40 % of the way to that frame). The blend to rest starts from the pose shown.
      */
     @Test
     void aStopInsideTheEaseInBlendsToRestWithoutAJump() {
-        this.easeInAtGaitRate = true;
-        double lastWalkFrame = walkASlowStrideForTheHold();
+        this.walkClip = STRIDE;
+        double lastWalkFrame = walk(1 + 2 * FRAMES_PER_TICK);
         assertTrue(this.controller.isTransitioning(), "the stop lands inside the ease-in");
         this.moving = false;
         double firstBlendFrame = legAngle(frame());
@@ -357,21 +319,10 @@ class RestartableAnimationControllerTest {
                 "the first blend frame repeats the last walk frame");
     }
 
-    /**
-     * Starts {@link #STRIDE} from rest at {@link #GRAZE_RATE} and walks it {@link MovementGait#HOLD_TICKS}, the
-     * earliest tick the gait can stop; returns the leg's angle on the last walk frame.
-     */
-    private double walkASlowStrideForTheHold() {
-        this.walkClip = STRIDE;
-        this.gaitRate = GRAZE_RATE;
-        return walk(MovementGait.HOLD_TICKS * FRAMES_PER_TICK);
-    }
-
     /** With no from-point, GeckoLib 5 fades from the first frame toward rest and jumps back (the start pop). */
     @Test
     void firstStartBlendsFromRest() {
         this.moving = true;
-        this.gaitRate = GRAZE_RATE;
         ControllerState start = frame();
         assertNotNull(start);
         assertEquals(0D, start.transitionTime());
@@ -408,115 +359,44 @@ class RestartableAnimationControllerTest {
         assertNull(playing.prevAnimationPoint());
     }
 
-    /** Starts {@link #STRIDE} from rest as the movement handler does, running on under its ease-in. */
-    private PlayState walkUnderBlend(AnimationTest<Animatable> test) {
-        ((RestartableAnimationController<?>) test.controller()).runUnderBlend(this.gaitRate);
-        return DinoAnimator.playGait(test, STRIDE, this.gaitRate, null);
-    }
-
     /** One frame of a controller of this test; {@code null} when it animates no bone. */
     private @Nullable ControllerState frameOf(RestartableAnimationController<Animatable> controller) {
         return controller.extractControllerState(this.animatable, this.renderState, null, null, this.model);
     }
 
-    private RestartableAnimationController<Animatable> legController() {
+    /** A controller that plays {@link #STRIDE} from rest, as the movement handler does. */
+    private RestartableAnimationController<Animatable> legController(boolean isSoft) {
         return new RestartableAnimationController<>("legs", DinoAnimator.MOVEMENT_TRANSITION_TICKS,
-                this::walkUnderBlend);
+                test -> DinoAnimator.playGait(test, STRIDE, null), isSoft);
     }
 
     /**
-     * F2.2: the legs step from the first tick of a walk. At the rate 0.5 a leg clip moves on by a 40th of a second per
-     * tick through its ease-in, and the leg is as far on its way from rest to that pose as the ease-in is: after 3 of 5
-     * ticks the clip is at 0.075 seconds, where the leg stands at 0.7 x 0.925, and the leg shows 0.6 of that.
+     * F2.2: a leg that goes into the walk has no corner in its speed, also from rest. The share that the controller
+     * tells is the one that shows, on each frame and after the ease-in too.
      */
     @Test
-    void aLegClipRunsOnUnderItsEaseInAtTheGaitRate() {
-        this.gaitRate = 0.5D;
-        RestartableAnimationController<Animatable> legs = legController();
-        ControllerState start = frameOf(legs);
-        assertEquals(0D, legAngle(start), 1.0E-5D, "it starts from rest");
-        for (int i = 1; i <= 9; i++) {
-            this.age += 1D / FRAMES_PER_TICK;
+    void aSoftEaseInStartsAndEndsSlowly() {
+        RestartableAnimationController<Animatable> legs = legController(true);
+        for (int i = 0; i < 2 * BLEND_FRAMES; i++) {
             ControllerState state = frameOf(legs);
-            assertEquals(i / 3D * 0.025D, legs.getCurrentAnimationTime(), 1.0E-9D, "the time of the clip, frame " + i);
-            double share = i / 3D / 5D;
-            double pose = STRIDE_START * (1D - i / 3D * 0.025D);
-            assertEquals(pose * share, Math.abs(legAngle(state)), 1.0E-5D, "the leg on frame " + i);
-        }
-    }
-
-    /**
-     * The clip goes on after its ease-in from where it is: it moves by the same time on each frame, also on the frame
-     * that ends the ease-in, and the leg makes no jump there.
-     */
-    @Test
-    void aLegClipGoesOnAfterItsEaseInFromWhereItIs() {
-        this.gaitRate = 0.5D;
-        RestartableAnimationController<Animatable> legs = legController();
-        frameOf(legs);
-        double before = 0D;
-        double angle = 0D;
-        int easeInFrames = 0;
-        for (int i = 1; i <= 100; i++) {
             this.age += 1D / FRAMES_PER_TICK;
-            ControllerState state = frameOf(legs);
-            double now = legs.getCurrentAnimationTime();
-            assertEquals(1D / 120D, now - before, 1.0E-6D, "the clip on frame " + i);
-            double next = legAngle(state);
-            // A step of the ease-in is at most 0.7 / 15.
-            assertTrue(Math.abs(next - angle) < 0.05D, "a jump on frame " + i + ": " + angle + " to " + next);
-            easeInFrames += legs.isTransitioning() ? 1 : 0;
-            before = now;
-            angle = next;
+            double part = Math.min(1D, i / (double) BLEND_FRAMES);
+            double share = (1D - Math.cos(Math.PI * part)) / 2D;
+            assertEquals(share, legs.easedInShare(), 1.0E-5D, "the share on frame " + i);
+            if (i < BLEND_FRAMES) {
+                assertEquals(share * STRIDE_START, Math.abs(legAngle(state)), 1.0E-5D, "the leg on frame " + i);
+            }
         }
-        assertEquals(BLEND_FRAMES, easeInFrames, 1D, "the ease-in lasts its 5 ticks, whatever the rate");
-    }
-
-    /**
-     * A Gallimimus that starts to run steps its walk clip up to six times as fast. Its legs still take 5 ticks from
-     * rest into the clip, so they do not jump from the stand.
-     */
-    @Test
-    void aFastLegClipKeepsTheLengthOfItsEaseIn() {
-        this.gaitRate = 6D;
-        RestartableAnimationController<Animatable> legs = legController();
-        frameOf(legs);
-        int easeInFrames = 0;
-        for (int i = 1; i <= 30; i++) {
-            this.age += 1D / FRAMES_PER_TICK;
-            frameOf(legs);
-            easeInFrames += legs.isEasingIn() ? 1 : 0;
-            // The clip lasts a second: it is at 0.1 seconds per frame, and starts again after 10 frames.
-            double sinceFrame = Math.IEEEremainder(legs.getCurrentAnimationTime() - i * 0.1D, 1D);
-            assertEquals(0D, sinceFrame, 1.0E-6D, "the time of the clip on frame " + i);
-        }
-        assertEquals(BLEND_FRAMES, easeInFrames, 1D);
-    }
-
-    /** A rate that changes under the ease-in counts from its own frame on. */
-    @Test
-    void aLegClipFollowsTheGaitRateUnderItsEaseIn() {
-        this.gaitRate = 0.2D;
-        RestartableAnimationController<Animatable> legs = legController();
-        frameOf(legs);
-        this.age += 1D / FRAMES_PER_TICK;
-        this.gaitRate = 0.8D;
-        frameOf(legs);
-        assertEquals(0.2D / 60D, legs.getCurrentAnimationTime(), 1.0E-9D);
-        this.age += 1D / FRAMES_PER_TICK;
-        frameOf(legs);
-        assertEquals(1D / 60D, legs.getCurrentAnimationTime(), 1.0E-9D, "a frame at 0.2 and one at 0.8");
     }
 
     /**
      * A main clip that starts while the legs still ease in blends from the pose that the player saw
-     * last: the leg clip where it was, with its share of the ease-in. The leg clip has moved on
-     * before the main one starts, and it runs on, and the pose that the main clip got does not move
-     * with it.
+     * last: the leg clip with its share of the ease-in. The legs ease in further, and the pose that
+     * the main clip got does not move with them.
      */
     @Test
     void aMainClipThatStartsUnderTheEaseInKeepsThePoseThatItGot() {
-        RestartableAnimationController<Animatable> legs = legController();
+        RestartableAnimationController<Animatable> legs = legController(false);
         for (int i = 0; i < 7; i++) {
             this.age += 1D / FRAMES_PER_TICK;
             frameOf(legs);
@@ -527,9 +407,8 @@ class RestartableAnimationControllerTest {
                             WALK, legs, RestartableAnimationController.HandOver.SHARED_BONES);
                     return PlayState.CONTINUE;
                 });
-        // The sixth frame: 5 frames into the clip at rate 1, and 5 of 15 into the ease-in from
-        // rest.
-        double handedOver = STRIDE_START * (1D - 5D / 60D) * 5D / 15D;
+        // The sixth frame: 5 of 15 into the ease-in from rest.
+        double handedOver = STRIDE_START * 5D / 15D;
         assertEquals(handedOver, Math.abs(legAngle(frameOf(main))), 1.0E-5D,
                 "the pose that the legs show");
         for (int i = 1; i <= 40; i++) {

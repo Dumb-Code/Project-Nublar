@@ -5,30 +5,23 @@ import java.util.Set;
 import net.dumbcode.projectnublar.client.renderer.detail.CarriedAnimals;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.TurnIntent;
+import net.dumbcode.projectnublar.entity.dinosaur.GaitMix;
+import net.dumbcode.projectnublar.entity.dinosaur.GaitNumbers;
+import net.dumbcode.projectnublar.entity.dinosaur.animation.RestartableAnimationController.HandOver;
 import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
-import net.minecraft.util.Mth;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import com.geckolib.animatable.GeoAnimatable;
 import com.geckolib.animation.AnimationController;
 import com.geckolib.animation.RawAnimation;
 import com.geckolib.animation.object.PlayState;
+import com.geckolib.animation.state.AnimationPoint;
 import com.geckolib.animation.state.AnimationTest;
-import com.geckolib.animation.state.AnimationTimeline;
 import com.geckolib.animation.state.KeyFrameEvent;
 import com.geckolib.cache.animation.Animation;
-import com.geckolib.cache.animation.BoneAnimation;
 import com.geckolib.cache.animation.keyframeevent.KeyFrameData;
-import com.geckolib.model.GeoModel;
-import com.geckolib.renderer.base.GeoRenderState;
-
-import java.util.Arrays;
 
 import java.util.function.Function;
 
@@ -36,14 +29,15 @@ import java.util.function.Function;
  * Chooses a dinosaur's animations on the client (fix P10), for every species: each state plays the first
  * {@link AnimationChoice} candidate that the file of the animal's model has ({@link DinoAnimationAvailability}), or a
  * random one for variants. {@link ModelClips} keeps the picks and lengths of that file, and starts empty when the
- * animal gets another model and after a resource reload. Four controllers use it:
+ * animal gets another model and after a resource reload. Three controllers use it:
  * <ul>
- *   <li>{@link #movement}: stand, walk or run from the smoothed ground speed, with a minimum time in each gait, and
- *       the leg cycle rate scaled by the ground speed over the model's own stride ({@link MovementGait}, fix P12a,
- *       Task 45). While the animal turns where it stands ({@link Dinosaur#getTurnIntent}) the walk clip plays at a
- *       slow pace, for every species, so no animal spins on still legs (D346, D1115). While the server walks the animal
- *       backward ({@link Dinosaur#REVERSING}) it plays the walk from its end ({@link ReversedClip}), or the legs stand.
- *       It stops for a dead animal, so a corpse that knockback slides does not walk.</li>
+ *   <li>{@link #movement}: the legs while the body moves. They show the mix of the walk clip and the run clip
+ *       ({@link MixedGait}) for the step of the animal ({@link GaitMix.Phase}), which each client tick moves on by the
+ *       way of the body ({@link #followStep}): forward, or backward while the server walks the animal backward
+ *       ({@link Dinosaur#REVERSING}). So no foot slides at any pace, and no clip changes between a walk and a run. It
+ *       stops for a dead animal, so a corpse that knockback slides does not walk. In the low pose
+ *       ({@code LowPose}) it shows the stalk clip in place of the mix, also while the animal stands ({@link #stalk});
+ *       the other two then play no idle and hold no feet. An action that moves the legs takes them from it.</li>
  *   <li>{@link #main}, in priority order: dead, flinch, roar, attack, the server's one-shot action
  *       ({@link OneShotAction}: startled), sit down, get up, rest, drink, eat, swim, standing idle.
  *       Eat, drink and get up play the idle choice when the model has none of their names; dead plays
@@ -51,10 +45,9 @@ import java.util.function.Function;
  *       ({@link ModelClips#rest}). A get-up with no animation of its own, and every idle while the
  *       animal floats in deep water, play the main idle only (P13b). An animal
  *       whose model has no main idle stands still in its place ({@link ModelClips#STAND_STILL}).</li>
- *   <li>{@link #turnPose}: while the animal steps through a turn, the species' turn pose, added to the walk on the
- *       bones of the body ({@link TurnPoseController}). Only the Tyrannosaurus and the Velociraptor have one.</li>
  *   <li>{@link #stance}: while the animal stands, its feet stay where its last walk put them ({@link Stance}), until it
- *       walks on or an action moves its legs. After some seconds it steps back into its default pose.</li>
+ *       walks on or an action moves its legs. After the time that its species gives it steps back into its default
+ *       pose.</li>
  * </ul>
  * The attack variant is picked when the state starts. A standing animal is calm in its main idle
  * for a time that its species gives, then it does one act to its end, and it is calm again ({@link
@@ -64,8 +57,8 @@ import java.util.function.Function;
  * <p>
  * Blends (P12a): the movement controller blends into a new animation over
  * {@link #MOVEMENT_TRANSITION_TICKS}, and the main one over the ticks of
- * {@link AnimationChoice#blendTicks}, except for a bite that takes the pose of a run
- * ({@link #RUN_ATTACK_TRANSITION_TICKS}).
+ * {@link AnimationChoice#blendTicks}. An attack out of a walk or a run blends in longer
+ * ({@link #MOVING_ATTACK_TRANSITION_TICKS}).
  * <p>
  * A missing name is never requested (GeckoLib logs an error, once for each name); the controller
  * stops instead.
@@ -83,11 +76,11 @@ import java.util.function.Function;
  * <p>
  * Hand-over (Task 58): a start with nothing playing blends from the other controller's pose instead of from rest
  * ({@link RestartableAnimationController}), so the shared bones do not snap to rest when one controller stops as the
- * other starts. A walk or run takes the main controller's whole pose ({@link #playGait}), so a bone only the main
+ * other starts. A walk takes the main controller's whole pose ({@link #playGait}), so a bone only the main
  * clip moves fades to rest in the walk's ease-in. A main clip blends from the movement controller's pose (the stop
  * pose while it blends to rest) on the bones the main clip moves ({@link #playMain}); the movement controller keeps
  * the others. The pose handed over keeps its own clip time, so no bone that {@code
- * query.anim_time} moves jumps.
+ * query.anim_time} moves jumps. An attack or a flinch takes the pose of the frame before, as numbers.
  * <p>
  * Cut of a blend: a hit can come while the head goes down to the water, and a walk while it comes
  * up again. The clip that cuts a blend, on the same controller or on the other one, goes on from
@@ -103,11 +96,11 @@ import java.util.function.Function;
  * the state when the client got it has no known start, and its first frame starts the clip.
  * <p>
  * Preview: {@link #preview} plays one clip for an operator in place of all of the above. The main
- * controller plays it before every state, also before the death, and the other three stop at once.
+ * controller plays it before every state, also before the death, and the other two stop at once.
  */
 public final class DinoAnimator {
     /**
-     * Blend of the movement controller into walk or run, in ticks (Mowzie's Mobs uses 4-5 on such controllers).
+     * Blend of the movement controller to rest, in ticks (Mowzie's Mobs uses 4-5 on such controllers).
      * GeckoLib 5 plays a blend to its end only at some lengths (5, 7, 9, 10 ticks; none under 5), because it turns
      * the ticks into seconds as a float and counts a length a hair over n ticks as n + 1: 4 ticks end at 80 % and step.
      */
@@ -115,7 +108,7 @@ public final class DinoAnimator {
     /**
      * Blend into a walk from a stand, in ticks: longer, because the whole body goes into the walk while the animal
      * speeds up slowly. In 5 ticks all bones of a Brachiosaurus together moved twice as much per tick as in its steady
-     * walk. It gets shorter when the legs step fast ({@link RestartableAnimationController#blendSpeed}).
+     * walk. The legs step from the first frame of it.
      */
     static final int WALK_START_TICKS = 13;
     /** The same when the legs still stand as the last walk left them: they are nearer to the walk. */
@@ -135,27 +128,22 @@ public final class DinoAnimator {
      */
     public static final int REACTION_TRANSITION_TICKS = 2;
     /**
-     * A bite out of a run can turn a Velociraptor foot by 129 degrees. Seven ticks is the
-     * shortest full GeckoLib blend that keeps each step below 25 degrees at 20 frames per second.
+     * Blend into an attack while the legs walk or run, in ticks. A bite can turn a Velociraptor foot by 129 degrees
+     * there. Seven ticks is the shortest full GeckoLib blend that keeps each step of a species below 25 degrees at 20
+     * frames per second, at every pace.
      */
-    private static final int RUN_ATTACK_TRANSITION_TICKS = 7;
+    private static final int MOVING_ATTACK_TRANSITION_TICKS = 7;
     /**
-     * The pace of the legs in a turn on the spot, as a share of the animal's own walk (start value for the playtest).
+     * An animal in deep water swims from this smoothed speed on, in blocks per tick. Its slowest stroke, at the
+     * steering floor, moves it 0.0113 (vanilla's water: a tenth of the speed). This is about a third of that, so a
+     * stroke that the body misses does not end the swim clip.
      */
-    static final double STEP_TURN_PACE = 0.75D;
-    /**
-     * After a turn on the spot the walk clip stays on until the walk takes over, unless the animal is slower than this:
-     * then it stands. In blocks per tick, smoothed. A heavy animal needs some ticks after its turn to reach a walk.
-     */
-    private static final double STANDING_SPEED = 0.002D;
-    /**
-     * The legs step for a turn while the drawn body turns by this much in a tick, in degrees: as the server's {@code
-     * Dinosaur.TURN_STEP_DEGREES}. A body that turns less eases into its new direction.
-     */
-    private static final float TURNING_DEGREES = 0.5F;
-    /** The turn poses: one held pose each, with no steps. */
-    private static final RawAnimation TURN_LEFT_POSE = RawAnimation.begin().thenPlayAndHold("turn_left");
-    private static final RawAnimation TURN_RIGHT_POSE = RawAnimation.begin().thenPlayAndHold("turn_right");
+    private static final double SWIMMING_SPEED = 0.004D;
+    /** The weight of the newest tick in that smoothed speed, as in the speed of the step. */
+    private static final double SWIM_SMOOTHING = 0.3D;
+    /** What the movement controller plays. */
+    private static final RawAnimation GAIT = RawAnimation.begin().thenLoop(MixedGait.CLIP);
+    private static final RawAnimation STALK = RawAnimation.begin().thenLoop(ModelClips.STALK);
 
     private final Dinosaur dinosaur;
     private final ClipSource source;
@@ -164,20 +152,12 @@ public final class DinoAnimator {
     private @Nullable RestartableAnimationController<?> mainController;
 
     // State from the client tick.
-    private final MovementGait gait = new MovementGait();
-    /** The turn on the spot that the legs step for ({@link #followTurn}), and for how many ticks it has been so. */
-    private TurnIntent turn = TurnIntent.NONE;
-    private int turnTicks = MovementGait.HOLD_TICKS;
-    /** The walk clip plays for a turn, or stays on from one until the walk takes over. */
-    private boolean stepping;
-    /** The rate of the walk clip in a turn on the spot. */
-    private double stepRate = 1D;
-    /** How far the walk or run clip goes on each frame. */
-    private final LegClock legClock = new LegClock();
+    /** The step of the animal, which the legs show. */
+    private final GaitMix.Phase phase = new GaitMix.Phase();
+    private final GaitNumbers gaitNumbers = new GaitNumbers();
+    private double swimSpeed;
     /** Where the feet of the animal stand; another one for another model file ({@link #followModel}). */
     private Stance stance = new Stance(null);
-    /** The model's pose for {@link #turn}; {@code null} with none. */
-    private @Nullable RawAnimation turnPose;
 
     // Action starts belong to both the client tick and the frame.
     private final Actions actions = new Actions(this::pickAction);
@@ -225,11 +205,11 @@ public final class DinoAnimator {
         this.source = source;
     }
 
-    /** Gives the clips of a model, as {@link ModelClips#of(ModelClips, Identifier, Identifier)} does. */
+    /** Gives the clips of a model, as {@link ModelClips#of(ModelClips, Identifier)} does. */
     @FunctionalInterface
     interface ClipSource {
         /** Returns {@code before} for the same model with the same loaded file, else a new object. */
-        ModelClips clipsOf(@Nullable ModelClips before, Identifier model, Identifier species);
+        ModelClips clipsOf(@Nullable ModelClips before, Identifier model);
     }
 
     /**
@@ -238,13 +218,12 @@ public final class DinoAnimator {
      * call it first; what they call then reads {@link #clips}.
      */
     private ModelClips followModel() {
-        Identifier species = EntityType.getKey(this.dinosaur.getType());
-        ModelClips now = this.source.clipsOf(this.clips, this.dinosaur.drawnModel(), species);
+        ModelClips now = this.source.clipsOf(this.clips, this.dinosaur.drawnModel());
         if (now != this.clips) {
             this.clips = now;
             this.actions.forgetPicks();
             // Every model of a species has the leg bones and the walk of the species.
-            this.stance = new Stance(WalkLegs.of(species.getPath()));
+            this.stance = new Stance(this.dinosaur.walkLegs());
             endPreview();
         }
         return now;
@@ -339,47 +318,67 @@ public final class DinoAnimator {
         }
     }
 
-    /** Once per client tick, after the entity moved: the gait and the starts of states. */
+    /** Once per client tick, after the entity moved: the step and the starts of states. */
     public void clientTick() {
-        ModelClips clips = followModel();
+        followModel();
         if (this.preview != null
                 && this.dinosaur.tickCount - this.previewSince >= this.previewTicks) {
             endPreview();
         }
-        clips.followScale(this.dinosaur.scaleFactor());
-        // On a vehicle that carries it only its own steps there count, not the way of the vehicle.
-        double dx = CarriedAnimals.ownStep(this.dinosaur, Direction.Axis.X);
-        double dz = CarriedAnimals.ownStep(this.dinosaur, Direction.Axis.Z);
-        // A hatchling that crawls out of a lying egg is only drawn on its way: the entity stands.
-        double groundSpeed = Math.sqrt(dx * dx + dz * dz) + this.dinosaur.eggCrawlStep();
-        double attribute = this.dinosaur.getAttributeBaseValue(Attributes.MOVEMENT_SPEED);
-        boolean isReversing = this.dinosaur.getEntityData().get(Dinosaur.REVERSING);
-        if (isReversing) {
-            this.gait.backTick(backwardSpeed(dx, dz, this.dinosaur.yBodyRot), clips.walkClip());
-        } else if (floats()) {
-            this.gait.swimTick(groundSpeed, attribute, clips.walkClip(), clips.runClip());
-        } else {
-            this.gait.tick(groundSpeed, attribute, clips.walkClip(), clips.runClip());
-        }
-        followTurn();
-        // The walk of a turn can last on into a reverse, and it goes forward.
-        this.stepping &= !isReversing;
-        this.legClock.tick(legRate());
-
+        followStep();
         observeActions();
         followHeldState();
     }
 
     /**
-     * Returns how far a body goes against its facing, in blocks; below 0 when it goes ahead.
-     *
-     * @param dx      the move along x
-     * @param dz      the move along z
-     * @param bodyYaw the yaw of the body, in degrees
+     * Moves the step on by the way of this tick: the part of the move along the facing of the body. While the server
+     * walks the animal backward, a way against its facing is a step back, up to the end of that way as it is drawn.
+     * Any other one, and each one while the server says that the animal does not walk, is a push: the legs step forward
+     * by it, and no foot counts as landed.
      */
-    private static double backwardSpeed(double dx, double dz, float bodyYaw) {
-        Vec3 facing = Vec3.directionFromRotation(0F, bodyYaw);
-        return -(dx * facing.x + dz * facing.z);
+    private void followStep() {
+        // On a vehicle that carries it only its own steps there count, not the way of the vehicle.
+        double dx = CarriedAnimals.ownStep(this.dinosaur, Direction.Axis.X);
+        double dz = CarriedAnimals.ownStep(this.dinosaur, Direction.Axis.Z);
+        // A hatchling that crawls out of a lying egg is only drawn on its way: the entity stands.
+        double crawl = this.dinosaur.eggCrawlStep();
+        double moved = Math.sqrt(dx * dx + dz * dz) + crawl;
+        double ahead = ahead(dx, dz) + crawl;
+
+        GaitMix.Numbers numbers = this.gaitNumbers.of(this.dinosaur);
+        if (isReversing() || (ahead >= 0D ? this.phase.stepsItself() : this.phase.stepsBack())) {
+            this.phase.tick(ahead, moved * AnimationChoice.TICKS_PER_SECOND, numbers);
+        } else {
+            this.phase.drift(moved, numbers);
+        }
+        if (this.dinosaur.hasLegsOutOfStep()) {
+            this.phase.dropPoint();
+        }
+        if (showsStalk()) {
+            this.phase.standAtStart(numbers);
+        }
+        this.swimSpeed += SWIM_SMOOTHING * (moved - this.swimSpeed);
+    }
+
+    /** Returns how much of a level move goes along the facing of the body, in blocks. */
+    private double ahead(double dx, double dz) {
+        double facing = Math.toRadians(this.dinosaur.yBodyRot);
+        return dz * Math.cos(facing) - dx * Math.sin(facing);
+    }
+
+    private boolean isReversing() {
+        return this.dinosaur.getEntityData().get(Dinosaur.REVERSING);
+    }
+
+    /**
+     * The step state of the server has come ({@link Dinosaur#STEP_STATE}). The place that belongs to it came with it,
+     * and the drawn body goes there in the next ticks.
+     */
+    public void takeStepState(int state) {
+        Vec3 left = this.dinosaur.getInterpolation().position().subtract(this.dinosaur.position());
+        double ahead = ahead(left.x, left.z);
+        double wayLeft = isReversing() || this.phase.stepsBack() ? ahead : Math.abs(ahead);
+        this.phase.take(state, wayLeft, this.gaitNumbers.of(this.dinosaur));
     }
 
     /** A frame can see a synced flag before the next tick. Both take the same start. */
@@ -451,9 +450,13 @@ public final class DinoAnimator {
             this.pending = false;
         }
 
-        /** Plays the clip after one with the entry {@code fromTicks}, or 0 for none. */
+        /**
+         * Plays the clip after one with the entry {@code fromTicks}, or 0 for none.
+         *
+         * @param legsMove whether the animal walks or runs on this frame
+         */
         PlayState play(AnimationTest<?> state, @Nullable RestartableAnimationController<?> movement,
-                MovementGait.Gait gait, int fromTicks) {
+                boolean legsMove, int fromTicks) {
             assert this.choice != null && this.clip != null;
             RestartableAnimationController<?> controller =
                     (RestartableAnimationController<?>) state.controller();
@@ -466,17 +469,18 @@ public final class DinoAnimator {
                 controller.forceAnimationReset();
             }
             this.pending = false;
-            boolean attack = this.choice == AnimationChoice.ATTACK;
-            if (attack && gait == MovementGait.Gait.RUN && movement != null
-                    && movement.isAnimatingBones() && !controller.isAnimatingBones()) {
-                controller.setTransitionTicks(RUN_ATTACK_TRANSITION_TICKS);
-                controller.setAnimation(this.clip, movement,
-                        RestartableAnimationController.HandOver.PREVIOUS_SHARED_BONES);
-                return PlayState.CONTINUE;
-            }
-            controller.setTransitionTicks(blendTicks(controller, fromTicks, this.choice));
-            return playMain(state, this.clip, movement);
+            int ticks = blendTicks(controller, fromTicks, this.choice);
+            controller.setTransitionTicks(legsMove && this.choice == AnimationChoice.ATTACK
+                    ? Math.max(ticks, MOVING_ATTACK_TRANSITION_TICKS) : ticks);
+            return playMain(state, this.clip, movement, handOverTo(this.choice));
         }
+    }
+
+    /** An attack and a flinch cut into a walk: they start from the pose that the last frame showed. */
+    private static HandOver handOverTo(AnimationChoice choice) {
+        return choice == AnimationChoice.ATTACK || choice == AnimationChoice.FLINCH
+                ? HandOver.PREVIOUS_SHARED_BONES
+                : HandOver.SHARED_BONES;
     }
 
     /** Notes the tick at which another held state began. The client tick calls it, and the main handler too. */
@@ -537,129 +541,95 @@ public final class DinoAnimator {
         return Math.max(0D, ticks) / AnimationChoice.TICKS_PER_SECOND;
     }
 
-    /**
-     * Follows the server's turn intent, the one sign of a turn on the spot: the gait of such an animal stands. Like a
-     * gait, a turn lasts at least {@link MovementGait#HOLD_TICKS} before it changes. The time between two turns has no
-     * such least length: a short turn would be over before its legs step. Each counts for itself: a turn can start while
-     * the last walk still blends out, and it goes on from the pose that shows
-     * ({@link RestartableAnimationController#blendsFromFadingPose}).
-     */
-    private void followTurn() {
-        TurnIntent wanted = this.dinosaur.getTurnIntent();
-        if (this.turnTicks < MovementGait.HOLD_TICKS) {
-            this.turnTicks++;
-        }
-        if (wanted != this.turn && (this.turn == TurnIntent.NONE || this.turnTicks >= MovementGait.HOLD_TICKS)) {
-            this.turn = wanted;
-            this.turnTicks = 0;
-            this.turnPose = findTurnPose(wanted);
-        }
-        if (this.turn != TurnIntent.NONE) {
-            this.stepping = true;
-            this.stepRate = stepRate();
-        } else if (this.gait.moving() || this.gait.groundSpeed() < STANDING_SPEED) {
-            this.stepping = false;
-        }
-    }
-
-    private double legRate() {
-        double groundRate = this.gait.moving() ? this.gait.animationSpeed() : MovementGait.MIN_ANIMATION_SPEED;
-        float bodyTurn = Mth.degreesDifferenceAbs(this.dinosaur.yBodyRotO, this.dinosaur.yBodyRot);
-        return legRate(groundRate, this.stepRate, this.stepping, bodyTurn);
-    }
-
-    /**
-     * Returns the rate of the walk or run clip in one tick: that of the ground, and at least the pace of a turn while
-     * the body turns. When the body has its new direction, the legs are at once at the pace of the ground, also while
-     * the turn intent lasts on. Package-private for the test.
-     *
-     * @param groundRate the rate at which the clip keeps pace with the ground
-     * @param stepRate   the rate of a turn on the spot
-     * @param isStepping whether the animal is in a turn on the spot
-     * @param bodyTurn   how far the drawn body turns in this tick, in degrees, 0 or more
-     */
-    static double legRate(double groundRate, double stepRate, boolean isStepping, float bodyTurn) {
-        return isStepping && bodyTurn >= TURNING_DEGREES ? Math.max(groundRate, stepRate) : groundRate;
-    }
-
-    /** The rate at which the walk clip keeps pace with {@link #STEP_TURN_PACE} of the animal's walk. */
-    private double stepRate() {
-        double authored = this.clips.walkClip().authoredSpeed();
-        if (authored <= 0D) {
-            return 1D;
-        }
-        double rate = STEP_TURN_PACE * this.dinosaur.walkBlocksPerTick() / authored;
-        return Math.max(MovementGait.MIN_ANIMATION_SPEED, Math.min(MovementGait.MAX_ANIMATION_SPEED, rate));
-    }
-
-    /**
-     * The pose of the drawn model for a turn, or {@code null} when its file has none. Asked once per turn, and not by
-     * an {@link AnimationChoice}, which warns of each file with no clip: four species have none yet.
-     */
-    private @Nullable RawAnimation findTurnPose(TurnIntent intent) {
-        if (intent == TurnIntent.NONE) {
-            return null;
-        }
-        RawAnimation pose = intent == TurnIntent.LEFT ? TURN_LEFT_POSE : TURN_RIGHT_POSE;
-        return this.clips.hasClip(pose.getAnimationStages().getFirst().animationName()) ? pose : null;
-    }
-
-    /** Whether the walk or the run clip plays: for the gait, or for a turn on the spot. */
+    /** Whether the legs step ({@link GaitMix.Phase#isWalking}). In deep water the smoothed speed decides. */
     private boolean legsMove() {
-        return this.gait.moving() || this.stepping && !floats();
+        return floats()
+                ? this.swimSpeed >= SWIMMING_SPEED
+                : this.phase.isWalking();
+    }
+
+    /** The mix that the legs show; {@code null} when the file of the model has no walk. */
+    private @Nullable MixedGait mixedGait() {
+        return followModel().gait(this.gaitNumbers.of(this.dinosaur), this.phase);
     }
 
     /**
-     * The movement controller: walk or run while the gait moves, or the walk at a slow pace while the animal turns where
-     * it stands; never for a dead animal (replaces GeckoLib's generic walk controller). The leg cycle plays at
-     * {@link #legRate}, its ease-in at speed 1 or more ({@link #playGait}), and the clip runs on at its own rate
-     * under that ease-in, so the feet step from the first tick. On each frame the clip goes as far as the body is drawn
-     * to go ({@link RestartableAnimationController#followLegs}). A walk starts in the phase in which the animal stands
-     * ({@link Stance#walks}). The controller must be a {@link RestartableAnimationController}, so a stop can blend the
-     * legs to rest.
+     * Returns a clip that the mod makes for this animal from the file of its model, or {@code null} for the name of any
+     * other clip: {@link MixedGait#CLIP} and {@link ModelClips#STALK}. The model asks for it at each start of a clip.
      */
-    public PlayState movement(AnimationTest<Dinosaur> state) {
-        this.movementController = (RestartableAnimationController<?>) state.controller();
-        if (this.preview != null) {
-            this.stance.stops(this.movementController);
-            return stopController(state);
-        }
-        if (this.dinosaur.isDeadOrDying() || !legsMove()) {
-            this.stance.stops(this.movementController);
-            return blendToRest(state);
-        }
-        ModelClips clips = followModel();
-        if (this.gait.gait() == MovementGait.Gait.BACK) {
-            RawAnimation walkBack = clips.walkBack();
-            return walkBack == null
-                    ? blendToRest(state)
-                    : playLegs(state, walkBack, this.stance.walksBack(this.legClock.rate()));
-        }
-        AnimationChoice choice = this.gait.gait() == MovementGait.Gait.RUN ? AnimationChoice.RUN : AnimationChoice.WALK;
-        RawAnimation animation = clips.first(choice);
-        if (animation == null) {
-            AnimationChoice fallback = AnimationChoice.resolve(choice, false);
-            animation = fallback == null ? null : clips.first(fallback);
-        }
-        if (animation == null) {
-            return blendToRest(state);
-        }
-        boolean isWalk = choice == AnimationChoice.WALK;
-        return playLegs(state, animation, this.stance.walks(isWalk, this.legClock.rate()));
+    public @Nullable Animation madeClip(String name) {
+        MixedGait gait = switch (name) {
+            case MixedGait.CLIP -> mixedGait();
+            case ModelClips.STALK -> stalkGait();
+            default -> null;
+        };
+        return gait == null ? null : gait.clip();
     }
 
-    /** Plays a leg clip on the {@link #legClock}, from {@code startPhase} when it starts on this frame. */
-    private PlayState playLegs(AnimationTest<Dinosaur> state, RawAnimation animation, double startPhase) {
-        this.movementController.followLegs(this.legClock, startPhase);
-        this.movementController.setTransitionTicks(
-                this.movementController.isAtRest() ? this.stance.blendTicks() : MOVEMENT_TRANSITION_TICKS);
-        return playGait(state, animation, this.legClock.rate(), this.mainController);
+    private @Nullable MixedGait stalkGait() {
+        return followModel().stalk(this.gaitNumbers.of(this.dinosaur), this.phase);
+    }
+
+    /** Whether the animal shows its low pose: the server set the pose, and the file of the model has the clip. */
+    private boolean isLow() {
+        Dinosaur dino = this.dinosaur;
+        return dino.isCrouching() && !dino.isDeadOrDying() && !floats() && stalkGait() != null;
+    }
+
+    /** Whether the legs show it: the clip of the main controller on the last frame leaves them alone. */
+    private boolean showsStalk() {
+        AnimationPoint action = this.mainController == null || this.mainController.getCurrentRawAnimation() == null
+                ? null : this.mainController.getCurrentAnimationPoint();
+        return isLow() && (action == null || !WalkLegs.areMovedBy(action.animation()));
+    }
+
+    /** Returns a new controller for the legs of one animal. It is registered before the others. */
+    public AnimationController<Dinosaur> newMovementController() {
+        return new RestartableAnimationController<>("movement", MOVEMENT_TRANSITION_TICKS, this::movement, true);
+    }
+
+    /**
+     * The movement controller: the mix of the walk and the run while the legs move; never for a dead animal (replaces
+     * GeckoLib's generic walk controller). The mix shows the step of the animal on each frame, also under a blend, so
+     * the feet step from the first tick. Package-private for the test.
+     */
+    PlayState movement(AnimationTest<Dinosaur> state) {
+        RestartableAnimationController<?> controller = (RestartableAnimationController<?>) state.controller();
+        this.movementController = controller;
+        float partialTick = state.renderState().getPartialTick();
+        double point = this.phase.pointAt(partialTick);
+        if (this.preview == null && showsStalk()) {
+            return stalk(state, point, controller);
+        }
+        boolean walks = legsMove() && !this.dinosaur.isDeadOrDying() && mixedGait() != null;
+        if (this.preview != null || !walks) {
+            this.stance.stops(point, this.phase.shareAt(partialTick), controller.easedInShare());
+            return this.preview != null ? stopController(state) : blendToRest(state);
+        }
+        this.stance.walks(point);
+        controller.setTransitionTicks(controller.isAtRest() ? this.stance.blendTicks() : MOVEMENT_TRANSITION_TICKS);
+        return playGait(state, GAIT, this.mainController);
+    }
+
+    /**
+     * Plays the low pose: the stalk clip at the step of the animal, also while it stands in it. The stance holds no
+     * feet in it, and a walk that goes on when the animal stands up is no new walk for the stance.
+     */
+    private PlayState stalk(AnimationTest<Dinosaur> state, double point,
+            RestartableAnimationController<?> controller) {
+        if (legsMove()) {
+            this.stance.walks(point);
+        } else {
+            this.stance.stops(point, 0, controller.easedInShare());
+        }
+        this.stance.forget();
+        controller.setTransitionTicks(FAR_TRANSITION_TICKS);
+        return playGait(state, STALK, this.mainController);
     }
 
     /** Returns a new controller for the stance of one animal. It is registered after those that it adds to. */
     public AnimationController<Dinosaur> newStanceController() {
-        return new StanceController<>("stance", MOVEMENT_TRANSITION_TICKS, this::stance,
-                StanceController.standsSeconds(this.dinosaur.getId()));
+        return new StanceController<>("stance", MOVEMENT_TRANSITION_TICKS, this::stance);
     }
 
     /**
@@ -668,7 +638,6 @@ public final class DinoAnimator {
      */
     PlayState stance(AnimationTest<Dinosaur> state) {
         boolean isOnFeet = !legsMove() && !floats() && !this.dinosaur.isDeadOrDying();
-        RawAnimation walk = followModel().first(AnimationChoice.WALK);
         if (this.preview != null
                 || state.renderState().getGeckolibData(RestartableAnimationController.BACK_IN_VIEW)
                         != null) {
@@ -677,30 +646,20 @@ public final class DinoAnimator {
             this.stance.forget();
             return stopController(state);
         }
-        return this.stance.play((StanceController<?>) state.controller(), walk, isOnFeet, this.mainController);
+        int settleTicks = this.gaitNumbers.of(this.dinosaur).settleTicks();
+        return this.stance.play((StanceController<?>) state.controller(), mixedGait(), settleTicks, isOnFeet,
+                this.mainController);
     }
 
     /**
-     * Plays the walk or run clip {@code animation} at the leg rate {@code gaitRate}, but its ease-in at speed 1, so
-     * the ease-in lasts its transition ticks whatever the rate of the legs. A start with nothing playing blends from
-     * the whole pose of the main controller {@code main} (class comment, hand-over), which usually stops on the same
-     * frame; an attack, eat or drink plays on. Package-private for the test.
-     * <p>
-     * At a slow walk's rate (0.25 when a Velociraptor grazes) the ease-in would last 5 / 0.25 = 20 ticks, longer than
-     * a gait's shortest hold ({@link MovementGait#HOLD_TICKS}): a short walk would end before it
-     * shows.
-     * <p>
-     * GeckoLib moves the time on before it calls the handler, and on the frame that selects a new clip the controller
-     * still tells of the old one: so that frame sets speed 1 too. Only the first stage is the ease-in: GeckoLib is
-     * also in a transition while it wraps a loop, and the next stride must keep the leg rate. A clip that goes with a
-     * {@link LegClock} gets its speed from {@link RestartableAnimationController#followLegs} instead.
+     * Plays the clip of the legs. A start with nothing playing blends from the whole pose of the main controller
+     * {@code main} (class comment, hand-over), which usually stops on the same frame; an attack, eat or drink plays on.
+     * Package-private for the test.
      */
-    static PlayState playGait(AnimationTest<?> state, RawAnimation animation, double gaitRate,
+    static PlayState playGait(AnimationTest<?> state, RawAnimation animation,
             @Nullable RestartableAnimationController<?> main) {
-        RestartableAnimationController<?> controller = (RestartableAnimationController<?>) state.controller();
-        boolean starting = !animation.equals(controller.getCurrentRawAnimation());
-        controller.setAnimationSpeed(starting || controller.isInFirstStage() ? 1D : gaitRate);
-        controller.setAnimation(animation, main, RestartableAnimationController.HandOver.WHOLE_POSE);
+        ((RestartableAnimationController<?>) state.controller())
+                .setAnimation(animation, main, HandOver.WHOLE_POSE);
         return PlayState.CONTINUE;
     }
 
@@ -746,8 +705,12 @@ public final class DinoAnimator {
         if (action != null) {
             return playAction(state, action);
         }
-        if (floats() && this.gait.moving()) {
+        if (floats() && legsMove()) {
             return play(state, AnimationChoice.SWIM, clips.first(AnimationChoice.SWIM));
+        }
+        if (isLow()) {
+            // The movement controller shows it, also while the animal stands.
+            return stop(state);
         }
         if (!legsMove() && dino.isIdle()) {
             return idle(state, AnimationChoice.mainIdleOnly(AnimationChoice.IDLE, floats()));
@@ -760,7 +723,7 @@ public final class DinoAnimator {
         this.lastEntryTicks = 0;
         this.mainController.setStateSeconds(secondsSince(this.previewSince, state));
         state.controller().setTransitionTicks(0);
-        return show(state, this.clips, this.preview, null);
+        return show(state, this.clips, this.preview, null, HandOver.SHARED_BONES);
     }
 
     private PlayState playAction(AnimationTest<Dinosaur> state, Action action) {
@@ -772,31 +735,7 @@ public final class DinoAnimator {
         this.clips.play(action.clip);
         int fromTicks = this.lastEntryTicks;
         this.lastEntryTicks = action.choice.entryTicks();
-        return action.play(state, this.movementController, this.gait.gait(), fromTicks);
-    }
-
-    /**
-     * Returns a new controller for the turn pose of one animal. It is registered after the other two, because it adds
-     * its pose to theirs.
-     */
-    public AnimationController<Dinosaur> newTurnPoseController() {
-        return new TurnPoseController<>("turn_pose", MOVEMENT_TRANSITION_TICKS, this::turnPose);
-    }
-
-    /**
-     * The turn pose controller: the species' pose while the animal steps through a turn, blended in and out over the
-     * transition ticks. Not while the main controller plays an action, whose own pose counts.
-     * Package-private for the test.
-     */
-    PlayState turnPose(AnimationTest<Dinosaur> state) {
-        if (this.preview != null) {
-            return stopController(state);
-        }
-        if (this.turnPose == null || this.clips.isPlaying() || floats() || this.dinosaur.isDeadOrDying()) {
-            return blendToRest(state);
-        }
-        state.controller().setAnimation(this.turnPose);
-        return PlayState.CONTINUE;
+        return action.play(state, this.movementController, legsMove(), fromTicks);
     }
 
     /** Whether a hit shows. A model with no flinch clip goes on with what it does, as the Triceratops. */
@@ -813,7 +752,7 @@ public final class DinoAnimator {
     private PlayState play(AnimationTest<Dinosaur> state, AnimationChoice choice, @Nullable RawAnimation animation) {
         if (animation != null) {
             blendInto(state, choice);
-            return set(state, animation);
+            return show(state, this.clips, animation, this.movementController, handOverTo(choice));
         }
         if (AnimationChoice.resolve(choice, false) == AnimationChoice.IDLE) {
             return idle(state, AnimationChoice.mainIdleOnly(choice, floats()));
@@ -868,12 +807,7 @@ public final class DinoAnimator {
                         this.dinosaur.getRandom());
         this.lastEntryTicks = this.clips.idleEntryTicks();
         state.controller().setTransitionTicks(Math.max(blendTicks, this.lastEntryTicks));
-        return set(state, idle);
-    }
-
-    /** Asks the controller to play {@code animation} ({@link #show}). */
-    private PlayState set(AnimationTest<Dinosaur> state, RawAnimation animation) {
-        return show(state, this.clips, animation, this.movementController);
+        return show(state, this.clips, idle, this.movementController, HandOver.SHARED_BONES);
     }
 
     /**
@@ -888,7 +822,7 @@ public final class DinoAnimator {
      * the first frame already ({@link RestartableAnimationController#BACK_IN_VIEW}).
      */
     static PlayState show(AnimationTest<?> state, ModelClips clips, RawAnimation animation,
-            @Nullable RestartableAnimationController<?> movement) {
+            @Nullable RestartableAnimationController<?> movement, HandOver bones) {
         boolean starts = clips.play(animation);
         if (animation == ModelClips.STAND_STILL) {
             return blendToRest(state);
@@ -896,7 +830,7 @@ public final class DinoAnimator {
         if (starts) {
             ((RestartableAnimationController<?>) state.controller()).forceAnimationReset();
         }
-        playMain(state, animation, movement);
+        playMain(state, animation, movement, bones);
         if (animation == ModelClips.LYING) {
             // Both calls take a time past the end of the clip as its end.
             state.controller().setAnimationTime(Double.MAX_VALUE);
@@ -909,11 +843,12 @@ public final class DinoAnimator {
      * Plays the main clip {@code animation}. A start with nothing playing blends from the pose of the movement
      * controller {@code movement} on the bones the clip moves (class comment, hand-over): the movement controller
      * keeps playing or blending its other bones. Package-private for the test.
+     *
+     * @param bones the pose of the movement controller that counts: the one of this frame or of the last one
      */
     static PlayState playMain(AnimationTest<?> state, RawAnimation animation,
-            @Nullable RestartableAnimationController<?> movement) {
-        ((RestartableAnimationController<?>) state.controller())
-                .setAnimation(animation, movement, RestartableAnimationController.HandOver.SHARED_BONES);
+            @Nullable RestartableAnimationController<?> movement, HandOver bones) {
+        ((RestartableAnimationController<?>) state.controller()).setAnimation(animation, movement, bones);
         return PlayState.CONTINUE;
     }
 
@@ -965,65 +900,5 @@ public final class DinoAnimator {
             }
             default -> picks.first(choice);
         };
-    }
-
-    /**
-     * Adds a held pose to what the controllers before it play, on the bones of the body only (D1115): hips, shoulders,
-     * belly, neck, head and tail. The turn clips hold a pose for some leg bones and arms too, and a leg with that pose
-     * would stand still while the other one steps. GeckoLib skips the bones of a clip that the model does not have.
-     * Package-private for the test.
-     *
-     * @param <T> the animatable type
-     */
-    static final class TurnPoseController<T extends GeoAnimatable> extends RestartableAnimationController<T> {
-        /** The bones of the body, by how their names begin. */
-        private static final String[] BODY_BONES = {"hips", "shoulders", "belly", "neck", "head", "tail"};
-
-        TurnPoseController(String name, int transitionTicks, AnimationStateHandler<T> handler) {
-            super(name, transitionTicks, handler);
-            additiveAnimations();
-        }
-
-        /** GeckoLib's start of a clip, with a clip that moves only the body. It runs once per start of a pose. */
-        @Override
-        protected void initializeNewAnimation(T animatable, GeoRenderState renderState, GeoModel<T> model,
-                double previousSpeed, int previousTransitionTicks) {
-            super.initializeNewAnimation(animatable, renderState, model, previousSpeed, previousTransitionTicks);
-            if (this.timeline == null || this.animationPoint == null) {
-                return;
-            }
-            AnimationTimeline.Stage[] stages = this.timeline.stages().clone();
-            Animation whole = null;
-            Animation body = null;
-            for (int i = 0; i < stages.length; i++) {
-                AnimationTimeline.Stage stage = stages[i];
-                if (stage.animation() != whole) {
-                    // The blends round a clip hold the same clip object, and GeckoLib compares them by it.
-                    whole = stage.animation();
-                    body = bodyOf(whole);
-                }
-                stages[i] = new AnimationTimeline.Stage(stage.startTime(), stage.endTime(), stage.isTransition(), body,
-                        stage.loopType());
-            }
-            this.timeline = new AnimationTimeline(stages);
-            this.animationPoint = this.timeline.createAnimationPoint(this.timelineTime, null, this.easingOverride);
-        }
-
-        private static Animation bodyOf(Animation clip) {
-            BoneAnimation[] kept = Arrays.stream(clip.boneAnimations())
-                    .filter(bone -> isBodyBone(bone.boneName()))
-                    .toArray(BoneAnimation[]::new);
-            return new Animation(clip.name(), clip.length(), clip.loopType(), kept, clip.usedVariables(),
-                    clip.keyframeMarkers());
-        }
-
-        static boolean isBodyBone(String name) {
-            for (String start : BODY_BONES) {
-                if (name.startsWith(start)) {
-                    return true;
-                }
-            }
-            return false;
-        }
     }
 }

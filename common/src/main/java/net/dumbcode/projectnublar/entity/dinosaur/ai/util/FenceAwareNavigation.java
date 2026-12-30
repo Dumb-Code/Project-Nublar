@@ -1,18 +1,24 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
 import java.util.Set;
+import java.util.function.Predicate;
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
+import net.dumbcode.projectnublar.entity.dinosaur.DinoMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PathCosts;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.RouteReport;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchResult;
-import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
-import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.behavior.EntityTracker;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -20,12 +26,13 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathFinder;
 import net.minecraft.world.phys.Vec3;
+import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * The dinosaurs' navigation: vanilla's ground navigation with the mod's path search
  * ({@link FenceAwareNodeEvaluator}) and changes of its own. {@link PathSearch} holds those of the
- * search, {@link PathReplan} those of a new path to the same goal, {@link PathFollow} those of the
+ * search, {@link PathReplan} those of a new path to the same goal, {@link AnimalWalk} those of the
  * walk along the path. This class keeps what only a subclass of vanilla's navigation can do: it
  * takes vanilla's calls and passes them on, and it gives the other classes vanilla's search and
  * vanilla's protected fields.
@@ -42,14 +49,27 @@ public class FenceAwareNavigation extends GroundPathNavigation
     private final PathCosts.Cache pathCosts = new PathCosts.Cache();
     private final PathSearch search;
     private final PathReplan replan;
-    private final PathFollow follow;
+    private final AnimalWalk walk;
 
-    public FenceAwareNavigation(Mob mob, Level level) {
-        super(mob, level);
+    /** What the animal acts on at the end of a walk, and the walk target of that walk. */
+    private @Nullable Aim actAim;
+    private @Nullable WalkTarget actWalk;
+    /** The aim of the last hunt, and its prey. */
+    private @Nullable Aim huntAim;
+    private @Nullable LivingEntity prey;
+
+    /**
+     * Makes the navigation of an animal. It reads nothing of the animal yet.
+     *
+     * @param dinosaur the animal
+     * @param level its level
+     */
+    public FenceAwareNavigation(Dinosaur dinosaur, Level level) {
+        super(dinosaur, level);
         FenceAwareNodeEvaluator evaluator = (FenceAwareNodeEvaluator) this.nodeEvaluator;
-        this.search = new PathSearch(this, mob, level, this.tollFinder, evaluator);
-        this.replan = new PathReplan(this, this.search, mob, level);
-        this.follow = new PathFollow(this, mob, level, evaluator);
+        this.search = new PathSearch(this, dinosaur, level, this.tollFinder, evaluator);
+        this.replan = new PathReplan(this, this.search, dinosaur, level);
+        this.walk = new AnimalWalk(this, dinosaur, level, evaluator);
     }
 
     @Override
@@ -74,9 +94,44 @@ public class FenceAwareNavigation extends GroundPathNavigation
         this.search.needWalkGoal(spot);
     }
 
+    /**
+     * Names what the animal acts on at the end of the walk that it has now. Call it after the walk target is set: the
+     * aim counts as long as the animal keeps that target.
+     */
+    public void actAim(Aim aim) {
+        this.actAim = aim;
+        this.actWalk = this.search.walkTarget();
+    }
+
+    /** Returns what the animal acts on at the end of its walk: its prey in a hunt. Null for any other walk. */
+    public @Nullable Aim actAim() {
+        WalkTarget target = this.search.walkTarget();
+        if (target == null || target == this.actWalk) {
+            return target == null ? null : this.actAim;
+        }
+        LivingEntity hunted = this.mob.getTarget();
+        boolean isHunt = hunted != null && target.getTarget() instanceof EntityTracker tracker
+                && tracker.getEntity() == hunted;
+        return isHunt ? this.aimAt(hunted) : null;
+    }
+
+    private Aim aimAt(LivingEntity hunted) {
+        if (this.prey != hunted || this.huntAim == null) {
+            this.prey = hunted;
+            this.huntAim = new Aim(hunted.position(),
+                    (hunter, feet) -> hunter.isWithinBiteReach(hunted, 0, feet), ActReach.HALF_ANGLE);
+        }
+        this.huntAim = this.huntAim.at(hunted.position());
+        return this.huntAim;
+    }
+
+    /** A walk whose search found no way to its goal counts only while the animal goes along a path. */
     @Override
     public boolean isOnNeedWalk() {
-        return this.isInProgress() && this.search.isNeedWalkOn();
+        boolean isToAct = this.actAim != null && this.actAim.halfAngle() < ActReach.ANY_SIDE
+                && this.actWalk == this.search.walkTarget() && this.actWalk != null;
+        return (isToAct || this.search.isNeedWalkOn())
+                && (this.isInProgress() || !BrainUtil.hasMemory(this.mob, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE));
     }
 
     @Override
@@ -122,8 +177,26 @@ public class FenceAwareNavigation extends GroundPathNavigation
             this.search.avoid(null);
         }
         boolean isOldBetter = found != null && !found.canReach() && inUse != null && !inUse.isDone()
-                && !this.waitsForNewPath() && inUse.getTarget().distChessboard(found.getTarget()) <= 1;
+                && !this.waitsForNewPath() && this.search.isOpen(inUse)
+                && inUse.getTarget().distChessboard(found.getTarget()) <= 1;
         return isOldBetter ? inUse : found;
+    }
+
+    /**
+     * The last search of an order whose tries are used up ({@link OrderProgress#areTriesUsedUp}): for the low pose of
+     * an animal that ducks.
+     *
+     * @param target the goal
+     * @return a path for the low pose to the goal; null for none, for an animal that does not duck, and when the
+     *     search was refused ({@link #lastResult} says which)
+     */
+    public @Nullable Path searchLast(BlockPos target) {
+        this.search.beginRequest();
+        if (!(this.mob instanceof Dinosaur dinosaur) || !LowPose.isOpenTo(dinosaur)) {
+            return null;
+        }
+        Path found = this.createPath(target, 0);
+        return found != null && found.canReach() && this.isLow(found) ? found : null;
     }
 
     @Override
@@ -207,7 +280,7 @@ public class FenceAwareNavigation extends GroundPathNavigation
      * above it.
      */
     boolean isInAir() {
-        MoveOperation operation = this.mob.getMoveControl() instanceof HerdMoveControl control
+        MoveOperation operation = this.mob.getMoveControl() instanceof DinoMoveControl control
                 ? control.moveOperation() : MoveOperation.NONE;
         return operation == MoveOperation.CLIMB_OUT || operation == MoveOperation.JUMP;
     }
@@ -302,15 +375,40 @@ public class FenceAwareNavigation extends GroundPathNavigation
         }
         boolean goes = super.moveTo(newPath, speedModifier);
         this.replan.noteWalk(goes ? this.path : null);
+        this.walk.lookAgain();
         return goes;
+    }
+
+    /** Returns whether a search of the animal was refused in this tick: it waits for its place. */
+    public boolean isWaitingForSearch() {
+        return this.search.isWaiting();
+    }
+
+    /** Returns {@link PathSearch#proposedPlace}. */
+    int proposedPlace(Path path) {
+        return this.search.proposedPlace(path);
+    }
+
+    /** Returns {@link PathSearch#isLow}. */
+    boolean isLow(Path path) {
+        return this.search.isLow(path);
+    }
+
+    /** Returns the path in use when it is one for the low pose ({@link #isLow}), else null. */
+    @Nullable Path lowPath() {
+        return this.isDone() || !this.search.isLow(this.path) ? null : this.path;
     }
 
     // The walk.
 
     /**
-     * Vanilla walks to the next path node, and {@link PathFollow#steer} corrects that. While the
-     * body climbs out of the water or jumps the path waits: no place is reached, and no walk is
-     * stuck. An animal that gave its path up stands until it has a new one.
+     * Lets the planner lead the animal ({@link AnimalWalk}). Vanilla's own steering never runs, and
+     * only the planner moves a path on. Vanilla's two checks of a walk that gets no further do not
+     * run either: the clock of the order bounds each walk ({@link OrderProgress}).
+     *
+     * <p>While the body climbs out of the water or jumps the path waits: no place is reached, and
+     * no walk is stuck. It also waits while the animal goes out backward ({@link BackOut}). An
+     * animal that gave its path up stands until it has a new one.
      */
     @Override
     public void tick() {
@@ -318,37 +416,65 @@ public class FenceAwareNavigation extends GroundPathNavigation
         if (this.isInAir()) {
             return;
         }
+        if (this.walk.isBackingOut()) {
+            this.tick++;
+            this.walk.goOut();
+            return;
+        }
         this.replan.tick();
         if (this.replan.isWaiting()) {
             return;
         }
-        if (this.follow.isFallingToTakeOff()) {
-            this.follow.aimAtNextPlace();
-            return;
-        }
-        super.tick();
+        this.tick++;
+        this.walk.tick();
         this.replan.keepGivenUp();
-        if (this.isDone() || this.isInAir() || this.replan.isWaiting()) {
-            return;
-        }
-        this.follow.steer();
     }
 
     /**
-     * Whether the animal would go on over an edge or into a hazard before it comes to rest. It counts no walls, and it
-     * needs no path.
+     * Asks for a walk straight to a place in the next tick, with no path. {@link
+     * DinoMoveControl#setWantedPosition} calls it.
+     *
+     * @param x the place, in blocks
+     * @param y the height of its floor, in blocks
+     * @param z the place, in blocks
+     * @param speedModifier the speed modifier of the walk
      */
-    public boolean rollsOffLand() {
-        return this.mob instanceof Dinosaur dinosaur && this.follow.rollsOffLand(dinosaur);
+    public void walkStraightTo(double x, double y, double z, double speedModifier) {
+        this.walk.walkStraightTo(x, y, z, speedModifier);
+    }
+
+    /** Returns the curve on which the planner leads the animal now, or null for none. */
+    CurveStep.@Nullable Curve keptCurve() {
+        return this.walk.keptCurve();
+    }
+
+    /** Returns the state of the order of the animal: what became of its walk to one goal. */
+    public OrderProgress orderProgress() {
+        return this.walk.orderProgress();
+    }
+
+    /** Returns whether the animal goes out of a narrow place backward now, or on its curve out. */
+    public boolean isBackingOut() {
+        return this.walk.isBackingOut();
+    }
+
+    /** Returns {@link BackOut#comesTo}. */
+    boolean comesToOnItsWayOut(double blocks, double partBlocks, Predicate<CurveStep.Pose> kind) {
+        return this.walk.comesToOnItsWayOut(blocks, partBlocks, kind);
+    }
+
+    /** Returns the ticks of the curves that the planner keeps, from their starts; 0 for none. */
+    public int curveTicks() {
+        return this.walk.curveTicks();
     }
 
     /**
-     * Returns whether the animal goes along a path now. One that gave its path up stands and waits, so it does not,
-     * but its walk is not over: {@link #isDone} says no too.
+     * Returns whether the animal goes along a path now. One that gave its path up, or whose path failed, stands and
+     * waits, so it does not, but its walk is not over: {@link #isDone} says no too.
      */
     @Override
     public boolean isInProgress() {
-        return super.isInProgress() && !this.replan.isWaiting();
+        return super.isInProgress() && !this.replan.isWaiting() && !this.walk.hasPathFailed();
     }
 
     /** Ends the path, and the new plan that it still owes: that one belongs to the walk that ends. */
@@ -356,33 +482,28 @@ public class FenceAwareNavigation extends GroundPathNavigation
     public void stop() {
         super.stop();
         this.replan.stop();
-        this.follow.stop();
+        this.walk.stop();
     }
 
+    /** Vanilla's way to follow a path: the planner does it ({@link #tick}). */
     @Override
     protected void followThePath() {
-        this.follow.followThePath();
+        throw new IllegalStateException("only the planner follows a path");
     }
 
     @Override
     public @Nullable BlockPos lastCutCorner() {
-        return this.follow.cutCorner().place(this.level.getGameTime());
+        return this.walk.cutCorner().place(this.level.getGameTime());
     }
 
     @Override
     public int ticksSinceCutCorner() {
-        return this.follow.cutCorner().age(this.level.getGameTime());
-    }
-
-    @Override
-    protected void doStuckDetection(Vec3 feet) {
-        this.follow.easeStuckDetection(feet);
-        super.doStuckDetection(feet);
+        return this.walk.cutCorner().age(this.level.getGameTime());
     }
 
     @Override
     protected Vec3 getTempMobPos() {
-        return this.follow.feet();
+        return this.walk.feet();
     }
 
     /** Returns vanilla's place of the animal on its path. */
@@ -397,41 +518,5 @@ public class FenceAwareNavigation extends GroundPathNavigation
 
     double speedModifier() {
         return this.speedModifier;
-    }
-
-    /**
-     * Sets how near the body comes to a place of the path before it goes on, in blocks on each
-     * axis.
-     */
-    void setMaxDistanceToWaypoint(float blocks) {
-        this.maxDistanceToWaypoint = blocks;
-    }
-
-    // Vanilla's two checks of a walk that gets no further.
-
-    int ticksSinceStuckCheck() {
-        return this.tick - this.lastStuckCheck;
-    }
-
-    /** Returns where the animal was at the last check. */
-    Vec3 stuckCheckPlace() {
-        return this.lastStuckCheckPos;
-    }
-
-    void setStuckCheckPlace(Vec3 feet) {
-        this.lastStuckCheckPos = feet;
-    }
-
-    void restartStuckCheckTicks() {
-        this.lastStuckCheck = this.tick;
-    }
-
-    /** Whether vanilla counts the time of the way to this path node now. */
-    boolean isTimedNode(BlockPos node) {
-        return node.equals(this.timeoutCachedNode);
-    }
-
-    void restartNodeTimeout() {
-        this.timeoutTimer = 0;
     }
 }

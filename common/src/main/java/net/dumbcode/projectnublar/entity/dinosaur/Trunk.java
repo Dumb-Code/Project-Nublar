@@ -51,6 +51,12 @@ public final class Trunk {
                 middleZ + half);
     }
 
+    /** Returns how long the trunk of an animal is, from its chest to its hip, in blocks. */
+    public static double length(Dinosaur animal) {
+        BodySpine spine = animal.bodySpine();
+        return (spine.chestReach() + spine.hipReach()) * sizeRatio(animal);
+    }
+
     /** Returns how far the trunk of an animal reaches from the middle of its feet, in blocks. */
     public static double reach(Dinosaur animal) {
         return reach(animal.bodySpine(), sizeRatio(animal));
@@ -63,6 +69,17 @@ public final class Trunk {
 
     private static double reach(TrunkBox box) {
         return Math.abs(box.ahead()) + box.side() / 2;
+    }
+
+    /** Returns how far the tip of the nose lies ahead of the middle of an animal, in blocks. */
+    public static double noseReach(Dinosaur animal) {
+        return animal.bodySpine().noseReach() * sizeRatio(animal);
+    }
+
+    /** Returns the height of the nose of an animal over its feet, in blocks. */
+    public static double noseHeight(Dinosaur animal) {
+        TrunkBox front = animal.bodySpine().front();
+        return (front.bottom() + front.top()) / 2 * sizeRatio(animal);
     }
 
     /** An animal with no size yet has the boxes of an adult. */

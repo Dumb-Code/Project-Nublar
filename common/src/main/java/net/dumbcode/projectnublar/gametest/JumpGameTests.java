@@ -6,9 +6,8 @@ import java.util.List;
 import java.util.Set;
 import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
+import net.dumbcode.projectnublar.entity.dinosaur.DinoMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.util.BodyMove;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.MoveOperation;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -287,8 +286,7 @@ public final class JumpGameTests {
         // The wall is above the arena, which vanilla does not clear.
         helper.runBeforeTestEnd(() -> setWall(helper, ground, lastWall, Blocks.AIR));
         setWall(helper, ground, lastWall, Blocks.COBBLESTONE_WALL);
-        Dinosaur raptor =
-                LandPathGameTests.walker(helper, EntityInit.VELOCIRAPTOR.get(), START.above(4), 1);
+        Dinosaur raptor = walker(helper, EntityInit.VELOCIRAPTOR.get(), START.above(4), 1);
         Jumps jumps = new Jumps(helper, raptor);
         Set<Integer> columnsOnWall = new HashSet<>();
         helper.onEachTick(() -> {
@@ -325,10 +323,12 @@ public final class JumpGameTests {
 
     /**
      * The ground goes up and down by a block, and a wall 2 high beside the only place to jump
-     * leaves 2 columns free. Four adults jump there one after the other.
+     * leaves 2 columns free. Four adults jump there one after the other. Right before the fence the
+     * ground is level: no trunk can turn into the line of the jump between two steps.
      */
     public static void fourAnimalsJumpAtOneNarrowPlaceOnUnevenGround(GameTestHelper helper) {
-        for (int x = START.getX() + 1; x <= LAST; x += 3) {
+        fill(helper, START.getX() - 1, START.getX() - 1, FLOOR_Y, Blocks.STONE.defaultBlockState());
+        for (int x = LINE_X + 1; x <= LAST; x += 3) {
             fill(helper, x, x, FLOOR_Y, Blocks.STONE.defaultBlockState());
         }
         for (int up = 0; up < 4; up++) {
@@ -347,9 +347,7 @@ public final class JumpGameTests {
         for (int i = 0; i < 4; i++) {
             EntityType<? extends Dinosaur> type =
                     i % 2 == 0 ? EntityInit.VELOCIRAPTOR.get() : EntityInit.GALLIMIMUS.get();
-            animals.add(
-                    LandPathGameTests.walker(
-                            helper, type, new BlockPos(3, FLOOR_Y, MIDDLE - 5 + 3 * i), 1));
+            animals.add(walker(helper, type, new BlockPos(3, FLOOR_Y, MIDDLE - 5 + 3 * i), 1));
         }
         List<Jumps> jumps = animals.stream().map(animal -> new Jumps(helper, animal)).toList();
         helper.startSequence()
@@ -371,8 +369,7 @@ public final class JumpGameTests {
             GameTestHelper helper) {
         fill(helper, 1, LINE_X - 2, FLOOR_Y, Blocks.STONE.defaultBlockState());
         setNarrowFence(helper);
-        Dinosaur raptor =
-                LandPathGameTests.walker(helper, EntityInit.VELOCIRAPTOR.get(), START.above(), 1);
+        Dinosaur raptor = walker(helper, EntityInit.VELOCIRAPTOR.get(), START.above(), 1);
         Jumps jumps = new Jumps(helper, raptor);
         helper.startSequence()
                 .thenExecuteAfter(
@@ -380,65 +377,6 @@ public final class JumpGameTests {
                 .thenWaitUntil(() -> assertAt(helper, raptor, BEHIND))
                 .thenExecute(() -> jumps.assertCount(1))
                 .thenSucceed();
-    }
-
-    public static void aReversingVelociraptorMakesNoJumpUntilTheReverseEnds(GameTestHelper helper) {
-        fill(helper, LINE_X, LINE_X, FLOOR_Y, Blocks.OAK_FENCE.defaultBlockState());
-        Dinosaur raptor = walker(helper, EntityInit.VELOCIRAPTOR.get(), 1);
-        Jumps jumps = new Jumps(helper, raptor);
-        HerdMoveControl control = (HerdMoveControl) raptor.getMoveControl();
-        Path[] first = new Path[1];
-        helper.startSequence()
-                .thenExecuteAfter(
-                        LandPathGameTests.STAND_TICKS,
-                        () -> first[0] = assertWay(helper, raptor, BEHIND))
-                .thenWaitUntil(() ->
-                        helper.assertTrue(
-                                place(helper, raptor).x > LINE_X - 1.5, "it is not near the fence"))
-                .thenExecute(() -> {
-                    jumps.assertCount(0);
-                    // It moves the body to the place of the jump and holds it there.
-                    helper.assertTrue(
-                            control.request(MoveOperation.REVERSE, new SlowMove(-0.5)),
-                            "the reverse does not start");
-                })
-                .thenExecuteFor(
-                        60,
-                        () -> {
-                            jumps.assertCount(0);
-                            helper.assertValueEqual(
-                                    control.moveOperation(),
-                                    MoveOperation.REVERSE,
-                                    "the operation");
-                        })
-                .thenExecute(() -> {
-                    helper.assertTrue(
-                            raptor.getNavigation().getPath() != first[0],
-                            "the path was not dropped");
-                    control.end(MoveOperation.REVERSE);
-                })
-                .thenWaitUntil(() -> assertAt(helper, raptor, BEHIND))
-                .thenExecute(() -> jumps.assertCount(1))
-                .thenSucceed();
-    }
-
-    /**
-     * Moves the body toward the middle of the column at a distance from the fence, then holds it.
-     * The part down keeps it on the ground for the game.
-     */
-    private record SlowMove(double fromFence) implements BodyMove {
-        @Override
-        public Vec3 motion(Dinosaur animal) {
-            BlockPos ahead = animal.blockPosition().east();
-            boolean isAtFence = !animal.level().getBlockState(ahead).isAir();
-            double goal = isAtFence ? ahead.getX() + this.fromFence : ahead.getX() + 0.5;
-            return new Vec3(Math.clamp(goal - animal.getX(), 0, 0.05), -0.1, 0);
-        }
-
-        @Override
-        public boolean afterMove(Dinosaur animal) {
-            return true;
-        }
     }
 
     /** The water behind the fence is 1 block deep, so the animal wades there. */
@@ -609,8 +547,7 @@ public final class JumpGameTests {
             fill(helper, 1, LINE_X, FLOOR_Y + up, Blocks.STONE.defaultBlockState());
         }
         fill(helper, LINE_X, LINE_X, FLOOR_Y + 4, Blocks.OAK_FENCE.defaultBlockState());
-        Dinosaur raptor =
-                LandPathGameTests.walker(helper, EntityInit.VELOCIRAPTOR.get(), START.above(4), 1);
+        Dinosaur raptor = walker(helper, EntityInit.VELOCIRAPTOR.get(), START.above(4), 1);
         Pig prey = helper.spawn(EntityTypes.PIG, new BlockPos(3, FLOOR_Y + 4, 3));
         prey.setNoAi(true);
         helper.startSequence()
@@ -728,6 +665,7 @@ public final class JumpGameTests {
             placeFence(helper, BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get(), closed);
             this.animal = GrowthGameTests.spawn(helper, EntityInit.GALLIMIMUS.get(), IN_PEN, 1);
             this.animal.setNoAi(false);
+            MoveMetrics.noStandingTurn(helper, this.animal);
             this.jumps = new Jumps(helper, this.animal);
         }
 
@@ -901,7 +839,7 @@ public final class JumpGameTests {
         }
 
         private boolean isJumping() {
-            HerdMoveControl control = (HerdMoveControl) this.animal.getMoveControl();
+            DinoMoveControl control = this.animal.ownMoveControl();
             return control.moveOperation() == MoveOperation.JUMP;
         }
 
@@ -917,7 +855,17 @@ public final class JumpGameTests {
 
     private static Dinosaur walker(
             GameTestHelper helper, EntityType<? extends Dinosaur> type, double fraction) {
-        return LandPathGameTests.walker(helper, type, START, fraction);
+        return walker(helper, type, START, fraction);
+    }
+
+    private static Dinosaur walker(
+            GameTestHelper helper,
+            EntityType<? extends Dinosaur> type,
+            BlockPos start,
+            double fraction) {
+        Dinosaur animal = LandPathGameTests.walker(helper, type, start, fraction);
+        MoveMetrics.noStandingTurn(helper, animal);
+        return animal;
     }
 
     /** A hungry adult with its own brain walks to the feeder, eats, and goes. */
@@ -928,6 +876,7 @@ public final class JumpGameTests {
         return sequence.thenExecute(
                         () -> {
                             meal.start();
+                            MoveMetrics.noStandingTurn(helper, meal.animal());
                             jumps.add(new Jumps(helper, meal.animal()));
                         })
                 .thenWaitUntil(meal::assertKnowsFeeder)

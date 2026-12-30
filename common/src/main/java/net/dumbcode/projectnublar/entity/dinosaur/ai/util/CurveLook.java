@@ -3,59 +3,209 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Curve;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Limits;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.LookRecord.Refusal;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.LookRecord.Refusal.Reason;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The look of the {@link WalkPlanner}: it finds the soonest free curve to the places ahead (F2.2,
- * rule 4). Each place at each of four speeds is a candidate. The candidates are tested in the order
- * of their arrival at the end of the path, first with room round the trunk and then without. The
- * first one whose whole way is free is the result.
+ * The look of {@link WalkPlanner} for the soonest free way to a place ahead. A way is one curve to
+ * a place, at one speed. It begins where the body is, or after a run-up: some way straight on, at
+ * the end of which the body has the speed of the curve. So it brakes before a bend, and turns in at
+ * the place from which the turn is free.
  *
- * <p>A look has a limit of work per tick and goes on in the next one. The limit changes when the
- * result comes, never which one.
+ * <p>The ways are ranked by {@link CurveSums}, the soonest first. To a place that is not the last
+ * one the rest of the path counts too, and a body that comes there across the path has to turn
+ * again. Only the soonest way is played and tested against the blocks, and when it is not free the
+ * next one is. The first free one is the result.
  *
- * <p>To order the candidates their curves must be played, and that costs more than the tests. So a
- * candidate is only played when it could be the soonest one ({@link State}).
+ * <p>First all ways are tested with some free room round the trunk, then again with none. A look
+ * that is longer than the work of one tick goes on in the next one. It leaves no way out.
  */
 final class CurveLook {
 
     /** The free room round the trunk that a look asks for first, in blocks (design, section 4). */
-    private static final double ROOM = 0.2;
-
-    /** The speeds of a place, as shares of the wanted one; the slowest pace comes after them. */
-    private static final double[] SHARES = {1, 0.7, 0.45};
+    static final double ROOM = 0.2;
 
     /**
-     * Two arrivals this near each other are the same, in ticks: a curve is counted in whole ticks.
+     * After so many interval tests with that room and no result the look goes on with none (a
+     * guess: the work of 5 ticks). Each way that is free with it is free without it too, so none is
+     * lost, and a body that walks does not come to the end of its way before the look is through.
      */
-    private static final double SAME_TICKS = 1;
+    private static final int ROOM_TESTS = 320;
+
+    /**
+     * The speeds of a curve from where the body is, as shares of the wanted one. With them go the
+     * fastest pace on the smallest circle and the slowest pace of the body ({@link #findPaces}).
+     * Behind a run-up only the speeds down to that on the smallest circle count: a slower one gives
+     * no tighter turn.
+     */
+    private static final double[] SHARES = {1, 0.7, 0.45};
+
+    private static final int MOST_PACES = SHARES.length + 2;
+
+    /** A kept way is changed only for one that is so much sooner, in ticks (a guess). */
+    private static final double CHANGE_TICKS = 2;
+
+    /** A curve that turns so much more than its sum went past its place, in radians (a guess). */
+    private static final double PAST_TURN = Math.toRadians(20);
+
+    /** Curves with turns this near to each other go straight on along one line, in radians. */
+    private static final double SAME_TURN = 1.0E-3;
+
+    /** A turn of the sums is no more than this off, in radians (a guess). */
+    private static final double SUM_ERROR = 0.05;
+
+    private static final double TINY = 1.0E-6;
 
     /**
      * A look has the places up to so many ahead, and the next pass point however far it is (review
      * of W9). With all of a long path one look lasted for minutes. No way is lost: later places
-     * come up at the next look, and when a corner fails, the search finds any other way that is
-     * really there.
+     * come up at the next look.
      */
-    private static final int PLACES_AHEAD = 16;
+    static final int PLACES_AHEAD = 16;
 
-    /** Puts a candidate behind all others, in ticks: more than any walk takes. */
+    /**
+     * For a large body the places reach farther, by so many radii behind its braking way. A square
+     * corner needs two: one to turn, and one for the straight way behind it, on which its places
+     * lie outside the circle (4 is a guess).
+     */
+    private static final double RADII_AHEAD = 4;
+
+    /** Behind a place the way on shows within so many radii (a guess). */
+    private static final double SIGHT_RADII = 2.5;
+
+    /** The most places of a look. */
+    private static final int MOST_AIMS = 48;
+
+    /** The run-ups are this much of the radius apart (a guess: 0.25 blocks for 5). */
+    private static final double RUN_UP_RADII = 0.05;
+
+    /**
+     * The ways back are this much of the radius apart, or this much of their length where that is
+     * more, up to so many blocks (guesses).
+     */
+    private static final double BACK_STEP_RADII = 0.1;
+
+    private static final double BACK_STEP_SHARE = 0.05;
+
+    private static final double MOST_BACK_BLOCKS = 20;
+
+    /** They are at most so many radii longer than the path (a guess). */
+    private static final double PAST_PATH_RADII = 2.5;
+
+    /** For a light body they are so many blocks apart (a guess). */
+    private static final double BACK_STEP_BLOCKS = 0.4;
+
+    /**
+     * The body goes backward only once for its turn, so the curve behind a way back leads as far
+     * along the path as it can: each block of the path that is left counts as so many more blocks
+     * of the way (a guess).
+     */
+    private static final double BACK_REST_BLOCKS = 2;
+
+    /**
+     * A way ends at a corner that failed when its end is at most this far past it or beside it,
+     * this far before it, and turned by at most this from it. In blocks and radians (guesses).
+     */
+    private static final double FAILED_PAST = 0.5;
+
+    private static final double FAILED_BEFORE = 8;
+
+    private static final double FAILED_ANGLE = Math.toRadians(20);
+
+    /** A curve to a place behind the body goes against the path beyond this angle (a guess). */
+    private static final double OPPOSITE_COS = Math.cos(Math.toRadians(135));
+
+    /** Ways back that differ by less than so many radii lead on alike (a guess). */
+    private static final double NEAR_BACK_RADII = 0.5;
+
+    /** So far from its place a way back ends at least, in blocks (a guess): it comes in forward. */
+    private static final double LEAST_EXIT_BLOCKS = 1;
+
+    /** A run-up goes at most so many radii past a place: from there on each turn is longer. */
+    private static final double RUN_UP_PAST_RADII = 1.2;
+
+    /**
+     * A run-up that is over sooner than this comes behind others by the ticks that it lacks (a
+     * guess): its test takes some ticks, and by then the body would have walked past its end.
+     */
+    private static final int LOOK_TICKS = 5;
+
+    /**
+     * A body that goes straight on may pass a place at most so many radii beside it (a guess). A
+     * path leads along the inner side of a lane, but the turn at its end often fits only from the
+     * outer side. So a body that is there stays there until it sees the way through the corner.
+     */
+    private static final double BESIDE_RADII = 0.6;
+
+    /**
+     * The rest of the path behind a place is counted as so much longer (a guess), so that a way
+     * that leads far along the path comes before one that ends soon.
+     */
+    private static final double REST_SHARE = 1.25;
+
+    /**
+     * The path goes in steps from block to block, so its yaw behind a place and its line there are
+     * read over so many blocks (a guess).
+     */
+    private static final double YAW_BLOCKS = 2.5;
+
+    /** The places of a straight stretch lie at most so far beside its line, in blocks (a guess). */
+    private static final double LINE_BLOCKS = 0.5;
+
+    /**
+     * A place farther away than the circle is wide needs no greater turn than this, in radians, if
+     * its way is free: 233° for one right behind the body. A greater one goes round something, and
+     * comes after all other ways.
+     */
+    private static final double MOST_TURN = Math.toRadians(240);
+
+    /**
+     * A run-up ends at most so far from the path: so many radii, and the blocks of a step aside (a
+     * guess). A free way round everything, far off the path, is not what the search looked at.
+     */
+    private static final double STRAY_RADII = 1.25;
+
+    private static final double STRAY_BLOCKS = 2;
+
+    /** Run-ups this near a refused one wait behind others, in radii (a guess). */
+    private static final double NEAR_RADII = 0.25;
+
+    /** So do the places less than so many places from a refused one (a guess). */
+    private static final int NEAR_PLACES = 4;
+
+    /** So long they wait: the time for so many blocks on the smallest circle (a guess). */
+    private static final double WAIT_BLOCKS = 2;
+
+    /** A refused place, and those near it, wait only for this share of that (a guess). */
+    private static final double PLACE_WAIT_SHARE = 0.2;
+
+    /** How many spots at which a way was refused last are tested first (a guess). */
+    private static final int SPOTS = 12;
+
+    /** Puts a way behind all others, in ticks: more than any walk takes. */
     private static final double SECOND_CHOICE_TICKS = 1.0E6;
+
+    /**
+     * A walk that ends beside its goal comes behind each one onto it that takes no more ticks than
+     * this longer (a guess): a small turn to it is walked, a loop of a whole circle is not.
+     */
+    private static final double BESIDE_GOAL_TICKS = 40;
 
     /** The turn of a curve is over below this heading error, in radians (a guess). */
     private static final double STRAIGHT_ERROR = 0.03;
 
-    /** The bend grows from straight to full over this share of the radius (design, "Turn"). */
-    private static final double EASE_RADII = 0.4;
+    /** A way with a smaller bend is straight ({@link SweptBody}), in 1/blocks. */
+    private static final double STRAIGHT_BEND = 1.0E-9;
 
-    /** Nearer to the middle of its circle than this share of the radius a body cannot come. */
-    private static final double INSIDE_SHARE = 0.95;
-
-    /** A curve can end this far beside its place, in blocks ({@link CurveStep#isAtEnd}). */
-    private static final double END_BLOCKS = 0.25;
+    /**
+     * After so many tests the heights of the first poses may be forgotten ({@link SweptBody} keeps
+     * 512 of them), so a run-up is tested from its start again.
+     */
+    private static final int KEPT_TESTS = 400;
 
     private static final double FULL_CIRCLE = Math.PI * 2;
 
@@ -69,24 +219,124 @@ final class CurveLook {
     private Pose from;
     private double margin;
 
-    /** The margin of the last pass through the list. */
+    /** The margin of the last pass through the ways. */
     private double lastMargin;
 
-    private final List<Candidate> candidates = new ArrayList<>();
+    /** Whether the ways of this look have a run-up. */
+    private boolean hasRunUps;
 
-    /** The candidate that is tested, and after the look the free one; null for none. */
-    private @Nullable Candidate tested;
+    /** Only a way that is sooner than this is looked for, in ticks. */
+    private double latest;
 
-    /** How far the test came: the pose, and the steps to it. */
-    private Pose at;
+    // The places of this look, the nearest first: their index and the rest of the path from there.
+    private final int[] aims = new int[MOST_AIMS];
+    private final double[] restBlocks = new double[MOST_AIMS];
 
-    private int steps;
+    /** The yaw in which the path goes on behind a place, in radians; NaN where it ends. */
+    private final double[] yawsOn = new double[MOST_AIMS];
 
-    /** The candidate of each pace that was refused last in a test. */
-    private final Candidate[] refused = new Candidate[SHARES.length + 1];
+    /** The yaw in which the path comes to its goal, in radians; NaN when it is that place only. */
+    private double goalYaw;
+
+    /** The line of the path at a place; its yaw is NaN where the path bends. */
+    private final double[] linesX = new double[MOST_AIMS];
+
+    private final double[] linesZ = new double[MOST_AIMS];
+    private final double[] lineYaws = new double[MOST_AIMS];
+
+    /**
+     * The ticks for which a place waits behind others, for each kind of way: one to it was refused.
+     * A way of another kind may be free there, as the one that comes onto the line of a lane.
+     */
+    private final double[][] waits = new double[Kind.values().length][MOST_AIMS];
+
+    private int aimCount;
+
+    /** The way of the body beyond which a run-up may not go: a step there was not free. */
+    private double freeWay;
+
+    /** The farthest way back that was free, and the one that was not; 0 and less, in blocks. */
+    private double freeBack;
+
+    private double closedBack;
+
+    /** The end of the farthest run-up that was free, its way, and the tests before it. */
+    private Pose runUpEnd;
+
+    private double runUpWay;
+    private int runUpTests;
+
+    /** Where the body goes straight, once its turn is over, and the ticks until then. */
+    private Pose straightFrom;
+
+    private int turnTicks;
+
+    /**
+     * For how many of them the body goes along the kept curve; after that it eases its bend out.
+     */
+    private int keptTicks;
+
+    /** The kept curve in whose turn the body is; null for a body that eases its bend out. */
+    private @Nullable Curve kept;
+
+    /** The curve that is tested behind the one of a single way; null for none. */
+    private @Nullable Curve then;
+
+    /** The pace of the ways back, in blocks per tick. */
+    private double backPace;
+
+    /** Whether a way straight on past a place met a block. */
+    private boolean isStraightClosed;
+
+    /** Whether the looks may find a way that goes backward first. */
+    private boolean mayGoBack;
+
+    /** Where the body stood when no way led on ({@link #avoid}); null for none. */
+    private @Nullable Pose failedCorner;
+
+    /** The spots at which ways were refused last, also in the looks before this one. */
+    private final double[] spotsX = new double[SPOTS];
+
+    private final double[] spotsZ = new double[SPOTS];
+    private int nextSpot;
+
+    /** Whether all places of this look lie as high as the body stands. */
+    private boolean isLevel;
+
+    /**
+     * So far from the body its ways are level, in blocks: up to the first place that lies higher or
+     * lower. There the spots may be tested first.
+     */
+    private double levelBlocks;
+
+    /** The starts of the curves; the first {@link #startCount} of them count. */
+    private final List<Start> starts = new ArrayList<>();
+
+    private int startCount;
+
+    /** The start whose way is tested, and after the look the free one; null for none. */
+    private @Nullable Start tested;
+
+    /** How far the test came: null before the run-up is tested, then a pose of the curve. */
+    private @Nullable Pose at;
+
+    /** How much of that curve is free so far, in blocks. */
+    private double freeBlocks;
+
+    private final CurveSums sums = new CurveSums();
+
+    /** The speeds of this look, the fastest first, and how many they are. */
+    private final double[] paces = new double[MOST_PACES];
+
+    private int paceCount;
+
+    /** The tests since the look began. */
+    private int allTests;
 
     private int testsLeft;
     private int playsLeft;
+
+    private boolean keepsTestedSpace;
 
     /** What the looks record while the debug or test switch is on; else null. */
     private @Nullable LookRecord record;
@@ -102,7 +352,13 @@ final class CurveLook {
     CurveLook(WalkPlanner.Body body, int testsPerTick, int playsPerTick) {
         this.body = body;
         this.testsPerTick = testsPerTick;
+        Arrays.fill(this.spotsX, Double.NaN);
         this.playsPerTick = playsPerTick;
+    }
+
+    /** Lets the looks add to the tested space of the look that they belong to. */
+    void keepTestedSpace() {
+        this.keepsTestedSpace = true;
     }
 
     /** Places to walk to, in their order. */
@@ -119,8 +375,69 @@ final class CurveLook {
         /** Returns the yaw of the line through a pass point, in radians; NaN for no pass point. */
         double lineYaw(int index);
 
+        /**
+         * Returns whether the way goes on behind a pass point, for a body that goes straight on.
+         *
+         * @param end the pose in which the body comes to the point
+         */
+        default boolean isWayOnFree(int index, Pose end) {
+            return true;
+        }
+
+        /**
+         * Returns whether the places from one to another lie as high as the body stands. Then a
+         * part of a way can be tested before the way to it: the height of the floor is known.
+         */
+        boolean isLevel(int from, int to);
+
+        /**
+         * Returns whether the body stands on the floor of a place at the end of a way to it. A path
+         * can lead back over its own start, on a stair or a bridge.
+         *
+         * @param end the pose at the end of the way that was tested last
+         */
+        default boolean isOnFloorOf(int index, Pose end) {
+            return true;
+        }
+
+        /**
+         * Returns whether a swimmer still has to climb out of the water behind a place. Near a bank
+         * it has no room to turn, so the ways over the bank come first.
+         */
+        default boolean isBeforeLedge(int index) {
+            return false;
+        }
+
+        /**
+         * Returns whether a way to a place may end where it does. A walk to an act may not end
+         * behind a wall, near as its goal is.
+         *
+         * @param end the pose at the end of the way that was tested last
+         */
+        default boolean mayEndAt(int index, Pose end) {
+            return true;
+        }
+
+        /**
+         * Returns whether the body may come to a place more slowly than on its smallest circle. It
+         * does not when the walk can end elsewhere too.
+         */
+        default boolean mayCreepTo(int index) {
+            return true;
+        }
+
+        /** Returns whether the body may go backward first for the room of its turn to a place. */
+        default boolean mayGoBackFor(int index) {
+            return true;
+        }
+
         /** Returns how far before the goal the walk ends, in blocks. */
         double stopDistance();
+
+        /** Returns how far beside the goal a walk straight on may end, in blocks. */
+        default double besideGoal() {
+            return 0;
+        }
 
         /** Returns the speed of the goal along x, in blocks per tick. */
         double goalSpeedX();
@@ -145,53 +462,90 @@ final class CurveLook {
      * @param isSprint whether the top rate of turn holds
      * @param limits what the body can do
      */
-    record Walk(double speed, boolean isSprint, Limits limits) {}
+    record Walk(double speed, boolean isSprint, Limits limits) {
+        private double rate() {
+            return this.isSprint ? this.limits.topRate() : this.limits.calmRate();
+        }
 
-    /** How well the time of a candidate is known. */
-    private enum State {
-        /** Its time is that of the shortest way: hardly any curve beats it. */
-        GUESSED,
-        /** Its curve and its time are sure. */
-        READY,
-        /** A step of its way was not free. */
-        REFUSED,
-        /** No curve leads there, or the animal may not go there. */
-        IMPOSSIBLE
+        /** Returns the radius of the tightest turn at a pace, in blocks. */
+        double circle(double pace) {
+            return Math.max(this.limits.radius(), pace / this.rate());
+        }
+
+        /** Returns the fastest pace of this walk on the smallest circle, in blocks per tick. */
+        double paceOnCircle() {
+            return Math.min(this.rate() * this.limits.radius(), this.speed);
+        }
     }
 
-    /** A place at a speed. */
-    private static final class Candidate {
-        private final int place;
-        private final int paceIndex;
-        private final double pace;
+    /** How a body comes to a place. */
+    private enum Kind {
+        /** On one curve and straight to it, or onto the line of a pass point. */
+        TO_PLACE,
+        /** As before, with the turn to the other side: away from a wall beside the body. */
+        LONG_WAY,
+        /** Straight on, past the place or to beside the goal. */
+        STRAIGHT_ON,
+        /** Onto the line of the path at the place, so that it is ready for the next bend. */
+        ONTO_PATH
+    }
 
-        /** The ticks from its place to the end of the path at the wanted speed. */
-        private final double restTicks;
+    /** A body that went back comes in again: to a place, or on the line of a lane. */
+    private static final Kind[] WAYS_BEHIND_A_WAY_BACK = {
+        Kind.TO_PLACE, Kind.ONTO_PATH, Kind.LONG_WAY
+    };
 
-        /** The ticks to its place. */
-        private double ticks;
+    /** Where a curve begins, at one speed, with the soonest place that is left for it. */
+    private static final class Start {
+        /** The way of the run-up, in blocks; 0 for a curve from where the body is. */
+        private double way;
+
+        private double pace;
+
+        private Kind kind = Kind.TO_PLACE;
+
+        /** The ticks of the run-up. */
+        private double runUpTicks;
+
+        /** The places that are refused with this margin, and those that no curve leads to. */
+        private long gone;
+
+        private long never;
+
+        /** The ticks of the whole walk over each place. */
+        private float[] ticks = new float[0];
+
+        /** The ticks for which it waits behind other starts, because one near it was refused. */
+        private double wait;
+
+        /** The place to which its curve leads, and whether that was played: it surely arrives. */
+        private int aim;
+
+        private boolean isSure;
+
+        private @Nullable Curve runUp;
+
+        /** The pose at the end of the run-up; null before it was played. */
+        private @Nullable Pose end;
 
         private @Nullable Curve curve;
-        private State state = State.GUESSED;
 
-        /** The step that was not free, and how many steps lead to it. */
-        private Pose blockedStep;
+        /** A curve that turns by more than this does not come to its place, in radians. */
+        private double mostTurn;
 
-        private int stepsToBlock;
-
-        private Candidate(int place, int paceIndex, double pace, double restTicks) {
-            this.place = place;
-            this.paceIndex = paceIndex;
+        private void begin(double way, double pace, double runUpTicks) {
+            this.way = way;
             this.pace = pace;
-            this.restTicks = restTicks;
-        }
-
-        private boolean isLeft() {
-            return this.state != State.REFUSED && this.state != State.IMPOSSIBLE;
-        }
-
-        private double total() {
-            return this.ticks + this.restTicks;
+            this.runUpTicks = runUpTicks;
+            this.kind = Kind.TO_PLACE;
+            this.gone = 0;
+            this.never = 0;
+            this.wait = 0;
+            this.isSure = false;
+            this.runUp = null;
+            this.end = null;
+            this.curve = null;
+            this.mostTurn = Double.POSITIVE_INFINITY;
         }
     }
 
@@ -205,18 +559,91 @@ final class CurveLook {
         this.isRunning = false;
     }
 
-    /** Returns the free curve of a finished look, or null when there was none. */
-    @Nullable
+    /**
+     * Sets whether the looks from now on may find a way that goes backward first.
+     *
+     * @param mayGoBack whether the body may go backward for its next turn
+     */
+    void setMayGoBack(boolean mayGoBack) {
+        this.mayGoBack = mayGoBack;
+    }
+
+    /** Whether the free way of a finished look goes backward first. */
+    boolean goesBack() {
+        return this.tested.way < 0;
+    }
+
+    /** Goes on with a finished look in the next tick: the way that it found is no good. */
+    void refuseFound() {
+        // From a little farther back the body comes to that place much as it did.
+        double near = NEAR_BACK_RADII * this.walk.limits.radius();
+        for (int i = 0; i < this.startCount; i++) {
+            Start start = this.starts.get(i);
+            if (start.kind == this.tested.kind && Math.abs(start.way - this.tested.way) <= near) {
+                start.never |= 1L << this.tested.aim;
+                start.isSure = false;
+            }
+        }
+        this.tested = null;
+        this.isRunning = true;
+    }
+
+    /** Whether the curves of this look begin behind a run-up. */
+    boolean hasRunUps() {
+        return this.hasRunUps;
+    }
+
+    /** Whether a finished look found a free way. */
+    boolean hasFound() {
+        return this.tested != null;
+    }
+
+    /** Returns the free curve of a finished look: the one behind the run-up, if it has one. */
     Curve found() {
-        return this.tested == null ? null : this.tested.curve;
+        return this.tested.curve;
     }
 
-    /** Returns the place to which the free curve leads. */
+    /** Returns the straight way before that curve; null when the body turns at once. */
+    @Nullable
+    Curve foundRunUp() {
+        return this.tested.runUp;
+    }
+
+    /**
+     * Returns the curve that is under test, if so much of it is free that the body can walk it
+     * while the rest is tested; null for none.
+     */
+    @Nullable
+    Curve firstStretch() {
+        Limits limits = this.walk.limits;
+        boolean isLong =
+                this.tested != null
+                        && this.at != null
+                        && this.tested.way == 0
+                        && this.freeBlocks >= limits.radius() + limits.brakingWay(this.walk.speed);
+        return isLong ? this.tested.curve : null;
+    }
+
+    /** Returns the place to which the free curve leads, or the one under test. */
     int foundPlace() {
-        return this.tested.place;
+        return this.aims[this.tested.aim];
     }
 
-    /** Returns the room round the trunk with which the free curve was tested, in blocks. */
+    /** Whether a place is the last one of this look. */
+    boolean ends(int place) {
+        return this.farthestAim() == place;
+    }
+
+    private int farthestAim() {
+        return this.aims[this.aimCount - 1];
+    }
+
+    /** Whether that is the last place of this look. */
+    boolean isFarthest() {
+        return this.tested.aim == this.aimCount - 1;
+    }
+
+    /** Returns the room round the trunk with which the free way was tested, in blocks. */
     double margin() {
         return this.margin;
     }
@@ -235,44 +662,72 @@ final class CurveLook {
      * @param last the last one that counts, at most the next pass point
      * @param pose the pose of the body
      * @param walk how the animal walks
+     * @param kept the curve that the body walks, or null: a run-up goes on along the straight way
+     *     behind its turn
+     * @param hasRunUps whether the curves begin behind a run-up, or where the body is
      */
-    void begin(Places places, int first, int last, Pose pose, Walk walk) {
+    void begin(
+            Places places,
+            int first,
+            int last,
+            Pose pose,
+            Walk walk,
+            @Nullable Curve kept,
+            boolean hasRunUps) {
         this.start(places, pose, walk, ROOM, 0);
-        boolean endsAtPassPoint = !Double.isNaN(places.lineYaw(last));
-        double restBlocks = 0;
-        for (int place = places.count() - 1; place >= first; place--) {
-            if (place < places.count() - 1) {
-                restBlocks +=
-                        Math.hypot(
-                                places.x(place + 1) - places.x(place),
-                                places.z(place + 1) - places.z(place));
+        this.kept = hasRunUps && kept != null && Double.isNaN(kept.lineYaw()) ? kept : null;
+        this.findStraight();
+        this.hasRunUps = hasRunUps;
+        this.isLevel = places.isLevel(first, Math.min(last, first + MOST_AIMS));
+        this.findPaces(!hasRunUps && places.mayCreepTo(last));
+        this.findAims(first, last);
+        this.findLevelBlocks();
+        if (hasRunUps) {
+            this.addStart(0, this.walk.paceOnCircle(), 0).kind = Kind.LONG_WAY;
+            this.addRunUps();
+            boolean goesBack = this.mayGoBack && this.isStanding() && places.mayGoBackFor(last);
+            this.backPace = goesBack ? this.body.backPace() : 0;
+            if (this.backPace > 0) {
+                this.addWaysBack();
             }
-            boolean isPassPoint = place == last && endsAtPassPoint;
-            if (isPassPoint || place <= Math.min(last, first + PLACES_AHEAD)) {
-                this.addPlace(place, restBlocks, endsAtPassPoint && place < last);
+        } else {
+            this.addStart(0, this.paces[0], 0).kind = Kind.STRAIGHT_ON;
+            this.addStart(0, this.walk.paceOnCircle(), 0).kind = Kind.ONTO_PATH;
+            for (int i = 0; i < this.paceCount; i++) {
+                this.addStart(0, this.paces[i], 0);
             }
+            // A place right behind it may have room on the other side only.
+            this.addStart(0, this.walk.paceOnCircle(), 0).kind = Kind.LONG_WAY;
         }
+        this.sumUpAll();
     }
 
     /**
-     * Begins a look at one curve only, worked out again from another pose.
+     * Begins a look at one way only, worked out again from another pose. It says no more than
+     * whether that way is free.
      *
      * @param places the places
-     * @param place the place of the curve
-     * @param curve the curve from that pose, or null when it has none
+     * @param curve the curve from that pose
+     * @param then the curve that follows at its end; null for none
      * @param margin the room round the trunk with which it is tested, in blocks
      * @param pose the pose of the body
      * @param walk how the animal walks
      */
     void beginWith(
-            Places places, int place, @Nullable Curve curve, double margin, Pose pose, Walk walk) {
+            Places places, Curve curve, @Nullable Curve then, double margin, Pose pose, Walk walk) {
         this.start(places, pose, walk, margin, margin);
-        if (curve != null) {
-            Candidate only = new Candidate(place, 0, curve.wantedSpeed(), 0);
-            only.curve = curve;
-            only.state = State.READY;
-            this.candidates.add(only);
-        }
+        this.hasRunUps = false;
+        this.isLevel = false;
+        this.levelBlocks = 0;
+        this.aims[0] = 0;
+        this.aimCount = 1;
+        this.then = then;
+        Start only = this.addStart(0, curve.wantedSpeed(), 0);
+        only.end = pose;
+        only.curve = curve;
+        only.aim = 0;
+        only.ticks = new float[1];
+        only.isSure = true;
     }
 
     private void start(Places places, Pose pose, Walk walk, double firstMargin, double lastMargin) {
@@ -282,60 +737,354 @@ final class CurveLook {
         this.walk = walk;
         this.margin = firstMargin;
         this.lastMargin = lastMargin;
-        this.candidates.clear();
+        this.latest = Double.POSITIVE_INFINITY;
+        this.startCount = 0;
         this.tested = null;
-        this.forgetRefused();
-        this.body.resetTested();
+        this.at = null;
+        this.allTests = 0;
+        this.kept = null;
+        this.then = null;
+        this.failedCorner = null;
+        this.isStraightClosed = false;
+        this.straightFrom = pose;
+        this.turnTicks = 0;
+        this.keptTicks = 0;
+        this.forgetWaits();
+        this.forgetRunUps();
+        if (!this.keepsTestedSpace) {
+            this.body.resetTested();
+        }
         if (this.record != null) {
             this.record.start(this.body.boxTests());
         }
     }
 
-    private void addPlace(int place, double restBlocks, boolean isSecondChoice) {
-        double x = this.places.x(place);
-        double z = this.places.z(place);
-        boolean isAllowed = this.body.mayAimAt(x, z);
+    /** Finds where the body goes straight: behind the turn of its curve, or its bend eased out. */
+    private void findStraight() {
+        while (this.kept != null
+                && !CurveStep.isAtEnd(this.kept, this.straightFrom)
+                && !(isStraight(this.straightFrom.bend())
+                        && isStraight(this.kept, this.straightFrom))) {
+            this.straightFrom = CurveStep.along(this.kept, this.straightFrom, this.walk.limits);
+            this.turnTicks++;
+        }
+        this.keptTicks = this.turnTicks;
+        while (!isStraight(this.straightFrom.bend())) {
+            this.straightFrom = this.easedOut(this.straightFrom);
+            this.turnTicks++;
+        }
+        this.playsLeft -= this.turnTicks;
+    }
+
+    private Pose easedOut(Pose pose) {
+        double pace = Math.max(pose.speed(), this.walk.limits.slowestPace());
+        return CurveStep.next(pose, pace, 0, this.walk.limits, this.walk.isSprint);
+    }
+
+    /**
+     * Returns how far along the path a look sees more than its next places, in blocks: at least as
+     * far as the body needs to brake and to turn onto the line of a pass point.
+     *
+     * @param speed the wanted speed, in blocks per tick
+     */
+    static double sight(Limits limits, double speed) {
+        return RADII_AHEAD * limits.radius() + limits.brakingWay(speed);
+    }
+
+    /** Sets the places that count, and what the rest of the path costs behind each of them. */
+    private void findAims(int first, int last) {
         Limits limits = this.walk.limits;
-        double way = shortestWay(this.from, x, z, limits.radius());
-        double restTicks = restBlocks / this.pace(0) + (isSecondChoice ? SECOND_CHOICE_TICKS : 0);
-        for (int i = 0; i <= SHARES.length; i++) {
-            double pace = this.pace(i);
-            Candidate candidate = new Candidate(place, i, pace, restTicks);
-            // At the pace all the way, and what it loses while it speeds up to it.
-            double faster = Math.max(0, pace - this.from.speed());
-            candidate.ticks = (way + faster * faster / (2 * limits.speedUp())) / pace;
-            this.candidates.add(candidate);
-            if (!isAllowed) {
-                this.giveUp(candidate, Refusal.Reason.NOT_AT_HOME);
+        double farthest = sight(limits, this.walk.speed);
+        boolean endsAtPassPoint = !Double.isNaN(this.places.lineYaw(last));
+        this.aimCount = 0;
+        double way = 0;
+        for (int place = first; place <= last; place++) {
+            if (place > first) {
+                way += this.stretch(place - 1, place);
             }
-            if (pace == limits.slowestPace()) {
+            boolean isNear = place - first <= PLACES_AHEAD || way <= farthest;
+            boolean isLastPassPoint = place == last && endsAtPassPoint;
+            if (isLastPassPoint || (isNear && this.aimCount < MOST_AIMS - 1)) {
+                this.aims[this.aimCount] = place;
+                this.restBlocks[this.aimCount] = way;
+                this.yawsOn[this.aimCount] = this.yawBehind(place);
+                this.findLine(this.aimCount);
+                this.aimCount++;
+            } else if (!endsAtPassPoint) {
+                break;
+            }
+        }
+        this.goalYaw = this.yawToGoal();
+        double all = this.restBlocks[this.aimCount - 1];
+        for (int i = 0; i < this.aimCount; i++) {
+            this.restBlocks[i] = all - this.restBlocks[i];
+        }
+    }
+
+    /** Whether the body is at rest, or so slow that it is at rest in the next ticks. */
+    private boolean isStanding() {
+        return this.from.speed() < this.walk.limits.slowestPace();
+    }
+
+    private void findLevelBlocks() {
+        this.levelBlocks = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < this.aimCount && !this.isLevel; i++) {
+            int place = this.aims[i];
+            if (!this.places.isLevel(place, place)) {
+                double x = this.places.x(place) - this.from.x();
+                double z = this.places.z(place) - this.from.z();
+                this.levelBlocks = i == 0 ? 0 : Math.hypot(x, z) - 1;
                 return;
             }
         }
     }
 
-    /** Returns one of the four speeds. None is below the slowest pace of the body. */
-    private double pace(int index) {
-        double slowest = this.walk.limits.slowestPace();
-        return index == SHARES.length
-                ? slowest
-                : Math.max(this.walk.speed * SHARES[index], slowest);
+    private double stretch(int from, int to) {
+        return Math.hypot(
+                this.places.x(to) - this.places.x(from), this.places.z(to) - this.places.z(from));
+    }
+
+    /** Returns the yaw of the path behind a place, over the way on which a bend grows. */
+    private double yawBehind(int place) {
+        if (place == this.places.count() - 1 || !Double.isNaN(this.places.lineYaw(place))) {
+            return Double.NaN;
+        }
+        int next = place + 1;
+        while (next < this.places.count() - 1 && this.stretch(place, next) < YAW_BLOCKS) {
+            next++;
+        }
+        double x = this.places.x(next) - this.places.x(place);
+        double z = this.places.z(next) - this.places.z(place);
+        return Math.atan2(-x, z);
+    }
+
+    private double yawToGoal() {
+        int goal = this.places.count() - 1;
+        int before = goal;
+        while (before > 0 && this.stretch(before, goal) < YAW_BLOCKS) {
+            before--;
+        }
+        double x = this.places.x(goal) - this.places.x(before);
+        double z = this.places.z(goal) - this.places.z(before);
+        return before == goal ? Double.NaN : Math.atan2(-x, z);
+    }
+
+    /**
+     * Finds the line on which the path goes on from a place. The path goes in steps from block to
+     * block, so this is the middle line of the next places, if all of them lie along it. The places
+     * before it do not count: a body that shifts into a lane is on its line at the entrance.
+     */
+    private void findLine(int aim) {
+        this.lineYaws[aim] = Double.NaN;
+        int first = this.aims[aim];
+        int place = first;
+        int last = place;
+        while (last < this.places.count() - 1 && this.stretch(place, last) < YAW_BLOCKS) {
+            last++;
+        }
+        if (Double.isNaN(this.yawsOn[aim]) || last == place) {
+            return;
+        }
+        double x = 0;
+        double z = 0;
+        for (int i = first; i <= last; i++) {
+            x += this.places.x(i) / (last - first + 1);
+            z += this.places.z(i) / (last - first + 1);
+        }
+        double yaw =
+                Math.atan2(
+                        this.places.x(first) - this.places.x(last),
+                        this.places.z(last) - this.places.z(first));
+        for (int i = first; i <= last; i++) {
+            double beside =
+                    (this.places.x(i) - x) * Math.cos(yaw) + (this.places.z(i) - z) * Math.sin(yaw);
+            if (Math.abs(beside) > LINE_BLOCKS) {
+                return;
+            }
+        }
+        double along =
+                (this.places.z(place) - z) * Math.cos(yaw)
+                        - (this.places.x(place) - x) * Math.sin(yaw);
+        this.linesX[aim] = x - along * Math.sin(yaw);
+        this.linesZ[aim] = z + along * Math.cos(yaw);
+        this.lineYaws[aim] = yaw;
+    }
+
+    /** Sums up each way. None leads to a place outside the home of a hatchling. */
+    private void sumUpAll() {
+        long outside = 0;
+        for (int i = 0; i < this.aimCount; i++) {
+            double x = this.places.x(this.aims[i]);
+            double z = this.places.z(this.aims[i]);
+            if (!this.body.mayAimAt(x, z)) {
+                outside |= 1L << i;
+                Start first = this.starts.getFirst();
+                first.aim = i;
+                this.note(first, Reason.NOT_AT_HOME, x, z);
+            }
+        }
+        for (int i = 0; i < this.startCount; i++) {
+            Start start = this.starts.get(i);
+            start.never = outside;
+            this.sumUp(start);
+        }
+    }
+
+    /** Sums up the ticks from a start over each place. */
+    private void sumUp(Start start) {
+        if (start.ticks.length < this.aimCount) {
+            start.ticks = new float[this.aimCount];
+        }
+        for (int i = 0; i < this.aimCount; i++) {
+            start.ticks[i] = (float) this.ticksOf(start, i);
+        }
+    }
+
+    /**
+     * Finds the speeds of this look, each one once. None is above the wanted speed or below the
+     * slowest pace of the body. On the smallest circle the body turns as fast as it may at one
+     * pace: faster it needs a wider circle, and slower it takes longer.
+     *
+     * @param mayCreep whether the slower ones count too
+     */
+    private void findPaces(boolean mayCreep) {
+        this.paceCount = 0;
+        double onCircle = this.walk.paceOnCircle();
+        for (double share : SHARES) {
+            double pace = this.walk.speed * share;
+            if (onCircle > pace) {
+                this.addPace(onCircle);
+            }
+            if (onCircle <= pace || mayCreep) {
+                this.addPace(pace);
+            }
+        }
+        this.addPace(onCircle);
+        if (mayCreep) {
+            this.addPace(this.walk.limits.slowestPace());
+        }
+    }
+
+    /** Adds a speed that is slower than all before it; any other one is there already. */
+    private void addPace(double speed) {
+        double pace = Math.max(speed, this.walk.limits.slowestPace());
+        if (this.paceCount == 0 || pace < this.paces[this.paceCount - 1]) {
+            this.paces[this.paceCount] = pace;
+            this.paceCount++;
+        }
+    }
+
+    /** Adds the run-ups of each speed, up to a way behind which each turn is longer. */
+    private void addRunUps() {
+        Limits limits = this.walk.limits;
+        double speed = this.straightFrom.speed();
+        double farthest = 0;
+        for (int i = 0; i < this.aimCount; i++) {
+            farthest = Math.max(farthest, this.ahead(this.straightFrom, this.aims[i]));
+        }
+        farthest = Math.min(farthest + RUN_UP_PAST_RADII * limits.radius(), this.wayNearThePath());
+        double step = RUN_UP_RADII * limits.radius();
+        for (int i = 0; i < this.paceCount; i++) {
+            double pace = this.paces[i];
+            double least = CurveSums.brakeWay(speed, pace, limits);
+            double first = Math.ceil(least / step + TINY) * step;
+            for (double way = first; way <= farthest; way += step) {
+                double ticks = CurveSums.straightTicks(way, speed, this.walk.speed, pace, limits);
+                double runUpTicks = this.turnTicks + ticks;
+                this.addStart(way, pace, runUpTicks).wait = Math.max(0, LOOK_TICKS - runUpTicks);
+                if (i == 0 && way == first) {
+                    this.addStart(way, pace, runUpTicks).kind = Kind.STRAIGHT_ON;
+                }
+            }
+        }
+    }
+
+    /**
+     * Adds the ways straight back, for a body that stands and may go backward: it keeps its facing
+     * until its circle has room, before a wall and in a small pool. They come after all other ways.
+     */
+    private void addWaysBack() {
+        Limits limits = this.walk.limits();
+        double pace = this.walk.paceOnCircle();
+        double step = Math.max(BACK_STEP_RADII * limits.radius(), BACK_STEP_BLOCKS);
+        double past = PAST_PATH_RADII * limits.radius();
+        double most = Math.min(MOST_BACK_BLOCKS, this.restBlocks[0] + past);
+        for (double way = step;
+                way <= most;
+                way += Math.max(step, BACK_STEP_SHARE * way)) {
+            double ticks = CurveSums.straightTicks(way, 0, this.backPace, 0, limits);
+            for (Kind kind : WAYS_BEHIND_A_WAY_BACK) {
+                this.addStart(-way, pace, ticks + SECOND_CHOICE_TICKS / 8).kind = kind;
+            }
+        }
+    }
+
+    /** Returns the way straight on after which the body has left the path too far behind. */
+    private double wayNearThePath() {
+        double near = STRAY_RADII * this.walk.limits.radius() + STRAY_BLOCKS;
+        double farthest = near;
+        // The place before the first one counts too: the path leads from there to the first one.
+        for (int place = Math.max(0, this.aims[0] - 1); place <= this.farthestAim(); place++) {
+            double beside = this.right(this.straightFrom, place);
+            if (Math.abs(beside) < near) {
+                double along = Math.sqrt(near * near - beside * beside);
+                farthest = Math.max(farthest, this.ahead(this.straightFrom, place) + along);
+            }
+        }
+        return farthest;
+    }
+
+    private Start addStart(double way, double pace, double runUpTicks) {
+        if (this.startCount == this.starts.size()) {
+            this.starts.add(new Start());
+        }
+        Start start = this.starts.get(this.startCount);
+        start.begin(way, pace, runUpTicks);
+        this.startCount++;
+        return start;
     }
 
     // The work.
 
-    /** Gives the look the work of a new tick. */
+    /** Gives the looks the work of a new tick. */
     void startTick() {
         this.testsLeft = this.testsPerTick;
         this.playsLeft = this.playsPerTick;
     }
 
+    /**
+     * Tells the look that the body walked on. A run-up that it can no longer make is given up.
+     *
+     * @param pose the pose of the body now
+     */
+    void walkedTo(Pose pose) {
+        double yaw = this.isRunning && this.hasRunUps ? this.straightFrom.yaw() : Double.NaN;
+        if (!(Math.abs(yaw - pose.yaw()) <= STRAIGHT_ERROR) || pose.equals(this.from)) {
+            return;
+        }
+        double x = pose.x() - this.straightFrom.x();
+        double z = pose.z() - this.straightFrom.z();
+        double gone = z * Math.cos(yaw) - x * Math.sin(yaw);
+        for (int i = 0; i < this.startCount; i++) {
+            Start start = this.starts.get(i);
+            if (start.way < gone + CurveSums.brakeWay(pose.speed(), start.pace, this.walk.limits)) {
+                start.never = -1;
+                this.tested = this.tested == start ? null : this.tested;
+            }
+        }
+    }
+
     /** Works until the look is through or the work of this tick is done. */
     void goOn() {
         if (this.record != null) {
-            this.record.ticks++;
+            this.record.countTick();
         }
         while (this.isRunning) {
+            if (this.tested == null
+                    && this.margin > this.lastMargin
+                    && this.allTests > ROOM_TESTS) {
+                this.takeAllAgain();
+            }
             if (this.tested == null && !this.pick()) {
                 return;
             }
@@ -347,7 +1096,6 @@ final class CurveLook {
                     this.finish();
                 }
             } else if (this.margin > this.lastMargin) {
-                this.margin = this.lastMargin;
                 this.takeAllAgain();
             } else {
                 this.finish();
@@ -362,212 +1110,545 @@ final class CurveLook {
         }
     }
 
+    /** Begins the pass with no room round the trunk. */
     private void takeAllAgain() {
-        this.forgetRefused();
-        for (Candidate candidate : this.candidates) {
-            if (candidate.state == State.REFUSED) {
-                candidate.state = candidate.curve == null ? State.GUESSED : State.READY;
-            }
+        this.margin = this.lastMargin;
+        this.forgetRunUps();
+        for (int i = 0; i < this.startCount; i++) {
+            Start start = this.starts.get(i);
+            start.gone = 0;
+            start.wait = 0;
+        }
+        this.forgetWaits();
+    }
+
+    private void forgetWaits() {
+        for (double[] waitsOfKind : this.waits) {
+            Arrays.fill(waitsOfKind, 0);
         }
     }
 
-    private void forgetRefused() {
-        Arrays.fill(this.refused, null);
+    private void forgetRunUps() {
+        this.freeWay = Double.POSITIVE_INFINITY;
+        this.freeBack = 0;
+        this.closedBack = Double.NEGATIVE_INFINITY;
+        this.runUpEnd = this.from;
+        this.runUpWay = 0;
+        this.runUpTests = 0;
     }
 
     /**
-     * Tests the way of the candidate on, interval by interval. {@link #tested} is null after it
-     * when one was not free.
-     *
-     * @return false when the work of this tick is done before the way is
-     */
-    private boolean testOn() {
-        Candidate candidate = this.tested;
-        while (!CurveStep.isAtEnd(candidate.curve, this.at)) {
-            if (this.testsLeft == 0) {
-                return false;
-            }
-            this.testsLeft--;
-            if (this.record != null) {
-                this.record.intervals++;
-            }
-            Pose to = CurveStep.along(candidate.curve, this.at, this.walk.limits);
-            this.steps++;
-            if (!this.body.isFree(this.at, to, this.margin)) {
-                candidate.blockedStep = to;
-                candidate.stepsToBlock = this.steps;
-                this.refused[candidate.paceIndex] = candidate;
-                this.refuse(candidate, to);
-                this.tested = null;
-                return true;
-            }
-            this.at = to;
-        }
-        return true;
-    }
-
-    /**
-     * Picks the soonest candidate that is left, and plays curves until its time is sure.
+     * Picks the soonest way that is left, and plays its curve to be sure that it arrives. The ticks
+     * of a curve from where the body is are only sure after its play, so it is compared again.
      *
      * @return false when the work of this tick is done before that
      */
     private boolean pick() {
         while (true) {
-            Candidate soonest = this.soonest();
-            if (soonest != null && this.playsLeft <= 0) {
-                return false;
-            }
-            if (soonest == null
-                    || (!this.isKnownBlocked(soonest) && soonest.state == State.READY)) {
-                this.tested = soonest;
-                this.at = this.from;
-                this.steps = 0;
+            Start soonest = this.soonest();
+            if (soonest == null) {
                 return true;
             }
-            if (soonest.isLeft()) {
-                this.workOut(soonest);
+            if (this.playsLeft <= 0 || this.testsLeft <= 0) {
+                return false;
             }
+            if (soonest.isSure) {
+                this.tested = soonest;
+                this.at = null;
+                return true;
+            }
+            this.workOut(soonest);
         }
     }
 
     /**
-     * Returns the soonest candidate that is left, as far as its time is known. Among those of the
-     * same tick it is the farthest one that is tested in one tick, else the nearest: on a straight
-     * way all places are the same, and a long test would make the animal brake.
+     * Whether a way straight on waits for the pass with no room round the trunk: the look met a
+     * block farther on along it, and the body stands. It would lead to a dead end, before a lane
+     * into which the body has to shift at once. A body that walks takes it, and looks on from it.
      */
-    private @Nullable Candidate soonest() {
+    private boolean isTooSoon(Start start) {
+        return start.kind == Kind.STRAIGHT_ON
+                && this.isStraightClosed
+                && this.margin > this.lastMargin
+                && this.isStanding()
+                && !this.hasRunUps;
+    }
+
+    /** Returns the start of the soonest way that is left, and sets its place. */
+    private @Nullable Start soonest() {
+        Start soonest = null;
+        int aim = 0;
         double least = Double.POSITIVE_INFINITY;
-        for (Candidate candidate : this.candidates) {
-            if (candidate.isLeft()) {
-                least = Math.min(least, candidate.total());
+        for (int i = 0; i < this.startCount; i++) {
+            Start start = this.starts.get(i);
+            long closed = start.gone | start.never;
+            if (closed == -1
+                    || start.way >= this.freeWay
+                    || start.way <= this.closedBack
+                    || this.isTooSoon(start)) {
+                continue;
             }
-        }
-        Candidate best = null;
-        double bestRank = Double.NEGATIVE_INFINITY;
-        for (Candidate candidate : this.candidates) {
-            if (candidate.isLeft() && candidate.total() < least + SAME_TICKS) {
-                double ticks = candidate.ticks;
-                double rank = ticks <= WalkPlanner.TESTS_PER_TICK ? ticks : -ticks;
-                if (rank > bestRank) {
-                    best = candidate;
-                    bestRank = rank;
+            double[] waitsOfKind = this.waits[start.kind.ordinal()];
+            for (int j = 0; j < this.aimCount; j++) {
+                double ticks = start.ticks[j];
+                double withWaits = ticks + start.wait + waitsOfKind[j];
+                if (withWaits < least && ticks < this.latest && (closed & 1L << j) == 0) {
+                    soonest = start;
+                    aim = j;
+                    least = withWaits;
                 }
             }
         }
-        return best;
+        if (soonest != null && soonest.aim != aim) {
+            soonest.aim = aim;
+            soonest.isSure = false;
+        }
+        return soonest;
     }
 
     /**
-     * Refuses a candidate that comes through the step at which the last one of its pace was
-     * refused. Curves to many places are the same as long as they turn. So it is only played to
-     * that step, with no block read. In a dead end nearly all candidates end here.
+     * Tests the tested way on, interval by interval. {@link #tested} is null after it when one was
+     * not free.
+     *
+     * @return false when the work of this tick is done before the way is
      */
-    private boolean isKnownBlocked(Candidate candidate) {
-        Candidate other = this.refused[candidate.paceIndex];
-        boolean isGuessed = candidate.state == State.GUESSED;
-        if (other == null || (isGuessed && !Double.isNaN(this.places.lineYaw(candidate.place)))) {
-            return false;
-        }
-        Curve curve =
-                isGuessed
-                        ? this.curveTo(this.from, candidate.place, candidate.pace, candidate.pace)
-                        : candidate.curve;
-        Pose pose = this.from;
-        for (int i = 0; i < other.stepsToBlock; i++) {
-            if (CurveStep.isAtEnd(curve, pose)) {
+    private boolean testOn() {
+        Start start = this.tested;
+        if (this.at == null) {
+            if (this.testsLeft <= 0) {
                 return false;
             }
-            pose = CurveStep.along(curve, pose, this.walk.limits);
-            this.playsLeft--;
+            if (!this.isRunUpFree(start)) {
+                if (start.way < 0) {
+                    this.closedBack = start.way;
+                } else {
+                    this.freeWay = start.way;
+                }
+                this.tested = null;
+                return true;
+            }
+            this.at = start.end;
+            this.freeBlocks = 0;
         }
-        // Before it must brake, a curve is the same for each speed at which it may arrive.
-        if (!pose.equals(other.blockedStep)
-                || (isGuessed
-                        && distance(curve, pose) <= brakingWay(pose.speed(), this.walk.limits))) {
-            return false;
+        while (!this.isAtItsEnd(start)) {
+            if (this.testsLeft <= 0) {
+                return false;
+            }
+            Pose to = this.interval(start.curve, this.at);
+            if (!this.test(this.at, to, 0)) {
+                this.refuse(start, to);
+                this.tested = null;
+                return true;
+            }
+            this.freeBlocks += Math.hypot(to.x() - this.at.x(), to.z() - this.at.z());
+            this.at = to;
+            if (Math.abs(to.yaw() - start.end.yaw()) > start.mostTurn) {
+                // It goes round the place and never comes to it.
+                start.never |= 1L << start.aim;
+                start.isSure = false;
+                this.tested = null;
+                return true;
+            }
         }
-        this.refuse(candidate, pose);
+        int place = this.aims[start.aim];
+        if (this.leavesTheClimbOut(place) || !this.places.mayEndAt(place, this.at)) {
+            start.never |= 1L << start.aim;
+            start.isSure = false;
+            this.tested = null;
+        } else if (!this.places.isWayOnFree(this.aims[start.aim], this.at)) {
+            this.closeWayOn(start);
+        }
         return true;
     }
 
-    /** Plays the curve of a candidate, so that its time is sure. */
-    private void workOut(Candidate candidate) {
-        boolean isGoal = candidate.place == this.places.count() - 1;
-        double arriveSpeed = isGoal ? 0 : candidate.pace;
-        candidate.state = State.READY;
-        this.play(candidate, this.curveTo(this.from, candidate.place, candidate.pace, arriveSpeed));
-        if (candidate.state != State.READY) {
+    /**
+     * Refuses a way that comes to a pass point a little beside its line and then meets a block. If
+     * the line itself is not free, no other way leads through there either.
+     */
+    private void closeWayOn(Start start) {
+        int place = this.aims[start.aim];
+        double yaw = this.places.lineYaw(place);
+        Pose onLine = new Pose(this.places.x(place), this.places.z(place), yaw, 0, 0);
+        boolean isLineFree = this.places.isWayOnFree(place, onLine);
+        for (int i = 0; i < this.startCount; i++) {
+            Start each = this.starts.get(i);
+            if (each == start || !isLineFree) {
+                each.never |= 1L << start.aim;
+                each.isSure = false;
+            }
+        }
+        this.note(start, Reason.NO_WAY_ON, this.at.x(), this.at.z());
+        this.tested = null;
+    }
+
+    /**
+     * Whether the way that was tested ends below or above its place, and also below or above the
+     * place before it: it leaves out the part of the path that goes up or down. A single place at
+     * another height is no reason: the body goes there, and then its corner fails.
+     */
+    private boolean leavesTheClimbOut(int place) {
+        return place > 0
+                && !this.places.isOnFloorOf(place, this.at)
+                && !this.places.isOnFloorOf(place - 1, this.at);
+    }
+
+    /** Whether the test is through with a way. Behind the first curve it goes on with the next. */
+    private boolean isAtItsEnd(Start start) {
+        if (this.then != null && CurveStep.isAtEnd(start.curve, this.at)) {
+            start.curve = this.then;
+            this.at = this.then.from();
+            this.then = null;
+        }
+        return CurveStep.isAtEnd(start.curve, this.at);
+    }
+
+    /**
+     * Tests the parts of a way that lead past the spots at which others were refused last. Most
+     * ways that are not free meet the same block, so this spares the tests of the way to it.
+     */
+    private boolean isClosedAtASpot(Start start, double way) {
+        double near = 2 * this.body.interval();
+        double left = way;
+        Pose pose = start.end;
+        while (left > 0 && !CurveStep.isAtEnd(start.curve, pose)) {
+            Pose to = this.interval(start.curve, pose);
+            left -= Math.max(this.body.interval() / 2, Math.abs(to.speed()));
+            if (Math.hypot(to.x() - this.from.x(), to.z() - this.from.z()) > this.levelBlocks) {
+                return false;
+            }
+            this.playsLeft--;
+            for (int i = 0; i < SPOTS; i++) {
+                if (Math.hypot(to.x() - this.spotsX[i], to.z() - this.spotsZ[i]) <= near) {
+                    if (!this.test(pose, to, 0)) {
+                        this.refuse(start, to);
+                        return true;
+                    }
+                    break;
+                }
+            }
+            pose = to;
+        }
+        return false;
+    }
+
+    /** Tests one interval of the body. A long straight one costs as much as its parts. */
+    private boolean test(Pose start, Pose to, double way) {
+        int parts = Math.max(1, (int) (way / Math.max(this.body.interval(), 0.1)));
+        this.testsLeft -= parts;
+        this.runUpTests += parts;
+        this.allTests += parts;
+        if (this.record != null) {
+            this.record.countIntervals(parts);
+        }
+        return this.body.isFree(start, to, this.margin);
+    }
+
+    /** Returns the pose of a curve after so many ticks as one interval of the body holds. */
+    private Pose interval(Curve curve, Pose start) {
+        Limits limits = this.walk.limits;
+        double left = this.body.interval();
+        Pose to = CurveStep.along(curve, start, limits);
+        while (!CurveStep.isAtEnd(curve, to)) {
+            left -= Math.abs(to.speed());
+            Pose next = CurveStep.along(curve, to, limits);
+            boolean isSameKind = isStraight(to.bend()) == isStraight(next.bend());
+            if (Math.abs(next.speed()) > left || !isSameKind) {
+                break;
+            }
+            to = next;
+        }
+        return to;
+    }
+
+    private static boolean isStraight(double bend) {
+        return Math.abs(bend) <= STRAIGHT_BEND;
+    }
+
+    /**
+     * Tests the straight way to the start of a curve. All run-ups lie on one line, so only the part
+     * behind the farthest one so far is new, and so do the ways back. Where the path is not level,
+     * a shorter one is tested again: the test of its curve needs the height of the body at its
+     * start.
+     */
+    private boolean isRunUpFree(Start start) {
+        if (start.way == 0) {
+            return true;
+        }
+        if (start.way < 0) {
+            boolean isFree =
+                    (this.isLevel && start.way >= this.freeBack)
+                            || this.test(this.from, start.end, -start.way);
+            this.freeBack = isFree ? Math.min(this.freeBack, start.way) : this.freeBack;
+            return isFree;
+        }
+        boolean isKnown = this.runUpEnd != this.from;
+        if (isKnown && this.isLevel && start.way <= this.runUpWay) {
+            return true;
+        }
+        boolean isForgotten = start.way < this.runUpWay || this.runUpTests > KEPT_TESTS;
+        if (!isKnown || (isForgotten && !this.isLevel)) {
+            this.runUpTests = 0;
+            if (!this.isTurnFree()) {
+                return false;
+            }
+            this.runUpEnd = this.straightFrom;
+            this.runUpWay = 0;
+        }
+        if (!this.test(this.runUpEnd, start.end, start.way - this.runUpWay)) {
+            this.runUpEnd = this.from;
+            return false;
+        }
+        this.runUpEnd = start.end;
+        this.runUpWay = start.way;
+        return true;
+    }
+
+    /** Tests the rest of the turn in which the body is. */
+    private boolean isTurnFree() {
+        Pose tested = this.from;
+        Pose pose = this.from;
+        double way = 0;
+        for (int i = 1; i <= this.turnTicks; i++) {
+            if (i == this.turnTicks) {
+                pose = this.straightFrom;
+            } else {
+                pose =
+                        i <= this.keptTicks
+                                ? CurveStep.along(this.kept, pose, this.walk.limits)
+                                : this.easedOut(pose);
+            }
+            way += Math.abs(pose.speed());
+            if (i == this.turnTicks || way + Math.abs(pose.speed()) > this.body.interval()) {
+                if (!this.test(tested, pose, 0)) {
+                    return false;
+                }
+                tested = pose;
+                way = 0;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Refuses the place of a start, and each other place to which the body would go through the
+     * step that was not free: as long as curves turn, they are the same, and behind the same turn
+     * they go along one line.
+     */
+    private void refuse(Start start, Pose step) {
+        this.noteSpot(step);
+        this.note(start, Reason.NOT_FREE, step.x(), step.z());
+        boolean isSummed = this.sum(start, start.aim);
+        double side = Math.signum(this.sums.turn());
+        double circle = this.walk.circle(start.pace);
+        double radius = this.walk.limits.radius();
+        double easeTurn = CurveSums.easeWay(circle, radius) / (2 * circle);
+        double turned = side * (step.yaw() - start.end.yaw());
+        boolean isInTurn =
+                isSummed
+                        && (start.kind == Kind.TO_PLACE || start.kind == Kind.LONG_WAY)
+                        && turned < side * this.sums.turn() - easeTurn;
+        // A body that turns already is a little ahead of the sums.
+        double slack = SUM_ERROR + start.end.bend() * easeTurn * radius;
+        double turn = this.sums.turn();
+        double way = this.sums.straightWay();
+        for (int i = 0; start.kind != Kind.ONTO_PATH && i < this.aimCount; i++) {
+            if (Double.isNaN(this.places.lineYaw(this.aims[i])) && this.sum(start, i)) {
+                boolean isSame =
+                        isInTurn
+                                ? side * this.sums.turn() - easeTurn - Math.abs(slack) >= turned
+                                : Math.abs(this.sums.turn() - turn) <= SAME_TURN
+                                        && this.sums.straightWay() >= way;
+                start.gone |= isSame ? 1L << i : 0;
+            }
+        }
+        start.gone |= 1L << start.aim;
+        start.isSure = false;
+        if (start.way >= 0) {
+            this.letWaysNearItWait(start, isInTurn);
+        }
+        if (start.kind == Kind.STRAIGHT_ON) {
+            this.isStraightClosed = true;
+            start.wait += this.isStanding() && !this.hasRunUps ? SECOND_CHOICE_TICKS / 16 : 0;
+        }
+    }
+
+    private void noteSpot(Pose step) {
+        double near = this.body.interval();
+        for (int i = 0; i < SPOTS; i++) {
+            if (Math.hypot(step.x() - this.spotsX[i], step.z() - this.spotsZ[i]) <= near) {
+                return;
+            }
+        }
+        this.spotsX[this.nextSpot] = step.x();
+        this.spotsZ[this.nextSpot] = step.z();
+        this.nextSpot = (this.nextSpot + 1) % SPOTS;
+    }
+
+    /**
+     * The ways near a refused one mostly meet the same block: they wait behind others that are a
+     * little later. So a look soon comes to ways of another kind, and leaves none out.
+     */
+    private void letWaysNearItWait(Start refused, boolean isInTurn) {
+        double radius = this.walk.limits.radius();
+        double wait = WAIT_BLOCKS / this.walk.paceOnCircle();
+        double near = NEAR_RADII * radius;
+        for (int i = 0; i < this.startCount; i++) {
+            Start start = this.starts.get(i);
+            double share = 1 - Math.abs(start.way - refused.way) / near;
+            if (share > 0) {
+                start.wait += wait * share;
+            }
+        }
+        for (int i = 0; !isInTurn && i < this.aimCount; i++) {
+            double share = 1 - Math.abs(i - refused.aim) / (double) NEAR_PLACES;
+            this.waits[refused.kind.ordinal()][i] += Math.max(0, PLACE_WAIT_SHARE * wait * share);
+        }
+    }
+
+    /** Plays the run-up of a start and the curve to its place, so that it surely arrives. */
+    private void workOut(Start start) {
+        if (start.end == null && !this.playRunUp(start)) {
+            start.never = -1;
             return;
         }
-        if (isGoal) {
-            this.stopBeforeTheGoal(candidate);
+        int place = this.aims[start.aim];
+        boolean isGoal = place == this.places.count() - 1;
+        Curve curve =
+                switch (start.kind) {
+                    case TO_PLACE ->
+                            this.curveTo(start.end, place, start.pace, isGoal ? 0 : start.pace);
+                    case LONG_WAY -> this.longWayTo(start.end, place, isGoal ? 0 : start.pace);
+                    case STRAIGHT_ON -> this.straightOn(start);
+                    case ONTO_PATH -> this.ontoPath(start);
+                };
+        if (isGoal && curve != null) {
+            curve = this.stopBeforeTheGoal(curve, start.pace);
+        }
+        start.curve = curve;
+        boolean isKnown = curve != null && this.sum(start, start.aim);
+        double way = isKnown ? this.sums.turnWay() + this.sums.straightWay() : 0;
+        if (isKnown && this.isClosedAtASpot(start, way)) {
             return;
         }
-        arriveSpeed = this.arriveSpeed(candidate);
-        if (arriveSpeed < candidate.pace) {
-            this.play(candidate, withArriveSpeed(candidate.curve, arriveSpeed));
+        // Behind a run-up its exact ticks do not count, and the test shows whether it arrives.
+        boolean isTested = isKnown && start.way != 0;
+        boolean hasLine = curve != null && !Double.isNaN(curve.lineYaw());
+        start.mostTurn =
+                isTested && !hasLine
+                        ? Math.abs(this.sums.turn()) + PAST_TURN
+                        : Double.POSITIVE_INFINITY;
+        int ticks = isTested ? 0 : this.play(curve, start.pace);
+        if (ticks == Integer.MAX_VALUE) {
+            start.never |= 1L << start.aim;
+            this.note(start, Reason.NO_CURVE, this.places.x(place), this.places.z(place));
+            return;
         }
+        if (!isGoal && this.endsAtFailedCorner(start, curve)) {
+            start.never |= 1L << start.aim;
+            return;
+        }
+        start.isSure = true;
+        if (start.kind == Kind.LONG_WAY && !Double.isNaN(this.places.lineYaw(place))) {
+            // The last place of the look: nothing is left behind it.
+            start.ticks[start.aim] = (float) (start.runUpTicks + ticks);
+        } else if (start.way == 0) {
+            this.sum(start, start.aim);
+            start.ticks[start.aim] =
+                    (float)
+                            (ticks
+                                    - (isGoal ? this.brakeTicks(start.pace) : 0)
+                                    + this.lastChoiceTicks(start, start.aim)
+                                    + this.restTicks(start.aim, this.endYaw(start, start.aim)));
+        }
+    }
+
+    /** Returns the straight way to where the body passes the place of a start. */
+    private Curve straightOn(Start start) {
+        Pose line = this.straightFrom;
+        double way = this.ahead(line, this.aims[start.aim]);
+        double x = line.x() - way * Math.sin(line.yaw());
+        double z = line.z() + way * Math.cos(line.yaw());
+        double pace = start.pace;
+        double arriveSpeed = this.aims[start.aim] == this.places.count() - 1 ? 0 : pace;
+        return new Curve(start.end, x, z, Double.NaN, pace, arriveSpeed, 1, this.walk.isSprint);
+    }
+
+    /** Returns the curve onto the line of the path at the place of a start, or null for none. */
+    private @Nullable Curve ontoPath(Start start) {
+        return CurveStep.curveTo(
+                start.end,
+                this.linesX[start.aim],
+                this.linesZ[start.aim],
+                this.lineYaws[start.aim],
+                start.pace,
+                start.pace,
+                this.walk.limits,
+                this.walk.isSprint);
+    }
+
+    /** Plays the run-up of a start to its end. */
+    private boolean playRunUp(Start start) {
+        if (start.way == 0) {
+            start.end = this.from;
+            return true;
+        }
+        Pose line = this.straightFrom;
+        double x = line.x() - start.way * Math.sin(line.yaw());
+        double z = line.z() + start.way * Math.cos(line.yaw());
+        boolean isBack = start.way < 0;
+        Curve runUp =
+                new Curve(
+                        this.from,
+                        x,
+                        z,
+                        Double.NaN,
+                        isBack ? -this.backPace : Math.max(this.walk.speed, start.pace),
+                        isBack ? 0 : start.pace,
+                        this.kept == null ? 1 : this.kept.side(),
+                        this.walk.isSprint);
+        if (!this.body.mayAimAt(x, z) || this.play(runUp, start.pace) == Integer.MAX_VALUE) {
+            return false;
+        }
+        Pose end = this.from;
+        while (!CurveStep.isAtEnd(runUp, end)) {
+            end = CurveStep.along(runUp, end, this.walk.limits);
+        }
+        start.runUp = runUp;
+        start.end = end;
+        return true;
     }
 
     /**
      * Lets the curve to the goal end at the stop distance before it, on the straight way to it,
      * with the speed of the goal along that way.
      */
-    private void stopBeforeTheGoal(Candidate candidate) {
-        Curve curve = candidate.curve;
+    private Curve stopBeforeTheGoal(Curve curve, double pace) {
         double stop = this.places.stopDistance();
         double goalX = this.places.goalSpeedX();
         double goalZ = this.places.goalSpeedZ();
-        if (!Double.isNaN(curve.lineYaw()) || (stop == 0 && goalX == 0 && goalZ == 0)) {
-            return;
+        if (!Double.isNaN(curve.lineYaw())
+                || (stop == 0 && goalX == 0 && goalZ == 0)
+                || this.play(curve, pace) == Integer.MAX_VALUE) {
+            return curve;
         }
         Pose turned = this.afterItsTurn(curve);
         double toX = curve.placeX() - turned.x();
         double toZ = curve.placeZ() - turned.z();
         double way = Math.hypot(toX, toZ);
-        if (way > 0) {
-            double back = Math.min(stop, way) / way;
-            double goalSpeed = (goalX * toX + goalZ * toZ) / way;
-            this.play(
-                    candidate,
-                    new Curve(
-                            curve.from(),
-                            curve.placeX() - back * toX,
-                            curve.placeZ() - back * toZ,
-                            curve.lineYaw(),
-                            curve.wantedSpeed(),
-                            Math.clamp(goalSpeed, 0, candidate.pace),
-                            curve.side(),
-                            curve.isSprint()));
+        if (way == 0) {
+            return curve;
         }
-    }
-
-    /**
-     * Returns the highest speed of its place at which a curve leads on from the end of a candidate
-     * to a later place, up to the pass point after it; 0 when there is none. It is not above the
-     * pace of the candidate.
-     */
-    private double arriveSpeed(Candidate candidate) {
-        Curve curve = candidate.curve;
-        boolean hasLine = !Double.isNaN(curve.lineYaw());
-        double yaw = hasLine ? curve.lineYaw() : this.afterItsTurn(curve).yaw();
-        int last = this.places.passPointFrom(candidate.place + 1);
-        for (int i = candidate.paceIndex; i <= SHARES.length; i++) {
-            double speed = this.pace(i);
-            Pose end = new Pose(curve.placeX(), curve.placeZ(), yaw, speed, 0);
-            // A far place lies outside the circle, so it nearly always answers at once.
-            for (int place = last; place > candidate.place; place--) {
-                double x = this.places.x(place);
-                double z = this.places.z(place);
-                if (this.body.mayAimAt(x, z)
-                        && !isInsideTheCircle(end, x, z, this.walk)
-                        && this.ticksOf(this.curveTo(end, place, speed, speed), speed)
-                                != Integer.MAX_VALUE) {
-                    return speed;
-                }
-            }
-        }
-        return 0;
+        double back = Math.min(stop, way) / way;
+        double goalSpeed = (goalX * toX + goalZ * toZ) / way;
+        return new Curve(
+                curve.from(),
+                curve.placeX() - back * toX,
+                curve.placeZ() - back * toZ,
+                curve.lineYaw(),
+                curve.wantedSpeed(),
+                Math.clamp(goalSpeed, 0, pace),
+                curve.side(),
+                curve.isSprint());
     }
 
     /** Returns the pose of a curve in which its turn is over, or its end. */
@@ -597,113 +1678,351 @@ final class CurveLook {
         return CurveStep.curveTo(start, x, z, line, pace, arriveSpeed, this.walk.limits, isSprint);
     }
 
-    /** Gives a candidate its curve and the ticks of it. One that does not arrive is given up. */
-    private void play(Candidate candidate, @Nullable Curve curve) {
-        int ticks = this.ticksOf(curve, candidate.pace);
-        candidate.curve = curve;
-        candidate.ticks = ticks;
-        if (ticks == Integer.MAX_VALUE) {
-            this.giveUp(candidate, Refusal.Reason.NO_CURVE);
+    /**
+     * Returns the curve to a place that begins with a turn away from it; to a pass point the one
+     * onto its line, or null when there is none.
+     */
+    private @Nullable Curve longWayTo(Pose start, int place, double arriveSpeed) {
+        double x = this.places.x(place);
+        double z = this.places.z(place);
+        double line = this.places.lineYaw(place);
+        double pace = this.walk.paceOnCircle();
+        boolean isSprint = this.walk.isSprint;
+        if (!Double.isNaN(line)) {
+            return CurveStep.longWayOnto(start, x, z, line, pace, this.walk.limits, isSprint);
         }
+        int side = turnTo(start, x, z) < 0 ? 1 : -1;
+        return new Curve(start, x, z, line, pace, arriveSpeed, side, isSprint);
     }
 
     /** Returns the ticks of a curve, {@link Integer#MAX_VALUE} for null or one with no end. */
-    private int ticksOf(@Nullable Curve curve, double pace) {
+    private int play(@Nullable Curve curve, double pace) {
         int ticks =
                 curve == null ? Integer.MAX_VALUE : CurveStep.arrivalTicks(curve, this.walk.limits);
         // A curve that fails was played for about a whole circle.
         this.playsLeft -=
                 ticks < Integer.MAX_VALUE
                         ? ticks
-                        : (int) (FULL_CIRCLE * circle(pace, this.walk) / pace);
+                        : (int) (FULL_CIRCLE * this.walk.circle(pace) / pace);
         if (this.record != null) {
-            this.record.plays++;
+            this.record.countPlay();
         }
         return ticks;
     }
 
-    private void refuse(Candidate candidate, Pose step) {
-        candidate.state = State.REFUSED;
-        this.note(candidate, Refusal.Reason.NOT_FREE, step.x(), step.z());
+    // The sums.
+
+    /**
+     * Sums up the curve from a start to a place.
+     *
+     * @return false when no curve leads there
+     */
+    private boolean sum(Start start, int aim) {
+        if (start.kind == Kind.ONTO_PATH && !this.canLineUp(start, aim)) {
+            return false;
+        }
+        double radius = this.walk.limits.radius();
+        if (start.kind == Kind.STRAIGHT_ON) {
+            double ahead = this.ahead(this.straightFrom, this.aims[aim]);
+            double beside = Math.abs(this.right(this.straightFrom, this.aims[aim]));
+            boolean isGoal = this.aims[aim] == this.places.count() - 1;
+            double most = isGoal ? this.places.besideGoal() : BESIDE_RADII * radius;
+            // Behind a run-up it leads to the goal only: the run-ups pass the other places.
+            // A place that lies more beside the body than ahead of it is none that it passes.
+            boolean isPassed =
+                    ahead > start.way + TINY
+                            && beside <= most
+                            && (isGoal
+                                    || (start.way == 0
+                                            && ahead >= beside
+                                            && !Double.isNaN(this.yawsOn[aim])));
+            return isPassed && this.sums.curveTo(ahead - start.way, 0, radius, 0);
+        }
+        Pose line = start.way == 0 ? this.from : this.straightFrom;
+        double circle = this.walk.circle(start.pace);
+        if (start.kind == Kind.LONG_WAY) {
+            return Double.isNaN(this.places.lineYaw(this.aims[aim]))
+                    && this.sums.longWayTo(
+                            this.ahead(line, this.aims[aim]) - start.way,
+                            this.right(line, this.aims[aim]),
+                            circle,
+                            CurveSums.easeWay(circle, radius));
+        }
+        return this.sums.curveTo(
+                this.ahead(line, this.aims[aim]) - start.way,
+                this.right(line, this.aims[aim]),
+                circle,
+                CurveSums.easeWay(circle, radius));
     }
 
-    private void giveUp(Candidate candidate, Refusal.Reason reason) {
-        candidate.state = State.IMPOSSIBLE;
-        this.note(
-                candidate, reason, this.places.x(candidate.place), this.places.z(candidate.place));
+    /** Whether the path has a line at a place, and a start may have the room to come onto it. */
+    private boolean canLineUp(Start start, int aim) {
+        double line = this.lineYaws[aim];
+        if (Double.isNaN(line)) {
+            return false;
+        }
+        Pose from = start.way == 0 ? this.from : this.straightFrom;
+        double x = this.linesX[aim] - from.x() + start.way * Math.sin(from.yaw());
+        double z = this.linesZ[aim] - from.z() - start.way * Math.cos(from.yaw());
+        return CurveSums.canLineUp(
+                z * Math.cos(line) - x * Math.sin(line),
+                -x * Math.cos(line) - z * Math.sin(line),
+                from.yaw() - line,
+                this.walk.circle(start.pace));
     }
 
-    // Geometry.
+    /**
+     * Whether a way back ends right at a place, with the tail to it. At its goal the animal could
+     * not do what it came for. At any other place its one way back would be lost for nothing.
+     */
+    private boolean isOnlyBackedOnto(Start start, int aim) {
+        double ahead = this.ahead(this.from, this.aims[aim]) - start.way;
+        double beside = this.right(this.from, this.aims[aim]);
+        return Math.hypot(ahead, beside) < LEAST_EXIT_BLOCKS;
+    }
 
+    /** Returns the ticks of the walk from a start over a place to the end of the look. */
+    private double ticksOf(Start start, int aim) {
+        Limits limits = this.walk.limits;
+        double pace = start.pace;
+        boolean isBack = start.way < 0 && this.ahead(this.from, this.aims[aim]) > 0;
+        if (start.way < 0 && this.isOnlyBackedOnto(start, aim)) {
+            return Double.POSITIVE_INFINITY;
+        }
+        if (isBack
+                && this.places.isBeforeLedge(this.aims[aim])
+                && Double.isNaN(this.places.lineYaw(this.aims[aim]))) {
+            // It goes backward once: to climb out, and not to swim to the same bank again. For a
+            // ledge behind it, or to line up with one, the way back gives the room to turn.
+            return Double.POSITIVE_INFINITY;
+        }
+        if (!this.sum(start, aim)) {
+            boolean isOntoPoint = start.kind == Kind.TO_PLACE || start.kind == Kind.LONG_WAY;
+            if (!isOntoPoint || Double.isNaN(this.places.lineYaw(this.aims[aim]))) {
+                return Double.POSITIVE_INFINITY;
+            }
+            // Through a pass point a curve can begin to the other side: only its play tells.
+            Pose line = this.straightFrom;
+            double way =
+                    Math.hypot(
+                            this.ahead(line, this.aims[aim]) - start.way,
+                            this.right(line, this.aims[aim]));
+            double more = start.kind == Kind.LONG_WAY ? Math.PI * limits.radius() : 0;
+            return start.runUpTicks + (way + more) / pace;
+        }
+        if (isBack && Math.abs(this.sums.turn()) <= SAME_TURN) {
+            // It only comes back to where it stands.
+            return Double.POSITIVE_INFINITY;
+        }
+        double ticks = start.runUpTicks + this.sums.turnWay() / pace;
+        if (start.way < 0 && this.leadsBackPast(start, aim, isBack ? 0 : OPPOSITE_COS)) {
+            if (this.aims[aim] < this.places.count() - 1) {
+                return Double.POSITIVE_INFINITY;
+            }
+            // Only where no turn fits it goes backward all the way to its goal.
+            ticks += SECOND_CHOICE_TICKS / 4;
+        }
+        if (start.way == 0) {
+            double faster = Math.max(0, pace - this.from.speed());
+            ticks +=
+                    this.sums.straightWay() / pace
+                            + faster * faster / (2 * limits.speedUp() * pace);
+        } else {
+            double most = this.walk.speed;
+            ticks += CurveSums.straightTicks(this.sums.straightWay(), pace, most, most, limits);
+        }
+        return ticks
+                + (start.way < 0 ? BACK_REST_BLOCKS * this.restBlocks[aim] / pace : 0)
+                + this.lastChoiceTicks(start, aim)
+                + this.restTicks(aim, this.endYaw(start, aim));
+    }
+
+    /**
+     * Whether the way back leads past a place of the path that the curve behind it comes to from
+     * the other side: the path goes on where the way back ended already.
+     *
+     * @param mostCos the cosine of the angle between that curve and the path from which on it does
+     */
+    private boolean leadsBackPast(Start start, int aim, double mostCos) {
+        boolean isGoal = this.aims[aim] == this.places.count() - 1;
+        double yawOn = isGoal ? this.goalYaw : this.yawsOn[aim];
+        Pose line = this.straightFrom;
+        double ahead = this.ahead(line, this.aims[aim]) - start.way;
+        double right = this.right(line, this.aims[aim]);
+        double turn = yawOn - line.yaw();
+        return ahead * Math.cos(turn) + right * Math.sin(turn) < mostCos * Math.hypot(ahead, right);
+    }
+
+    /**
+     * Returns the ticks that a body loses while it brakes to a stand: a place on the way has none.
+     */
+    private double brakeTicks(double speed) {
+        return speed / (2 * this.walk.limits.brake());
+    }
+
+    /**
+     * Puts the curve that was summed up last behind all others when it is a needless loop, or
+     * slower than the smallest circle needs: that turns no tighter.
+     */
+    private double lastChoiceTicks(Start start, int aim) {
+        if (start.pace < this.walk.paceOnCircle()) {
+            return SECOND_CHOICE_TICKS / 4;
+        }
+        if (start.kind == Kind.STRAIGHT_ON) {
+            return this.aims[aim] == this.places.count() - 1 ? BESIDE_GOAL_TICKS : 0;
+        }
+        if (Math.abs(this.sums.turn()) <= MOST_TURN) {
+            return 0;
+        }
+        Pose line = this.straightFrom;
+        double ahead = this.ahead(line, this.aims[aim]) - start.way;
+        double way = Math.hypot(ahead, this.right(line, this.aims[aim]));
+        return way > 2 * this.walk.circle(start.pace) ? SECOND_CHOICE_TICKS / 2 : 0;
+    }
+
+    /** Returns the yaw at the end of the curve that was summed up last. */
+    private double endYaw(Start start, int aim) {
+        if (start.kind == Kind.ONTO_PATH) {
+            return this.lineYaws[aim];
+        }
+        return (start.way == 0 ? this.from : this.straightFrom).yaw() + this.sums.turn();
+    }
+
+    /**
+     * Returns the ticks that count for the rest of the path behind a place: at the pace of its
+     * bends, and with a turn from the yaw in which the body comes there.
+     */
+    private double restTicks(int aim, double yaw) {
+        double pace = this.walk.paceOnCircle();
+        double yawOn = this.yawsOn[aim];
+        double turn =
+                Double.isNaN(yawOn) ? 0 : Math.abs(Math.IEEEremainder(yawOn - yaw, FULL_CIRCLE));
+        boolean isBeforePassPoint =
+                aim < this.aimCount - 1
+                        && (this.places.isBeforeLedge(this.aims[aim])
+                                || !Double.isNaN(
+                                        this.places.lineYaw(this.aims[this.aimCount - 1])));
+        return (REST_SHARE * this.restBlocks[aim] + turn * this.walk.limits.radius()) / pace
+                + (isBeforePassPoint ? SECOND_CHOICE_TICKS : 0);
+    }
+
+    /**
+     * Lets the look that began leave some places out.
+     *
+     * @param tried a bit for each of them, the first one for a place
+     * @param base that place
+     * @param withNearOnes whether to leave those out too that are so near that the body would have
+     *     to stop there
+     */
+    void leaveOut(long tried, int base, boolean withNearOnes) {
+        Limits limits = this.walk.limits;
+        double near = limits.radius() + limits.brakingWay(this.walk.speed);
+        for (int i = 0; i < this.aimCount; i++) {
+            int bit = this.aims[i] - base;
+            boolean isTried = bit >= 0 && bit < Long.SIZE && (tried & 1L << bit) != 0;
+            double x = this.places.x(this.aims[i]) - this.from.x();
+            double z = this.places.z(this.aims[i]) - this.from.z();
+            if (isTried || (withNearOnes && Math.hypot(x, z) < near)) {
+                for (int j = 0; j < this.startCount; j++) {
+                    this.starts.get(j).never |= 1L << i;
+                }
+            }
+        }
+    }
+
+    /** Lets the look that began find no way that only goes past its places. */
+    void leaveOutStraightOn() {
+        for (int i = 0; i < this.startCount; i++) {
+            Start start = this.starts.get(i);
+            start.never |= start.kind == Kind.STRAIGHT_ON ? -1 : 0;
+        }
+    }
+
+    /**
+     * Lets the look that began find no way that ends where the body stood when no way led on, or on
+     * the straight way to there.
+     */
+    void avoid(Pose corner) {
+        this.failedCorner = corner;
+    }
+
+    private boolean endsAtFailedCorner(Start start, Curve curve) {
+        // A way back that leads to where the body stands now is none.
+        Pose corner = start.way < 0 && this.failedCorner == null ? this.from : this.failedCorner;
+        if (corner == null) {
+            return false;
+        }
+        double x = curve.placeX() - corner.x();
+        double z = curve.placeZ() - corner.z();
+        double past = z * Math.cos(corner.yaw()) - x * Math.sin(corner.yaw());
+        double beside = x * Math.cos(corner.yaw()) + z * Math.sin(corner.yaw());
+        if (past > FAILED_PAST || past < -FAILED_BEFORE || Math.abs(beside) > FAILED_PAST) {
+            return false;
+        }
+        this.sum(start, start.aim);
+        double turn = Math.IEEEremainder(this.endYaw(start, start.aim) - corner.yaw(), FULL_CIRCLE);
+        return Math.abs(turn) <= FAILED_ANGLE;
+    }
+
+    /** Lets the look that began find no needless loop and no slower walk. */
+    void noLastChoice() {
+        this.latest = SECOND_CHOICE_TICKS / 8;
+    }
+
+    /**
+     * Whether the look saw so far behind its first place that a way on from there would have shown:
+     * to the end of the path, or over the room of a turn.
+     */
+    boolean hasSeenAWayOn() {
+        return this.aims[this.aimCount - 1] == this.places.count() - 1
+                || this.restBlocks[0] >= SIGHT_RADII * this.walk.limits.radius();
+    }
+
+    /**
+     * Lets the look that began find only a way that is sooner than the kept one.
+     *
+     * @param ticks the ticks of the kept way to its place, from where the body is
+     * @param place its place
+     * @param yaw the yaw of the body there, in radians
+     */
+    void onlySoonerThan(double ticks, int place, double yaw) {
+        for (int i = 0; i < this.aimCount; i++) {
+            if (this.aims[i] == place) {
+                boolean isGoal = place == this.places.count() - 1;
+                double braking = isGoal ? this.brakeTicks(this.walk.speed) : 0;
+                this.latest = ticks - braking + this.restTicks(i, yaw) - CHANGE_TICKS;
+            }
+        }
+    }
+
+    private double ahead(Pose pose, int place) {
+        double x = this.places.x(place) - pose.x();
+        double z = this.places.z(place) - pose.z();
+        return z * Math.cos(pose.yaw()) - x * Math.sin(pose.yaw());
+    }
+
+    private double right(Pose pose, int place) {
+        double x = this.places.x(place) - pose.x();
+        double z = this.places.z(place) - pose.z();
+        return -x * Math.cos(pose.yaw()) - z * Math.sin(pose.yaw());
+    }
+
+    /** Whether a body has only the straight end of its curve before it. */
     static boolean isStraight(Curve curve, Pose pose) {
-        return Math.abs(turnTo(pose, curve.placeX(), curve.placeZ())) <= STRAIGHT_ERROR;
+        double line = curve.lineYaw();
+        return Math.abs(turnTo(pose, curve.placeX(), curve.placeZ())) <= STRAIGHT_ERROR
+                && (Double.isNaN(line)
+                        || Math.abs(Math.IEEEremainder(line - pose.yaw(), FULL_CIRCLE))
+                                <= STRAIGHT_ERROR);
     }
 
     static double distance(Curve curve, Pose pose) {
         return Math.hypot(curve.placeX() - pose.x(), curve.placeZ() - pose.z());
     }
 
-    /** Returns the way to a stand, with one tick more in which the body does not brake yet. */
-    static double brakingWay(double speed, Limits limits) {
-        return speed * speed / (2 * limits.brake()) + Math.abs(speed);
-    }
-
     /** Returns the turn from the heading of a body to a place, from -π to π. */
     private static double turnTo(Pose pose, double x, double z) {
         return Math.IEEEremainder(Math.atan2(pose.x() - x, z - pose.z()) - pose.yaw(), FULL_CIRCLE);
-    }
-
-    /** Returns the radius of the tightest turn at a pace, in blocks. */
-    private static double circle(double pace, Walk walk) {
-        double rate = walk.isSprint ? walk.limits.topRate() : walk.limits.calmRate();
-        return Math.max(walk.limits.radius(), pace / rate);
-    }
-
-    private static Curve withArriveSpeed(Curve curve, double arriveSpeed) {
-        return new Curve(
-                curve.from(),
-                curve.placeX(),
-                curve.placeZ(),
-                curve.lineYaw(),
-                curve.wantedSpeed(),
-                arriveSpeed,
-                curve.side(),
-                curve.isSprint());
-    }
-
-    /**
-     * Whether a place lies well inside the circle that a body with no bend goes into at a steady
-     * speed. No curve gets there. Without this question a look near the end of a path plays some
-     * ten thousand ticks of circles in vain.
-     */
-    static boolean isInsideTheCircle(Pose from, double x, double z, Walk walk) {
-        double radius = walk.limits.radius();
-        double circle = circle(from.speed(), walk);
-        double turn = Math.abs(turnTo(from, x, z));
-        double distance = Math.hypot(x - from.x(), z - from.z());
-        // While the bend grows the body goes on, so the circle lies half of that way ahead.
-        double easeWay = EASE_RADII * radius * radius / circle;
-        double ahead = distance * Math.cos(turn) - easeWay / 2;
-        double aside = distance * Math.sin(turn) - circle;
-        return Math.hypot(ahead, aside) < INSIDE_SHARE * circle - END_BLOCKS;
-    }
-
-    /**
-     * Returns the shortest way to a place: round the smallest circle and straight on. Inside the
-     * circle it is the straight line, which no way beats either.
-     */
-    private static double shortestWay(Pose from, double x, double z, double radius) {
-        double turn = Math.abs(turnTo(from, x, z));
-        double distance = Math.hypot(x - from.x(), z - from.z());
-        double ahead = distance * Math.cos(turn);
-        double aside = distance * Math.sin(turn) - radius;
-        double toMiddle = Math.hypot(ahead, aside);
-        if (toMiddle <= radius) {
-            return distance;
-        }
-        double straight = Math.sqrt(toMiddle * toMiddle - radius * radius);
-        double onCircle = Math.atan2(ahead, -aside) - Math.atan2(straight, radius);
-        return radius * (onCircle < 0 ? onCircle + FULL_CIRCLE : onCircle) + straight;
     }
 
     // The record.
@@ -723,110 +2042,17 @@ final class CurveLook {
         return this.record;
     }
 
-    private void note(Candidate candidate, Refusal.Reason reason, double x, double z) {
+    private void note(Start start, Reason reason, double x, double z) {
         if (this.record != null) {
-            this.record.refusals.add(
-                    new Refusal(candidate.place, candidate.pace, this.margin, reason, x, z));
-        }
-    }
-
-    /**
-     * Why a look refused a candidate.
-     *
-     * @param place the index of its place in the path
-     * @param speed its speed, in blocks per tick
-     * @param margin the room of the test, in blocks
-     * @param reason the reason
-     * @param x where it was refused
-     * @param z where it was refused
-     */
-    record Refusal(int place, double speed, double margin, Reason reason, double x, double z) {
-        /** The kind of a refusal. */
-        enum Reason {
-            /** The smallest circle does not lead there. */
-            NO_CURVE,
-            /** The body does not fit at a step of the curve. */
-            NOT_FREE,
-            /** A lab hatchling may not aim there. */
-            NOT_AT_HOME
-        }
-
-        @Override
-        public String toString() {
-            return String.format(
-                    Locale.ROOT,
-                    "place %d at %.3f b/t, room %.1f: %s at %.2f, %.2f",
-                    this.place,
-                    this.speed,
-                    this.margin,
-                    this.reason,
-                    this.x,
-                    this.z);
-        }
-    }
-
-    /** What the last look did, and the most work of a look since the record is on. */
-    static final class LookRecord {
-        private final List<Refusal> refusals = new ArrayList<>();
-        private int ticks;
-        private int plays;
-        private int intervals;
-        private long boxesBefore;
-        private long boxes;
-        private int worstTicks;
-        private int worstIntervals;
-        private long worstBoxes;
-
-        private void start(long boxTests) {
-            this.refusals.clear();
-            this.ticks = 0;
-            this.plays = 0;
-            this.intervals = 0;
-            this.boxesBefore = boxTests;
-        }
-
-        private void finish(long boxTests) {
-            this.boxes = boxTests - this.boxesBefore;
-            this.worstTicks = Math.max(this.worstTicks, this.ticks);
-            this.worstIntervals = Math.max(this.worstIntervals, this.intervals);
-            this.worstBoxes = Math.max(this.worstBoxes, this.boxes);
-        }
-
-        /** Returns why the last look refused its candidates, in the order of the tests. */
-        List<Refusal> refusals() {
-            return List.copyOf(this.refusals);
-        }
-
-        /** Returns the ticks of the last look. */
-        int ticks() {
-            return this.ticks;
-        }
-
-        /** Returns the most ticks of a look. */
-        int worstTicks() {
-            return this.worstTicks;
-        }
-
-        /** Returns the most interval tests of a look. */
-        int worstIntervals() {
-            return this.worstIntervals;
-        }
-
-        /** Returns the numbers and the refusals as text. */
-        @Override
-        public String toString() {
-            StringBuilder text = new StringBuilder();
-            text.append("Look: ").append(this.ticks).append(" ticks, ");
-            text.append(this.plays).append(" curves, ");
-            text.append(this.intervals).append(" intervals, ");
-            text.append(this.boxes).append(" boxes; worst ");
-            text.append(this.worstTicks).append(" ticks, ");
-            text.append(this.worstIntervals).append(" intervals, ");
-            text.append(this.worstBoxes).append(" boxes");
-            for (Refusal refusal : this.refusals) {
-                text.append('\n').append(refusal);
-            }
-            return text.toString();
+            this.record.add(
+                    new Refusal(
+                            this.aims[start.aim],
+                            start.pace,
+                            start.way,
+                            this.margin,
+                            reason,
+                            x,
+                            z));
         }
     }
 }

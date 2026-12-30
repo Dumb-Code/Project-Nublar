@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -303,6 +304,27 @@ class CurveStepTest {
         }
     }
 
+    /** A wall beside the body can stand on the side of the shorter turn. */
+    @Test
+    void theLongWayOntoALineBeginsToTheOtherSide() {
+        for (Species species : Species.values()) {
+            Pose from = new Pose(0, 0, 0, species.circlePace, 0);
+            double x = -2.5 * species.radius;
+            double z = 2.5 * species.radius;
+            double line = Math.PI / 2;
+            Curve shortWay = curveTo(species, from, x, z, line, from.speed());
+            Curve longWay =
+                    CurveStep.longWayOnto(from, x, z, line, from.speed(), species.limits, false);
+
+            assertNotNull(longWay, species.name());
+            assertEquals(-shortWay.side(), longWay.side(), species.name());
+            Pose end = play(longWay, species).end;
+            assertEquals(z, end.z(), 0.25, species.name());
+            double turned = Math.IEEEremainder(end.yaw() - line, 2 * Math.PI);
+            assertEquals(0, Math.toDegrees(turned), 3, species.name());
+        }
+    }
+
     /**
      * A line across the way, as at a gate round a corner, at each whole block from 1.5 to 6 radii
      * ahead and aside, to the two sides in turn. An adult sprints at its run all the way, and in a
@@ -508,5 +530,15 @@ class CurveStepTest {
 
     private static Pose fullTurnStep(Pose now, Species species) {
         return CurveStep.next(now, now.speed(), 1 / species.radius, species.limits, false);
+    }
+
+    @Test
+    void onlyAStandingBodyWithTheSameBendStandsWhereItStood() {
+        Pose stand = new Pose(3, 4, 1, 0, 0);
+        assertTrue(stand.isSameStand(new Pose(3.03, 3.97, 1, 0, 0)));
+        assertFalse(stand.isSameStand(new Pose(3.06, 4, 1, 0, 0)));
+        assertFalse(stand.isSameStand(new Pose(3, 4, 1.01, 0, 0)));
+        assertFalse(stand.isSameStand(new Pose(3, 4, 1, 0, 0.2)));
+        assertFalse(stand.isSameStand(new Pose(3, 4, 1, 0.01, 0)));
     }
 }

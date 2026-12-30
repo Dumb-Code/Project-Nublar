@@ -10,9 +10,9 @@ import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.block.FencePower;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFencePole;
+import net.dumbcode.projectnublar.entity.dinosaur.DinoMoveControl;
+import net.dumbcode.projectnublar.entity.dinosaur.DinoMoveControl.StuckRung;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl;
-import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl.StuckRung;
 import net.dumbcode.projectnublar.entity.dinosaur.JumpRules;
 import net.dumbcode.projectnublar.gametest.JumpGameTests.Jumps;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -440,7 +440,7 @@ public final class JumpRuleGameTests {
         setPower(helper, true);
         Jumper plain = velociraptor(helper, ROWS.getFirst(), 0);
         Jumper raised = velociraptor(helper, ROWS.getLast(), RAISED_PERCENT);
-        HerdMoveControl control = (HerdMoveControl) raised.animal.getMoveControl();
+        DinoMoveControl control = (DinoMoveControl) raised.animal.getMoveControl();
         Set<StuckRung> rungs = EnumSet.noneOf(StuckRung.class);
         helper.onEachTick(() -> rungs.add(control.stuckRung()));
         helper.startSequence()

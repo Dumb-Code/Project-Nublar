@@ -90,7 +90,7 @@
     }
   },
   "movement": {
-    "_basis": "walk_speed and run_speed: D960 and D969, in blocks per second; the lead changed the run speeds on 2026-12-22 (audit finding 881). hatchling_turn_rate_deg_per_tick: D965, the lead's decision of 2026-12-21. turn_rate_deg_per_tick absent: the default 10. walk_to_run_switch_speed absent: no value yet (F2.3). turn_radius_blocks: D1100 and D1111 (audit finding 878), a start value for the playtest. path_node_cap: 200 for all six species, the start value of F2.2. leaves: D1103 (the growth from which it breaks them) and D1105 (only while it runs or charges). breaks_logs_on_charge: F2.2, one of the three heavy species. pace, heights, gait: the F2.2 design, an adult as the lead approved it on 2026-12-27; speeds in blocks per second, lengths in blocks, a shift of 1 is one step cycle. pace.calm_half_turn_seconds: on the smallest circle. heights.walk: measured on the model and its clips. duck: only this species ducks, with its stalk clip. gait.feet_settle_seconds: how long after a stop the legs go back. gait_by_model: the male draws a model of his own. Guesses, not measured on the approved motion: his strides of 4.4 and 8.5 blocks (F1.15) times the scale at which the game draws him, 0.966, with the shifts and the settling time of the species.",
+    "_basis": "walk_speed and run_speed: D960 and D969, in blocks per second; the lead changed the run speeds on 2026-12-22 (audit finding 881). hatchling_turn_rate_deg_per_tick: D965, the lead's decision of 2026-12-21. turn_rate_deg_per_tick absent: the default 10. turn_radius_blocks: D1100 and D1111 (audit finding 878), a start value for the playtest. path_node_cap: 200 for all six species, the start value of F2.2. leaves: D1103 (the growth from which it breaks them) and D1105 (only while it runs or charges). breaks_logs_on_charge: F2.2, one of the three heavy species. pace, heights, gait: the F2.2 design, an adult as the lead approved it on 2026-12-27; speeds in blocks per second, lengths in blocks, a shift of 1 is one step cycle. pace.calm_half_turn_seconds: on the smallest circle. heights.walk: measured on the model and its clips. duck: only this species ducks, with its stalk clip. gait.feet_settle_seconds: how long after a stop the legs go back. gait.stalk_cycle_blocks: the step of the low pose, measured on both models with the stalk clip on 2026-12-29. gait_by_model: the male draws a model of his own. Guesses, not measured on the approved motion: his strides of 4.4 and 8.5 blocks (F1.15) times the scale at which the game draws him, 0.966, with the shifts and the settling time of the species.",
     "walk_speed": 2.2,
     "run_speed": 6.5,
     "hatchling_turn_rate_deg_per_tick": 15,
@@ -117,6 +117,7 @@
       "run_clip_speed": 6.64,
       "walk_cycle_blocks": 4.7,
       "run_cycle_blocks": 8.3,
+      "stalk_cycle_blocks": 5.95,
       "run_shift": 0.505,
       "leg_shifts": {
         "left": 0.013,
@@ -130,6 +131,7 @@
         "run_clip_speed": 6.57,
         "walk_cycle_blocks": 4.25,
         "run_cycle_blocks": 8.21,
+        "stalk_cycle_blocks": 5.85,
         "run_shift": 0.505,
         "leg_shifts": {
           "left": 0.013,

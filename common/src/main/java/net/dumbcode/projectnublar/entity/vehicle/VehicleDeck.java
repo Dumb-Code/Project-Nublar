@@ -414,9 +414,8 @@ public final class VehicleDeck {
         who.setYHeadRot(who.getYHeadRot() + degrees);
         who.setYBodyRot(who.yBodyRot + degrees);
         if (who instanceof Dinosaur dinosaur) {
-            // A yaw that it is given counts as a turn on its own legs, slow and with steps. The way
-            // of its body it takes at once; in a turn of its own it goes on with that one.
-            dinosaur.turnFromBody();
+            // It takes no other yaw than that of its own walk, and this turn is none.
+            dinosaur.turnWithDeck(degrees);
         } else {
             who.setYRot(who.getYRot() + degrees);
         }
@@ -563,6 +562,7 @@ public final class VehicleDeck {
         double forward = VehicleSpec.forwardOf(east, south, vehicle.getYRot());
         double left = VehicleSpec.leftOf(east, south, vehicle.getYRot());
         double up = animal.getY() - vehicle.getY();
+        // It turns on the vehicle only while it walks there, so its yaw alone is no reason to tell.
         if (rides ? guest.isKnownAt(forward, left, up, now) : !guest.isTold) {
             return;
         }
@@ -580,7 +580,8 @@ public final class VehicleDeck {
                         rides,
                         (float) forward,
                         (float) left,
-                        (float) up));
+                        (float) up,
+                        Mth.wrapDegrees(animal.getYRot() - vehicle.getYRot())));
     }
 
     private static void send(ServerLevel level, Entity rider, DeckRiderPayload word) {
@@ -757,7 +758,8 @@ public final class VehicleDeck {
                                 word.rides(),
                                 word.forward(),
                                 word.left(),
-                                word.up()));
+                                word.up(),
+                                0));
             }
         }
     }

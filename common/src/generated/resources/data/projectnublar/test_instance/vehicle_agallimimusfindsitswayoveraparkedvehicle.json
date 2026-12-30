@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:vehicle_agallimimusfindsitswayoveraparkedvehicle",
+  "function": "projectnublar:vehicle_agallimimusfindsitswayoveraparkedvehicle",
+  "max_ticks": 20,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

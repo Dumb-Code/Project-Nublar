@@ -71,11 +71,14 @@ class WalkPlannerTest {
         Pose pose = new Pose(0.5, 0.5, 0, 0, 0);
         private double homeBlocks = Double.POSITIVE_INFINITY;
         private boolean hasOperation;
+        private boolean isInAir;
+        private double backPace;
         private boolean isBlocked;
         private int drives;
         private int halts;
         private int slides;
         int tests;
+
         private double drivenSpeed;
         private double drivenBend;
 
@@ -110,10 +113,28 @@ class WalkPlannerTest {
             return this.hasOperation;
         }
 
+        /** A run-up is one long interval, and a post in the middle of it stops the body too. */
         @Override
         public boolean isFree(Pose from, Pose to, double margin) {
             this.tests++;
-            return !this.overlaps(to, margin);
+            double x = to.x() - from.x();
+            double z = to.z() - from.z();
+            int parts = 1 + (int) Math.hypot(x, z);
+            for (int part = 1; part <= parts; part++) {
+                double share = part / (double) parts;
+                if (this.overlaps(
+                        new Pose(from.x() + x * share, from.z() + z * share, to.yaw(), 0, 0),
+                        margin)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /** Each step of a curve is a test of its own. */
+        @Override
+        public double interval() {
+            return 0;
         }
 
         @Override
@@ -140,14 +161,25 @@ class WalkPlannerTest {
         }
 
         @Override
+        public double backPace() {
+            return this.backPace;
+        }
+
+        @Override
+        public boolean isInAir() {
+            return this.isInAir;
+        }
+
+        @Override
         public boolean isBlocked() {
             return this.isBlocked;
         }
 
         @Override
-        public void slide(double x, double z) {
+        public boolean slide(double x, double z) {
             this.slides++;
             this.push(x, z);
+            return true;
         }
 
         @Override
@@ -179,20 +211,77 @@ class WalkPlannerTest {
     static final class FakeRoute implements WalkPlanner.Route {
         final List<Closure> failed = new ArrayList<>();
         @Nullable BlockPos passPoint;
-        private @Nullable BlockPos atAnotherHeight;
+        @Nullable BlockPos atAnotherHeight;
+        final List<BlockPos> bridge = new ArrayList<>();
+        @Nullable BlockPos takeOff;
         double lineYaw;
+
+        /** Whether the pass point is a gap: its line can be given up. */
+        boolean isGap;
+
         private double modifier = 1;
         private double stopDistance;
+        private double besideGoal;
         private double goalSpeedZ;
+
+        /** For a walk to an act: whether it can act, and where; the walk ends nowhere else. */
+        private boolean endsAtAct;
+
+        private boolean canAct;
+        private double leastEndZ = Double.NEGATIVE_INFINITY;
+
+        /** The other places from which it can act, and the one that is walked to; null for none. */
+        private final List<BlockPos> otherEnds = new ArrayList<>();
+
+        private @Nullable BlockPos otherEnd;
+
+        private boolean mayCreep = true;
+        private boolean mayGoBack = true;
+
+        @Override
+        public boolean mayCreepTo(Path path, int index) {
+            return this.mayCreep;
+        }
+
+        @Override
+        public boolean mayGoBackFor(Path path, int index) {
+            return this.mayGoBack;
+        }
 
         @Override
         public double x(Path path, int index) {
-            return path.getNode(index).x + 0.5;
+            BlockPos end = this.endsAtAct(path, index) ? this.otherEnd : null;
+            return (end == null ? path.getNode(index).x : end.getX()) + 0.5;
         }
 
         @Override
         public double z(Path path, int index) {
-            return path.getNode(index).z + 0.5;
+            BlockPos end = this.endsAtAct(path, index) ? this.otherEnd : null;
+            return (end == null ? path.getNode(index).z : end.getZ()) + 0.5;
+        }
+
+        @Override
+        public boolean endsAtAct(Path path, int index) {
+            return this.endsAtAct && index == path.getNodeCount() - 1;
+        }
+
+        @Override
+        public boolean canAct() {
+            return this.canAct;
+        }
+
+        @Override
+        public boolean mayEndAt(Path path, int index, Pose end) {
+            return end.z() >= this.leastEndZ;
+        }
+
+        @Override
+        public boolean comesInElsewhere() {
+            if (this.otherEnds.isEmpty()) {
+                return false;
+            }
+            this.otherEnd = this.otherEnds.removeFirst();
+            return true;
         }
 
         @Override
@@ -201,13 +290,45 @@ class WalkPlannerTest {
         }
 
         @Override
+        public double besideGoal() {
+            return this.besideGoal;
+        }
+
+        @Override
         public boolean isAtHeight(Path path, int index) {
             return !path.getNodePos(index).equals(this.atAnotherHeight);
         }
 
         @Override
+        public boolean isOnFloorOf(Path path, int index, Pose end) {
+            return !this.bridge.contains(path.getNodePos(index));
+        }
+
+        @Override
+        public boolean isLevel(Path path, int from, int to) {
+            return true;
+        }
+
+        @Override
         public double lineYaw(Path path, int index) {
             return path.getNodePos(index).equals(this.passPoint) ? this.lineYaw : Double.NaN;
+        }
+
+        @Override
+        public boolean giveUpGap() {
+            boolean isGivenUp = this.isGap && this.passPoint != null;
+            this.passPoint = isGivenUp ? null : this.passPoint;
+            return isGivenUp;
+        }
+
+        @Override
+        public int lastPlace(Path path) {
+            for (int i = path.getNextNodeIndex(); this.takeOff != null; i++) {
+                if (path.getNodePos(i).equals(this.takeOff)) {
+                    return i;
+                }
+            }
+            return path.getNodeCount() - 1;
         }
 
         @Override
@@ -299,7 +420,7 @@ class WalkPlannerTest {
     }
 
     /** Returns a path straight on along +z, one place in each block. */
-    private static Path straight(int blocks) {
+    static Path straight(int blocks) {
         int[] places = new int[2 * blocks + 2];
         for (int i = 0; i <= blocks; i++) {
             places[2 * i + 1] = i;
@@ -335,6 +456,92 @@ class WalkPlannerTest {
 
             scene.planner.tick();
             assertEquals(ticks - 1, scene.body.drives, species.name());
+        }
+    }
+
+    /** In reach is not enough, and neither is a place that the body only goes past. */
+    @Test
+    void aWalkToAnActEndsWhenTheAnimalStandsAndCanAct() {
+        Scene scene = new Scene(Species.VELOCIRAPTOR, Species.VELOCIRAPTOR.stroll);
+        scene.route.endsAtAct = true;
+        scene.route.stopDistance = 2;
+        Path path = path(0, 6);
+        scene.planner.adopt(path, 0);
+        scene.planner.tick();
+        assertFalse(path.isDone(), "it cannot act");
+        scene.route.canAct = true;
+        scene.body.pose = new Pose(0.5, 0.5, 0, 0.05, 0);
+        scene.planner.tick();
+        assertFalse(path.isDone(), "it does not stand");
+        scene.body.pose = new Pose(0.5, 0.5, 0, 0, 0);
+        scene.planner.tick();
+        assertTrue(path.isDone());
+    }
+
+    /** The place lies straight ahead behind a thin wall, and the path leads round it. */
+    @Test
+    void noWayEndsWhereItMayNot() {
+        Scene scene = new Scene(Species.VELOCIRAPTOR, Species.VELOCIRAPTOR.stroll);
+        scene.route.stopDistance = 3;
+        scene.route.leastEndZ = 9;
+        scene.planner.adopt(path(0, 8), 0);
+        for (int tick = 0; tick < WalkPlanner.CLOSED_TICKS; tick++) {
+            scene.planner.tick();
+            assertNull(scene.planner.curve(), "its way ends before the wall");
+        }
+        scene.route.leastEndZ = 5;
+        scene.tickToCurve();
+    }
+
+    /** No body takes a run-up or goes backward for its food: it comes in from another side. */
+    @Test
+    void whenNoCurveLeadsToAnActItComesInElsewhere() {
+        Scene scene = new Scene(Species.VELOCIRAPTOR, Species.VELOCIRAPTOR.stroll);
+        scene.route.endsAtAct = true;
+        scene.route.otherEnds.add(new BlockPos(0, 0, 12));
+        scene.body.posts.add(new BlockPos(12, 0, 0));
+        scene.planner.adopt(path(12, 0), 0);
+        scene.tickToCurve();
+        assertEquals(new BlockPos(0, 0, 12), scene.route.otherEnd);
+        assertEquals(12.5, scene.planner.curve().placeZ());
+        assertTrue(scene.route.failed.isEmpty(), "no corner failed");
+    }
+
+    /** Others at the food push it to and fro, and each look lasts for some ticks. */
+    @Test
+    void aBodyThatIsMovedAHairInEachTickStillComesInElsewhere() {
+        Species species = Species.VELOCIRAPTOR;
+        Scene scene = new Scene(species, species.stroll, 5, 5);
+        scene.route.endsAtAct = true;
+        scene.route.otherEnds.add(new BlockPos(0, 0, 12));
+        scene.body.posts.add(new BlockPos(12, 0, 0));
+        scene.planner.adopt(path(12, 0), 0);
+        int ticks = 0;
+        while (scene.route.otherEnd == null) {
+            scene.planner.tick();
+            scene.body.push(ticks % 2 == 0 ? 0.005 : -0.005, 0);
+            ticks++;
+            assertTrue(ticks < 1000, "it looks for the same way for ever");
+        }
+        assertTrue(ticks > 2, "the look took only " + ticks + " ticks");
+    }
+
+    /** From here a plain curve to its place takes the slowest pace, and one with a run-up not. */
+    @Test
+    void aRunUpToAnEndComesBeforeACreepAndBeforeAnotherEnd() {
+        Species species = Species.TYRANNOSAURUS;
+        for (boolean mayCreep : new boolean[] {true, false}) {
+            Scene scene = new Scene(species, species.stroll);
+            scene.route.endsAtAct = true;
+            scene.route.mayCreep = mayCreep;
+            scene.route.passPoint = new BlockPos(4, 0, -2);
+            scene.route.lineYaw = 5 * Math.PI / 8;
+            scene.route.otherEnds.add(new BlockPos(0, 0, 12));
+            scene.planner.adopt(path(4, -2), 0);
+            scene.tickToCurve();
+            double pace = scene.planner.curve().wantedSpeed();
+            assertEquals(species.stroll, pace, "may creep: " + mayCreep);
+            assertNull(scene.route.otherEnd, "it did not try that");
         }
     }
 
@@ -429,10 +636,138 @@ class WalkPlannerTest {
         assertEquals(noLimit.planner.curve(), scene.planner.curve());
     }
 
+    /**
+     * It faces away from its path beside a pillar, so it goes backward first. No way on leads from
+     * the first curve behind that, and the next look begins at the end of the way back: the body
+     * goes no step forward before it.
+     */
+    @Test
+    void aWayBackIsWalkedToItsEndBeforeTheCurve() {
+        Scene scene = besideAPillar();
+        Path path = path(0, 0, 0, 1, -1, 2, -2, 2, -3, 2, -4, 2, -5, 2);
+        scene.planner.adopt(path, 0);
+
+        int changes = 0;
+        double last = -1;
+        for (int tick = 0; tick < 200 && !path.isDone(); tick++) {
+            scene.planner.tick();
+            double speed = scene.body.pose.speed();
+            changes += speed * last < 0 ? 1 : 0;
+            last = speed == 0 ? last : speed;
+        }
+        assertTrue(path.isDone(), "it is only at " + scene.body.pose);
+        assertEquals(1, changes, "the changes between backward and forward");
+    }
+
+    /** It is 0.7 beside its line and half a block before the wall over which it will jump. */
+    @Test
+    void aBodyBesideItsLineGoesBackOnceAndLinesUp() {
+        Species species = Species.VELOCIRAPTOR;
+        Scene scene = new Scene(species, 0.11);
+        scene.body.backPace = 0.13;
+        scene.body.halfWidth = 0.335;
+        scene.body.pose = new Pose(1.2, 1.96, 0, 0, 0);
+        for (int x = -4; x <= 4; x++) {
+            scene.body.posts.add(new BlockPos(x, 0, 3));
+        }
+        scene.route.passPoint = new BlockPos(0, 0, 2);
+        scene.route.takeOff = scene.route.passPoint;
+        scene.route.lineYaw = 0;
+        Path path = path(1, 1, 0, 2, 0, 4);
+        scene.planner.adopt(path, 0);
+
+        int changes = 0;
+        double last = -1;
+        for (int tick = 0; tick < 200 && !isAtTheTakeOff(scene.body.pose); tick++) {
+            scene.planner.tick();
+            double speed = scene.body.pose.speed();
+            changes += speed * last < 0 ? 1 : 0;
+            last = speed == 0 ? last : speed;
+        }
+        assertTrue(isAtTheTakeOff(scene.body.pose), "it is only at " + scene.body.pose);
+        assertEquals(1, changes, "the changes between backward and forward");
+        assertEquals(List.of(), scene.route.failed);
+    }
+
+    /**
+     * It is 1.2 beside the middle of a gap 3 wide, too near to line up, and may not go backward. A
+     * straight way leads through at a slant.
+     */
+    @Test
+    void aBodyWithNoRoomToLineUpWithAGapGoesThroughAsItCan() {
+        Scene scene = new Scene(Species.TYRANNOSAURUS, Species.TYRANNOSAURUS.stroll);
+        scene.body.halfWidth = 0.78;
+        scene.body.pose = new Pose(1.7, 2, 0, 0, 0);
+        for (int x = -10; x <= 10; x++) {
+            if (Math.abs(x) > 1) {
+                scene.body.posts.add(new BlockPos(x, 0, 8));
+            }
+        }
+        scene.route.passPoint = new BlockPos(0, 0, 5);
+        scene.route.lineYaw = 0;
+        scene.route.isGap = true;
+        Path path = path(1, 2, 0, 3, 0, 4, 0, 5, 0, 7, 0, 9, 0, 12, 0, 15);
+        scene.planner.adopt(path, 0);
+
+        for (int tick = 0; tick < 300 && !path.isDone(); tick++) {
+            scene.planner.tick();
+        }
+
+        assertTrue(path.isDone(), "it is only at " + scene.body.pose);
+        assertEquals(List.of(), scene.route.failed);
+    }
+
+    private static boolean isAtTheTakeOff(Pose pose) {
+        return WalkPlanner.isOnLine(pose, 0.5, 2.5, 0) && pose.z() > 1.9;
+    }
+
+    private static Scene besideAPillar() {
+        Species species = Species.VELOCIRAPTOR;
+        Scene scene = new Scene(species, species.stroll);
+        scene.body.backPace = species.stroll;
+        scene.body.halfWidth = 0.335;
+        scene.body.pose = new Pose(0.71, 0.73, Math.toRadians(138), 0, 0);
+        scene.body.posts.add(new BlockPos(-1, 0, 0));
+        scene.body.posts.add(new BlockPos(-1, 0, 1));
+        return scene;
+    }
+
+    /** The same place, while other ends of its walk are left to which it may get forward. */
+    @Test
+    void itGoesBackwardForAnEndOnlyWhenItMay() {
+        for (boolean mayGoBack : new boolean[] {true, false}) {
+            Scene scene = besideAPillar();
+            scene.route.mayGoBack = mayGoBack;
+            scene.planner.adopt(path(0, 0, 0, 1, -1, 2, -2, 2, -3, 2, -4, 2, -5, 2), 0);
+            boolean hasGoneBack = false;
+            for (int tick = 0; tick < 200; tick++) {
+                scene.planner.tick();
+                hasGoneBack |= scene.body.pose.speed() < 0;
+            }
+            assertEquals(mayGoBack, hasGoneBack);
+        }
+    }
+
+    /** The goal lies on a bridge right over the body: the walk leads round to it. */
+    @Test
+    void aPlaceAtAnotherHeightIsNoPlaceToRunAt() {
+        Species species = Species.VELOCIRAPTOR;
+        Scene scene = new Scene(species, species.stroll);
+        Path path = path(0, 0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 1, 5, 1, 4, 1, 3, 1, 2);
+        for (int z = 2; z <= 5; z++) {
+            scene.route.bridge.add(new BlockPos(1, 0, z));
+        }
+        scene.planner.adopt(path, 0);
+        scene.tickToCurve();
+        assertEquals(0.5, scene.planner.curve().placeX(), TINY);
+        assertTrue(scene.planner.curve().placeZ() > 0.5);
+    }
+
+    /** With so few tests in a tick no long part of its way is free yet. */
     @Test
     void whileItTestsItBrakesSafely() {
         Species species = Species.BRACHIOSAURUS;
-        Scene scene = new Scene(species, species.stroll);
+        Scene scene = new Scene(species, species.stroll, 8, NO_LIMIT);
         scene.body.pose = new Pose(0.5, 0.5, 0, species.stroll, 0.1);
         scene.planner.adopt(path(0, -20), 0);
         double speed = species.stroll;
@@ -455,6 +790,82 @@ class WalkPlannerTest {
         atAWall.planner.tick();
         assertEquals(1, atAWall.body.halts);
         assertEquals(0, atAWall.body.drives);
+    }
+
+    /**
+     * A body that runs gets a new path. The test of the whole way takes some ticks, and a light
+     * body would stand by then: it walks the part that is free, and the same way after it.
+     */
+    @Test
+    void aBodyThatMovesWalksTheFreePartOfItsWayWhileTheRestIsTested() {
+        for (Species species : new Species[] {Species.GALLIMIMUS, Species.TYRANNOSAURUS}) {
+            Scene scene = new Scene(species, species.stroll, 40, NO_LIMIT);
+            scene.body.pose = new Pose(0.5, 0.5, 0, species.stroll, 0);
+            scene.planner.adopt(path(12, 14), 0);
+            scene.planner.tick();
+            assertNotNull(scene.planner.curve(), species.name());
+            for (int i = 0; i < 40; i++) {
+                scene.planner.tick();
+                assertEquals(species.stroll, scene.body.pose.speed(), TINY);
+            }
+
+            // With a block on the rest of its way it comes round that, or stands before it.
+            Scene closed = new Scene(species, species.stroll, 40, NO_LIMIT);
+            closed.body.pose = new Pose(0.5, 0.5, 0, species.stroll, 0);
+            closed.body.posts.add(new BlockPos(9, 0, 10));
+            closed.planner.adopt(path(12, 14), 0);
+            for (int i = 0; i < 200; i++) {
+                closed.planner.tick();
+                assertFalse(closed.body.overlaps(closed.body.pose, 0));
+            }
+        }
+    }
+
+    /** Its lane lies a block beside it: it is on the line of the lane at the entrance. */
+    @Test
+    void aBodyShiftsIntoALaneBesideItWithNoStop() {
+        Species species = Species.VELOCIRAPTOR;
+        Scene scene = new Scene(species, species.stroll);
+        scene.body.halfWidth = 0.335;
+        for (int z = 7; z < 16; z++) {
+            scene.body.posts.add(new BlockPos(0, 0, z));
+            scene.body.posts.add(new BlockPos(2, 0, z));
+        }
+        Path path = path(0, 0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 1, 6, 1, 7, 1, 8, 1, 9, 1, 10, 1, 11);
+        scene.planner.adopt(path, 0);
+        int start = scene.tickToCurve();
+        // At most 5 ticks of the look are with the free room, for which the lane is too narrow.
+        assertTrue(start <= 12, "it stood for " + start + " ticks");
+        while (!path.isDone()) {
+            scene.planner.tick();
+            assertTrue(scene.body.drivenSpeed > 0, () -> "it stops at " + scene.body.pose);
+        }
+    }
+
+    /**
+     * The goal lies half a block beside its heading, and nearer than a turn on its circle needs. It
+     * ends its walk beside the goal, and makes no loop of a whole circle to come onto it.
+     */
+    @Test
+    void aWalkMayEndBesideAGoalThatNoTurnReaches() {
+        Species species = Species.TYRANNOSAURUS;
+        Scene scene = new Scene(species, species.stroll);
+        scene.body.pose = new Pose(1, 0.5, 0, 0, 0);
+        Path path = path(0, 0, 0, 1, 0, 2);
+        scene.route.besideGoal = 1;
+        scene.planner.adopt(path, 0);
+        scene.walk(path);
+        assertEquals(0, scene.body.pose.yaw(), TINY);
+        assertEquals(2.5, scene.body.pose.z(), 0.3);
+
+        // With room for a small turn it comes onto its goal.
+        Scene far = new Scene(species, species.stroll);
+        far.body.pose = new Pose(1, 0.5, 0, 0, 0);
+        far.route.besideGoal = 1;
+        Path longPath = path(0, 0, 0, 14);
+        far.planner.adopt(longPath, 0);
+        far.walk(longPath);
+        assertEquals(0.5, far.body.pose.x(), 0.3);
     }
 
     @Test
@@ -513,7 +924,7 @@ class WalkPlannerTest {
     @Test
     void aLookThatEndsAfterTheBodyMovedIsWorkedOutFromTheNewPose() {
         Species species = Species.BRACHIOSAURUS;
-        Scene scene = new Scene(species, species.stroll);
+        Scene scene = new Scene(species, species.stroll, 8, NO_LIMIT);
         scene.body.pose = new Pose(0.5, 0.5, 0, species.stroll, 0);
         scene.planner.adopt(path(0, -20), 0);
         Pose before = scene.body.pose;
@@ -526,7 +937,7 @@ class WalkPlannerTest {
         assertEquals(scene.body.drivenSpeed, scene.body.pose.speed(), TINY);
 
         // A block that came meanwhile, right before it: the finished curve is not used.
-        Scene closed = new Scene(species, species.stroll);
+        Scene closed = new Scene(species, species.stroll, 8, NO_LIMIT);
         closed.body.pose = new Pose(0.5, 0.5, 0, species.stroll, 0);
         closed.planner.adopt(path(0, -20), 0);
         for (int i = 1; i < scene.body.drives; i++) {
@@ -702,6 +1113,9 @@ class WalkPlannerTest {
         assertNotEquals(before, scene.planner.curve());
 
         // An animal that must stand brakes.
+        for (int i = 0; i < 20; i++) {
+            scene.planner.tick();
+        }
         scene.route.modifier = 0;
         double speed = scene.body.pose.speed();
         scene.planner.tick();
@@ -736,28 +1150,31 @@ class WalkPlannerTest {
         }
     }
 
+    /** The run-up before a bend ends with the speed that the bend allows, and no step sooner. */
     @Test
     void theArriveSpeedIsInThePlayedCurve() {
-        // At its run a Gallimimus cannot get from the first place to the second: 8 blocks aside.
+        // At its run a Gallimimus turns too wide for a bend behind a wall that ends at its place.
         Species species = Species.GALLIMIMUS;
         Scene scene = new Scene(species, species.run);
-        scene.body.posts.add(new BlockPos(3, 0, 8));
+        for (int z = 0; z < 22; z++) {
+            scene.body.posts.add(new BlockPos(3, 0, z));
+        }
         scene.planner.adopt(path(0, 24, 8, 24), 0);
-        scene.tickToCurve();
-        Curve kept = scene.planner.curve();
-        assertEquals(0.5, kept.placeX());
-        assertEquals(species.run, kept.wantedSpeed(), TINY);
-        assertTrue(kept.arriveSpeed() < 0.75 * species.run, "arrives at " + kept.arriveSpeed());
-        Pose end = play(kept, species.limits).getLast();
-        assertEquals(kept.arriveSpeed(), end.speed(), species.limits.brake());
-        assertNotNull(onFrom(end, kept.arriveSpeed(), species));
-        assertNull(onFrom(end, species.run, species));
-    }
-
-    private static Curve onFrom(Pose end, double speed, Species species) {
-        Pose from = new Pose(0.5, 24.5, 0, speed, 0);
-        assertEquals(from.yaw(), end.yaw(), 0.03);
-        return CurveStep.curveTo(from, 8.5, 24.5, Double.NaN, speed, speed, species.limits, false);
+        for (int ticks = 0; scene.planner.turn() == null; ticks++) {
+            assertTrue(ticks < 60, "no bend is planned");
+            scene.planner.tick();
+        }
+        Curve runUp = scene.planner.curve();
+        Curve bend = scene.planner.turn();
+        assertEquals(species.run, runUp.wantedSpeed(), TINY);
+        assertTrue(runUp.arriveSpeed() < 0.75 * species.run, "arrives at " + runUp.arriveSpeed());
+        assertEquals(runUp.arriveSpeed(), bend.wantedSpeed(), TINY);
+        Pose end = play(runUp, species.limits).getLast();
+        assertEquals(runUp.arriveSpeed(), end.speed(), species.limits.brake());
+        assertEquals(bend.from().x(), end.x(), TINY);
+        assertEquals(bend.from().z(), end.z(), TINY);
+        assertEquals(8.5, bend.placeX());
+        assertEquals(24.5, bend.placeZ());
     }
 
     @Test
@@ -795,7 +1212,7 @@ class WalkPlannerTest {
         scene.tickToCurve();
         assertTrue(scene.planner.curve().placeZ() <= 8);
         assertEquals(
-                CurveLook.Refusal.Reason.NOT_AT_HOME,
+                LookRecord.Refusal.Reason.NOT_AT_HOME,
                 scene.planner.looks().refusals().getFirst().reason());
 
         Scene adult = new Scene(species, species.stroll);
@@ -828,7 +1245,7 @@ class WalkPlannerTest {
         assertEquals(0, way.heading());
         assertEquals(new BlockPos(0, 0, 0), way.corner());
         assertEquals(new BlockPos(12, 0, 0), way.to());
-        List<CurveLook.Refusal> refusals = scene.planner.looks().refusals();
+        List<LookRecord.Refusal> refusals = scene.planner.looks().refusals();
         assertEquals(0.2, refusals.getFirst().margin());
         assertEquals(0, refusals.getLast().margin());
 
@@ -979,20 +1396,6 @@ class WalkPlannerTest {
                 scene.body.push(push, 0);
                 scene.planner.tick();
             }
-        }
-    }
-
-    @Test
-    void aLastPlaceAtAnotherHeightFailsItsCorner() {
-        for (Species species : Species.values()) {
-            Scene scene = new Scene(species, species.stroll);
-            scene.route.atAnotherHeight = new BlockPos(0, 0, 12);
-            scene.planner.adopt(straight(12), 0);
-            for (int ticks = 0; scene.route.failed.isEmpty(); ticks++) {
-                assertTrue(ticks < 300, () -> species + " at " + scene.body.pose);
-                scene.planner.tick();
-            }
-            assertEquals(new BlockPos(0, 0, 12), scene.route.failed.getFirst().to());
         }
     }
 }

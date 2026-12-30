@@ -1,35 +1,12 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 /**
- * Walk or run animation from the real ground speed (fix P10). Pure; it lives here because it reads
- * the ground speed law in {@link GroundSpeed}.
+ * Who may sprint, and the stamina that a walk or a sprint costs ({@link #staminaDrain}). Pure.
  *
- * <p>Ground speed is quadratic in the speed setting, so the threshold is a ground speed: the one of
- * setting 1.0, between the walks (up to 1.0) and the runs (chases 1.5 to 1.85, by species).
- * Hysteresis: a walker starts to run above the speed of {@link #ENTER_MODIFIER}, a runner walks
- * again below the speed of {@link #EXIT_MODIFIER}, so the animation does not flicker at the
- * threshold.
- *
- * <p>The leg cycle rate that keeps the feet in pace with this speed is the client's ({@code
- * MovementGait}, fix P12a).
- *
- * <p>P13b: the stamina a walk or a run costs ({@link #staminaDrain}).
+ * <p>The legs that a client draws do not read this: they mix both clips by the speed ({@link
+ * GaitMix}).
  */
 public final class RunGait {
-    /** A walker runs above the ground speed of this setting. */
-    static final double ENTER_MODIFIER = 1.05D;
-
-    /** A runner walks below the ground speed of this setting. */
-    static final double EXIT_MODIFIER = 0.95D;
-
-    /**
-     * No animal runs at this ground speed or below it, however slow its own pace is: the walk floor
-     * ({@link GroundSpeed#MIN_WALK_BLOCKS_PER_TICK}) with the margin of {@link #ENTER_MODIFIER},
-     * because the smoothed speed of the client reads up to a tenth more than the walk.
-     */
-    static final double SLOWEST_RUN =
-            GroundSpeed.MIN_WALK_BLOCKS_PER_TICK * ENTER_MODIFIER * ENTER_MODIFIER;
-
     /**
      * A walk drains this fraction of the species' stamina drain (P13b, ruling Q3: 25 % less than
      * before).
@@ -44,58 +21,31 @@ public final class RunGait {
      */
     static final double TIRED_SHARE = 1D / 3D;
 
-    /** The setting at which each species walks: a wanted pace up to it is no run. */
-    static final double WALK_MODIFIER = 1D;
-
-    /**
-     * The walk of a tired animal that wants to run. It is below {@link #EXIT_MODIFIER}, so an
-     * animal that ran a moment ago shows a walk too, and not a run in slow motion.
-     */
-    static final double TIRED_MODIFIER = 0.9D;
-
     private RunGait() {}
 
     /**
-     * @param wasRunning the run animation played on the previous tick
-     * @param groundSpeed horizontal blocks per tick (the client animation passes its smoothed
-     *     speed, P12a)
-     * @param attribute the animal's {@code MOVEMENT_SPEED} attribute
-     */
-    public static boolean running(boolean wasRunning, double groundSpeed, double attribute) {
-        if (groundSpeed <= SLOWEST_RUN) {
-            return false;
-        }
-        if (wasRunning) {
-            return groundSpeed >= GroundSpeed.groundSpeed(EXIT_MODIFIER, attribute);
-        }
-        return groundSpeed > GroundSpeed.groundSpeed(ENTER_MODIFIER, attribute);
-    }
-
-    /**
      * The stamina one second of self-propelled movement costs (P13b, ruling Q3): a walk {@link
-     * #WALK_DRAIN_FACTOR} of the species' drain, a run {@link #RUN_DRAIN_FACTOR} of it (unchanged).
-     * Every species, through {@code DinoNeedsUtils.tickStamina}.
+     * #WALK_DRAIN_FACTOR} of the species' drain, a sprint {@link #RUN_DRAIN_FACTOR} of it
+     * (unchanged). A brisk walk is a walk, whatever clip shows. Every species, through {@code
+     * DinoNeedsUtils.tickStamina}.
      *
      * @param perSecond the species' {@code stamina_drain_per_second}
-     * @param running {@link #running} for the tick the drain is taken (it is taken once a second)
+     * @param sprints {@code Dinosaur.sprints} in the tick in which the drain is taken, once a
+     *     second
      */
-    public static double staminaDrain(double perSecond, boolean running) {
-        return perSecond * (running ? RUN_DRAIN_FACTOR : WALK_DRAIN_FACTOR);
+    public static double staminaDrain(double perSecond, boolean sprints) {
+        return perSecond * (sprints ? RUN_DRAIN_FACTOR : WALK_DRAIN_FACTOR);
     }
 
     /**
-     * Returns the pace that the stamina of an animal allows (D525, D969): a tired one walks,
-     * whatever pace it wants. Only a chase that has started goes on at a run, and it ends with the
-     * stamina.
+     * Returns whether the stamina of an animal lets it sprint (D525, D969): not a tired one. Only a
+     * chase that has started goes on, and it ends with the stamina.
      *
-     * @param modifier the wanted speed modifier
      * @param staminaShare the stamina, as a share of its maximum
      * @param runsInChase {@link #runsInChase} for this tick
-     * @return the wanted modifier, or the walk of a tired animal
      */
-    public static double allowedPace(double modifier, double staminaShare, boolean runsInChase) {
-        boolean mayRun = staminaShare >= TIRED_SHARE || runsInChase && staminaShare > 0D;
-        return mayRun || modifier <= WALK_MODIFIER ? modifier : TIRED_MODIFIER;
+    public static boolean maySprint(double staminaShare, boolean runsInChase) {
+        return staminaShare >= TIRED_SHARE || runsInChase && staminaShare > 0D;
     }
 
     /**

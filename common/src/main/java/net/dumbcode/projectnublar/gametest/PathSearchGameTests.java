@@ -18,6 +18,8 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchCount.Outcome;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchResult;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress.Answer;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -82,6 +84,9 @@ public final class PathSearchGameTests {
     /** So far from the arena no land is loaded. */
     private static final int FAR_BLOCKS = 10_000;
 
+    /** A way from one side of the arena to the other, in blocks. */
+    private static final double ARENA_WAY_BLOCKS = 24;
+
     /** The searches of one tick in the environments of the tests about refusals. */
     private static final int PLACES = 4;
 
@@ -114,6 +119,10 @@ public final class PathSearchGameTests {
     private static final int FLOAT_TICKS = 40;
 
     private static final int LAKE_DEPTH = 4;
+
+    /** A Gallimimus needs 30 ticks to the corner of the fence. */
+    private static final int ON_FENCE_TICKS = 100;
+
     private static final float TIRED_SHARE = 0.3F;
 
     /** The top of a Low Security fence above the ground, in blocks. */
@@ -1158,6 +1167,49 @@ public final class PathSearchGameTests {
         walksOutOfThePatch(helper, 0);
     }
 
+    /**
+     * The animal stands in a patch of powder snow. On its straight way lies another one, then fire,
+     * and then powder snow in the ground, level with it. There is room beside each of them. Vanilla
+     * takes the top of powder snow for ground, but a dinosaur sinks into it.
+     */
+    public static void aWayOutOfAPatchLeadsIntoNoOtherHazard(GameTestHelper helper) {
+        fillPatch(helper, FLOOR_Y, Blocks.POWDER_SNOW);
+        List<BlockPos> others = new ArrayList<>();
+        fillStrip(helper, 13, FLOOR_Y, Blocks.POWDER_SNOW, others);
+        fillStrip(helper, 15, FLOOR_Y - 1, Blocks.SOUL_SOIL, new ArrayList<>());
+        fillStrip(helper, 15, FLOOR_Y, Blocks.SOUL_FIRE, others);
+        fillStrip(helper, 17, FLOOR_Y - 1, Blocks.POWDER_SNOW, others);
+        Dinosaur animal = LandPathGameTests.walker(helper, EntityInit.GALLIMIMUS.get(), PATCH, 1);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            BlockPos goal = new BlockPos(20, FLOOR_Y, PATCH.getZ());
+                            Path way = ask(helper, animal, goal);
+                            helper.assertTrue(way != null && way.canReach(), "no way out");
+                            for (int i = 0; i < way.getNodeCount(); i++) {
+                                BlockPos place = relative(helper, way.getNodePos(i));
+                                helper.assertFalse(
+                                        others.contains(place) || others.contains(place.below()),
+                                        "it goes into another hazard at " + place);
+                            }
+                            animal.discard();
+                            fillPatch(helper, FLOOR_Y, Blocks.AIR);
+                        })
+                .thenSucceed();
+    }
+
+    /** Sets a line of blocks across the way out of the patch, and notes their places. */
+    private static void fillStrip(
+            GameTestHelper helper, int x, int y, Block block, List<BlockPos> places) {
+        for (int z = PATCH.getZ() - 2; z <= PATCH.getZ() + 2; z++) {
+            BlockPos place = new BlockPos(x, y, z);
+            helper.setBlock(place, block);
+            places.add(place);
+        }
+    }
+
     private static void fillPatch(GameTestHelper helper, int y, Block block) {
         BlockPos first = PATCH.atY(y);
         for (BlockPos pos :
@@ -1406,11 +1458,16 @@ public final class PathSearchGameTests {
 
     private static void walksThroughTheRock(GameTestHelper helper, boolean hasRoomyWay) {
         fillStone(helper, 8, 15, 1, 22);
-        clear(helper, 8, 11, 10, 10);
-        clear(helper, 11, 11, 10, 13);
-        clear(helper, 11, 15, 13, 13);
         if (hasRoomyWay) {
+            clear(helper, 8, 11, 10, 10);
+            clear(helper, 11, 11, 10, 13);
+            clear(helper, 11, 15, 13, 13);
             clear(helper, 8, 15, 16, 18);
+        } else {
+            // The circle of 2 blocks needs a lane of 1.87 blocks round a corner.
+            clear(helper, 8, 12, 9, 11);
+            clear(helper, 10, 12, 9, 14);
+            clear(helper, 10, 15, 12, 14);
         }
         Dinosaur animal =
                 LandPathGameTests.walker(
@@ -1421,8 +1478,8 @@ public final class PathSearchGameTests {
                 WalkVerdict.of(
                         helper,
                         List.of(
-                                new AABB(8, FLOOR_Y, 1, 16, FLOOR_Y + WALL_HEIGHT, 10),
-                                new AABB(8, FLOOR_Y, 14, 16, FLOOR_Y + WALL_HEIGHT, 16)));
+                                new AABB(8, FLOOR_Y, 1, 16, FLOOR_Y + WALL_HEIGHT, 9),
+                                new AABB(8, FLOOR_Y, 15, 16, FLOOR_Y + WALL_HEIGHT, 16)));
         verdict.watch(animal);
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
@@ -1764,10 +1821,10 @@ public final class PathSearchGameTests {
 
     /**
      * An electric fence with no power runs east and then south. The top of a wire is thin, so an
-     * animal that cuts the corner falls down.
+     * animal that cuts the corner falls down. Its circle has no room on that top: it goes no
+     * farther than the corner post, and turns nowhere on the way.
      */
-    public static void aGallimimusOnAFenceGoesOverTheCornerPostAndNotAcrossTheCorner(
-            GameTestHelper helper) {
+    public static void aGallimimusOnAFenceStaysOnTopUpToTheCornerPost(GameTestHelper helper) {
         BlockPos west = new BlockPos(8, FLOOR_Y, 8);
         BlockPos corner = new BlockPos(14, FLOOR_Y, 8);
         BlockPos south = new BlockPos(14, FLOOR_Y, 14);
@@ -1776,6 +1833,7 @@ public final class PathSearchGameTests {
         Dinosaur animal =
                 LandPathGameTests.walker(
                         helper, EntityInit.GALLIMIMUS.get(), new BlockPos(11, FLOOR_Y + 3, 8), 1);
+        MoveMetrics.noStandingTurn(helper, animal);
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenExecuteAfter(
@@ -1788,12 +1846,18 @@ public final class PathSearchGameTests {
                                     placesOf(path).contains(helper.absolutePos(corner.above(3))),
                                     "the path cuts the corner");
                         })
-                .thenWaitUntil(() -> {
-                    Vec3 place = LandPathGameTests.relative(helper, animal);
-                    helper.assertTrue(place.y > top - 0.05, "it fell from the fence at " + place);
-                    helper.assertTrue(place.z > 10.5, "it is only at " + place);
+                .thenExecuteFor(
+                        ON_FENCE_TICKS,
+                        () -> {
+                            Vec3 place = LandPathGameTests.relative(helper, animal);
+                            helper.assertTrue(
+                                    place.y > top - 0.05, "it fell from the fence at " + place);
+                        })
+                .thenExecute(() -> {
+                    double x = LandPathGameTests.relative(helper, animal).x;
+                    helper.assertTrue(x > corner.getX() - 0.5, "it is only at x " + x);
+                    animal.discard();
                 })
-                .thenExecute(animal::discard)
                 .thenSucceed();
     }
 
@@ -1880,6 +1944,218 @@ public final class PathSearchGameTests {
                             endCount(animal);
                         })
                 .thenSucceed();
+    }
+
+    // Each order ends (F2.2). The animal has only the walk to its walk target.
+
+    /** The goal stands behind walls. It walks to them, and then its tries bring it no nearer. */
+    public static void aGoalThatNothingCanReachEndsInNoWay(GameTestHelper helper) {
+        wallIn(helper, WALLED_PLACE);
+        Dinosaur animal = FewHabits.spawn(helper, LandPathGameTests.START, WALK);
+        endsInNoWay(helper, animal, helper.absolutePos(WALLED_PLACE));
+    }
+
+    /** The land of the goal is not loaded, so no search runs. It takes one detour. */
+    public static void withNoFirstPathAtAll(GameTestHelper helper) {
+        Dinosaur animal = FewHabits.spawn(helper, LandPathGameTests.START, WALK);
+        endsInNoWay(helper, animal, helper.absolutePos(FREE_GOAL).east(FAR_BLOCKS));
+    }
+
+    /** As the test before, and its behaviour never begins a walk: it gets no path at all. */
+    public static void aFirstSearchThatFindsNothingStillEndsTheOrder(GameTestHelper helper) {
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        Dinosaur animal = LandPathGameTests.walker(helper, type, LandPathGameTests.START, 1);
+        helper.onEachTick(
+                () -> helper.assertTrue(animal.getNavigation().getPath() == null, "it has a path"));
+        endsInNoWay(helper, animal, helper.absolutePos(FREE_GOAL).east(FAR_BLOCKS));
+    }
+
+    /** Until "no way" it walks a path that ends short, and that says nothing about the goal. */
+    public static void aPartialResultMarksNoFailedGoal(GameTestHelper helper) {
+        wallIn(helper, WALLED_PLACE);
+        Dinosaur animal = FewHabits.spawn(helper, LandPathGameTests.START, WALK);
+        boolean[] hadPartialPath = new boolean[1];
+        helper.onEachTick(() -> {
+            Path path = animal.getNavigation().getPath();
+            hadPartialPath[0] |= path != null && !path.canReach();
+            boolean hasNoWay = animal.orderProgress().answer() == Answer.NO_WAY;
+            helper.assertValueEqual(
+                    BrainUtil.hasMemory(animal, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE),
+                    hasNoWay,
+                    "whether it takes its goal for one that it cannot reach");
+            helper.assertTrue(!hasNoWay || hadPartialPath[0], "it had no path that ends short");
+        });
+        endsInNoWay(helper, animal, helper.absolutePos(WALLED_PLACE));
+    }
+
+    /**
+     * Sends an animal off and waits for "no way". It comes in the time of a walk over the arena, of
+     * 3 tries and of the wait before them.
+     */
+    private static void endsInNoWay(GameTestHelper helper, Dinosaur animal, BlockPos goal) {
+        ChunkLoadWatch.guard(helper);
+        long[] startTick = new long[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            sendTo(animal, goal);
+                            startTick[0] = helper.getTick();
+                        })
+                .thenWaitUntil(() ->
+                        helper.assertValueEqual(
+                                animal.orderProgress().answer(), Answer.NO_WAY, "its answer"))
+                .thenExecute(() -> {
+                    double walkTicks = ARENA_WAY_BLOCKS / animal.walkBlocksPerTick();
+                    long ticks = helper.getTick() - startTick[0];
+                    helper.assertTrue(
+                            ticks <= walkTicks + 4 * OrderProgress.OVERDUE_TICKS,
+                            "no way only after " + ticks + " ticks");
+                })
+                .thenExecuteFor(
+                        20,
+                        () -> {
+                            helper.assertFalse(
+                                    BrainUtil.hasMemory(animal, MemoryModuleType.WALK_TARGET),
+                                    "it still has a walk target");
+                            helper.assertTrue(
+                                    animal.getNavigation().isDone(), "it still has a path");
+                        })
+                .thenExecute(animal::discard)
+                .thenSucceed();
+    }
+
+    /**
+     * Others take each place for longer than a try lasts: 480 of them, 4 in a tick. The animal
+     * keeps its three tries, and then it gets its path and goes.
+     */
+    public static void aRefusedSearchUsesNoTry(GameTestHelper helper) {
+        int waitTicks = OrderProgress.OVERDUE_TICKS + 20;
+        Dinosaur animal = FewHabits.spawn(helper, LandPathGameTests.START, WALK);
+        Crowd crowd = new Crowd(helper, waitTicks);
+        boolean[] isSent = new boolean[1];
+        helper.onEachTick(() -> {
+            if (isSent[0]) {
+                crowd.askForNextTick();
+            }
+        });
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            sendTo(animal, helper.absolutePos(FREE_GOAL));
+                            isSent[0] = true;
+                            crowd.askForNextTick();
+                        })
+                .thenIdle(2)
+                .thenExecuteFor(
+                        waitTicks - 8,
+                        () -> {
+                            assertLastResult(helper, animal, SearchResult.REFUSED);
+                            helper.assertValueEqual(
+                                    animal.orderProgress().triesLeft(), 3, "its tries");
+                            helper.assertTrue(
+                                    animal.orderProgress().isRunning(), "its order is over");
+                        })
+                .thenWaitUntil(() -> assertArrived(helper, animal))
+                .thenExecute(animal::discard)
+                .thenSucceed();
+    }
+
+    /**
+     * An animal behind walls uses its first try, and that search is refused. Then its walk target
+     * goes, and in the tick after the next one another animal gets the last place.
+     */
+    public static void aRemovedTargetWithdrawsItsRequest(GameTestHelper helper) {
+        wallIn(helper, WALLED_PLACE);
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        BlockPos start = LandPathGameTests.START;
+        Dinosaur waiting = LandPathGameTests.walker(helper, type, WALLED_PLACE, 1);
+        Dinosaur next = LandPathGameTests.walker(helper, type, start, 1);
+        Crowd crowd = new Crowd(helper, 2 * OrderProgress.OVERDUE_TICKS);
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> sendTo(waiting, helper.absolutePos(FREE_GOAL)))
+                .thenWaitUntil(() -> {
+                    crowd.askForNextTick();
+                    helper.assertValueEqual(
+                            waiting.orderProgress().triesLeft(), 2, "the tries that it has");
+                    assertLastResult(helper, waiting, SearchResult.REFUSED);
+                })
+                .thenExecute(() -> {
+                    crowd.goAway();
+                    BrainUtil.clearMemory(waiting, MemoryModuleType.WALK_TARGET);
+                })
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            takePlaces(helper, PLACES - 1);
+                            helper.assertTrue(
+                                    ask(helper, next, start.east(6)) != null,
+                                    "it waits behind an animal that asks no more");
+                            endCount(waiting, next);
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * The short way leads round a corner in a lane that is one block wide, and there is none round
+     * the lane but the long one. No smallest circle of the animal gets round that corner. When its
+     * first try begins, it plans once more, as after a change of a block. From then on it never
+     * gets a path round that corner, and it takes the long way.
+     */
+    public static void aCornerWithNoWayIsNotOfferedTwiceAndTheWideWayIsTaken(
+            GameTestHelper helper) {
+        fillStone(helper, 7, 11, 8, 14);
+        fillStone(helper, 0, 7, 14, 14);
+        clear(helper, 7, 9, 11, 11);
+        clear(helper, 9, 9, 11, 14);
+        BlockPos corner = helper.absolutePos(new BlockPos(9, FLOOR_Y, 11));
+        BlockPos goal = new BlockPos(9, FLOOR_Y, 18);
+        Dinosaur animal = FewHabits.spawn(helper, new BlockPos(3, FLOOR_Y, 11), WALK);
+        boolean[] wasOffered = new boolean[1];
+        boolean[] hasFailed = new boolean[1];
+        helper.onEachTick(() -> {
+            Path path = animal.getNavigation().getPath();
+            boolean isOffered = path != null && path.canReach() && leadsFromTheWest(path, corner);
+            wasOffered[0] |= isOffered;
+            if (!hasFailed[0] && path != null && animal.orderProgress().triesLeft() < 3) {
+                hasFailed[0] = true;
+                animal.getNavigation().recomputePath();
+            }
+            helper.assertFalse(hasFailed[0] && isOffered, "it gets the corner again: " + path);
+        });
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> sendTo(animal, helper.absolutePos(goal)))
+                .thenWaitUntil(() -> {
+                    Vec3 at = LandPathGameTests.relative(helper, animal);
+                    helper.assertTrue(
+                            at.distanceTo(Vec3.atBottomCenterOf(goal)) < ARRIVAL_BLOCKS,
+                            "it is at " + at + " and " + animal.orderProgress().answer());
+                })
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            wasOffered[0] && hasFailed[0], "it never tried the short way");
+                    animal.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** Whether a path leaves a place to the south and does not enter it but from the west. */
+    private static boolean leadsFromTheWest(Path path, BlockPos corner) {
+        for (int i = 0; i < path.getNodeCount() - 1; i++) {
+            if (path.getNodePos(i).equals(corner)) {
+                return (i == 0 || path.getNodePos(i - 1).equals(corner.west()))
+                        && path.getNodePos(i + 1).equals(corner.south());
+            }
+        }
+        return false;
     }
 
     // The scene.
@@ -2005,12 +2281,16 @@ public final class PathSearchGameTests {
         void assertComesBefore(Dinosaur animal) {
             boolean hasAsked = !searchesOf(animal).isEmpty();
             if (!hasAsked) {
-                this.waiting.forEach(gateOf(this.helper)::withdraw);
-                this.waiting.clear();
+                this.goAway();
                 this.fill();
                 this.askForNextTick();
             }
             this.helper.assertTrue(hasAsked, animal + " asks for no path");
+        }
+
+        void goAway() {
+            this.waiting.forEach(gateOf(this.helper)::withdraw);
+            this.waiting.clear();
         }
 
         void askForNextTick() {

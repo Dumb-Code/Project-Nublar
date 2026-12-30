@@ -6,7 +6,6 @@ import java.util.List;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.EntityInit;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -58,8 +57,8 @@ final class RecordingRaptor extends CarnivoreDinosaur {
 
     /** Open for the test. */
     @Override
-    protected void playStepSound(BlockPos pos, BlockState blockState) {
-        super.playStepSound(pos, blockState);
+    protected void playFootfall(BlockState ground) {
+        super.playFootfall(ground);
     }
 
     /** Open for the test. */

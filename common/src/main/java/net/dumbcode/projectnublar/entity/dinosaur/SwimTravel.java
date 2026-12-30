@@ -49,6 +49,12 @@ public final class SwimTravel {
     /** Vanilla takes a slower motion on an axis for none ({@code LivingEntity.aiStep}). */
     private static final double VANILLA_STILL = 0.003;
 
+    /**
+     * The speed of a swimmer in blocks per tick, for a movement speed of 1: vanilla adds 0.02 of
+     * the movement speed in each tick, and the water leaves four fifths of the motion.
+     */
+    private static final double STROKE_SPEED = 0.1;
+
     /** What rounding leaves of a side distance of 0, in blocks. */
     private static final double ROUNDING = 1.0E-6;
 
@@ -135,7 +141,6 @@ public final class SwimTravel {
             // The body goes on at the speed at which it came into the water.
             state.floating.velocity = animal.getDeltaMovement().y;
             state.floating.lastVy = state.floating.velocity;
-            state.lastMotion = Vec3.ZERO;
         }
         animal.getEntityData().set(Dinosaur.IS_SWIMMING_STATE, mode == Mode.SWIM);
     }
@@ -157,32 +162,39 @@ public final class SwimTravel {
     // The swim step.
 
     /**
-     * Moves a swimming animal for one tick, with one move. To the sides it is vanilla's movement in
-     * water at the pace of a walk ({@link #calmStroke}) times the swim factor. Up and down it is
-     * one step of {@link WaterMotion#nextFloat} to the waterline.
+     * Returns the pace of a calm swimmer over the ground, in blocks per tick, without its swim
+     * factor. It is at most its walk: on land a chase has a higher speed modifier, but in the water
+     * only the swim factor makes an animal faster.
+     *
+     * @param speedModifier the speed modifier of its walk
+     */
+    static double calmSpeed(Dinosaur animal, double speedModifier) {
+        return STROKE_SPEED * Math.min(speedModifier, 1) * speedOf(animal).getValue();
+    }
+
+    /**
+     * Moves a swimming animal for one tick, with one move. To the sides it goes by its own step,
+     * which joins the move ({@link DinoMoveControl#joinStep}), and by what a current or a push left
+     * in its motion, which the water slows as in vanilla. Up and down it is one step of {@link
+     * WaterMotion#nextFloat} to the waterline.
      *
      * <p>Vanilla steps up only from the ground. A swimmer that is at a ledge steps up as well, but
      * not onto one above the surface: out of the water it goes by the climb-out.
      *
-     * @param input the wanted motion of the animal, as {@link Dinosaur#travel} gets it
+     * @param ownStep the step of the animal itself in this tick
      */
-    static void swim(Dinosaur animal, Vec3 input) {
+    static void swim(Dinosaur animal, Vec3 ownStep) {
         State state = animal.water();
-        double factor = state.swimFactor;
-        Vec3 stroke = calmStroke(animal, input);
-        Vec3 before = motionBefore(animal, state, stroke);
+        Vec3 before = animal.getDeltaMovement();
         double rise = nextRise(animal, state, before.y);
-
-        // Vanilla adds the input to the motion, so both take the factor, and the rest gives it
-        // back.
-        Vec3 motion = new Vec3(before.x * factor, rise, before.z * factor);
-        breakCovers(animal, motion);
+        Vec3 motion = new Vec3(before.x, rise, before.z);
+        breakCovers(animal, motion.add(ownStep));
         animal.setDeltaMovement(motion);
         if (animal.horizontalCollision) {
             animal.setOnGround(true);
         }
         state.stepLimit = stepLimit(state.column, animal.getY());
-        animal.travelInWaterWithNoGravity(new Vec3(stroke.x * factor, 0, stroke.z * factor));
+        animal.travelInWaterWithNoGravity();
         state.stepLimit = Double.POSITIVE_INFINITY;
 
         Vec3 left = animal.getDeltaMovement();
@@ -192,37 +204,8 @@ public final class SwimTravel {
             rise = animal.horizontalCollision ? 0 : left.y;
             state.floating.velocity = rise;
         }
-        state.lastMotion = new Vec3(left.x / factor, rise, left.z / factor);
-        animal.setDeltaMovement(state.lastMotion);
+        animal.setDeltaMovement(left.x, rise, left.z);
         state.floating.lastVy = Math.abs(rise) < VANILLA_STILL ? 0 : rise;
-    }
-
-    /**
-     * The wanted motion, but not faster than a walk. On land a chase has a higher speed modifier;
-     * in the water only the swim factor makes an animal faster.
-     */
-    private static Vec3 calmStroke(Dinosaur animal, Vec3 input) {
-        double walk = speedOf(animal).getValue();
-        double wanted = input.horizontalDistance();
-        return wanted > walk ? input.scale(walk / wanted) : input;
-    }
-
-    /**
-     * The motion at the start of this tick, with the slow motion to the sides that vanilla took
-     * away. One stroke of a dinosaur is often slower than that limit, so without it the animal
-     * would start from rest in each tick.
-     */
-    private static Vec3 motionBefore(Dinosaur animal, State state, Vec3 input) {
-        Vec3 now = animal.getDeltaMovement();
-        if (input.x == 0 && input.z == 0) {
-            return now;
-        }
-        return new Vec3(
-                keepSlow(now.x, state.lastMotion.x), now.y, keepSlow(now.z, state.lastMotion.z));
-    }
-
-    private static double keepSlow(double now, double last) {
-        return now == 0 && Math.abs(last) < VANILLA_STILL ? last : now;
     }
 
     /** How far up a swimmer may step: to the surface, or with no surface in reach, any step. */
@@ -382,9 +365,6 @@ public final class SwimTravel {
 
         /** The blocks at the last search for covers. */
         private @Nullable Cells searchedCells;
-
-        /** The motion that the last swim step left. */
-        private Vec3 lastMotion = Vec3.ZERO;
 
         /** The highest step of the move that runs now. */
         private double stepLimit = Double.POSITIVE_INFINITY;

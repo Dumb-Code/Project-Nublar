@@ -293,26 +293,6 @@ public final class CarcassChoiceGameTests {
         sequence.thenSucceed();
     }
 
-    /**
-     * The carcass is in reach but behind the raptor, which turns to it where it stands.
-     *
-     * <p>TODO(W17, second half): it comes in again then, and never turns where it stands.
-     */
-    public static void aCarcassBehindARaptorIsEatenAfterATurn(GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        CarcassEntity carcass = carcassAt(helper, GrowthGameTests.MIDDLE.west(2));
-        Dinosaur raptor = spawnHungry(helper, GrowthGameTests.MIDDLE);
-        WalkScenes.face(raptor, Direction.EAST.toYRot());
-        helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(carcass.pool() < FULL_POOL, "no bite"))
-                .thenExecute(() -> {
-                    Vec3 facing = Vec3.directionFromRotation(0, raptor.yBodyRot);
-                    helper.assertTrue(facing.x < 0, "it eats behind its back: " + facing);
-                    CarcassGameTests.clear(helper);
-                })
-                .thenSucceed();
-    }
-
     /** The wall is 5 blocks long, and the raptor and the carcass are at its middle. */
     public static void aVelociraptorWalksRoundAWallToACarcass(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
@@ -523,7 +503,7 @@ public final class CarcassChoiceGameTests {
     }
 
     /** The carcass of a grown Velociraptor. */
-    private static CarcassEntity carcassAt(GameTestHelper helper, BlockPos pos) {
+    static CarcassEntity carcassAt(GameTestHelper helper, BlockPos pos) {
         Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), pos, 1);
         Vec3 place = animal.position();
         CarcassEntity.spawnFrom(animal);

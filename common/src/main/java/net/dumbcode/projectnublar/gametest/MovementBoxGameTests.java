@@ -5,7 +5,6 @@ import java.util.List;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.DinosaurPart;
-import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -64,10 +63,10 @@ public final class MovementBoxGameTests {
     /** The first column of a wall or a bank. The walks go to higher x. */
     private static final int BANK_X = LandPathGameTests.BANK_X;
 
-    /** The wall with the gap: 6 blocks are free in the gap, and 2 lie over them. */
-    private static final int WALL_BLOCKS = 8;
+    /** The wall with the gap: 13 blocks are free in the gap, and one lies over them. */
+    private static final int WALL_BLOCKS = 14;
 
-    private static final int GAP_BLOCKS = 6;
+    private static final int GAP_BLOCKS = 13;
 
     /** The two sides of a fence in its block, and its height for a body. */
     private static final double FENCE_FIRST = 0.375;
@@ -113,9 +112,6 @@ public final class MovementBoxGameTests {
 
     /** Ticks in which a boat takes an animal that it touches. */
     private static final int BOARD_TICKS = 5;
-
-    /** The yaw of an animal that looks to higher x. */
-    private static final float AHEAD = -90F;
 
     private static final double TOLERANCE = GrowthGameTests.TOLERANCE;
 
@@ -191,8 +187,8 @@ public final class MovementBoxGameTests {
 
     // Walks.
 
-    /** Its neck is in the blocks over the gap, and the wall has no other way through. */
-    public static void anAdultBrachiosaurusWalksThroughAGapThreeWideAndSixHigh(
+    /** The gap is as high as its neck needs, and the wall has no other way through. */
+    public static void anAdultBrachiosaurusWalksThroughAGapThreeWideAndThirteenHigh(
             GameTestHelper helper) {
         WalkVerdict verdict = WalkVerdict.of(helper, placeWall(helper, 11, 13));
         Dinosaur animal = brachiosaurusAtStart(helper);
@@ -753,43 +749,16 @@ public final class MovementBoxGameTests {
     // The distances between animals.
 
     /**
-     * The distances of a Gallimimus count the 0.8 blocks by which it walks: the room beside it that
-     * makes a place tight, and the distance at which a calf stops.
-     *
-     * <p>The passage is 5 blocks wide. One animal has 3.0 blocks of room to one side and one has
-     * 2.5; the limit is 2.6.
+     * The distance at which a calf stops counts the 0.8 blocks by which a Gallimimus walks. The
+     * calf is at 0.7 of its growth: with the widths of the two bodies it would stop at 4 blocks.
      */
     public static void aGallimimusHasTheDistancesOfItsMovementBox(GameTestHelper helper) {
         BabyGameTests.prepare(helper);
-        for (int up = 0; up < 4; up++) {
-            for (int x = 2; x <= 21; x++) {
-                helper.setBlock(new BlockPos(x, FLOOR_Y + up, 1), Blocks.STONE);
-                helper.setBlock(new BlockPos(x, FLOOR_Y + up, 7), Blocks.STONE);
-            }
-        }
         EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
-        Dinosaur open = LandPathGameTests.walker(helper, type, MIDDLE, 1);
-        faceEast(helper, open, new Vec3(6.5, FLOOR_Y, 3.25));
-        Dinosaur tight = LandPathGameTests.walker(helper, type, MIDDLE, 1);
-        faceEast(helper, tight, new Vec3(14.5, FLOOR_Y, 3.75));
-
-        // At 0.7 of its growth: with the widths of the two bodies it would stop at 4 blocks.
         Dinosaur parent = BabyGameTests.parentAt(helper, type, BabyGameTests.at(17.5, 16.5));
         Dinosaur calf = BabyGameTests.calfOf(helper, parent, 0.7, BabyGameTests.at(10.5, 16.5));
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
-                .thenExecuteAfter(
-                        LandPathGameTests.STAND_TICKS,
-                        () -> {
-                            helper.assertFalse(
-                                    isOnTightGround(open), "3.0 blocks of room is tight");
-                            helper.assertTrue(isOnTightGround(tight), "2.5 blocks of room is open");
-                            // The first one goes to a place of the other kind, so it did look.
-                            faceEast(helper, open, new Vec3(9.5, FLOOR_Y, 3.75));
-                        })
-                .thenExecuteAfter(
-                        LandPathGameTests.STAND_TICKS,
-                        () -> helper.assertTrue(isOnTightGround(open), "it did not look again"))
                 .thenWaitUntil(() -> {
                     double away = calf.distanceTo(parent);
                     helper.assertTrue(away <= 4, "the calf is " + away + " blocks away");
@@ -803,18 +772,6 @@ public final class MovementBoxGameTests {
                                     "the calf stopped " + away + " blocks from its parent");
                         })
                 .thenSucceed();
-    }
-
-    private static boolean isOnTightGround(Dinosaur animal) {
-        return ((HerdMoveControl) animal.getMoveControl()).tightGround();
-    }
-
-    /** Puts an animal at a place of the test, so that its sides lie across the passage. */
-    private static void faceEast(GameTestHelper helper, Dinosaur animal, Vec3 at) {
-        Vec3 place = helper.absoluteVec(at);
-        animal.snapTo(place.x, place.y, place.z, AHEAD, 0F);
-        animal.setYBodyRot(AHEAD);
-        animal.setYHeadRot(AHEAD);
     }
 
     // Boats.

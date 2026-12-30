@@ -53,6 +53,9 @@ class SnapRungTest {
      */
     private static final Vec3 AT_FENCE = new Vec3(1.04, 0, 0.5);
 
+    /** The way that it looks. */
+    private static final Vec3 EAST = new Vec3(1, 0, 0);
+
     private Blocky world;
 
     @BeforeAll
@@ -64,6 +67,20 @@ class SnapRungTest {
     void makeFloor() {
         this.world = new Blocky();
         this.world.fill(-5, -1, -5, 5, -1, 5, Blocks.STONE.defaultBlockState());
+    }
+
+    /** It stands in the middle of a full column, a little nearer to each side in turn. */
+    @Test
+    void ofAboutEquallyNearSpotsTheOneAheadComesFirst() {
+        this.world.fill(0, 0, 0, 0, 0, 0, Blocks.STONE.defaultBlockState());
+        this.world.fill(0, 1, 0, 0, 1, 0, Blocks.STONE.defaultBlockState());
+        for (Vec3 heading : List.of(EAST, EAST.reverse(), new Vec3(0, 0, 1), new Vec3(0, 0, -1))) {
+            for (Vec3 aside : List.of(EAST, EAST.reverse(), new Vec3(0, 0, 1))) {
+                Vec3 feet = new Vec3(0.5, 0, 0.5).add(aside.scale(0.05));
+                Vec3 spot = SnapRung.find(this.world, this.body(), feet, heading, REACH);
+                assertSpot(0.5 + heading.x, 0, 0.5 + heading.z, spot);
+            }
+        }
     }
 
     /** Its own column is full, and the free ones beside it are 0.6, 0.9, 1.1 and 1.4 away. */
@@ -130,9 +147,9 @@ class SnapRungTest {
         this.fillInside();
         this.world.fill(1, 0, -5, 1, 0, 5, topTrapdoor());
         Vec3 feet = new Vec3(1.1, 0, 0.5);
-        assertNull(SnapRung.find(this.world, this.lowBody(true), feet, REACH));
+        assertNull(SnapRung.find(this.world, this.lowBody(true), feet, EAST, REACH));
         assertNotNull(
-                SnapRung.find(this.world, this.lowBody(false), feet, REACH),
+                SnapRung.find(this.world, this.lowBody(false), feet, EAST, REACH),
                 "under a plate that is no fence");
     }
 
@@ -167,7 +184,7 @@ class SnapRungTest {
                         BlockFilter.VANILLA,
                         box -> box.minX > 3,
                         (level, pos) -> level.getBlockState(pos).is(Blocks.OAK_FENCE));
-        assertNull(SnapRung.find(this.world, body, new Vec3(0.5, 0, 0.5), 4));
+        assertNull(SnapRung.find(this.world, body, new Vec3(0.5, 0, 0.5), EAST, 4));
     }
 
     @Test
@@ -183,7 +200,7 @@ class SnapRungTest {
         this.fillInside();
         this.placeFence(Blocks.COBBLESTONE_WALL.defaultBlockState());
         // Beside a wall it stands 0.125 blocks farther from the middle of it.
-        assertNull(SnapRung.find(this.world, this.body(), new Vec3(0.91, 0, 0.5), 1.7));
+        assertNull(SnapRung.find(this.world, this.body(), new Vec3(0.91, 0, 0.5), EAST, 1.7));
 
         this.placeFence(gate(false));
         assertNull(this.find(AT_FENCE));
@@ -197,10 +214,10 @@ class SnapRungTest {
         this.closeRing();
         Vec3 feet = new Vec3(0.5, 0, 0.5);
         double longReach = 2.2;
-        assertNull(SnapRung.find(this.world, this.body(), feet, longReach));
+        assertNull(SnapRung.find(this.world, this.body(), feet, EAST, longReach));
 
         this.world.fill(1, 1, 0, 1, 2, 0, Blocks.AIR.defaultBlockState());
-        assertSpot(1.5, 1, 0.5, SnapRung.find(this.world, this.body(), feet, longReach));
+        assertSpot(1.5, 1, 0.5, SnapRung.find(this.world, this.body(), feet, EAST, longReach));
     }
 
     /**
@@ -212,12 +229,12 @@ class SnapRungTest {
         this.closeRing();
         Vec3 feet = new Vec3(0.5, 0, 0.5);
         for (double longReach : new double[] {3, 4}) {
-            assertNull(SnapRung.find(this.world, this.body(), feet, longReach));
+            assertNull(SnapRung.find(this.world, this.body(), feet, EAST, longReach));
         }
 
         this.world.put(1, 1, 0, Blocks.SMOOTH_STONE_SLAB.defaultBlockState());
         this.world.put(1, 2, 0, Blocks.AIR.defaultBlockState());
-        assertSpot(1.5, 1.5, 0.5, SnapRung.find(this.world, this.body(), feet, 3));
+        assertSpot(1.5, 1.5, 0.5, SnapRung.find(this.world, this.body(), feet, EAST, 3));
     }
 
     /** The panel of an open trapdoor stands at the side of its block: nobody stands on it. */
@@ -239,7 +256,7 @@ class SnapRungTest {
         this.closeRing();
         Vec3 feet = new Vec3(0.5, 0, 0.5);
         this.world.put(0, 0, 0, topTrapdoor());
-        assertNull(SnapRung.find(this.world, this.lowBody(false), feet, REACH));
+        assertNull(SnapRung.find(this.world, this.lowBody(false), feet, EAST, REACH));
     }
 
     private static BlockState topTrapdoor() {
@@ -306,7 +323,7 @@ class SnapRungTest {
     }
 
     private @Nullable Vec3 find(Vec3 feet) {
-        return SnapRung.find(this.world, this.body(), feet, REACH);
+        return SnapRung.find(this.world, this.body(), feet, EAST, REACH);
     }
 
     private SnapRung.Body body() {

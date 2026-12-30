@@ -9,16 +9,20 @@ import net.dumbcode.projectnublar.entity.dinosaur.BlockReads;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyFit;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
+import net.dumbcode.projectnublar.entity.dinosaur.JumpFlight;
 import net.dumbcode.projectnublar.entity.dinosaur.JumpRules;
+import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.entity.dinosaur.ProbeGrid;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Node;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -678,5 +682,195 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
             }
         }
         return false;
+    }
+
+    // The launch.
+
+    /** Whether a path goes on from a place only by a jump. */
+    static boolean isTakeOff(Path path, int index) {
+        return isLandingAt(path, index + 1);
+    }
+
+    /** Returns the yaw of the jump of a path from its take-off, in radians. */
+    static double flightYaw(Path path, int takeOff) {
+        BlockPos way = path.getNodePos(takeOff + 1).subtract(path.getNodePos(takeOff));
+        Direction side = Direction.getApproximateNearest(way.getX(), 0, way.getZ());
+        return Math.toRadians(side.toYRot());
+    }
+
+    /** Whether a path comes to a place by a jump. */
+    static boolean isLandingAt(Path path, int index) {
+        return index < path.getNodeCount() && path.getNode(index) instanceof Landing;
+    }
+
+    /**
+     * The jumps of one animal along its path (D754). At the last place before a jump it tests the
+     * flight again from where it stands, and jumps. It jumps only when it is lined up with its
+     * flight ({@link WalkPlanner#isOnLine}): nothing turns it in the air. When it cannot jump
+     * there, it plans another way. The server thread only.
+     */
+    static final class TakeOffs {
+        /**
+         * An animal jumps from here to the middle of its take-off place, in blocks on each axis: a
+         * fence can stop it beside the middle. One that lines up farther before it jumps there.
+         */
+        private static final double TAKE_OFF_BLOCKS = 0.6;
+
+        /** An animal so near the middle of its take-off place gets no nearer, in blocks. */
+        private static final double MIDDLE_BLOCKS = 0.1;
+
+        /**
+         * An animal that could not jump for so long at its take-off place takes another way. In
+         * ticks.
+         */
+        private static final int TAKE_OFF_TICKS = 20;
+
+        /** So long after a jump that failed the animal does not jump from the same place. */
+        private static final int REFUSED_JUMP_TICKS = 100;
+
+        /** What became of a take-off in one tick. */
+        enum Answer {
+            /** The animal is not there yet, or waits there: it walks on to the middle. */
+            NOT_YET,
+            /** The jump runs now. */
+            JUMPS,
+            /** The animal cannot jump from there. */
+            REFUSED
+        }
+
+        private final Dinosaur animal;
+        private final Level level;
+        private final FenceAwareNodeEvaluator evaluator;
+
+        /** For how many ticks in a row the animal has been at a take-off and could not jump. */
+        private int ticks;
+
+        /** Game time from which the next jump may start. */
+        private long nextTime;
+
+        /**
+         * Makes the jumps of an animal. It reads nothing of the animal yet.
+         *
+         * @param animal the animal
+         * @param level its level
+         * @param evaluator the node evaluator of its searches, which leaves out refused jumps
+         */
+        TakeOffs(Dinosaur animal, Level level, FenceAwareNodeEvaluator evaluator) {
+            this.animal = animal;
+            this.level = level;
+            this.evaluator = evaluator;
+        }
+
+        /** Begins with another place of the path. */
+        void begin() {
+            this.ticks = 0;
+        }
+
+        /**
+         * Starts the jump as soon as the flight from where the body stands is free, and not before
+         * {@code movement.jump_gap_ticks} after the last start. The body must be lined up. A flight
+         * that is still not free in the middle of the place, or after {@value #TAKE_OFF_TICKS}
+         * ticks, is refused.
+         *
+         * @param path the path; its next place is the take-off
+         * @param line the way from the line-up to the take-off
+         * @param reachY how far the feet may be above or below the place, in blocks
+         */
+        Answer tick(Path path, PassPoints.Straight line, double reachY) {
+            if (!this.isLinedUp(path, line, reachY)
+                    || !this.animal.onGround()
+                    || this.level.getGameTime() < this.nextTime
+                    || this.animal.isSitting()
+                    || this.animal.isResting()) {
+                return Answer.NOT_YET;
+            }
+            if (this.jump(path)) {
+                this.ticks = 0;
+                return Answer.JUMPS;
+            }
+            this.ticks++;
+            boolean isInTheMiddle =
+                    line.along(this.animal.getX(), this.animal.getZ())
+                            > line.blocks() - MIDDLE_BLOCKS;
+            return this.ticks >= TAKE_OFF_TICKS || isInTheMiddle ? Answer.REFUSED : Answer.NOT_YET;
+        }
+
+        /** Whether the last jump was so short a time ago that the next one may not start yet. */
+        boolean waitsForGap() {
+            return this.animal.onGround() && this.level.getGameTime() < this.nextTime;
+        }
+
+        /**
+         * Whether the body is at the take-off that is the next place of a path, and faces along its
+         * flight.
+         */
+        boolean isLinedUp(Path path, PassPoints.Straight line, double reachY) {
+            CurveStep.Pose pose = this.animal.ownMoveControl().pose();
+            double along = line.along(pose.x(), pose.z());
+            double before = Math.max(TAKE_OFF_BLOCKS - line.blocks(), WalkPlanner.LINE_BLOCKS);
+            double height = path.getNextNode().y;
+            return Math.abs(this.animal.getY() - height) < reachY
+                    && along >= -before
+                    && along <= line.blocks() + TAKE_OFF_BLOCKS
+                    && WalkPlanner.isOnLine(pose, line.x(), line.z(), line.yaw());
+        }
+
+        /** Starts the jump to the next but one place of the path when its flight is free now. */
+        private boolean jump(Path path) {
+            List<AABB> plan =
+                    this.planFlight(path, path.getNextNodeIndex(), this.animal.getBoundingBox());
+            if (plan == null
+                    || !this.animal
+                            .ownMoveControl()
+                            .request(MoveOperation.JUMP, new JumpFlight(plan))) {
+                return false;
+            }
+            this.nextTime = this.level.getGameTime() + JumpRules.gapTicks();
+            return true;
+        }
+
+        /**
+         * Whether the flight from a pose at a take-off is free now.
+         *
+         * @param feet the height of the feet there
+         */
+        boolean isFlightFree(Path path, int takeOff, CurveStep.Pose at, double feet) {
+            Vec3 here = this.animal.position();
+            AABB box =
+                    this.animal
+                            .getBoundingBox()
+                            .move(at.x() - here.x, feet - here.y, at.z() - here.z);
+            return this.planFlight(path, takeOff, box) != null;
+        }
+
+        /** Returns the flight from a box at a take-off, or null when there is none now. */
+        private @Nullable List<AABB> planFlight(Path path, int takeOff, AABB box) {
+            Vec3 aim = ProbeGrid.placeOnPath(path, takeOff + 1, this.animal);
+            Jumper body = Jumper.of(this.animal);
+            if (body == null || LabHatchling.blocksMove(this.animal, aim.x, aim.z)) {
+                return null;
+            }
+            JumpEdge edge =
+                    findBetween(
+                            this.level,
+                            FenceJump.IN_WORLD,
+                            body,
+                            path.getNodePos(takeOff),
+                            box.minY,
+                            path.getNodePos(takeOff + 1));
+            if (edge == null) {
+                return null;
+            }
+            List<AABB> plan = edge.plan(body, box);
+            return isWayFree(this.level, FenceJump.IN_WORLD, plan, body.filter()) ? plan : null;
+        }
+
+        /** Leaves the jumps from a place of a path out of the next searches. */
+        void refuse(Path path, int takeOff) {
+            this.ticks = 0;
+            this.evaluator.refuseJumpsFrom(
+                    path.getNodePos(Math.max(takeOff, 0)),
+                    this.level.getGameTime() + REFUSED_JUMP_TICKS);
+        }
     }
 }

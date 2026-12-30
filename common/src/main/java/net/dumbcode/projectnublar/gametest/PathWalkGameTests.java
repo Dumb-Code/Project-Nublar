@@ -6,9 +6,8 @@ import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.entity.dinosaur.BendBrake;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl;
+import net.dumbcode.projectnublar.entity.dinosaur.Trunk;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -50,7 +49,10 @@ public final class PathWalkGameTests {
     private static final int LAST_ROW = 22;
 
     /** The first row of a gap at the side of the arena. */
-    private static final int SIDE_ROW = 4;
+    private static final int SIDE_ROW = 10;
+
+    /** The column to which a runner goes when a hazard comes before it. */
+    private static final int RUN_GOAL_X = 20;
 
     /** The column of a wall across the arena. */
     private static final int WALL_X = LandPathGameTests.BANK_X;
@@ -73,8 +75,19 @@ public final class PathWalkGameTests {
 
     private static final double TOLERANCE = 1.0E-3;
 
+    /**
+     * An animal 2 blocks before a gate has come to a stand after so many ticks. It stands beside
+     * the last place of its new path then, and vanilla ends that path after 100 ticks.
+     */
+    private static final int STOP_TICKS = 60;
+
     private PathWalkGameTests() {
         throw new AssertionError("No PathWalkGameTests instances");
+    }
+
+    /** The way that an animal needs to come to rest when it brakes in the next tick, in blocks. */
+    static double restBlocks(Dinosaur animal) {
+        return animal.turnLimits().brakingWay(animal.ownMoveControl().pose().speed());
     }
 
     // The places of a path.
@@ -149,7 +162,9 @@ public final class PathWalkGameTests {
         sequence.thenExecute(
                         () -> {
                             walk[0] = new Walk(helper, type, List.of());
-                            walk[0].place(new Vec3(5.5, FLOOR_Y, ROW + 0.5), EAST);
+                            // In the line of the gap, which is hardly wider than the body.
+                            double middle = ROW + Mth.ceil(width) / 2.0;
+                            walk[0].place(new Vec3(5.5, FLOOR_Y, middle), EAST);
                             walk[0].setWidth(width);
                         })
                 .thenExecuteAfter(
@@ -180,7 +195,7 @@ public final class PathWalkGameTests {
         sequence.thenExecute(
                         () -> {
                             walk[0] = new Walk(helper, type, solids);
-                            walk[0].place(new Vec3(4.5, FLOOR_Y, ROW + 0.5), EAST);
+                            walk[0].place(new Vec3(2.5, FLOOR_Y, ROW + 0.5), EAST);
                             walk[0].setWidth(width);
                         })
                 .thenExecuteAfter(
@@ -552,7 +567,8 @@ public final class PathWalkGameTests {
     /**
      * A fence across the arena, over which the Gallimimus jumps, so its straight way leads to the
      * place of the jump. When it is on its way a pillar comes to stand before it. No block update
-     * tells of it, so vanilla plans no new path: only the check of the way can see it.
+     * tells of it, so vanilla plans no new path: only the check of the way can see it. It jumps
+     * beside its row then, and the goal lies so far behind that its circle leads back to the row.
      */
     public static void aGallimimusGoesRoundAPillarThatIsSetOnItsStraightWayToAJump(
             GameTestHelper helper) {
@@ -567,13 +583,10 @@ public final class PathWalkGameTests {
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenExecuteAfter(
-                        STAND_TICKS, () -> walk.walkTo(new BlockPos(fenceX + 3, FLOOR_Y, ROW)))
+                        STAND_TICKS, () -> walk.walkTo(new BlockPos(fenceX + 4, FLOOR_Y, ROW)))
                 .thenWaitUntil(
-                        () -> helper.assertTrue(walk.relative().x > 7, "it is not on its way"))
+                        () -> helper.assertTrue(walk.relative().x > 6, "it is not on its way"))
                 .thenExecute(() -> {
-                    helper.assertTrue(
-                            walk.wanted().x > WALL_X + 1,
-                            "its way does not lead past the pillar, but to " + walk.wanted());
                     for (int up = 0; up < 3; up++) {
                         helper.getLevel()
                                 .setBlock(
@@ -603,7 +616,7 @@ public final class PathWalkGameTests {
                         25,
                         () ->
                                 helper.assertTrue(
-                                        BendBrake.speedOf(walk.animal)
+                                        walk.animal.ownMoveControl().pose().speed()
                                                 <= walk.animal.walkBlocksPerTick(),
                                         "it still runs before the lava"))
                 .thenSucceed();
@@ -769,11 +782,11 @@ public final class PathWalkGameTests {
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenExecuteAfter(STAND_TICKS, () -> walk.walkTo(goal))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(walk.wanted().x > WALL_X + 1, "it takes no straight way"))
                 .thenExecuteAfter(
                         4,
                         () -> {
-                            helper.assertTrue(
-                                    walk.wanted().x > WALL_X + 1, "it takes no straight way");
                             WaterPathGameTests.fill(
                                     helper,
                                     WALL_X,
@@ -815,7 +828,8 @@ public final class PathWalkGameTests {
         walk.sequence =
                 helper.startSequence()
                         .thenExecuteAfter(
-                                STAND_TICKS, () -> walk.runTo(new BlockPos(20, FLOOR_Y, ROW)))
+                                STAND_TICKS,
+                                () -> walk.runTo(new BlockPos(RUN_GOAL_X, FLOOR_Y, ROW)))
                         .thenWaitUntil(() ->
                                 helper.assertTrue(walk.relative().x > 9, "it is not on its way"))
                         .thenExecute(() -> walk.animal.getNavigation().recomputePath())
@@ -825,7 +839,7 @@ public final class PathWalkGameTests {
                             walk.assertRuns();
                             int first = Mth.ceil(walk.nose() + walk.restBlocks());
                             helper.assertTrue(
-                                    walk.wanted().x > first + 2,
+                                    first + 2 < RUN_GOAL_X,
                                     "its way does not cross the hazard at " + first);
                             hazard.accept(first);
                             walk.check =
@@ -955,14 +969,14 @@ public final class PathWalkGameTests {
     }
 
     /**
-     * A Brachiosaurus stands half a block beside a long wall and faces along it. Its goal is 10
+     * A Brachiosaurus stands half a block beside a long wall and faces along it. Its goal is 8
      * blocks behind it and a little nearer to the wall, so the short way round leads towards the
-     * wall. It turns where it stands and walks there. It does not walk backward along the wall.
+     * wall. It walks round on its circle on the free side, and not backward along the wall.
      */
     public static void aBrachiosaurusBesideALongWallDoesNotWalkBackwardToAGoalBehindIt(
             GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
-        int wallRow = ROW - 4;
+        int wallRow = ROW - 9;
         for (int x = FIRST_ROW; x <= LAST_ROW; x++) {
             for (int up = 0; up < 3; up++) {
                 helper.setBlock(new BlockPos(x, FLOOR_Y + up, wallRow), Blocks.STONE);
@@ -970,8 +984,8 @@ public final class PathWalkGameTests {
         }
         Walk walk = new Walk(helper, EntityInit.BRACHIOSAURUS.get(), List.of());
         double z = wallRow + 1.5 + walk.animal.getBbWidth() / 2;
-        walk.place(new Vec3(17.5, FLOOR_Y, z), EAST);
-        ReverseWatch watch = new ReverseWatch(walk.animal);
+        walk.place(new Vec3(12.5, FLOOR_Y, z), EAST);
+        BackWatch watch = new BackWatch(walk.animal);
         walk.check =
                 () -> {
                     watch.tick();
@@ -980,7 +994,7 @@ public final class PathWalkGameTests {
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenExecuteAfter(
-                        STAND_TICKS, () -> walk.walkTo(new BlockPos(6, FLOOR_Y, wallRow + 1)))
+                        STAND_TICKS, () -> walk.walkTo(new BlockPos(4, FLOOR_Y, wallRow + 1)))
                 .thenWaitUntil(() -> {
                     Vec3 place = walk.relative();
                     helper.assertTrue(place.x < 8.5, "it came only to " + place);
@@ -1024,14 +1038,13 @@ public final class PathWalkGameTests {
 
     /**
      * A single gate, to which the animal comes at a slant: it is 0.8 wide and the gap between the
-     * fences 1.0, and it touches nothing. Then a double gate straight ahead of one half of it: from
-     * 3 blocks before it the animal goes to the middle of both.
+     * fences 1.0, and it touches nothing. Then a double gate straight ahead of one half of it: the
+     * animal goes to the middle of both, and it is on its line when its trunk comes to the gate.
      */
     public static void aGallimimusAimsSquareThroughAnOpenGateFromThreeBlocksBefore(
             GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
         Walk[] walk = new Walk[1];
-        List<Vec3> aimsAtMiddle = new ArrayList<>();
         GameTestSequence sequence = helper.startSequence();
         sequence.thenExecute(
                         () -> {
@@ -1045,52 +1058,32 @@ public final class PathWalkGameTests {
                     walk[0].end();
                     placeGate(helper, 2, true);
                     walk[0] = gateWalker(helper, ROW + 0.5);
-                    Walk now = walk[0];
-                    now.check =
-                            () -> {
-                                if (now.aimsAtMiddle()) {
-                                    aimsAtMiddle.add(now.lastPlace);
-                                }
-                            };
+                    walk[0].check = walk[0]::assertOnLineInGate;
                 })
                 .thenExecuteAfter(STAND_TICKS, () -> walk[0].walkTo(new BlockPos(18, FLOOR_Y, ROW)))
                 .thenWaitUntil(() -> walk[0].assertArrived(16))
-                .thenExecute(() -> {
-                    walk[0].assertCrossedAt(DOUBLE_GATE_Z, 15);
-                    helper.assertFalse(aimsAtMiddle.isEmpty(), "it never aimed at the middle");
-                    double before = WALL_X + 0.5 - aimsAtMiddle.getFirst().x;
-                    helper.assertTrue(
-                            before <= 3 && before > 2.7,
-                            "it lined up " + before + " blocks before the gate");
-                });
+                .thenExecute(() -> walk[0].assertCrossedAt(DOUBLE_GATE_Z, 15));
         ChunkLoadWatch.guard(helper);
         sequence.thenSucceed();
     }
 
-    /** Behind the double gate the animal goes back to the row of its path. */
+    /**
+     * The animal goes straight on until its trunk is out of the double gate. Then it goes back to
+     * the row of its path: its walk ends within half its width of the middle of its goal.
+     */
     public static void theAimEndsOneBlockPastTheGate(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
         placeGate(helper, 2, true);
         Walk walk = gateWalker(helper, ROW + 0.5);
-        Vec3[] lastAimed = new Vec3[1];
-        walk.check =
-                () -> {
-                    if (walk.aimsAtMiddle()) {
-                        lastAimed[0] = walk.lastPlace;
-                    }
-                };
+        walk.check = walk::assertOnLineInGate;
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenExecuteAfter(STAND_TICKS, () -> walk.walkTo(new BlockPos(20, FLOOR_Y, ROW)))
                 .thenWaitUntil(() -> walk.assertArrived(18))
                 .thenExecute(() -> {
-                    helper.assertTrue(lastAimed[0] != null, "it never aimed at the middle");
-                    double past = lastAimed[0].x - (WALL_X + 0.5);
-                    helper.assertTrue(
-                            past <= 1 && past > 0.7,
-                            "its last aim at the middle was " + past + " blocks past the gate");
+                    walk.assertCrossedAt(DOUBLE_GATE_Z, 15);
                     GrowthGameTests.assertNear(
-                            helper, walk.relative().z, ROW + 0.5, 0.2, "its row behind the gate");
+                            helper, walk.relative().z, ROW + 0.5, 0.4, "its row behind the gate");
                 })
                 .thenSucceed();
     }
@@ -1170,8 +1163,8 @@ public final class PathWalkGameTests {
     /**
      * The search gives no way through a closed gate. Then an open one closes 2 blocks ahead. In the
      * first tick no block update tells of it, so vanilla plans no new path, and the animal must see
-     * it itself: it aims at the row of its path again. Then the update comes, as in play, and the
-     * animal stops before the gate and does not touch it.
+     * it itself. Then the update comes, as in play. The animal stops before the gate and does not
+     * touch it.
      */
     public static void aClosedGateChangesNothingAndStaysClosed(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
@@ -1205,18 +1198,17 @@ public final class PathWalkGameTests {
                         helper.assertTrue(
                                 walk.relative().x > WALL_X + 0.5 - 2, "it is not near the gate"))
                 .thenExecute(() -> {
-                    helper.assertTrue(
-                            walk.aimsAtMiddle(), "it aims at " + walk.wanted() + ", gate open");
+                    double z = walk.relative().z;
+                    helper.assertTrue(z > ROW + 0.6, "it keeps its row at an open gate, z " + z);
                     setGate(helper, ROW, false, Block.UPDATE_KNOWN_SHAPE);
                     setGate(helper, ROW + 1, false, Block.UPDATE_KNOWN_SHAPE);
+                    walk.mayStand = true;
                 })
                 .thenExecuteAfter(
                         1,
                         () -> {
                             helper.assertTrue(
                                     walk.animal.getNavigation().isInProgress(), "its path is gone");
-                            GrowthGameTests.assertNear(
-                                    helper, walk.wanted().z, ROW + 0.5, TOLERANCE, "its aim, shut");
                             for (int row = ROW; row <= ROW + 1; row++) {
                                 BlockPos gate =
                                         helper.absolutePos(new BlockPos(WALL_X, FLOOR_Y, row));
@@ -1229,7 +1221,7 @@ public final class PathWalkGameTests {
                                                 Block.UPDATE_ALL);
                             }
                         })
-                .thenExecuteAfter(LandPathGameTests.NO_WAY_TICKS, () -> assertGate(helper, false))
+                .thenExecuteAfter(STOP_TICKS, () -> assertGate(helper, false))
                 .thenSucceed();
     }
 
@@ -1242,11 +1234,14 @@ public final class PathWalkGameTests {
 
     /**
      * Sets a wall across the arena with a gate in it, from {@link #ROW} on. The block on each side
-     * of the gate is a fence. A Gallimimus, 2.39 high, would jump a closed gate, so a beam lies 3
-     * blocks over the ground: it walks under it and has no room to jump.
+     * of the gate is a fence. A Gallimimus would jump a closed gate, so a beam lies 4 blocks over
+     * the ground: it walks under it, and its body of 2.39 blocks has no room to rise over the gate.
      */
     private static void placeGate(GameTestHelper helper, int gates, boolean isOpen) {
         placeWall(helper, ROW, gates);
+        // The beam is above the arena, which vanilla does not clear.
+        TestCleanup.atEnd(helper, () -> placeBeam(helper, gates, Blocks.AIR));
+        placeBeam(helper, gates, Blocks.STONE);
         for (int row : new int[] {ROW - 1, ROW + gates}) {
             for (int up = 0; up < 3; up++) {
                 helper.setBlock(new BlockPos(WALL_X, FLOOR_Y + up, row), Blocks.OAK_FENCE);
@@ -1254,7 +1249,12 @@ public final class PathWalkGameTests {
         }
         for (int gate = 0; gate < gates; gate++) {
             setGate(helper, ROW + gate, isOpen, Block.UPDATE_ALL);
-            helper.setBlock(new BlockPos(WALL_X, FLOOR_Y + 3, ROW + gate), Blocks.STONE);
+        }
+    }
+
+    private static void placeBeam(GameTestHelper helper, int gates, Block block) {
+        for (int gate = 0; gate < gates; gate++) {
+            helper.setBlock(new BlockPos(WALL_X, FLOOR_Y + 4, ROW + gate), block);
         }
     }
 
@@ -1280,13 +1280,10 @@ public final class PathWalkGameTests {
     /** One animal with no behaviours that a test sends on a path, and what it did in each tick. */
     private static final class Walk {
         /**
-         * An animal on a path that gets nowhere for so long stalls (D388). Its turns do not count:
-         * a heavy animal takes slow steps on the spot where the ground is tight.
+         * An animal on a path that gets nowhere for so long stalls (D388). A Brachiosaurus that
+         * must go backward for the room of its turn needs 15 ticks for the first quarter block.
          */
-        private static final int STALL_TICKS = 20;
-
-        /** So many ticks of all its turns do not count: one that turns to and fro stalls too. */
-        private static final int MOST_TURN_TICKS = 200;
+        private static final int STALL_TICKS = 25;
 
         /** An animal gets somewhere when it is this far from where its count began, in blocks. */
         private static final double STALL_BLOCKS = 0.25;
@@ -1297,6 +1294,9 @@ public final class PathWalkGameTests {
 
         /** Whether it fails the test when the body runs against a block. */
         private boolean touchesNothing;
+
+        /** Whether it may stand on its path: its way was closed. */
+        private boolean mayStand;
 
         /** What the test does with it, when a helper sets the scene. */
         private @Nullable GameTestSequence sequence;
@@ -1309,7 +1309,12 @@ public final class PathWalkGameTests {
 
         private Vec3 stallPlace = Vec3.ZERO;
         private int stallTicks;
-        private int turnTicks;
+
+        /** Its own signed step in the last tick, the ticks of its last braking, its ways back. */
+        private double lastStep;
+
+        private int brakingTicks;
+        private int waysBack;
 
         /** The heights at which it stood on the ground, relative to the test. */
         private final TreeSet<Double> heights = new TreeSet<>();
@@ -1383,6 +1388,7 @@ public final class PathWalkGameTests {
         /** As {@link #walkTo}, at its run. */
         void runTo(BlockPos goal) {
             this.walkTo(goal);
+            WalkScenes.letSprintAfterPrey(this.helper, this.animal, goal);
             this.animal.getNavigation().setSpeedModifier(this.animal.runModifier());
         }
 
@@ -1401,13 +1407,13 @@ public final class PathWalkGameTests {
 
         /** The way that it needs to come to rest when it brakes in the next tick, in blocks. */
         double restBlocks() {
-            return BendBrake.rollBlocks(this.animal) + BendBrake.speedOf(this.animal);
+            return PathWalkGameTests.restBlocks(this.animal);
         }
 
         /** How far to the east its body glides when nothing pushes it any more. */
         double glideEnd() {
             // Friction leaves 1.2 times the last move.
-            return this.nose() + 1.21 * BendBrake.speedOf(this.animal);
+            return this.nose() + 1.21 * this.animal.ownMoveControl().pose().speed();
         }
 
         /** The first column that its glide does not touch, with a little to spare. */
@@ -1416,7 +1422,7 @@ public final class PathWalkGameTests {
         }
 
         void assertRuns() {
-            double speed = BendBrake.speedOf(this.animal);
+            double speed = this.animal.ownMoveControl().pose().speed();
             this.helper.assertTrue(
                     speed > 2 * this.animal.walkBlocksPerTick(),
                     "it does not run, but goes " + speed);
@@ -1430,11 +1436,17 @@ public final class PathWalkGameTests {
         }
 
         /**
-         * Whether it aims at the middle of the double gate; its path leads half a block beside it.
-         * Very near its aim an animal keeps its heading, so the place moves a little.
+         * While its trunk is in the double gate it goes straight through the middle; its path leads
+         * half a block beside that.
          */
-        boolean aimsAtMiddle() {
-            return Math.abs(this.wanted().z - DOUBLE_GATE_Z) < 0.1;
+        void assertOnLineInGate() {
+            Vec3 place = this.relative();
+            if (Math.abs(place.x - (WALL_X + 0.5)) < 0.5 + Trunk.reach(this.animal)) {
+                GrowthGameTests.assertNear(
+                        this.helper, place.z, DOUBLE_GATE_Z, 0.25, "its line in the gate");
+                double turn = Mth.degreesDifference(EAST, this.animal.getYRot());
+                GrowthGameTests.assertNear(this.helper, turn, 0, 3, "its turn in the gate");
+            }
         }
 
         private void tick() {
@@ -1462,21 +1474,36 @@ public final class PathWalkGameTests {
         }
 
         private void countStall(Vec3 place) {
-            if (this.animal.getNavigation().isDone()
+            if (this.mayStand
+                    || this.animal.getNavigation().isDone()
                     || place.subtract(this.stallPlace).horizontalDistance() >= STALL_BLOCKS) {
                 this.stallPlace = place;
                 this.stallTicks = 0;
+                this.brakingTicks = 0;
+                this.lastStep = this.animal.ownMoveControl().ownMove();
                 return;
             }
-            boolean isTurning =
-                    this.turnTicks < MOST_TURN_TICKS
-                            && this.animal.getMoveControl() instanceof HerdMoveControl control
-                            && control.isTurning();
-            this.turnTicks += isTurning ? 1 : 0;
-            this.stallTicks += isTurning ? 0 : 1;
+            this.stallTicks++;
+            this.leaveOutTheWayBack();
             this.helper.assertTrue(
                     this.stallTicks <= STALL_TICKS,
                     this.name() + " stalls on its path at " + place);
+        }
+
+        /** Its one planned way back is no stall, and neither is the braking before it. */
+        private void leaveOutTheWayBack() {
+            double step = this.animal.ownMoveControl().ownMove();
+            if (step < 0 && this.lastStep >= 0) {
+                this.waysBack++;
+                this.stallTicks -= this.waysBack == 1 ? this.brakingTicks : 0;
+            }
+            if (step < 0 && this.waysBack == 1) {
+                this.stallTicks--;
+            }
+            if (step > 0) {
+                this.brakingTicks = step < this.lastStep ? this.brakingTicks + 1 : 0;
+            }
+            this.lastStep = step;
         }
 
         /** Whether its walk is over, behind a column. */

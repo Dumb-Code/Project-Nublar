@@ -2,7 +2,6 @@ package net.dumbcode.projectnublar.entity.dinosaur;
 
 import java.util.List;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.BodyMove;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -14,7 +13,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>The flight ends on the ground of the landing. It also ends when the body comes into water, on
  * its way up too, or is not where the plan has it: something hit it or was in its way. Then
- * vanilla's physics finish the fall.
+ * vanilla's physics finish the fall. It never turns the body: that faced its flight at the launch.
  */
 public final class JumpFlight implements BodyMove {
     /** So far from its box of the plan the body is off its way, in blocks. */
@@ -44,18 +43,13 @@ public final class JumpFlight implements BodyMove {
         this.places = plan.stream().map(AABB::getBottomCenter).toList();
     }
 
-    /** The step to the next box; none after the last one. The body turns the way that it flies. */
+    /** The step to the next box; none after the last one. */
     @Override
     public @Nullable Vec3 motion(Dinosaur animal) {
         if (this.tick == 0) {
             this.isInWater = touchesWater(animal);
         }
-        Vec3 step = this.nextStep();
-        if (step != null) {
-            Vec3 way = this.places.getLast().subtract(this.places.getFirst());
-            animal.setYRot((float) Math.toDegrees(Mth.atan2(way.z, way.x)) - 90);
-        }
-        return step;
+        return this.nextStep();
     }
 
     @Nullable

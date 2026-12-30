@@ -12,7 +12,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * GameTest of two animals that back out of a lane too narrow for a turn (F2.2). Run it with {@code
  * /test run projectnublar:<name>}, where the name is the method name in lower case. {@link
- * ReverseGameTests} has the tests of one animal that backs.
+ * BackOutGameTests} has the tests of one animal that backs out.
  */
 public final class LaneReverseGameTests {
     private static final int FLOOR_Y = LandPathGameTests.FLOOR_Y;

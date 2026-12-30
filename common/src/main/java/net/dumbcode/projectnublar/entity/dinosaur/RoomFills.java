@@ -354,7 +354,7 @@ final class RoomFills {
                 hasGate |= isGate;
             }
         }
-        return hasGate && fit.isFreeAt(level, body, x, feet, z);
+        return hasGate && fit.isFreeAt(level, body, x, feet, z, body.getBbHeight());
     }
 
     private static boolean isFullGround(ServerLevel level, BlockPos pos, BlockFilter filter) {

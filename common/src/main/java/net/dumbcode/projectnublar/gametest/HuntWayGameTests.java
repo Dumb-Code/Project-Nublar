@@ -101,7 +101,7 @@ public final class HuntWayGameTests {
                                     run.speedUp(factor);
                                 })
                         .thenWaitUntil(
-                                () -> helper.assertTrue(run.place().x > 7.2, "it is not there"))
+                                () -> helper.assertTrue(run.place().x > 6.2, "it is not there"))
                         .thenExecute(() -> run.hunter().setDeltaMovement(0, 0.2, 0.8))
                         .thenWaitUntil(run::assertArrivesUnhurt)
                         .thenExecute(run::end);
@@ -135,18 +135,36 @@ public final class HuntWayGameTests {
         sequence.thenSucceed();
     }
 
+    private static void fillStone(
+            GameTestHelper helper, int firstX, int lastX, int firstZ, int lastZ, int height) {
+        BlockPos first = new BlockPos(firstX, FLOOR_Y, firstZ);
+        BlockPos last = new BlockPos(lastX, FLOOR_Y + height - 1, lastZ);
+        for (BlockPos pos : BlockPos.betweenClosed(first, last)) {
+            helper.setBlock(pos, Blocks.STONE);
+        }
+    }
+
     /**
-     * A stair of four steps winds round one block, so its top lies above the first place of the
-     * path. A hunter that calls the top a place to run straight at stays below it.
+     * A stair of four steps leads up to a landing, and from there a bridge leads back over the
+     * start. So its top lies above the first place of the path. A hunter that calls the top a place
+     * to run straight at stays below it. On the landing there is room for its circle of 2 blocks.
      */
     public static void aHunterClimbsAWindingStairToItsPrey(GameTestHelper helper) {
         LandPathGameTests.setMorning(helper);
-        BlockPos start = new BlockPos(12, FLOOR_Y, 12);
-        helper.setBlock(start.east(), Blocks.STONE);
-        helper.setBlock(start.east().south().above(), Blocks.STONE);
-        helper.setBlock(start.south().above(2), Blocks.STONE);
-        for (int west = 0; west <= 7; west++) {
-            helper.setBlock(start.above(3).west(west), Blocks.STONE);
+        BlockPos start = new BlockPos(4, FLOOR_Y, 10);
+        // A pen of stone, so that the search has few places to look at.
+        fillStone(helper, 1, 18, 8, 8, 6);
+        fillStone(helper, 1, 18, 18, 18, 6);
+        fillStone(helper, 1, 1, 9, 17, 6);
+        fillStone(helper, 18, 18, 9, 17, 6);
+        for (int step = 1; step <= 3; step++) {
+            fillStone(helper, 8 + step, 8 + step, 14, 17, step);
+        }
+        fillStone(helper, 12, 17, 9, 17, 4);
+        for (BlockPos pos :
+                BlockPos.betweenClosed(
+                        new BlockPos(2, FLOOR_Y + 3, 9), new BlockPos(11, FLOOR_Y + 3, 11))) {
+            helper.setBlock(pos, Blocks.STONE);
         }
         Run run = new Run(helper, EntityInit.VELOCIRAPTOR.get());
         helper.startSequence()
@@ -155,7 +173,7 @@ public final class HuntWayGameTests {
                         () ->
                                 run.start(
                                         Vec3.atBottomCenterOf(start),
-                                        Vec3.atBottomCenterOf(start.above(4).west(7))))
+                                        Vec3.atBottomCenterOf(start.above(4))))
                 .thenWaitUntil(run::assertArrives)
                 .thenExecute(run::end)
                 .thenSucceed();

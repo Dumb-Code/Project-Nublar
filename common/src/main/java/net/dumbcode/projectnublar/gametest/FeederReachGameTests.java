@@ -69,6 +69,7 @@ public final class FeederReachGameTests {
                             () -> {
                                 fillBarrier(helper, barrier);
                                 held.start();
+                                MoveMetrics.noStandingTurn(helper, held.animal());
                             })
                     .thenWaitUntil(held::assertKnowsFeeder)
                     .thenExecute(held::makeHungry)
@@ -85,6 +86,7 @@ public final class FeederReachGameTests {
                         held.end();
                         fillBarrier(helper, Blocks.AIR);
                         free.start();
+                        MoveMetrics.noStandingTurn(helper, free.animal());
                     })
                     .thenWaitUntil(free::assertKnowsFeeder)
                     .thenExecute(free::makeHungry)
@@ -121,7 +123,10 @@ public final class FeederReachGameTests {
         placeSide(helper, other, pos, 0.5);
         Meal meal = new Meal(helper, EntityInit.VELOCIRAPTOR.get(), pos.east(9));
         helper.startSequence()
-                .thenExecute(meal::start)
+                .thenExecute(() -> {
+                    meal.start();
+                    MoveMetrics.noStandingTurn(helper, meal.animal());
+                })
                 .thenWaitUntil(meal::assertKnowsFeeder)
                 .thenExecute(meal::makeHungry)
                 .thenWaitUntil(() ->

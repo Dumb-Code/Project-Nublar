@@ -63,6 +63,12 @@ public final class DeckPlaces {
                     }
 
                     @Override
+                    public boolean isCarried(LivingEntity animal) {
+                        DeckPlace place = placeOf(animal);
+                        return place != null && place.drawn() != null;
+                    }
+
+                    @Override
                     public double ownStep(LivingEntity animal, Direction.Axis axis) {
                         return DeckPlaces.ownStep(animal, axis);
                     }
@@ -84,6 +90,9 @@ public final class DeckPlaces {
             PLACES.put(word.riderId(), place);
         }
         place.tell(word.vehicleId(), word.rides(), word.forward(), word.left(), word.up());
+        if (word.rides()) {
+            place.tellYaw(word.yaw());
+        }
     }
 
     /**
@@ -124,11 +133,15 @@ public final class DeckPlaces {
                         rider.walkAnimation.position(),
                         rider.walkAnimation.speed(),
                         rider.isBaby() ? STRIDE_OF_YOUNG : 1.0F);
+                place.startBody(rider.yBodyRotO);
             }
-            turnWhoIsDown(rider, place.turnWith(vehicle.getYRot()));
+            turn(rider, place, vehicle.getYRot());
             place.ride(before, vehicle, DeckPlaces::find);
         } else if (!place.leave(rider.position())) {
             return false;
+        } else if (rider instanceof Dinosaur animal) {
+            place.turnBack(animal.getYRot());
+            DinoBodyRotationControl.turnBody(animal, place.oldBodyYaw(), place.bodyYaw());
         }
         Vec3 now = place.drawn();
         if (now != null) {
@@ -144,16 +157,31 @@ public final class DeckPlaces {
     }
 
     /**
-     * Turns the body of an animal that is down with its vehicle. A client never turns such a body
-     * by itself, and nobody tells it that the vehicle has turned the animal. The body of every
-     * other animal follows the yaw, which comes from the server.
+     * Turns the body of somebody on board with his vehicle, in the tick in which this client turns
+     * the vehicle. The yaw of a dinosaur comes from the server some ticks later, so its body has
+     * that of the vehicle and its own one on it.
+     *
+     * @param vehicleYaw the yaw of the vehicle in this tick, in degrees
+     */
+    static void turn(LivingEntity rider, DeckPlace place, float vehicleYaw) {
+        float turned = place.turnWith(vehicleYaw);
+        if (rider instanceof Dinosaur animal) {
+            DinoBodyRotationControl.turnBody(animal, place.oldBodyYaw(), place.bodyYaw());
+        } else {
+            turnWhoIsDown(rider, turned);
+        }
+    }
+
+    /**
+     * Turns the body of an animal of the game that is down with its vehicle. A client never turns
+     * such a body by itself, and nobody tells it that the vehicle has turned the animal. The body
+     * of every other animal follows the yaw, which comes from the server.
      *
      * @param turned how far the vehicle has turned in this tick, in degrees
      */
-    static void turnWhoIsDown(LivingEntity rider, float turned) {
+    private static void turnWhoIsDown(LivingEntity rider, float turned) {
         boolean isDown =
                 switch (rider) {
-                    case Dinosaur animal -> DinoBodyRotationControl.isDown(animal);
                     case Camel camel -> camel.refuseToMove();
                     case Armadillo armadillo -> armadillo.isScared();
                     default -> false;

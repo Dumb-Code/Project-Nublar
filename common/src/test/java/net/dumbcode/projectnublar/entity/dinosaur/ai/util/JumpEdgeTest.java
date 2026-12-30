@@ -31,6 +31,8 @@ import net.minecraft.world.level.block.IronBarsBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.level.pathfinder.Node;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -242,6 +244,21 @@ class JumpEdgeTest {
         assertEquals(List.of(), this.kinds(velociraptor(1.2)));
         this.setLedge(FRONT, 3);
         assertEquals(List.of(), this.kinds(velociraptor(1.2)));
+    }
+
+    @Test
+    void aFlightGoesStraightFromItsTakeOffToItsLanding() {
+        BlockPos takeOff = new BlockPos(3, 0, -4);
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            Node landing = nodeAt(takeOff.relative(side, 2).above());
+            Path path = new Path(List.of(nodeAt(takeOff), landing), BlockPos.ZERO, true);
+            double yaw = JumpEdge.flightYaw(path, 0);
+            assertEquals(Math.toRadians(side.toYRot()), yaw, 1.0E-6, "the flight " + side);
+        }
+    }
+
+    private static Node nodeAt(BlockPos pos) {
+        return new Node(pos.getX(), pos.getY(), pos.getZ());
     }
 
     /** The rise from a slab to the slab is 1.5 blocks. */
@@ -644,12 +661,10 @@ class JumpEdgeTest {
         return new Movement(
                 none.walkSpeed(),
                 none.runSpeed(),
-                none.walkToRunSwitchSpeed(),
                 none.turnRateDegPerTick(),
                 none.hatchlingTurnRateDegPerTick(),
                 jumpsTwoBlocks,
                 none.turnRadiusBlocks(),
-                none.walkTurnRadiusBlocks(),
                 none.adultStepHeightBlocks(),
                 none.pathNodeCap(),
                 none.leaves(),

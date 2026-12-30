@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
+import it.unimi.dsi.fastutil.longs.Long2LongMap;
+import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -10,11 +12,15 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
+import net.dumbcode.projectnublar.entity.api.ParkedVehicles;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockReads;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyFit;
+import net.dumbcode.projectnublar.entity.dinosaur.BodyRoom;
 import net.dumbcode.projectnublar.entity.dinosaur.CornerCost;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.Hazard;
+import net.dumbcode.projectnublar.entity.dinosaur.HazardPatch;
 import net.dumbcode.projectnublar.entity.dinosaur.NodeSupport;
 import net.dumbcode.projectnublar.entity.dinosaur.PathCosts;
 import net.dumbcode.projectnublar.entity.dinosaur.PathProbe;
@@ -49,7 +55,8 @@ import org.jetbrains.annotations.Nullable;
  *   <li>Electric fences and wire are {@link PathType#FENCE} (impassable) for every animal. The search never reads
  *       its needs: hunger opens no fence. An animal that can clear one gets a jump (below).</li>
  *   <li>A node at which the movement box of the animal does not fit is {@link PathType#BLOCKED}
- *       ({@link PathProbe#fitsAt}), for every dinosaur, with a herd or alone, at the real size of the box.
+ *       ({@link PathProbe#fitsAt}), for every dinosaur, with a herd or alone, at the real size of the box. The
+ *       same holds for one with no head room over it ({@link PathProbe#height}), as under a low roof.
  *       Vanilla looks at the types of whole blocks and takes a trapdoor or a carpet as passable without a
  *       collision test, so it routes an animal through gaps lower than its body, and the body then stops
  *       there (playtest 1 fix P6). The probe is made once per path computation
@@ -86,10 +93,15 @@ import org.jetbrains.annotations.Nullable;
  *   <li>Start (D387, {@link #getStart}): the search of a wide animal starts at the place that its body covers.
  *       Vanilla starts at the block of its middle, up to a block beside it, where the body can lie in a wall.</li>
  *   <li>Goal ({@link #getTargetNodeAt}): it is its own place, also when it shares its node number with the start.</li>
- *   <li>Hazard escape (D387, {@link #openHazards}): an animal in a cactus patch, in powder snow or in fire walks out
- *       of it.</li>
+ *   <li>Hazards ({@link Hazard}, {@link #findHarm}): no place at which the body touches a block that hurts it, by the
+ *       test that the walk asks too ({@link BlockReads#entersHarm}). An animal that stands in a cactus patch, in
+ *       powder snow, in fire or in lava walks out of that patch (D387, {@link #openHazards}), and into no other.</li>
+ *   <li>Closed ways (F2.2, {@link ClosedWays}): no way through a corner that failed in this order, from the side where
+ *       it failed.</li>
  *   <li>The price of a step (F2.2, {@link Steps}): a corner with no room for the neck or the tail
  *       ({@link CornerCost}), and a cell that the path avoids.</li>
+ *   <li>Parked vehicles ({@link ParkedVehicles}): the top of one is floor, and no place at which the body is in one.
+ *       A second search may lead through the ones that the animal pushes away ({@link #setShoving}).</li>
  *   <li>Each block and each column of blocks is asked once in a search ({@link SearchCache}).</li>
  * </ul>
  * <p>
@@ -113,12 +125,11 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     private static final Predicate<BlockState> NO_BLOCK = state -> false;
     /** The bits of the four sides in {@link #walkSides}. */
     private static final int ALL_SIDES = 0b1111;
-    /** The hazards that an animal which stands in them may walk through. A berry bush has the type of a cactus. */
-    private static final Set<PathType> ESCAPED_HAZARDS =
-            Set.of(PathType.DAMAGING, PathType.POWDER_SNOW, PathType.FIRE);
+    /** So many rows under a node can hold a block that the body touches there. */
+    private static final int HARM_ROWS = 3;
     /**
-     * The price of a place in such a hazard. A place beside it costs 8, so the way out goes between two cacti and not
-     * over them.
+     * The price of a place in a hazard that an animal walks out of. A place beside it costs 8, so the way out goes
+     * between two cacti and not over them.
      */
     private static final float ESCAPE_PRICE = 16;
     /** The price of a way over the cell that a search avoids, or beside it. */
@@ -150,6 +161,10 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     private final BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
     /** Scratch position of the readers of the cache. */
     private final BlockPos.MutableBlockPos readCell = new BlockPos.MutableBlockPos();
+    /** The parked vehicles of this search. */
+    private ParkedVehicles vehicles = ParkedVehicles.NONE;
+    private boolean isShoving;
+    private boolean metOneThatGivesWay;
     /** What the search knows of its blocks; {@code null} while no search runs. */
     private @Nullable SearchCache cache;
     /** The columns of the search for the rim rules. */
@@ -158,10 +173,16 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     private final PathProbe.Tops tops = new CachedTops();
     /** What a step of the search costs besides its length. */
     private final Steps steps = new Steps();
+    /** The ways that failed in the order of the animal. */
+    private final ClosedWays closedWays = new ClosedWays();
     /** The hazards that this search opened, with the prices that they had before. */
     private final Map<PathType, Float> openedHazards = new EnumMap<>(PathType.class);
     /** The opened hazard that the body touches at the node whose type is asked, or null. */
     private @Nullable PathType touchedHazard;
+    /** The hazards in which the body stands at the start of this search; {@code null} for none. */
+    private @Nullable HazardPatch patch;
+    /** The nodes of this search at which the body touches that patch. */
+    private final LongSet patchNodes = new LongOpenHashSet();
     /** The highest rise that the next search may jump, in blocks. */
     private double jumpLimit = Double.POSITIVE_INFINITY;
     /** The highest rise that the next search may step up, in blocks. */
@@ -170,6 +191,8 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     private double stepUp;
     /** Whether the next search may lead through water in which the animal swims. */
     private boolean swimAllowed = true;
+    /** Whether the next search is for the low pose of the animal. */
+    private boolean isDucked;
     /** The cell that the next search goes round, or null for none. */
     private @Nullable BlockPos avoided;
     /** At how many nodes the search looked for neighbours. */
@@ -203,10 +226,11 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     private boolean canRise;
     /** The jumps that the last search looked at and that the body can make. */
     private final Set<JumpLink> jumps = new HashSet<>();
-    /** The places from which this animal makes no jump, because a jump failed there. */
-    private final LongSet refusedTakeOffs = new LongOpenHashSet();
-    /** Game time from which the refused places count no more. */
-    private long refusedUntil;
+    /**
+     * The places from which this animal makes no jump, because one failed there, each with the game time from which it
+     * counts no more.
+     */
+    private final Long2LongMap refusedTakeOffs = new Long2LongOpenHashMap();
 
     /** The two places of a jump, as numbers. */
     private record JumpLink(long takeOff, long landing) {
@@ -221,7 +245,9 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         // Vanilla takes a body of exactly 1, 2 or 3 blocks for one block more.
         this.entityWidth = BlockReads.cells(mob.getBbWidth());
         this.entityDepth = this.entityWidth;
-        this.entityHeight = BlockReads.cells(mob.getBbHeight());
+        float height = this.isDucked && mob instanceof Dinosaur ducker ? LowPose.height(ducker) : mob.getBbHeight();
+        this.entityHeight = BlockReads.cells(height);
+        this.vehicles = ParkedVehicles.forDinosaur(mob, height, this.isShoving);
         this.cache = SearchCache.ofThread();
         CollisionGetter blocks = this.cache.begin(region);
         this.currentContext = new PathfindingContext(blocks, mob);
@@ -241,7 +267,9 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     private void prepareFor(CollisionGetter blocks, Dinosaur dinosaur) {
         this.filter = dinosaur.blockFilter();
         this.readAsAir = ThinCover.readAsAir(dinosaur);
-        this.probe = BodyFit.pathProbe(dinosaur, this.readAsAir);
+        double headRoom = this.isDucked ? LowPose.height(dinosaur)
+                : BodyRoom.headRoom(dinosaur, dinosaur.getX(), dinosaur.getY(), dinosaur.getZ());
+        this.probe = BodyFit.pathProbe(dinosaur, this.readAsAir, headRoom);
         this.edges = BodyFit.nodeSupport(dinosaur);
         PathCosts.of(dinosaur).applyTo(dinosaur, this.swimShare);
         this.water.begin(blocks, dinosaur, this.readAsAir, !this.swimAllowed);
@@ -250,9 +278,10 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         this.isJumper = body != null;
         this.jumper = body == null ? null : this.limited(body);
         this.openHazards(dinosaur);
-        if (dinosaur.level().getGameTime() >= this.refusedUntil) {
-            this.refusedTakeOffs.clear();
-        }
+        this.closedWays.begin(
+                dinosaur.orderProgress(), OrderProgress.headingOf(Math.toRadians(dinosaur.getYRot())));
+        long now = dinosaur.level().getGameTime();
+        this.refusedTakeOffs.values().removeIf(until -> now >= until);
     }
 
     /** The body of a search whose jumps have a limit, or null when that is no higher than a step. */
@@ -264,19 +293,35 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     }
 
     /**
-     * Opens each hazard in which the body stands now for this search: cactus, powder snow and fire (D387). Vanilla
-     * closes all three for an animal, so one that fell into a patch of them had no way out. The box test still
-     * decides where the body fits.
+     * Opens each hazard in which the body stands now for this search: cactus, berry bush, powder snow, fire and lava
+     * (D387). Vanilla closes them for an animal, so one that fell into a patch of them had no way out. Only the patch
+     * in which it stands is a way ({@link #findHarm}). The box test still decides where the body fits.
      */
     private void openHazards(Dinosaur dinosaur) {
-        for (BlockPos pos : BlockPos.betweenClosed(dinosaur.getBoundingBox().deflate(EPSILON))) {
-            PathType type = this.currentContext.getPathTypeFromState(pos.getX(), pos.getY(), pos.getZ());
-            if (ESCAPED_HAZARDS.contains(type) && !this.openedHazards.containsKey(type)) {
+        HazardPatch here = BlockReads.harmAt(this.currentContext.level(), dinosaur.getBoundingBox(), this.filter);
+        if (here.isEmpty()) {
+            return;
+        }
+        this.patch = here;
+        for (Hazard kind : here.kinds()) {
+            PathType type = typeOf(kind);
+            if (type != null && !this.openedHazards.containsKey(type)) {
                 float price = dinosaur.getPathfindingMalus(type);
                 this.openedHazards.put(type, price);
                 dinosaur.setPathfindingMalus(type, Math.max(ESCAPE_PRICE, price));
             }
         }
+    }
+
+    /** The type that vanilla's search has for a hazard that hurts, or null for a hazard that does not. */
+    private static @Nullable PathType typeOf(Hazard kind) {
+        return switch (kind) {
+            case FIRE -> PathType.FIRE;
+            case LAVA -> PathType.LAVA;
+            case CACTUS, BERRY_BUSH -> PathType.DAMAGING;
+            case POWDER_SNOW -> PathType.POWDER_SNOW;
+            case FENCE, HONEY, RAIL, WATER, FLUID -> null;
+        };
     }
 
     @Override
@@ -286,8 +331,12 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         }
         this.openedHazards.forEach(this.mob::setPathfindingMalus);
         this.openedHazards.clear();
+        this.patch = null;
+        this.patchNodes.clear();
         this.cache.end();
         this.cache = null;
+        this.metOneThatGivesWay = this.vehicles.metOneThatGivesWay();
+        this.vehicles = ParkedVehicles.NONE;
         this.probe = null;
         this.edges = null;
         this.jumper = null;
@@ -297,6 +346,7 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         this.cameToWater = !this.swimNodes.isEmpty();
         this.swimNodes.clear();
         this.water.clear();
+        this.closedWays.end();
         super.done();
     }
 
@@ -322,6 +372,16 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         this.swimAllowed = swimAllowed;
     }
 
+    /** Sets whether the next searches are for the low pose ({@link LowPose}) of an animal that ducks. */
+    void setDucked(boolean isDucked) {
+        this.isDucked = isDucked;
+    }
+
+    /** Returns whether the last search was for the low pose. */
+    boolean isDucked() {
+        return this.isDucked;
+    }
+
     /**
      * Sets how many nodes the next searches look at on land. A search that comes to a swim node goes on to the number
      * of the path finder.
@@ -338,6 +398,16 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     /** Returns whether the last search came to water in which the animal swims ({@link #setLandNodes}). */
     boolean cameToWater() {
         return this.cameToWater;
+    }
+
+    /** Sets whether the next searches may lead through the vehicles that the animal can push away (D1161). */
+    void setShoving(boolean isShoving) {
+        this.isShoving = isShoving;
+    }
+
+    /** Returns whether such a vehicle has closed a place of the last search. */
+    boolean metOneThatGivesWay() {
+        return this.metOneThatGivesWay;
     }
 
     /** Sets the cell that the next searches go round when there is another way; null for none. */
@@ -408,7 +478,8 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
 
     private boolean isGrounded(int x, int y, int z) {
         return this.cache.grounded.at(x, y, z,
-                (bx, by, bz) -> this.edges.isGrounded(this.currentContext.level(), bx, by, bz));
+                (bx, by, bz) -> this.vehicles.isGround(bx, by, bz)
+                        || this.edges.isGrounded(this.currentContext.level(), bx, by, bz));
     }
 
     private double readFloor(int x, int y, int z) {
@@ -453,7 +524,8 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         if (this.isOverSwimWaterOnly(context, x, y, z)) {
             return PathType.BLOCKED;
         }
-        PathType type = super.getPathTypeOfMob(context, x, y, z, mob);
+        PathType type = this.vehicles.typeAt(this.middle(x), y, this.middle(z),
+                super.getPathTypeOfMob(context, x, y, z, mob));
         if (type == PathType.WATER) {
             type = PathType.WATER_BORDER;
         }
@@ -479,7 +551,95 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
                 type = PathType.DAMAGING_IN_NEIGHBOR;
             }
         }
-        return this.probe == null || this.hasRoomAt(this.probe, context.level(), x, y, z) ? type : PathType.BLOCKED;
+        if (this.probe != null && this.findHarm(context, x, y, z)) {
+            return PathType.BLOCKED;
+        }
+        return this.probe == null || this.hasRoomAt(this.probe, context.level(), x, y, z)
+                || (this.water.hasWater() && this.probe.fitsUnderDeck(
+                        context.level(), x, y, z, (bx, bz) -> !isSwimWater(context, bx, y, bz)))
+                ? type : PathType.BLOCKED;
+    }
+
+    /** Where the middle of the body is at a node, on one axis. */
+    private double middle(int node) {
+        return ProbeGrid.nodeCentre(node, this.mob.getBbWidth());
+    }
+
+    /** Whether a column holds water in which the animal swims, at the feet of a node or in the row under them. */
+    private static boolean isSwimWater(PathfindingContext context, int x, int y, int z) {
+        return context.getPathTypeFromState(x, y, z) == PathType.WATER
+                || context.getPathTypeFromState(x, y - 1, z) == PathType.WATER;
+    }
+
+    /**
+     * Whether the body would come to a block that hurts it at a node, other than the patch in which it stands now: the
+     * test of the walk ({@link BlockReads#entersHarm}). Vanilla's types alone say less: they take the top of powder
+     * snow for ground, and see no lava two rows below a wide body that hangs over an edge. Notes a node in the patch.
+     */
+    private boolean findHarm(PathfindingContext context, int x, int y, int z) {
+        if (this.touchedHazard == null && !this.isHarmBelow(context, x, y, z)) {
+            return false;
+        }
+        double half = this.mob.getBbWidth() / 2.0;
+        double middleX = ProbeGrid.nodeCentre(x, this.mob.getBbWidth());
+        double middleZ = ProbeGrid.nodeCentre(z, this.mob.getBbWidth());
+        double feet = this.feetAt(x, y, z);
+        AABB body = new AABB(middleX - half, feet, middleZ - half,
+                middleX + half, feet + this.mob.getBbHeight(), middleZ + half);
+        HazardPatch at = BlockReads.harmAt(context.level(), body, this.filter);
+        if (at.isEmpty()) {
+            return false;
+        }
+        if (this.patch == null || BlockReads.entersHarm(context.level(), this.patch, body, this.filter)) {
+            return true;
+        }
+        this.patchNodes.add(BlockPos.asLong(x, y, z));
+        return false;
+    }
+
+    /** Whether a block that hurts can lie at the feet of a body at a node: the first block under one of its columns. */
+    private boolean isHarmBelow(PathfindingContext context, int x, int y, int z) {
+        for (int dx = 0; dx < this.entityWidth; dx++) {
+            for (int dz = 0; dz < this.entityDepth; dz++) {
+                PathType type = PathType.OPEN;
+                for (int row = y - 1; row >= y - HARM_ROWS && type != PathType.BLOCKED; row--) {
+                    type = context.getPathTypeFromState(x + dx, row, z + dz);
+                    if (isHarm(type)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Whether a block of a type hurts, by vanilla's types ({@link #typeOf}). */
+    private static boolean isHarm(PathType type) {
+        return type == PathType.FIRE || type == PathType.LAVA || type == PathType.DAMAGING
+                || type == PathType.POWDER_SNOW;
+    }
+
+    /**
+     * Whether a step leads into the patch in which the body stood at the start, from a place outside it. The body has
+     * left it there, and the walk takes it for a new one.
+     */
+    private boolean isBackIntoPatch(Node from, Node to) {
+        return this.patchNodes.contains(to.asBlockPos().asLong()) && from.cameFrom != null
+                && !this.patchNodes.contains(from.asBlockPos().asLong());
+    }
+
+    @Override
+    protected boolean isNeighborValid(@Nullable Node neighbor, Node node) {
+        return super.isNeighborValid(this.closedWays.arriving(node, neighbor), node)
+                && this.closedWays.isOpen(node, neighbor)
+                && (this.patch == null || !this.isBackIntoPatch(node, neighbor));
+    }
+
+    @Override
+    protected boolean isDiagonalValid(@Nullable Node corner) {
+        return super.isDiagonalValid(this.closedWays.arriving(this.from, corner))
+                && this.closedWays.isOpen(this.from, corner)
+                && (this.patch == null || !this.isBackIntoPatch(this.from, corner));
     }
 
     private boolean hasRoomAt(PathProbe body, BlockGetter level, int x, int y, int z) {
@@ -724,6 +884,12 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         }
         this.visitedNodes++;
         this.from = node;
+        int count = this.findNeighbors(neighbors, node);
+        this.closedWays.putArrivals(neighbors, count, node);
+        return count;
+    }
+
+    private int findNeighbors(Node[] neighbors, Node node) {
         if (node.type == PathType.WATER) {
             // A swimmer climbs out from the top of the water block, not from its feet.
             this.fromFeet = node.y + 1.0;
@@ -744,7 +910,7 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
      */
     private int addJumps(Node[] neighbors, int count, Node node) {
         BlockPos takeOff = node.asBlockPos();
-        if (this.refusedTakeOffs.contains(takeOff.asLong()) || (this.water.hasWater() && this.isWet(node))) {
+        if (this.refusedTakeOffs.containsKey(takeOff.asLong()) || (this.water.hasWater() && this.isWet(node))) {
             return count;
         }
         int all = count;
@@ -762,7 +928,8 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         for (JumpEdge edge : JumpEdge.findTargets(
                 level, FenceJump.IN_WORLD, this.jumper, takeOff, this.fromFeet, side)) {
             Node landing = this.landingNode(edge.landing());
-            if (landing != null && this.isNeighborValid(landing, node) && isShorterWay(node, landing)
+            if (landing != null && this.isNeighborValid(landing, node)
+                    && isShorterWay(node, this.closedWays.arriving(node, landing))
                     && JumpEdge.isWayFree(level, FenceJump.IN_WORLD,
                             edge.plan(this.jumper, this.jumper.boxAt(takeOff, this.fromFeet)), this.filter)) {
                 neighbors[all++] = landing;
@@ -817,8 +984,7 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
      * @param until   the game time from which jumps from there count again
      */
     void refuseJumpsFrom(BlockPos takeOff, long until) {
-        this.refusedTakeOffs.add(takeOff.asLong());
-        this.refusedUntil = until;
+        this.refusedTakeOffs.put(takeOff.asLong(), until);
     }
 
     /**
@@ -923,12 +1089,16 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         boolean isTight = this.from.type == PathType.WATER
                 && !this.water.canSwimAt(this.from.x, this.from.y, this.from.z);
         for (int up : SWIM_ROWS) {
-            if (this.water.canSwimAt(x, row + up, z)
+            if (this.water.canSwimAt(x, row + up, z) && !this.isVehicleAtSwim(x, row + up, z)
                     && (isTight || this.water.isWayFree(this.from.x, fromFeet, this.from.z, x, row + up, z))) {
                 return this.swimNodeAt(x, row + up, z);
             }
         }
         return null;
+    }
+
+    private boolean isVehicleAtSwim(int x, int row, int z) {
+        return this.vehicles.closesSwim(this.middle(x), this.water.swimFeet(x, row, z), this.middle(z));
     }
 
     /**
@@ -992,7 +1162,8 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         double feet = this.feetAt(node.x, node.y, node.z);
         double rise = feet - this.fromFeet;
         return rise <= EPSILON || (StepRule.allowed(rise, this.stepUp) && this.isStepFree(node, feet)
-                && !this.isStepOntoFence(node) && this.hasRoomToRise(rise));
+                && !this.isStepOntoFence(node) && this.hasRoomToRise(rise)
+                && !this.vehicles.refusesStepOnto(this.middle(node.x), node.y, this.middle(node.z), feet));
     }
 
     /**
@@ -1011,8 +1182,11 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
         double half = this.mob.getBbWidth() / 2.0;
         double middleX = ProbeGrid.nodeCentre(this.from.x, this.mob.getBbWidth());
         double middleZ = ProbeGrid.nodeCentre(this.from.z, this.mob.getBbWidth());
-        double head = this.fromFeet + this.mob.getBbHeight();
-        AABB above = new AABB(middleX - half, head, middleZ - half, middleX + half, head + rise, middleZ + half);
+        double headRoom = this.probe == null ? this.mob.getBbHeight() : this.probe.height();
+        double box = Math.min(this.mob.getBbHeight(), headRoom);
+        double head = BodyRoom.topOver(this.fromFeet, box, headRoom);
+        double lifted = BodyRoom.topOver(this.fromFeet + rise, box, headRoom);
+        AABB above = new AABB(middleX - half, head, middleZ - half, middleX + half, lifted, middleZ + half);
         return BlockReads.isFreeFor(
                 this.currentContext.level(), this.mob, above.deflate(EPSILON), this.readAsAir, this.filter);
     }
@@ -1072,18 +1246,25 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
                 double layer = this.cache.layers.at(x + dx, y, z + dz, this::readLayer)
                         ? this.layerTop(this.cell.set(x + dx, y, z + dz), dx, dz) : 0;
                 feet = Math.max(feet,
-                        layer > 0 ? y + layer : this.getFloorLevel(this.cell.set(x + dx, y, z + dz)));
+                        layer > 0 ? y + layer : this.blockFloor(this.cell.set(x + dx, y, z + dz)));
             }
         }
-        return feet;
+        double onVehicle = this.vehicles.floorAt(this.middle(x), y, this.middle(z));
+        return Double.isNaN(onVehicle) ? feet : Math.max(feet, onVehicle);
+    }
+
+    /** Vanilla's floor of a node, also on a vehicle. */
+    @Override
+    protected double getFloorLevel(BlockPos pos) {
+        double onVehicle = this.vehicles.floorAt(this.middle(pos.getX()), pos.getY(), this.middle(pos.getZ()));
+        return Double.isNaN(onVehicle) ? this.blockFloor(pos) : Math.max(this.blockFloor(pos), onVehicle);
     }
 
     /**
      * Vanilla's floor of a place, the top of the block below it, but a block that the animal goes through is no
      * floor. Vanilla's method takes the shape of the block with no question about the animal.
      */
-    @Override
-    protected double getFloorLevel(BlockPos pos) {
+    private double blockFloor(BlockPos pos) {
         BlockGetter level = this.currentContext.level();
         if ((this.canFloat() || this.isAmphibious()) && level.getFluidState(pos).is(FluidTags.WATER)) {
             return super.getFloorLevel(pos);

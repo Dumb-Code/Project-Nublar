@@ -216,6 +216,16 @@ class MassRulesTest {
         assertEquals(walk, MassRules.paceSpeed(amble, run, wish), TOLERANCE, species);
     }
 
+    /** The half below the middle is as likely as the half above it, whatever their sizes are. */
+    @Test
+    void aDrawRoundTheMiddleFallsBelowItAsOftenAsAboveIt() {
+        assertEquals(0.44, MassRules.drawRoundMiddle(0.44, 0.5, 0.65, 0), TOLERANCE);
+        assertEquals(0.47, MassRules.drawRoundMiddle(0.44, 0.5, 0.65, 0.25), TOLERANCE);
+        assertEquals(0.5, MassRules.drawRoundMiddle(0.44, 0.5, 0.65, 0.5), TOLERANCE);
+        assertEquals(0.575, MassRules.drawRoundMiddle(0.44, 0.5, 0.65, 0.75), TOLERANCE);
+        assertEquals(0.65, MassRules.drawRoundMiddle(0.44, 0.5, 0.65, 1), TOLERANCE);
+    }
+
     /** A species file may have a run as fast as its walk, and no pace of its own. */
     @Test
     void aSpeciesWithOneSpeedHasOnePace() {
@@ -281,14 +291,6 @@ class MassRulesTest {
     void theTurnRateStaysInsideTwoToThirty() {
         assertEquals(30.0, MassRules.maxTurn(10, 30, 0, 100, 0.3), TOLERANCE);
         assertEquals(2.0, MassRules.maxTurn(2, 2, 1, -100, 0.3), TOLERANCE);
-    }
-
-    @Test
-    void theBodyStepHasAFloorOfFifteenDegrees() {
-        assertEquals(15.0, MassRules.bodyMaxStep(7), TOLERANCE);
-        assertEquals(15.0, MassRules.bodyMaxStep(10), TOLERANCE);
-        assertEquals(19.5, MassRules.bodyMaxStep(13), TOLERANCE);
-        assertEquals(30.0, MassRules.bodyMaxStep(20), TOLERANCE);
     }
 
     @Test

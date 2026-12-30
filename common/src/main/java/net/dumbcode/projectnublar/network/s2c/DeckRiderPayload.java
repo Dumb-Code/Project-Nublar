@@ -20,14 +20,15 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * @param forward blocks ahead of the vehicle's place
  * @param left blocks to the left of it
  * @param up blocks above it
+ * @param yaw how far an animal is turned against the vehicle, in degrees; 0 for a player
  */
 public record DeckRiderPayload(
-        int riderId, int vehicleId, boolean rides, float forward, float left, float up)
+        int riderId, int vehicleId, boolean rides, float forward, float left, float up, float yaw)
         implements CustomPacketPayload {
     /** The payload id, {@code projectnublar:deck_rider}. */
     public static final Type<DeckRiderPayload> TYPE = new Type<>(Constants.modLoc("deck_rider"));
 
-    /** The rider, the vehicle, whether he rides, then his place. */
+    /** The rider, the vehicle, whether he rides, then his place and his yaw. */
     public static final StreamCodec<RegistryFriendlyByteBuf, DeckRiderPayload> STREAM_CODEC =
             StreamCodec.composite(
                     ByteBufCodecs.VAR_INT,
@@ -42,6 +43,8 @@ public record DeckRiderPayload(
                     DeckRiderPayload::left,
                     ByteBufCodecs.FLOAT,
                     DeckRiderPayload::up,
+                    ByteBufCodecs.FLOAT,
+                    DeckRiderPayload::yaw,
                     DeckRiderPayload::new);
 
     /** What the client does with the payload: nothing until the client set-up sets it. */

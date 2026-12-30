@@ -10,8 +10,8 @@ import net.dumbcode.projectnublar.entity.dinosaur.animation.WalkLegs.Leg;
 import org.junit.jupiter.api.Test;
 
 /**
- * The point of the step, its landings and its fade, with the numbers of the F2.2 design. The test
- * is in this package for the real landing phases of {@link WalkLegs}.
+ * The point of the step, its landings and the end of a walk, with the numbers of the F2.2 design.
+ * The test is in this package for the real landing phases of {@link WalkLegs}.
  */
 class GaitMixTest {
     private static final double TOLERANCE = 1e-9;
@@ -218,21 +218,38 @@ class GaitMixTest {
     }
 
     @Test
-    void aShareThatChangesOnAStandingPointCountsWhatItCrossed() {
-        GaitMix.Phase phase = new GaitMix.Phase();
-        walk(phase, TRICERATOPS, 0.8, 20);
-        double before = phase.pointAt(1);
-        int frontLeft = Leg.FRONT_LEFT.ordinal();
-        double landsAt = before - 0.1;
-        int landings = 0;
-        for (int i = 0; i < 40; i++) {
-            phase.tick(0, 6, TRICERATOPS);
-            landings += phase.landings(frontLeft, landsAt);
-        }
+    void aTickWithNoWayKeepsTheShare() {
+        for (double pace : new double[] {0.8, 2.3, 4}) {
+            GaitMix.Phase phase = new GaitMix.Phase();
+            walk(phase, TRICERATOPS, pace, 40);
+            double point = phase.pointAt(1);
+            double share = phase.shareAt(1);
 
-        assertEquals(before, phase.pointAt(1), "the point stands");
+            for (int i = 0; i < 40; i++) {
+                // The game takes so slow a motion for none.
+                phase.tick(i < 20 ? 0 : 0.0001, i < 20 ? 0 : 0.002, TRICERATOPS);
+                assertEquals(share, phase.shareAt(0), pace + ", tick " + i);
+                assertEquals(share, phase.shareAt(1), pace + ", tick " + i);
+            }
+            assertEquals(point, phase.pointAt(1), 0.001);
+        }
+    }
+
+    /** The legs blend out of the stand, so the change of the share at the start is no step. */
+    @Test
+    void aWalkAfterARunBeginsWithItsOwnShareAndCountsNoLandingForTheChange() {
+        int frontLeft = Leg.FRONT_LEFT.ordinal();
+        GaitMix.Phase phase = new GaitMix.Phase();
+        walk(phase, TRICERATOPS, 4, 60);
         assertEquals(1, phase.shareAt(1));
-        assertEquals(1, landings, "the phase of the leg fell by 0.18, over the landing");
+        // The phase of the leg would fall by 0.18, over this landing.
+        double landsAt = phase.pointAt(1) - 0.1;
+        walk(phase, TRICERATOPS, 0, 20);
+
+        walk(phase, TRICERATOPS, 0.2, 1);
+
+        assertEquals(0, phase.shareAt(0), "from the first frame on");
+        assertEquals(0, phase.landings(frontLeft, landsAt));
     }
 
     @Test
@@ -240,55 +257,75 @@ class GaitMixTest {
         GaitMix.Phase phase = new GaitMix.Phase();
         walk(phase, REX, 0.2, 100);
 
-        assertEquals(0, phase.shown(), "below 0.12 of the walk clip's speed");
+        assertTrue(phase.isWalking());
         assertEquals(REX.startPhase() + 1 / REX.walkCycle(), phase.pointAt(1), TOLERANCE);
     }
 
     @Test
-    void itFadesWithATimeConstantOfThreeTicks() {
-        GaitMix.Phase phase = new GaitMix.Phase();
-        double justShown = 0.12 * REX.walkClipSpeed() + 0.001;
-        walk(phase, REX, justShown, 100);
-        assertEquals(1, phase.shown(), "exactly the mix alone");
+    void aWalkEndsWhenTheBodyHasStoodForThreeTicks() {
+        for (double pace : new double[] {0.1, 2, 6.5, -2}) {
+            GaitMix.Phase phase = new GaitMix.Phase();
+            assertFalse(phase.isWalking(), "before the first step");
+            for (int i = 0; i < 99; i++) {
+                // Two ticks with no position packet, and then a step.
+                walk(phase, REX, i % 3 == 2 ? pace : 0, 1);
+                assertEquals(i >= 2, phase.isWalking(), pace + ", tick " + i);
+            }
+            assertTrue(phase.isWalking());
 
-        phase.tick(0, 0, REX);
-        phase.tick(0, 0, REX);
-        phase.tick(0, 0, REX);
-
-        assertEquals(Math.exp(-1), phase.shown(), TOLERANCE);
-    }
-
-    @Test
-    void aStopReachesExactlyZeroAndFiresTheIdleEdgeOnce() {
-        GaitMix.Phase phase = new GaitMix.Phase();
-        walk(phase, REX, 6.5, 100);
-        int edges = 0;
-        for (int i = 0; i < 200; i++) {
-            boolean showed = phase.shown() > 0;
-            phase.tick(0, 0, REX);
-            if (showed && phase.shown() == 0) {
-                edges++;
+            for (int still = 1; still <= 60; still++) {
+                phase.tick(0, 0, REX);
+                assertEquals(still < 3, phase.isWalking(), pace + ", still tick " + still);
             }
         }
-
-        assertEquals(1, edges);
-        assertEquals(0, phase.shown());
     }
 
     @Test
-    void theStepGoesOnAllThroughTheFade() {
+    void theStepGoesOnWhenAWalkSlowsDownToACreep() {
         GaitMix.Phase phase = new GaitMix.Phase();
         walk(phase, REX, 2, 40);
-        int fading = 0;
-        while (phase.shown() > 0 && fading < 100) {
+        for (int i = 0; i < 100; i++) {
             double before = phase.pointAt(1);
             walk(phase, REX, 0.2, 1);
-            fading++;
             double step = 0.2 / TICKS_PER_SECOND / REX.walkCycle();
-            assertEquals(before + step, phase.pointAt(1), TOLERANCE, "tick " + fading);
+            assertEquals(before + step, phase.pointAt(1), TOLERANCE, "tick " + i);
+            assertTrue(phase.isWalking(), "tick " + i);
         }
+    }
 
-        assertTrue(fading > 10 && fading < 100, "a fade of " + fading + " ticks");
+    /** The legs of the Triceratops stay as they landed, but not under a rest or a drink. */
+    @Test
+    void aDroppedPointLetsTheNextWalkBeginAtTheStartPhase() {
+        for (GaitMix.Numbers numbers : new GaitMix.Numbers[] {REX, TRICERATOPS}) {
+            GaitMix.Phase phase = new GaitMix.Phase();
+            walk(phase, numbers, 2, 47);
+            double walks = phase.pointAt(1);
+            phase.dropPoint();
+            walk(phase, numbers, 2, 1);
+            assertEquals(walks, phase.pointAt(0), "a walk below an action goes on");
+
+            walk(phase, numbers, 0, 5);
+            phase.dropPoint();
+            walk(phase, numbers, 2, 1);
+
+            assertEquals(numbers.startPhase(), phase.pointAt(0));
+        }
+    }
+
+    /** The state comes before the body moves on the client. */
+    @Test
+    void aDropDoesNotTakeThePointOfAWalkThatTheServerHasBegun() {
+        GaitMix.Phase server = new GaitMix.Phase();
+        walk(server, REX, 2, 60);
+        GaitMix.Phase client = new GaitMix.Phase();
+        client.take(server.state(), 0, REX);
+
+        client.tick(0, 0, REX);
+        client.dropPoint();
+        walk(client, REX, 2, 1);
+
+        double apart = server.pointAt(1) - client.pointAt(0);
+        assertEquals(Math.rint(apart), apart, STATE_TOLERANCE, "whole cycles apart");
     }
 
     @Test
@@ -322,7 +359,6 @@ class GaitMixTest {
             }
             assertTrue(phase.shareAt(1) > 0.5, "the push shows the run clip");
 
-            // The share falls, and with it the phase of each leg.
             for (int i = 0; i < 60; i++) {
                 phase.tick(0, 0, TRICERATOPS);
                 for (Leg leg : Leg.values()) {
@@ -347,10 +383,10 @@ class GaitMixTest {
     void aLeapOutOfALongStandBeginsAtTheStartPhase() {
         GaitMix.Phase phase = new GaitMix.Phase();
         walk(phase, REX, 2, 40);
-        standAfterTheFade(phase, 60);
+        standAfterTheWalk(phase, 60);
 
         phase.tick(0, 8, REX);
-        assertTrue(phase.shown() > 0);
+        assertTrue(phase.isWalking());
         assertEquals(REX.startPhase(), phase.pointAt(0), "from the first tick that shows it");
         for (int i = 0; i < 11; i++) {
             phase.tick(0, 8, REX);
@@ -366,18 +402,18 @@ class GaitMixTest {
         walk(phase, REX, 2, 40);
         double kept = phase.pointAt(1);
         int halfBack = REX.settleTicks() + RETURN_TICKS / 2;
-        standAfterTheFade(phase, halfBack - 5);
+        standAfterTheWalk(phase, halfBack - 5);
         phase.tick(0, 8, REX);
-        standAfterTheFade(phase, halfBack - 5);
+        standAfterTheWalk(phase, halfBack - 5);
 
         phase.tick(0.1, 2, REX);
 
         assertEquals(kept, phase.pointAt(0));
     }
 
-    /** The Tyrannosaurus stands until the idle shows alone, and then for some ticks more. */
-    private static void standAfterTheFade(GaitMix.Phase phase, int ticks) {
-        while (phase.shown() > 0) {
+    /** The Tyrannosaurus stands until its walk is over, and then for some ticks more. */
+    private static void standAfterTheWalk(GaitMix.Phase phase, int ticks) {
+        while (phase.isWalking()) {
             phase.tick(0, 0, REX);
         }
         for (int i = 0; i < ticks; i++) {
@@ -386,8 +422,8 @@ class GaitMixTest {
     }
 
     /**
-     * Returns the point at which a walk goes on that begins some ticks after the idle shows alone.
-     * The walk before it ended at 0.1.
+     * Returns the point at which a walk goes on that begins some ticks after the end of another
+     * one. The walk before it ended at 0.1.
      */
     private static double pointAfterAStand(GaitMix.Numbers numbers, int ticks) {
         GaitMix.Phase phase = new GaitMix.Phase();
@@ -396,7 +432,7 @@ class GaitMixTest {
             phase.tick(
                     (1.1 - numbers.startPhase()) * cycle / 200, numbers.walkClipSpeed(), numbers);
         }
-        while (phase.shown() > 0) {
+        while (phase.isWalking()) {
             phase.tick(0, 0, numbers);
         }
         for (int i = 1; i < ticks; i++) {
@@ -418,7 +454,7 @@ class GaitMixTest {
         double behind = serverPoint - client.pointAt(1);
         double landsAt = serverPoint - behind / 2;
 
-        client.take(server.state());
+        client.take(server.state(), 0, REX);
         int landings = 0;
         for (int i = 0; i < 5; i++) {
             client.tick(0, 2, REX);
@@ -432,6 +468,60 @@ class GaitMixTest {
         assertEquals(serverPoint, client.pointAt(1), STATE_TOLERANCE, "and it stays there");
     }
 
+    /** The body is drawn some ticks later, so its step is behind that of the server by that way. */
+    @Test
+    void aStateDoesNotPutTheStepAheadOfTheDrawnBody() {
+        GaitMix.Phase server = new GaitMix.Phase();
+        GaitMix.Phase client = new GaitMix.Phase();
+        walk(server, REX, 2, 60);
+        walk(client, REX, 2, 57);
+
+        client.take(server.state(), 3 * 2.0 / TICKS_PER_SECOND, REX);
+        for (int i = 1; i <= 3; i++) {
+            double before = client.pointAt(1);
+            walk(client, REX, 2, 1);
+            double step = 2.0 / TICKS_PER_SECOND / REX.walkCycle();
+            assertEquals(before + step, client.pointAt(1), STATE_TOLERANCE, "tick " + i);
+        }
+
+        assertEquals(server.pointAt(1), client.pointAt(1), STATE_TOLERANCE);
+    }
+
+    /** The body can still be drawn on its way, or stand already. */
+    @Test
+    void aStateThatEndsAWalkDoesNotMoveTheStep() {
+        GaitMix.Phase server = new GaitMix.Phase();
+        GaitMix.Phase client = new GaitMix.Phase();
+        walk(server, REX, 2, 60);
+        client.take(server.state(), 0, REX);
+        walk(client, REX, 2, 10);
+        walk(server, REX, 0, 3);
+        assertFalse(GaitMix.isStepping(server.state()));
+        double before = client.pointAt(1);
+
+        client.take(server.state(), 0, REX);
+        walk(client, REX, 0, 10);
+
+        assertEquals(before, client.pointAt(1));
+        assertFalse(client.isWalking());
+    }
+
+    /** So does an animal that walks out of the simulation distance. */
+    @Test
+    void aWalkWhoseEndTheServerNeverSaysEndsAfterASecond() {
+        GaitMix.Phase server = new GaitMix.Phase();
+        walk(server, REX, 2, 60);
+        GaitMix.Phase client = new GaitMix.Phase();
+        client.take(server.state(), 0, REX);
+        walk(client, REX, 2, 40);
+
+        walk(client, REX, 0, 19);
+        assertTrue(client.isWalking(), "it waits for a late packet");
+        walk(client, REX, 0, 1);
+
+        assertFalse(client.isWalking());
+    }
+
     @Test
     void aStateIsTakenTheShortWayRoundTheCycle() {
         GaitMix.Phase server = new GaitMix.Phase();
@@ -440,7 +530,7 @@ class GaitMixTest {
         walk(client, REX, 2, 30);
         assertTrue(server.pointAt(1) > 1 && client.pointAt(1) < 1, "a whole number between them");
 
-        client.take(server.state());
+        client.take(server.state(), 0, REX);
         for (int i = 0; i < 5; i++) {
             client.tick(0, 2, REX);
         }
@@ -455,7 +545,7 @@ class GaitMixTest {
         assertTrue(GaitMix.isStepping(server.state()));
 
         GaitMix.Phase client = new GaitMix.Phase();
-        client.take(server.state());
+        client.take(server.state(), 0, REX);
         walk(client, REX, 2, 1);
         walk(server, REX, 2, 1);
 
@@ -482,16 +572,16 @@ class GaitMixTest {
     }
 
     @Test
-    void aTeleportOfAStandingAnimalShowsNoMix() {
+    void aTeleportOfAStandingAnimalIsNoWalk() {
         GaitMix.Phase phase = new GaitMix.Phase();
         phase.tick(0, 0, TRICERATOPS);
 
         phase.tick(0, 60.2, TRICERATOPS);
-        assertEquals(0, phase.shown());
+        assertFalse(phase.isWalking());
         phase.tick(0.115, 200, TRICERATOPS);
-        assertEquals(0, phase.shown(), "to the side");
-        phase.tick(0, 0, TRICERATOPS);
-        assertEquals(0, phase.shown(), "and the average did not take it");
+        assertFalse(phase.isWalking(), "to the side");
+        walk(phase, TRICERATOPS, 0.8, 1);
+        assertEquals(0, phase.shareAt(1), "and the average did not take it");
     }
 
     @Test

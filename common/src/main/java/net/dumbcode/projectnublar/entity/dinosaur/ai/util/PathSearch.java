@@ -1,6 +1,9 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
+import com.google.common.collect.MapMaker;
+import java.util.Map;
 import java.util.Set;
+import net.dumbcode.projectnublar.entity.dinosaur.BlockReads;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyFit;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PathCosts;
@@ -54,8 +57,16 @@ import org.jetbrains.annotations.Nullable;
  *       and no toll. When that finds no way too, the next second search for the same goal waits
  *       {@value #RETRY_WAIT_TICKS} ticks. A second search that is refused is kept with the first
  *       result, and the next request for the goal begins with it.
+ *   <li><b>Second search past a vehicle</b> (D1161, {@link #searchAgain}): a vehicle that the
+ *       animal can push away is closed first, so the animal goes round it. A walk that finds no way
+ *       and met one searches once more with such vehicles open, and the animal shoves it away.
+ *   <li><b>Low pose</b> (F2.2, rule 12): a sprint order of an animal that ducks searches for its
+ *       {@link LowPose} from the start, and so does each order of one that is under a low roof. Any
+ *       other order gets one more search for it when an upright one found no way, or when its tries
+ *       are used up ({@link #maySearchLow}). Such a path is marked ({@link #isLow}), and it is
+ *       given back only to an order that may have it ({@link #isForBodyOf}).
  *   <li><b>Marks</b> ({@link #markPlaces}): the places of a new path that hold an open door, and
- *       those that the animal reaches by a jump. {@link PathFollow} reads them.
+ *       those that the animal reaches by a jump. {@link AnimalWalk} reads them.
  * </ul>
  *
  * <p>All searches of one request run where vanilla's navigation calls its path finder ({@link
@@ -93,6 +104,13 @@ final class PathSearch {
      */
     private static final int RETRY_WAIT_TICKS = 40;
 
+    /**
+     * A path that shoves a vehicle away and ends before its goal must end so much nearer to it than
+     * the one before it. A path round a truck ended 17 blocks earlier than the one through it, and
+     * a path that a Jeep in the only way stopped 28 to 40. In blocks.
+     */
+    private static final float LEAST_GAIN = 24;
+
     /** The number of no entity, for a walk to a place. */
     private static final int NO_PREY = -1;
 
@@ -119,6 +137,16 @@ final class PathSearch {
 
     /** The last second search that found no way, or null before the first. */
     private @Nullable Failure failedRetry;
+
+    /** The last search for the low pose of a calm order that found no way, or null before it. */
+    private @Nullable Failure failedLow;
+
+    /**
+     * The paths for the low pose, by identity, each with whether a calm order may keep it: it found
+     * no upright way before, or it has asked for one since ({@link #askUprightWay}). A path that
+     * nobody has any more leaves.
+     */
+    private final Map<Path, Boolean> lowPaths = new MapMaker().weakKeys().makeMap();
 
     /** The last search that found no way, or null before the first. */
     private @Nullable Failure failedSearch;
@@ -152,6 +180,11 @@ final class PathSearch {
 
     /** The cell that the request goes round, or null for none. */
     private @Nullable BlockPos avoided;
+
+    /** The last path of some ticks ago that it gave back, and the place next to the animal. */
+    private @Nullable Path oldPath;
+
+    private int placeOnOldPath;
 
     /** The request that runs now. It is null while none does. */
     private @Nullable Request request;
@@ -198,10 +231,24 @@ final class PathSearch {
      * A second search that was refused.
      *
      * @param goal where the walk goes to
-     * @param first what the first search gave
+     * @param first what the search before it gave
+     * @param again what it allows, or null for the one for the low pose
      * @param askTime the game time of the last request for it
      */
-    private record KeptRetry(Goal goal, Path first, long askTime) {}
+    private record KeptRetry(Goal goal, Path first, @Nullable Again again, long askTime) {
+        private boolean isLow() {
+            return this.again == null;
+        }
+    }
+
+    /**
+     * What the second search of a walk allows that the first one did not.
+     *
+     * @param swims whether swim water has a low price and the banks have no toll (D384)
+     * @param shoves whether the way may lead through the vehicles that the animal pushes away
+     *     (D1161)
+     */
+    private record Again(boolean swims, boolean shoves) {}
 
     /**
      * The limits of the way to one goal.
@@ -225,13 +272,22 @@ final class PathSearch {
         /** The second search with which this request goes on, or null for a new search. */
         private final @Nullable KeptRetry kept;
 
+        /** Whether it searches for the low pose from the start. */
+        private final boolean isLow;
+
         private boolean isRefused;
 
-        private Request(Goal goal, BlockPos start, float maxPathLength, @Nullable KeptRetry kept) {
+        private Request(
+                Goal goal,
+                BlockPos start,
+                float maxPathLength,
+                @Nullable KeptRetry kept,
+                boolean isLow) {
             this.goal = goal;
             this.start = start;
             this.maxPathLength = maxPathLength;
             this.kept = kept;
+            this.isLow = isLow;
         }
     }
 
@@ -269,7 +325,8 @@ final class PathSearch {
         return this.needWalk != null && this.walkTarget() == this.needWalk;
     }
 
-    private @Nullable WalkTarget walkTarget() {
+    @Nullable
+    WalkTarget walkTarget() {
         return BrainUtil.getMemory(this.mob, MemoryModuleType.WALK_TARGET);
     }
 
@@ -315,7 +372,12 @@ final class PathSearch {
         }
         Goal goal = this.goalOf(targets);
         BlockPos start = above ? this.mob.blockPosition().above() : this.mob.blockPosition();
-        Request now = new Request(goal, start, maxPathLength, this.keptRetryFor(goal));
+        boolean isLow = this.beginsLow();
+        if (isLow && this.keptRetry != null && this.keptRetry.isLow()) {
+            // The calm order is a hunt now, which begins with this search.
+            this.keptRetry = null;
+        }
+        Request now = new Request(goal, start, maxPathLength, this.keptRetryFor(goal), isLow);
         this.request = now;
         try {
             Path found = this.askVanilla(targets, radiusOffset, above, reachRange, maxPathLength);
@@ -343,11 +405,14 @@ final class PathSearch {
         double toll = PathCosts.bankToll();
         this.finder.setToll(toll);
         // A kept second search and a way round a cell are new ways to the goal of the path in use.
-        // A path that was given up is no answer.
+        // A path that was given up is no answer, and neither is one for the other pose or one with
+        // a way that is closed now.
         boolean mayGiveBack =
                 this.request.kept == null
                         && this.avoided == null
-                        && !this.navigation.waitsForNewPath();
+                        && !this.navigation.waitsForNewPath()
+                        && this.isForBodyOf(this.request, this.navigation.getPath())
+                        && this.isOpen(this.navigation.getPath());
         return this.navigation.searchAsVanilla(
                 targets,
                 radiusOffset,
@@ -356,6 +421,13 @@ final class PathSearch {
                 TollPathFinder.lengthLimit(maxPathLength, toll),
                 this.visitedShare(),
                 mayGiveBack);
+    }
+
+    /** Returns whether no way of the rest of a path is closed for the order of the animal. */
+    boolean isOpen(@Nullable Path path) {
+        return path == null
+                || !(this.mob instanceof Dinosaur dinosaur)
+                || dinosaur.orderProgress().allows(path, path.getNextNodeIndex());
     }
 
     private Goal goalOf(Set<BlockPos> targets) {
@@ -386,7 +458,11 @@ final class PathSearch {
      * species waits for the next tick each time, so it never came to its end.
      */
     private boolean isStillWanted(KeptRetry kept) {
-        boolean lasts = kept.goal().preyId() != NO_PREY || this.isNeedGoal(kept.goal());
+        boolean lasts =
+                kept.isLow()
+                        || kept.again().shoves()
+                        || kept.goal().preyId() != NO_PREY
+                        || this.isNeedGoal(kept.goal());
         return lasts && this.level.getGameTime() - kept.askTime() <= KEPT_TICKS;
     }
 
@@ -400,12 +476,13 @@ final class PathSearch {
 
     /**
      * Gives up the open request of a walk whose walk target is gone. Else it would hold back others
-     * for 20 ticks. Call it in each tick.
+     * for 20 ticks. A calm animal can give up its low path too. Call it in each tick.
      */
     void tick() {
         if (this.waiting != null && this.waitsForWalk && this.walkTarget() == null) {
             this.withdrawRequest();
         }
+        this.askUprightWay();
     }
 
     /** Gives up the open request of the animal: its place in a line and its kept second search. */
@@ -442,6 +519,11 @@ final class PathSearch {
         return this.waiting != null
                 && this.level.getGameTime() - this.waitingAskTime <= 1
                 && (place == null || !this.waiting.isSameAs(this.goalOf(Set.of(place))));
+    }
+
+    /** Returns whether a request of the animal waits for its search now: it asked in this tick. */
+    boolean isWaiting() {
+        return this.waiting != null && this.waitingAskTime == this.level.getGameTime();
     }
 
     /** Sets the cell that the requests go round from now on; null for none. */
@@ -523,25 +605,46 @@ final class PathSearch {
             float visitedShare) {
         Request now = this.request;
         KeptRetry kept = now.kept;
+        this.evaluator.setDucked(now.isLow);
+        Path found;
         if (kept != null) {
-            Path way =
-                    this.searchAgain(now, kept.first(), region, targets, reachRange, visitedShare);
-            if (way == kept.first()) {
-                this.skipPlacesBehind(way);
+            found =
+                    kept.isLow()
+                            ? kept.first()
+                            : this.searchAgain(
+                                    now,
+                                    kept.first(),
+                                    kept.again(),
+                                    region,
+                                    targets,
+                                    reachRange,
+                                    visitedShare);
+        } else {
+            if (!this.admit(now)) {
+                return null;
             }
-            return way;
+            found = this.run(now.goal, region, targets, maxPathLength, reachRange, visitedShare);
+            if (found == null) {
+                return null;
+            }
+            this.markPlaces(found);
+            Again again = found.canReach() ? null : this.secondSearch(now, region, found);
+            if (again != null) {
+                found =
+                        this.searchAgain(
+                                now, found, again, region, targets, reachRange, visitedShare);
+            }
         }
-        if (!this.admit(now)) {
-            return null;
+        if (found != null && this.maySearchLow(now, found)) {
+            found =
+                    this.searchLow(
+                            now, found, region, targets, maxPathLength, reachRange, visitedShare);
         }
-        Path found = this.run(now.goal, region, targets, maxPathLength, reachRange, visitedShare);
-        if (found == null) {
-            return null;
+        if (kept != null && found == kept.first()) {
+            this.oldPath = found;
+            this.placeOnOldPath = this.nearestPlace(found);
         }
-        this.markPlaces(found);
-        return found.canReach() || !this.maySearchAgain(now, region, found)
-                ? found
-                : this.searchAgain(now, found, region, targets, reachRange, visitedShare);
+        return found;
     }
 
     /** Runs the path finder once and notes how the search ended. */
@@ -553,6 +656,9 @@ final class PathSearch {
             int reachRange,
             float visitedShare) {
         Path found = this.find(goal, region, targets, maxPathLength, reachRange, visitedShare);
+        if (found != null && this.evaluator.isDucked()) {
+            this.lowPaths.put(found, false);
+        }
         long gameTime = this.level.getGameTime();
         SearchCount.record(this.mob, gameTime, outcomeOf(found));
         if (found == null || !found.canReach()) {
@@ -659,15 +765,21 @@ final class PathSearch {
 
     // The second search.
 
-    /** Whether a walk that found no way searches once more. */
-    private boolean maySearchAgain(Request now, PathNavigationRegion region, Path found) {
-        Goal goal = now.goal;
-        if (goal.places().size() != 1
-                || (goal.preyId() == NO_PREY && !this.isNeedGoal(goal))
-                || this.waitsToRetry(goal)) {
-            return false;
+    /** The second search of a walk that found no way, or null for none. */
+    private @Nullable Again secondSearch(Request now, PathNavigationRegion region, Path found) {
+        if (this.waitsToRetry(this.failedRetry, now.goal)) {
+            return null;
         }
-        return isNearWater(region, now.start) || isNearWater(region, found.getTarget());
+        boolean shoves = this.evaluator.metOneThatGivesWay();
+        boolean swims = this.maySwimMore(now, region, found);
+        return shoves || swims ? new Again(swims, shoves) : null;
+    }
+
+    private boolean maySwimMore(Request now, PathNavigationRegion region, Path found) {
+        Goal goal = now.goal;
+        return goal.places().size() == 1
+                && (goal.preyId() != NO_PREY || this.isNeedGoal(goal))
+                && (isNearWater(region, now.start) || isNearWater(region, found.getTarget()));
     }
 
     /** Whether a search belongs to a walk to food or water that still lasts. */
@@ -688,11 +800,11 @@ final class PathSearch {
                 : NO_PREY;
     }
 
-    /** Whether the last second search for a goal found no way, and that was a short time ago. */
-    private boolean waitsToRetry(Goal goal) {
-        return this.failedRetry != null
-                && this.failedRetry.goal().isSameAs(goal)
-                && this.level.getGameTime() - this.failedRetry.time() < RETRY_WAIT_TICKS;
+    /** Whether the last second search of a kind was for this goal, and a short time ago. */
+    private boolean waitsToRetry(@Nullable Failure last, Goal goal) {
+        return last != null
+                && last.goal().isSameAs(goal)
+                && this.level.getGameTime() - last.time() < RETRY_WAIT_TICKS;
     }
 
     private static boolean isNearWater(PathNavigationRegion region, BlockPos pos) {
@@ -708,40 +820,48 @@ final class PathSearch {
     }
 
     /**
-     * The second search of a walk (D384): a low price for swim water and no bank toll. The prices
-     * and the toll are the normal ones again when it returns.
+     * The second search of a walk. The prices, the toll and the closed vehicles are the normal ones
+     * again when it returns.
      *
      * @param first what the first search gave
-     * @return the better one of the two paths; null when the search is refused, and then it is
-     *     kept. A first path that is out of date is never the better one
+     * @param again what this one allows
+     * @return the better one of the two paths, mostly the one that reaches the goal; null when the
+     *     search is refused, and then it is kept. A first path that is out of date is never the
+     *     better one
      */
     private @Nullable Path searchAgain(
             Request now,
             Path first,
+            Again again,
             PathNavigationRegion region,
             Set<BlockPos> targets,
             int reachRange,
             float visitedShare) {
         if (!this.admit(now)) {
-            this.keptRetry = new KeptRetry(now.goal, first, this.level.getGameTime());
+            this.keptRetry = new KeptRetry(now.goal, first, again, this.level.getGameTime());
             return null;
         }
         this.keptRetry = null;
-        this.evaluator.setSwimShare(RETRY_SWIM_SHARE);
-        this.finder.setToll(0);
+        this.evaluator.setShoving(again.shoves());
+        float longest = TollPathFinder.lengthLimit(now.maxPathLength, PathCosts.bankToll());
+        if (again.swims()) {
+            this.evaluator.setSwimShare(RETRY_SWIM_SHARE);
+            this.finder.setToll(0);
+            longest = now.maxPathLength;
+        }
         Path second;
         try {
-            second =
-                    this.run(
-                            now.goal, region, targets, now.maxPathLength, reachRange, visitedShare);
+            second = this.run(now.goal, region, targets, longest, reachRange, visitedShare);
         } finally {
+            this.evaluator.setShoving(false);
             this.evaluator.setSwimShare(1);
             this.finder.setToll(PathCosts.bankToll());
             if (this.mob instanceof Dinosaur dinosaur) {
                 PathCosts.of(dinosaur).applyTo(dinosaur, 1);
             }
         }
-        if (second == null || !second.canReach()) {
+        if (second == null
+                || !(second.canReach() || (again.shoves() && leadsPast(second, first)))) {
             this.failedRetry = new Failure(now.goal, this.level.getGameTime());
             if (now.kept == null || !this.isOutOfDate(first, now.goal)) {
                 return first;
@@ -754,6 +874,114 @@ final class PathSearch {
     }
 
     /**
+     * Whether a path that shoves a vehicle away ends so much nearer to its goal than the one before
+     * it ({@value #LEAST_GAIN} blocks) that this one had no way past the vehicle. No path reaches a
+     * goal that is 45 blocks away, so that alone does not say it.
+     */
+    private static boolean leadsPast(Path shoving, Path before) {
+        return shoving.getDistToTarget() < before.getDistToTarget() - LEAST_GAIN;
+    }
+
+    // The low pose.
+
+    /** Returns whether a path is one for the low pose: the upright body need not fit along it. */
+    boolean isLow(Path path) {
+        return this.lowPaths.containsKey(path);
+    }
+
+    private boolean isSprintOrder() {
+        return this.mob instanceof Dinosaur dinosaur && dinosaur.ownMoveControl().isSprintOrder();
+    }
+
+    /** Whether a request of now searches for the low pose from the start. */
+    private boolean beginsLow() {
+        return this.mob instanceof Dinosaur dinosaur
+                && LowPose.isOpenTo(dinosaur)
+                && (this.isSprintOrder() || LowPose.isUnderLowRoof(dinosaur));
+    }
+
+    /**
+     * Whether a request may get the path in use back. One for the low pose takes no upright path.
+     * An upright one takes the low path of a calm order that found no other way, but not that of a
+     * hunt or of an order that began under a roof.
+     */
+    private boolean isForBodyOf(Request now, @Nullable Path inUse) {
+        if (inUse == null) {
+            return true;
+        }
+        Boolean mayKeep = this.lowPaths.get(inUse);
+        return now.isLow ? mayKeep != null : mayKeep == null || mayKeep;
+    }
+
+    /**
+     * Asks for a new path once when a calm animal with a low path is out from under the roof: the
+     * path began under it, or in a hunt, so nothing looked for an upright way.
+     */
+    private void askUprightWay() {
+        Path inUse = this.navigation.getPath();
+        if (inUse != null
+                && Boolean.FALSE.equals(this.lowPaths.get(inUse))
+                && !this.isSprintOrder()
+                && !LowPose.isUnderLowRoof((Dinosaur) this.mob)) {
+            this.lowPaths.put(inUse, true);
+            this.navigation.recomputePath();
+        }
+    }
+
+    /**
+     * Whether an order gets a search for the low pose: it found no upright way, or it used up its
+     * tries on one. This is the one place that decides it.
+     */
+    private boolean maySearchLow(Request now, Path upright) {
+        return (!upright.canReach() || this.areTriesUsedUp())
+                && !now.isLow
+                && this.mob instanceof Dinosaur dinosaur
+                && LowPose.isOpenTo(dinosaur)
+                && !this.waitsToRetry(this.failedLow, now.goal);
+    }
+
+    private boolean areTriesUsedUp() {
+        return this.mob instanceof Dinosaur dinosaur && dinosaur.orderProgress().areTriesUsedUp();
+    }
+
+    /**
+     * The search for the low pose of a calm order.
+     *
+     * @param upright the best path of the upright body, which ends before the goal
+     * @return a low path to the goal, else the upright one; null when the search is refused, and
+     *     then it is kept
+     */
+    private @Nullable Path searchLow(
+            Request now,
+            Path upright,
+            PathNavigationRegion region,
+            Set<BlockPos> targets,
+            float maxPathLength,
+            int reachRange,
+            float visitedShare) {
+        if (!this.admit(now)) {
+            this.keptRetry = new KeptRetry(now.goal, upright, null, this.level.getGameTime());
+            return null;
+        }
+        this.keptRetry = null;
+        this.evaluator.setDucked(true);
+        Path low = this.run(now.goal, region, targets, maxPathLength, reachRange, visitedShare);
+        if (low != null) {
+            this.lowPaths.put(low, true);
+        }
+        if (low == null || !low.canReach()) {
+            this.failedLow = new Failure(now.goal, this.level.getGameTime());
+            if (now.kept == null || !this.isOutOfDate(upright, now.goal)) {
+                return upright;
+            }
+        }
+        if (low != null) {
+            this.markPlaces(low);
+        }
+        return low;
+    }
+
+    /**
      * Whether a path of some ticks ago is no way to a goal any more: the prey went elsewhere
      * meanwhile, or the way now has limits that the path breaks.
      */
@@ -763,10 +991,17 @@ final class PathSearch {
     }
 
     /**
-     * Makes a path of some ticks ago begin at the place that is nearest to the animal: it can have
-     * walked on while its second search waited.
+     * Returns the place of a path at which the planner may take it up ({@link WalkPlanner#adopt}).
+     * For a path of some ticks ago it is the one that is nearest to the animal: it can have walked
+     * on while its second search waited.
      */
-    private void skipPlacesBehind(Path path) {
+    int proposedPlace(Path path) {
+        return path == this.oldPath
+                ? Math.max(this.placeOnOldPath, path.getNextNodeIndex())
+                : path.getNextNodeIndex();
+    }
+
+    private int nearestPlace(Path path) {
         Vec3 here = this.mob.position();
         int nearest = 0;
         double least = Double.POSITIVE_INFINITY;
@@ -777,7 +1012,7 @@ final class PathSearch {
                 least = way;
             }
         }
-        path.setNextNodeIndex(nearest);
+        return nearest;
     }
 
     // The search of the route command.
@@ -836,6 +1071,7 @@ final class PathSearch {
             this.lastResult = SearchResult.REFUSED;
             return null;
         }
+        this.evaluator.setDucked(this.beginsLow());
         double toll = PathCosts.bankToll();
         this.finder.setToll(toll);
         float longest = TollPathFinder.lengthLimit(maxPathLength, toll);
@@ -959,7 +1195,7 @@ final class PathSearch {
      * test of a jump onto a fence reads the ground behind the fence too.
      */
     private boolean isLoadedRound(BlockPos from, BlockPos to, int columns) {
-        return PathFollow.isLoaded(
+        return BlockReads.isLoaded(
                 this.level,
                 Math.min(from.getX(), to.getX()) - 1,
                 Math.min(from.getZ(), to.getZ()) - 1,

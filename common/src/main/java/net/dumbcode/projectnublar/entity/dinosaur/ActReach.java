@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur;
 
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.MoveOperation;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
@@ -47,6 +48,9 @@ public final class ActReach {
      */
     private static final double LOW_BLOCKS = 0.5;
 
+    /** A block and the 2 pixels by which a floor of mud or a path is lower than a full block. */
+    private static final double ONE_UP_BLOCKS = 1.125;
+
     /**
      * The way of the mouth stays this far from the blocks that it goes along, in blocks (a guess):
      * above a slab, inside the column of its goal, and above a lily pad on the water.
@@ -69,8 +73,18 @@ public final class ActReach {
      */
     @FunctionalInterface
     public interface Reach {
-        /** Returns whether the animal is near enough, at a height that it reaches. */
-        boolean holds(Dinosaur animal);
+        /**
+         * Returns whether the animal would be near enough somewhere, at a height that it reaches.
+         *
+         * @param animal the animal
+         * @param feet the place of its feet
+         */
+        boolean holds(Dinosaur animal, Vec3 feet);
+
+        /** Returns whether the animal is near enough where it is. */
+        default boolean holds(Dinosaur animal) {
+            return this.holds(animal, animal.position());
+        }
     }
 
     /**
@@ -98,31 +112,27 @@ public final class ActReach {
     }
 
     /**
-     * Returns whether an animal can do an act where it stands and as it faces now.
+     * Returns whether an animal can do an act where it stands and as it faces now. One that rides,
+     * as in a boat, cannot turn: it reaches its food and its water on any side.
      *
      * @param animal the animal
      * @param aim what it wants to act on
      */
     public static boolean canAct(Dinosaur animal, Aim aim) {
-        return aim.reach().holds(animal) && isBeforeMouth(animal, aim.place(), aim.halfAngle());
+        double halfAngle = animal.isPassenger() ? ANY_SIDE : aim.halfAngle();
+        return aim.reach().holds(animal) && isBeforeMouth(animal, aim.place(), halfAngle);
     }
 
     /**
-     * Returns whether an animal that stands could act as soon as it faces its aim. Such an animal
-     * gets no walk and does not give its goal up: its body turns after its look, which the walk
-     * sets.
-     *
-     * <p>TODO(W17, second half): remove this method and all that asks it. Until the planner takes
-     * the animal in again from a place that works, no walk ends the wait of an animal that has its
-     * food beside or behind it.
+     * Returns whether an animal could act if it stood somewhere and faced its aim. The planner asks
+     * this for the places at which a walk to an act can end.
      *
      * @param animal the animal
      * @param aim what it wants to act on
+     * @param feet the place of its feet, on a floor
      */
-    public static boolean needsTurnOnly(Dinosaur animal, Aim aim) {
-        return !animal.getNavigation().isInProgress()
-                && aim.reach().holds(animal)
-                && isBeforeMouth(animal, aim.place(), ANY_SIDE);
+    public static boolean canActFrom(Dinosaur animal, Aim aim, Vec3 feet) {
+        return aim.reach().holds(animal, feet) && isWayFree(animal, feet, aim.place(), ANY_SIDE);
     }
 
     /**
@@ -135,11 +145,13 @@ public final class ActReach {
      * @param halfAngle how far from the facing of the body it may lie, in degrees to each side
      */
     public static boolean isBeforeMouth(Dinosaur animal, Vec3 place, double halfAngle) {
-        if (!isOnItsFloor(animal)) {
-            return false;
-        }
-        double x = place.x - animal.getX();
-        double z = place.z - animal.getZ();
+        return isOnItsFloor(animal) && isWayFree(animal, animal.position(), place, halfAngle);
+    }
+
+    /** Whether a place lies before the mouth of an animal at some feet, and the way is free. */
+    private static boolean isWayFree(Dinosaur animal, Vec3 feet, Vec3 place, double halfAngle) {
+        double x = place.x - feet.x;
+        double z = place.z - feet.z;
         double distance = Math.sqrt(x * x + z * z);
         // The yaw of the animal can lie far from its body until it walks; a player sees the body.
         double yaw = Math.toRadians(animal.yBodyRot);
@@ -153,7 +165,7 @@ public final class ActReach {
                 return false;
             }
         }
-        return isWayFree(animal, place, distance, facingX, facingZ);
+        return isWayFree(animal, feet, place, distance, facingX, facingZ);
     }
 
     /**
@@ -170,15 +182,24 @@ public final class ActReach {
     /**
      * Whether the way of the mouth is free: at one height from the middle of the body's front
      * through the place of the head to the column of the goal, and there up or down to its block. A
-     * goal nearer than the head has the straight way.
+     * goal nearer than the head has the straight way. When the block of the goal begins above a
+     * body lower than one block, it stands on another block, so there the way goes up before its
+     * column and then in. A block more than one above the floor is on another floor.
      */
     private static boolean isWayFree(
-            Dinosaur animal, Vec3 place, double distance, double facingX, double facingZ) {
+            Dinosaur animal,
+            Vec3 feet,
+            Vec3 place,
+            double distance,
+            double facingX,
+            double facingZ) {
         BlockPos goal = BlockPos.containing(place);
-        double x = animal.getX();
-        double z = animal.getZ();
-        double low = Math.max(place.y, animal.getY() + LOW_BLOCKS) + CLEARANCE;
-        double y = Math.min(low, animal.getY() + animal.bodyBox().height());
+        double x = feet.x;
+        double z = feet.z;
+        double low = Math.max(place.y, feet.y + LOW_BLOCKS) + CLEARANCE;
+        double top = feet.y + animal.bodyBox().height();
+        double y = Math.min(low, top);
+        boolean isAbove = goal.getY() >= top && goal.getY() <= feet.y + ONE_UP_BLOCKS;
         double front = Math.min(animal.getBbWidth() / 2, distance);
         Vec3 from = new Vec3(x + facingX * front, y, z + facingZ * front);
         // Not to its middle: a line to the middle can cut the corner of a niche.
@@ -187,10 +208,18 @@ public final class ActReach {
         double nose = animal.bodySpine().noseReach() * (Double.isNaN(ratio) ? 1 : ratio);
         if (distance > nose) {
             Vec3 head = new Vec3(x + facingX * nose, y, z + facingZ * nose);
+            head = isAbove ? beforeColumn(from, head, goal) : head;
             if (!isLineFree(animal, from, head, goal)) {
                 return false;
             }
             from = head;
+        }
+        if (isAbove) {
+            Vec3 before = beforeColumn(from, to, goal);
+            Vec3 up = new Vec3(before.x, goal.getY() + CLEARANCE, before.z);
+            return isLineFree(animal, from, before, goal)
+                    && isLineFree(animal, before, up, goal)
+                    && isLineFree(animal, up, new Vec3(to.x, up.y, to.z), goal);
         }
         double end = Mth.clamp(y, goal.getY() - CLEARANCE, goal.getY() + 1 + CLEARANCE);
         return isLineFree(animal, from, to, goal)
@@ -201,6 +230,25 @@ public final class ActReach {
         return Mth.clamp(place, block + CLEARANCE, block + 1 - CLEARANCE);
     }
 
+    /** Returns the last place of a level line before the column of a block, else its end. */
+    private static Vec3 beforeColumn(Vec3 from, Vec3 to, BlockPos block) {
+        double x = shareBefore(from.x, to.x, block.getX());
+        double z = shareBefore(from.z, to.z, block.getZ());
+        double share = Math.max(x, z) - CLEARANCE / Math.max(from.distanceTo(to), CLEARANCE);
+        return from.lerp(to, Mth.clamp(share, 0, 1));
+    }
+
+    /** Returns the share of a line at which one of its two axes is level with a block. */
+    private static double shareBefore(double from, double to, int block) {
+        double side = Mth.clamp(from, block, block + 1);
+        double way = side - from;
+        if (way == 0) {
+            return 0;
+        }
+        // Beyond the end: the line does not come so far.
+        return way * (to - from) <= 0 ? 2 : way / (to - from);
+    }
+
     private static boolean isLineFree(Dinosaur animal, Vec3 from, Vec3 to, BlockPos goal) {
         BlockFilter filter = animal.blockFilter();
         return BlockGetter.traverseBlocks(
@@ -208,10 +256,39 @@ public final class ActReach {
                 to,
                 animal.level(),
                 (level, cell) ->
-                        !cell.equals(goal) && stopsMouth(level, cell, filter, from, to)
+                        !cell.equals(goal) && isStopped(level, cell, goal, filter, from, to)
                                 ? Boolean.FALSE
                                 : null,
                 level -> Boolean.TRUE);
+    }
+
+    /** Whether the line is stopped in a cell, by its block or by a taller one below it. */
+    private static boolean isStopped(
+            BlockGetter level,
+            BlockPos cell,
+            BlockPos goal,
+            BlockFilter filter,
+            Vec3 from,
+            Vec3 to) {
+        if (stopsMouth(level, cell, filter, from, to)) {
+            return true;
+        }
+        BlockPos below = cell.below();
+        return !below.equals(goal)
+                && isTall(level, below, filter)
+                && stopsMouth(level, below, filter, from, to);
+    }
+
+    /** Whether a block can stop a body in the cell above it: a fence, a wall and a closed gate. */
+    private static boolean isTall(BlockGetter level, BlockPos pos, BlockFilter filter) {
+        BlockState state = level.getBlockState(pos);
+        // Most blocks of a floor.
+        if (state.isAir() || state.isCollisionShapeFullBlock(level, pos)) {
+            return false;
+        }
+        VoxelShape shape = BlockReads.shape(level, pos, state, filter);
+        return !shape.isEmpty()
+                && (shape.max(Direction.Axis.Y) > 1 || BlockReads.isFenceLike(level, pos));
     }
 
     /**

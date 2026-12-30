@@ -18,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>The clips come from the animation file of {@link Dinosaur#drawnModel()}, as the list of clips and their lengths do
  * ({@code DinoAnimationAvailability}, {@code DinoAnimationLengths}), so an animal plays only clips that its file has.
- * One clip is made from the file: the walk from its end, for an animal that steps back ({@link Dinosaur#madeClip}).
+ * One clip is made for each animal: the mix of the walk and the run for its step ({@link Dinosaur#madeClip}).
  * Render thread only.
  */
 public class DinosaurGeoModel extends DefaultedEntityGeoModel<Dinosaur> {

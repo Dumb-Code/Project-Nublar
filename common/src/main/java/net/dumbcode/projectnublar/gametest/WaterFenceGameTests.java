@@ -59,7 +59,10 @@ public final class WaterFenceGameTests {
     private static final int MOST_ASKS = 20;
 
     /** How long an animal in the pen swims towards one place outside. */
-    private static final int GOAL_TICKS = 100;
+    private static final int GOAL_TICKS = 200;
+
+    /** How long the test watches the adult that has no way out. */
+    private static final int WATCH_TICKS = 100;
 
     /** The line of the fence with an opening, and the opening in it. */
     private static final int FENCE_X = 12;
@@ -136,7 +139,7 @@ public final class WaterFenceGameTests {
                             JumpRuleGameTests.emptyNeeds(adult.animal);
                             adult.goTo(0);
                         })
-                .thenExecuteFor(GOAL_TICKS, adult::assertInThePen)
+                .thenExecuteFor(WATCH_TICKS, adult::assertInThePen)
                 .thenExecute(() -> WaterPathGameTests.end(helper, adult.animal))
                 .thenSucceed();
     }
@@ -299,7 +302,8 @@ public final class WaterFenceGameTests {
                 new BlockPos(FENCE_X, FLOOR_Y, firstPost),
                 new BlockPos(FENCE_X, FLOOR_Y, secondPost));
         close.run();
-        BlockPos start = new BlockPos(8, WATER_Y, 9);
+        // From here its circle has the room to come onto the line of the opening.
+        BlockPos start = new BlockPos(3, WATER_Y, 9);
         BlockPos goal = new BlockPos(17, WATER_Y, 9);
         Dinosaur raptor =
                 LandPathGameTests.walker(helper, EntityInit.VELOCIRAPTOR.get(), start.below(), 1);

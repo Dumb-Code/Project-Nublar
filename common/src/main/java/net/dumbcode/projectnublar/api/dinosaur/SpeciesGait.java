@@ -32,6 +32,8 @@ import net.minecraft.network.codec.StreamCodec;
  * @param runShift {@code run_shift}: how far behind the common point of the step the run clip is
  *     sampled
  * @param legShifts {@code leg_shifts}: the shift of each leg
+ * @param stalkCycleBlocks {@code stalk_cycle_blocks}: the way of one step cycle of the stalk clip,
+ *     which a species that ducks shows in its low pose; empty for any other one
  */
 public record SpeciesGait(
         Optional<Double> feetSettleSeconds,
@@ -40,7 +42,8 @@ public record SpeciesGait(
         double walkCycleBlocks,
         double runCycleBlocks,
         double runShift,
-        LegShifts legShifts) {
+        LegShifts legShifts,
+        Optional<Double> stalkCycleBlocks) {
     /** The most entries of {@code movement.gait_by_model}: the clients get them all. */
     public static final int MAX_MODELS = 8;
 
@@ -71,16 +74,19 @@ public record SpeciesGait(
                                             .forGetter(SpeciesGait::runShift),
                                     LegShifts.CODEC
                                             .fieldOf("leg_shifts")
-                                            .forGetter(SpeciesGait::legShifts))
+                                            .forGetter(SpeciesGait::legShifts),
+                                    Codec.DOUBLE
+                                            .optionalFieldOf("stalk_cycle_blocks")
+                                            .forGetter(SpeciesGait::stalkCycleBlocks))
                             .apply(instance, SpeciesGait::new));
 
     /** The {@code gait} object. */
     public static final Codec<SpeciesGait> CODEC = MAP_CODEC.codec();
 
     /**
-     * The settling time, both speeds, both ways per cycle, the shift of the run clip and the {@link
-     * LegShifts}: doubles, so that a client steps exactly as the server counts. It does not check
-     * the numbers.
+     * The settling time, both speeds, both ways per cycle, the shift of the run clip, the {@link
+     * LegShifts} and the way per cycle of the stalk clip: doubles, so that a client steps exactly
+     * as the server counts. It does not check the numbers.
      */
     static final StreamCodec<ByteBuf, SpeciesGait> STREAM_CODEC =
             StreamCodec.composite(
@@ -98,6 +104,8 @@ public record SpeciesGait(
                     SpeciesGait::runShift,
                     LegShifts.STREAM_CODEC,
                     SpeciesGait::legShifts,
+                    ByteBufCodecs.optional(ByteBufCodecs.DOUBLE),
+                    SpeciesGait::stalkCycleBlocks,
                     SpeciesGait::new);
 
     /**
@@ -112,6 +120,7 @@ public record SpeciesGait(
     public SpeciesGait {
         Objects.requireNonNull(feetSettleSeconds, "feetSettleSeconds");
         Objects.requireNonNull(legShifts, "legShifts");
+        Objects.requireNonNull(stalkCycleBlocks, "stalkCycleBlocks");
     }
 
     /**

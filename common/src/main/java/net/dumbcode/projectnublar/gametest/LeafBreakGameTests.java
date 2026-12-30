@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import net.dumbcode.projectnublar.entity.dinosaur.ChargeFlag;
+import net.dumbcode.projectnublar.entity.dinosaur.DinoMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests.RecordingPacketListener;
@@ -43,7 +44,9 @@ import net.minecraft.world.level.gameevent.GameEventListener;
 import net.minecraft.world.level.gameevent.PositionSource;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -73,6 +76,9 @@ public final class LeafBreakGameTests {
     private static final int MIDDLE_ROW = 12;
 
     private static final int START_X = 4;
+
+    /** The column of the prey of a runner, near the end of the track. */
+    private static final int PREY_X = 62;
 
     /** The long wood: 20 blocks, after a run-up in which each species gets to its run. */
     private static final int WOOD_FIRST = 16;
@@ -123,7 +129,7 @@ public final class LeafBreakGameTests {
                         LandPathGameTests.STAND_TICKS,
                         () -> {
                             startDropRolls(helper);
-                            runner.sendAhead(runner.animal.runModifier());
+                            runner.sprintAhead();
                         })
                 .thenWaitUntil(() -> {
                     runner.assertIsBehind(WOOD_LAST + CLEAR_BLOCKS);
@@ -188,8 +194,8 @@ public final class LeafBreakGameTests {
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
                         () -> {
-                            first.sendAhead(first.animal.runModifier());
-                            second.sendAhead(second.animal.runModifier());
+                            first.sprintAhead();
+                            second.sprintAhead();
                         })
                 .thenWaitUntil(() -> {
                     first.assertIsBehind(WOOD_LAST + CLEAR_BLOCKS);
@@ -229,9 +235,7 @@ public final class LeafBreakGameTests {
             }
         });
         helper.startSequence()
-                .thenExecuteAfter(
-                        LandPathGameTests.STAND_TICKS,
-                        () -> runner.sendAhead(runner.animal.runModifier()))
+                .thenExecuteAfter(LandPathGameTests.STAND_TICKS, runner::sprintAhead)
                 .thenWaitUntil(() -> {
                     runner.assertIsBehind(WOOD_LAST + CLEAR_BLOCKS);
                     assertNothingWaits(helper);
@@ -253,12 +257,44 @@ public final class LeafBreakGameTests {
         int last = WOOD_FIRST + 5;
         Trees wood = Trees.leaves(helper, WOOD_FIRST, last, FLOOR_Y, BODY_TOP_Y);
         Runner walker = new Runner(helper, EntityInit.TYRANNOSAURUS_REX.get(), MIDDLE_ROW, 1);
-        helper.onEachTick(() -> helper.assertFalse(walker.animal.isRunning(), "the walker runs"));
+        helper.onEachTick(() -> helper.assertFalse(walker.animal.sprints(), "the walker sprints"));
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenExecuteAfter(LandPathGameTests.STAND_TICKS, () -> walker.sendAhead(1))
                 .thenWaitUntil(() -> walker.assertIsBehind(last + CLEAR_BLOCKS))
                 .thenExecute(() -> wood.assertAllStand())
+                .thenSucceed();
+    }
+
+    /**
+     * One after the other goes through the wood at the same speed, that of a run. The first one
+     * only walks fast. The second one follows prey, and that alone makes it a sprint.
+     */
+    public static void aWalkerBreaksNoLeafAndASprinterDoes(GameTestHelper helper) {
+        int last = WOOD_FIRST + 5;
+        Trees wood = Trees.leaves(helper, WOOD_FIRST, last, FLOOR_Y, BODY_TOP_Y);
+        Runner walker = new Runner(helper, EntityInit.TYRANNOSAURUS_REX.get(), 7, 1);
+        Runner sprinter = new Runner(helper, EntityInit.TYRANNOSAURUS_REX.get(), 16, 1);
+        sprinter.watchLeaves(wood);
+        helper.onEachTick(() -> helper.assertFalse(walker.animal.sprints(), "the walker sprints"));
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> walker.sendAhead(walker.animal.runModifier()))
+                .thenWaitUntil(() -> walker.assertIsBehind(last + CLEAR_BLOCKS))
+                .thenExecute(() -> {
+                    wood.assertAllStand();
+                    sprinter.sprintAhead();
+                })
+                .thenWaitUntil(() -> {
+                    sprinter.assertIsBehind(last + CLEAR_BLOCKS);
+                    assertNothingWaits(helper);
+                })
+                .thenExecute(() -> {
+                    helper.assertFalse(sprinter.touched.isEmpty(), "it did not sprint in the wood");
+                    helper.assertValueEqual(wood.gone(), sprinter.touched, "the broken leaves");
+                })
                 .thenSucceed();
     }
 
@@ -279,10 +315,7 @@ public final class LeafBreakGameTests {
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenExecuteAfter(
-                        LandPathGameTests.STAND_TICKS,
-                        () ->
-                                young.forEach(
-                                        runner -> runner.sendAhead(runner.animal.runModifier())))
+                        LandPathGameTests.STAND_TICKS, () -> young.forEach(Runner::sprintAhead))
                 .thenWaitUntil(
                         () -> young.forEach(runner -> runner.assertIsBehind(17 + CLEAR_BLOCKS)))
                 .thenExecute(() -> {
@@ -333,6 +366,7 @@ public final class LeafBreakGameTests {
                             BlockPos goal = new BlockPos(bankX + 12, FLOOR_Y + 1, MIDDLE_ROW);
                             Path path = LandPathGameTests.findPath(helper, runner.animal, goal);
                             helper.assertTrue(path.canReach(), "there is no way up the bank");
+                            WalkScenes.letSprintAfterPrey(helper, runner.animal, goal);
                             runner.animal.getNavigation().moveTo(path, runner.animal.runModifier());
                         })
                 .thenWaitUntil(() -> runner.assertIsBehind(bankX + CLEAR_BLOCKS))
@@ -352,21 +386,37 @@ public final class LeafBreakGameTests {
 
     // Logs.
 
-    /** The Tyrannosaurus charges through leaves and then at a wall of logs. */
+    /**
+     * A Tyrannosaurus runs through leaves after its prey, and stops behind them. Beside it a
+     * Triceratops charges at a wall of logs.
+     */
     public static void withMobGriefingOffNothingBreaksAndALogStaysSolid(GameTestHelper helper) {
         int logX = 28;
-        Trees wood = Trees.leaves(helper, 14, 17, FLOOR_Y, BODY_TOP_Y);
+        int lastLeaf = 17;
+        Trees wood = Trees.leaves(helper, 14, lastLeaf, FLOOR_Y, BODY_TOP_Y);
         Trees logs = Trees.logs(helper, logX);
-        Runner runner = new Runner(helper, EntityInit.TYRANNOSAURUS_REX.get(), MIDDLE_ROW, 1);
+        Runner runner = new Runner(helper, EntityInit.TYRANNOSAURUS_REX.get(), 6, 1);
         runner.watchLeaves(wood);
-        ChargeFlag.setForTest(runner.animal, true);
-        helper.onEachTick(() -> runner.assertIsBefore(logX));
+        Runner charging =
+                new Runner(
+                        helper,
+                        EntityInit.TRICERATOPS.get(),
+                        new BlockPos(logX - 4, FLOOR_Y, 17),
+                        1);
+        ChargeFlag.setForTest(charging.animal, true);
+        helper.onEachTick(() -> charging.assertIsBefore(logX));
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenExecuteAfter(
                         LandPathGameTests.STAND_TICKS,
-                        () -> runner.sendAhead(runner.animal.runModifier()))
-                .thenWaitUntil(() -> runner.assertIsAt(logX))
+                        () -> {
+                            runner.sprintTo(logX - 5);
+                            charging.sendAhead(charging.animal.runModifier());
+                        })
+                .thenWaitUntil(() -> {
+                    runner.assertIsBehind(lastLeaf + 2);
+                    charging.assertIsAt(logX);
+                })
                 .thenIdle(PUSH_TICKS)
                 .thenExecute(() -> {
                     helper.assertFalse(
@@ -709,15 +759,18 @@ public final class LeafBreakGameTests {
                 .thenSucceed();
     }
 
-    /** Puts an animal just before a place and moves it there with one step of its run. */
+    /** Puts an animal just before a place and moves it there with one step of its sprint. */
     private static void runTo(GameTestHelper helper, Dinosaur animal, Vec3 place) {
         double step = 0.3;
         Vec3 there = helper.absoluteVec(place);
-        animal.setPos(there.x - step, there.y, there.z);
-        // The speed of an animal is its way since the start of the tick.
-        animal.xo = animal.getX();
-        animal.zo = animal.getZ();
-        animal.move(MoverType.SELF, new Vec3(step, 0, 0));
+        animal.snapTo(there.x - step, there.y, there.z, EAST_YAW, 0);
+        animal.setOnGround(true);
+        DinoMoveControl control = animal.ownMoveControl();
+        // It takes its speed at once, as in a charge.
+        control.setSpeedExempt(true);
+        control.drive(step, 0, true);
+        control.tick();
+        animal.travel(Vec3.ZERO);
     }
 
     // Drops.
@@ -962,6 +1015,28 @@ public final class LeafBreakGameTests {
             this.modifier = speedModifier;
         }
 
+        /** Sends it to the end of the track at its run, after prey there. */
+        void sprintAhead() {
+            this.sprintTo(PREY_X);
+        }
+
+        /** Sends it on a path at its run, after prey: only such a walk is a sprint. */
+        void sprintTo(int x) {
+            BlockPos prey = new BlockPos(x, FLOOR_Y, Mth.floor(this.place().z));
+            WalkScenes.letSprintAfterPrey(this.helper, this.animal, prey);
+            // Longer than an animal looks, so the path is made here: one place in each column.
+            List<Node> places = new ArrayList<>();
+            for (int column = START_X; column <= x; column++) {
+                BlockPos place =
+                        this.helper.absolutePos(new BlockPos(column, FLOOR_Y, prey.getZ()));
+                Node node = new Node(place.getX(), place.getY(), place.getZ());
+                node.type = PathType.WALKABLE;
+                places.add(node);
+            }
+            Path path = new Path(places, this.helper.absolutePos(prey), true);
+            this.animal.getNavigation().moveTo(path, this.animal.runModifier());
+        }
+
         /** Notes from now on which of these leaves it touches at a run. */
         void watchLeaves(Trees wood) {
             this.leaves = wood.places();
@@ -969,7 +1044,7 @@ public final class LeafBreakGameTests {
         }
 
         private void tick() {
-            if (this.animal.isRunning() && this.touchLeaves()) {
+            if (this.animal.sprints() && this.touchLeaves()) {
                 this.movesWithNewLeaves++;
             }
             if (this.modifier > 0) {

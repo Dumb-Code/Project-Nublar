@@ -36,6 +36,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.animation.IdleHabits;
+import net.dumbcode.projectnublar.entity.dinosaur.animation.RestartableAnimationController.HandOver;
 import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.GsonHelper;
@@ -256,14 +257,18 @@ class MissingClipPoseTest {
             this.bone = new NamedBone(bone);
             this.pose = BoneSnapshot.create(this.bone);
             Identifier id = Constants.modLoc(model);
-            this.clips = ModelClips.of(null, id, id, (_, choice) -> this.available(choice));
+            this.clips = ModelClips.of(null, id, (_, choice) -> this.available(choice));
             this.controller =
                     new RestartableAnimationController<>(
                             "main",
                             DinoAnimator.MAIN_TRANSITION_TICKS,
                             test ->
                                     DinoAnimator.show(
-                                            test, this.clips, this.state.apply(this.clips), null));
+                                            test,
+                                            this.clips,
+                                            this.state.apply(this.clips),
+                                            null,
+                                            HandOver.SHARED_BONES));
         }
 
         private int[] available(AnimationChoice choice) {

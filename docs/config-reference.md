@@ -199,10 +199,6 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `growth.hatchling_health_share` | `0.08` | double, 0.01..1 (part of the adult's health) | 11.9 | F2.1 |
 | `growth.hatchling_attack_share` | `0.08` | double, 0.01..1 (part of the adult's attack and armor) | 11.9 | F2.1 |
 | `growth.hatchling_speed_share` | `0.6` | double, 0.01..1 (part of the adult's ground speed) | 11.9 | F2.1 |
-| `movement.reverse.max_blocks` | `3.0` | double, 0..6 (blocks; 0 turns the reverse off) | 11.9 | F2.1 |
-| `movement.reverse.max_ticks` | `60` | int, 0..200 | 11.9 | F2.1 |
-| `movement.reverse.cooldown_ticks` | `100` | int, 0..1200 | 11.9 | F2.1 |
-| `movement.reverse.departure_clear_blocks` | `2.0` | double, 0.5..3 (blocks) | 11.9 | F2.1 |
 | `movement.jump_gap_ticks` | `10` | int, 0..100 | 11.9 | F2.1 |
 | `body.knockback_mass_zero_kg` | `10.0` | double, 0.1..10000 (kg) | 11.9 | F2.1 |
 | `body.knockback_mass_full_kg` | `3162.0` | double, 1..1000000 (kg; must be above the zero mass) | 11.9 | F2.1 |
@@ -227,7 +223,6 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `ai.path.invalidate_range_blocks` | `8.0` | double, 0..16 (blocks; 0 turns it off) | 11.10 | F2.2 |
 | `ai.path.gate_lookahead_nodes` | `4` | int, 0..16 (path points; 0 turns the line-up off) | 11.10 | F2.2 |
 | `ai.path.gate_align_blocks` | `3.0` | double, 0.5..8 (blocks) | 11.10 | F2.2 |
-| `ai.path.gate_lateral_blocks` | `1.0` | double, 0.1..4 (blocks) | 11.10 | F2.2 |
 | `ai.stuck.snap_reach_blocks` | `1.5` | double, 0..4 (blocks) | 11.10 | F2.2 |
 | `room.fill_cells_per_tick` | `1024` | int, 16..16384 (blocks of ground per dimension and tick) | 11.10 | F2.2 |
 | `room.refill_gap_ticks` | `200` | int, 20..2400 | 11.10 | F2.2 |
@@ -455,7 +450,7 @@ Notes:
 - `needs.stamina_run_seconds` sets how many seconds of running empty a full stamina bar (D260). Until F2.4 only swimming reads it: a swim sprint drains stamina as running does. A calm swim drains `water.calm_swim_drain_share` of that (D755).
 - `growth.enabled`: when it is `false`, each young dinosaur keeps its age. When you turn it on again, the animal grows on from that age.
 - `growth.infant_fraction` sets the part of its growth time after which a dinosaur has its infant size (D959). The three `growth.hatchling_*_share` keys set what part of the adult's health (D485), attack and armor (D968), and ground speed (D960) a hatchling has.
-- `movement.reverse.*` sets how far and for how long a dinosaur walks back, the time between two reverses, and the free space that it makes before it turns to leave a place (D753). `movement.jump_gap_ticks` is the least time between two jumps of one animal (D754).
+- `movement.jump_gap_ticks` is the least time between two jumps of one animal (D754).
 - `body.knockback_mass_zero_kg` and `body.knockback_mass_full_kg` set how mass protects a dinosaur from a push (D741). Up to the first mass a hit pushes it in full. From the second mass it has the resistance `body.knockback_max_resistance`. When the second mass is not above the first, both keys take their defaults and the log gets one warning at each load of the file.
 - `body.death_xp_cap` sets the most experience that the death of one dinosaur gives (D967).
 - `body.remains_min_growth` sets the growth above which a carcass leaves bones. At 0 every carcass leaves bones, also a newborn's (D961).

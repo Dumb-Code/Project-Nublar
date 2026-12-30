@@ -41,6 +41,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
@@ -772,6 +773,40 @@ public class VehicleEntity extends Entity implements GeoEntity, ParkVehicle {
             riders.dot.hide(this);
             sections.discard();
         }
+    }
+
+    @Override
+    public boolean isStanding() {
+        VehicleEntity carrier = VehicleLashing.carrier(this);
+        return !isRemoved() && VehicleDrive.isStanding(carrier == null ? this : carrier);
+    }
+
+    @Override
+    public boolean isFixed() {
+        return VehicleContacts.isFixed(this);
+    }
+
+    @Override
+    public List<AABB> solidBoxes() {
+        int count = spec().sections().size();
+        List<AABB> boxes = new ArrayList<>(count);
+        for (int index = 0; index < count; index++) {
+            VehicleSectionEntity section = section(index);
+            if (section != null) {
+                boxes.add(section.getBoundingBox());
+            }
+        }
+        return boxes;
+    }
+
+    @Override
+    public boolean takesStepOf(LivingEntity animal) {
+        return !VehicleContacts.isWall(animal);
+    }
+
+    @Override
+    public boolean givesWayTo(LivingEntity animal) {
+        return VehicleContacts.givesWayTo(this, animal);
     }
 
     // ---- Tick ----

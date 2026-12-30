@@ -1,5 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action;
 
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
+import net.dumbcode.projectnublar.entity.dinosaur.DinoMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.minecraft.core.BlockPos;
@@ -16,13 +18,21 @@ import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The walk of a dinosaur to its walk target. It is the library's walk with four more rules. A
- * hunter that comes near the end of its path plans the next one as soon as its prey has moved a
- * block. The time since which an animal finds no way is the time of its first failed path in a row,
- * as in vanilla's walk. And a search that is refused, because too many animals want a path now, is
- * no failure: the animal keeps its walk target and the path that it has, and it asks again in the
- * next tick ({@link #attemptNewPath}). The time of the walk does not run in a turn ({@link
- * #timedOut}).
+ * The walk of a dinosaur to its walk target. It is the library's walk with four more rules.
+ *
+ * <ul>
+ *   <li>A hunter that comes near the end of its path plans the next one as soon as its prey has
+ *       moved a block.
+ *   <li>The walk is an order ({@link DinoMoveControl#beginOrder}), and it goes on until the order
+ *       ends: also through a path that ends short, and through the tries of the stuck steps. Only
+ *       their "no way" sets the time since which the animal finds no way, not a path that ends
+ *       short.
+ *   <li>A search that is refused, because too many animals want a path now, is no failure: the
+ *       animal keeps its walk target and the path that it has, and it asks again in the next tick
+ *       ({@link #attemptNewPath}).
+ *   <li>A walk to food, to water, to prey or to an adult arrives where the animal can do what it
+ *       came for ({@link #isThere}).
+ * </ul>
  *
  * <p>The library plans a new path only when the target is more than 2 blocks from the place of the
  * last plan, and it has no setting for that. A hunter that is only a little faster than its prey
@@ -36,19 +46,13 @@ public final class ChaseWalk extends MoveToWalkTarget<Dinosaur> {
     /** How near the end of its path a hunter plans the next one, in blocks. */
     private static final double NEAR_END_BLOCKS = 2;
 
+    /** The library plans a new path to a goal that is farther than this from its last one. */
+    private static final double NEW_GOAL_BLOCKS = 2;
+
     /** How far away the library looks for another place when there is no path at all. */
     private static final int DETOUR_BLOCKS = 10;
 
     private static final int DETOUR_HEIGHT = 7;
-
-    /**
-     * So many ticks of its turns are not counted to the time of a walk, for an adult Brachiosaurus
-     * that turns round to a place behind it. Without a limit an animal that never gets out of its
-     * turn would walk for ever. Public for a test.
-     */
-    public static final int MOST_TURN_TICKS = 200;
-
-    private int turnTicks;
 
     /**
      * The other place whose search was refused, or null for none. The next try takes the same one,
@@ -71,55 +75,93 @@ public final class ChaseWalk extends MoveToWalkTarget<Dinosaur> {
                 && tracker.getEntity() == entity;
     }
 
-    @Override
-    protected void start(Dinosaur animal) {
-        super.start(animal);
-        this.turnTicks = 0;
+    /**
+     * Returns whether an animal is where a walk ends. A walk to an act has arrived when the animal
+     * can act where it is ({@link ActReach#canAct}): in reach is not walked to, and it is not
+     * enough. To eat or drink the animal must stand too. A hunter bites as it runs, and a young
+     * comes to its rest beside its adult. For any other walk the library's rule holds.
+     *
+     * @param animal the animal
+     * @param walk its walk target
+     */
+    public static boolean isThere(Dinosaur animal, WalkTarget walk) {
+        ActReach.Aim aim = animal.walkAim();
+        if (aim == null) {
+            BlockPos goal = walk.getTarget().currentBlockPosition();
+            return goal.distManhattan(animal.blockPosition()) <= walk.getCloseEnoughDist();
+        }
+        boolean mustStand = aim.halfAngle() < ActReach.ANY_SIDE && animal.getTarget() == null;
+        return ActReach.canAct(animal, aim) && (!mustStand || animal.standsOrIsInWater());
     }
 
-    /**
-     * The library gives each walk 150 to 249 ticks. A dinosaur walks its turns on a curve, and the
-     * way round took a Brachiosaurus more than that: its walk to a feeder behind it ended on the
-     * way there.
-     */
+    @Override
+    protected boolean hasReachedTarget(Dinosaur animal, WalkTarget walk) {
+        return isThere(animal, walk);
+    }
+
+    /** The order goes on while the animal has no path: its next try brings one, or it ends. */
+    @Override
+    protected boolean shouldKeepRunning(Dinosaur animal) {
+        WalkTarget walk = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
+        return walk != null
+                && animal.ownMoveControl().hasOrder()
+                && !this.hasReachedTarget(animal, walk);
+    }
+
+    /** The clock of the order bounds the walk, and not that of the library. */
     @Override
     protected boolean timedOut(long gameTime) {
-        return super.timedOut(gameTime - this.turnTicks);
+        return false;
     }
 
     @Override
     protected void tick(Dinosaur animal) {
         super.tick(animal);
-        if (this.turnTicks < MOST_TURN_TICKS && animal.isInTurn()) {
-            this.turnTicks++;
-        }
-        if (follows(animal, animal.getTarget()) && this.isNearTheEnd(animal)) {
-            this.planOn(animal);
+        WalkTarget walk = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
+        // The library plans to a new goal only while the animal has a path.
+        boolean isNewGoal =
+                animal.getNavigation().getPath() == null
+                        && !walk.getTarget()
+                                .currentBlockPosition()
+                                .closerThan(this.lastTargetPos, NEW_GOAL_BLOCKS);
+        if (isNewGoal || (follows(animal, animal.getTarget()) && this.isNearTheEnd(animal))) {
+            this.planOn(animal, walk);
         }
     }
 
     /**
-     * The library's method, with two changes. A request that is refused changes nothing. And the
-     * library writes the time of each failed path, so the time after which a hunter gives up its
-     * prey never came: at the foot of a pillar it tries again every few ticks. Here the time of the
-     * first one stays. A path that reaches the target still clears it, and so does the start of a
-     * hunt.
+     * The library's end of a walk, but for the time since which the animal finds no way. The
+     * library forgets it with a walk target that is gone, and "no way" takes the walk target away.
+     */
+    @Override
+    protected void stop(Dinosaur animal) {
+        DinoMoveControl control = animal.ownMoveControl();
+        WalkTarget walk = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
+        if (walk != null && this.hasReachedTarget(animal, walk)) {
+            control.endOrderThere();
+        }
+        Long since = BrainUtil.getMemory(animal, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
+        super.stop(animal);
+        if (control.hasNoWay(null) && since != null) {
+            BrainUtil.setMemory(animal, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE, since);
+        }
+    }
+
+    /**
+     * The library's method, with two changes. The order begins before its first search, so it ends
+     * by its tries also when that finds nothing. And a request that is refused changes nothing.
      */
     @Override
     protected boolean attemptNewPath(Dinosaur animal, WalkTarget walk, boolean hasReached) {
         BlockPos goal = walk.getTarget().currentBlockPosition();
+        animal.ownMoveControl().beginOrder(walk);
         Path found = animal.getNavigation().createPath(goal, 0);
         if (SearchControl.isRefused(animal)) {
             return false;
         }
         this.speedModifier = walk.getSpeedModifier();
-        if (hasReached || (found != null && found.canReach())) {
+        if (hasReached) {
             BrainUtil.clearMemory(animal, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
-        } else if (!BrainUtil.hasMemory(animal, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE)) {
-            BrainUtil.setMemory(
-                    animal,
-                    MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE,
-                    animal.level().getGameTime());
         }
         if (hasReached || found != null) {
             this.path = found;
@@ -160,9 +202,8 @@ public final class ChaseWalk extends MoveToWalkTarget<Dinosaur> {
                 && end.distanceToSqr(animal.blockPosition()) <= NEAR_END_BLOCKS * NEAR_END_BLOCKS;
     }
 
-    /** Plans a new path when the prey is in another block than at the last plan. */
-    private void planOn(Dinosaur animal) {
-        WalkTarget walk = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
+    /** Plans a new path when the goal is in another block than at the last plan. */
+    private void planOn(Dinosaur animal, WalkTarget walk) {
         BlockPos place = walk.getTarget().currentBlockPosition();
         if (place.equals(this.lastTargetPos) || this.hasReachedTarget(animal, walk)) {
             return;

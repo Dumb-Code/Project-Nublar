@@ -2,7 +2,6 @@ package net.dumbcode.projectnublar.entity.dinosaur.animation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -46,9 +45,11 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.io.UncheckedIOException;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -61,11 +62,15 @@ import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.animation.IdleHabits;
+import net.dumbcode.projectnublar.api.dinosaur.MassRules;
+import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
 import net.dumbcode.projectnublar.client.renderer.bake.BakeCache;
 import net.dumbcode.projectnublar.client.renderer.bake.BakerRig;
 import net.dumbcode.projectnublar.client.renderer.detail.RenderNotices;
 import net.dumbcode.projectnublar.entity.dinosaur.BareDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.GaitMix;
+import net.dumbcode.projectnublar.entity.dinosaur.GaitNumbers;
 import net.dumbcode.projectnublar.util.ActionClips;
 import net.dumbcode.projectnublar.util.DinoAnimationAvailability;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -79,6 +84,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
@@ -98,15 +105,11 @@ class DinoAnimatorTest {
     private static final double BLEND_SECONDS = 0.25;
     private static final double DELTA = 1.0E-6;
 
-    /** A third of the walk of a Tyrannosaurus, in blocks per tick. */
-    private static final double BACK_PACE = 0.037;
-
     private final BareDinosaur animal = BareDinosaur.make();
     private final DinoAnimator animator =
             new DinoAnimator(
                     this.animal,
-                    (before, model, species) ->
-                            ModelClips.of(before, model, species, new LoadedFiles()));
+                    (before, model) -> ModelClips.of(before, model, new LoadedFiles()));
     private final Map<Identifier, BakedAnimations> files = new HashMap<>();
     private final GeoModel<Dinosaur> model = new FileModel();
     private final GeoRenderState frame = new Frame();
@@ -145,7 +148,7 @@ class DinoAnimatorTest {
         load(MALE);
         this.animal.model = FEMALE;
         play(40);
-        assertPlays(this.legs, FEMALE, "move.walk");
+        Animation ofTheFemale = assertWalks();
         assertPlays(this.body, FEMALE, "restidle");
         assertTrue(this.legs.getCurrentAnimationTime() > 0.5, "the walk has not begun");
         assertTrue(this.body.getCurrentAnimationTime() > 0.5, "the rest has not begun");
@@ -153,14 +156,15 @@ class DinoAnimatorTest {
         this.animal.model = MALE;
         drawFrame();
 
-        assertPlays(this.legs, MALE, "move.walk");
+        Animation ofTheMale = assertWalks();
+        assertNotSame(ofTheFemale, ofTheMale);
         assertPlays(this.body, MALE, "restidle");
         assertEquals(0, this.legs.getCurrentTimelineTime(), DELTA);
         assertEquals(0, this.body.getCurrentTimelineTime(), DELTA);
 
         // It restarts once: after 8 ticks each is past a quarter of a second.
         play(8);
-        assertPlays(this.legs, MALE, "move.walk");
+        assertSame(ofTheMale, assertWalks());
         assertPlays(this.body, MALE, "restidle");
         assertTrue(this.legs.getCurrentTimelineTime() > BLEND_SECONDS, "the walk starts again");
         assertTrue(this.body.getCurrentTimelineTime() > BLEND_SECONDS, "the rest starts again");
@@ -192,7 +196,8 @@ class DinoAnimatorTest {
 
     /**
      * Each clip lasts half a second and has five events: two steps, one of them twice, a puff of
-     * dust and a shake. The mod knows none of them.
+     * dust and a shake. The mod knows none of them. The legs show a mix of the walk and the run, so
+     * the events of the walk do not come.
      */
     @Test
     void aKeyframeNameWithNoHandlerLogsOneNoticePerClipAndName() {
@@ -209,15 +214,11 @@ class DinoAnimatorTest {
         List<String> lines = BakerRig.linesOf(() -> play(200));
 
         List<String> expected = new ArrayList<>();
-        for (String clip : new String[] {"move.walk", "restidle"}) {
-            for (String event : new String[] {"left step", "right step", "dust", "shake"}) {
-                expected.add(
-                        "Unknown keyframe event name: "
-                                + event
-                                + " in "
-                                + clip
-                                + " of projectnublar:entity/tyrannosaurus_rex");
-            }
+        for (String event : new String[] {"left step", "right step", "dust", "shake"}) {
+            expected.add(
+                    "Unknown keyframe event name: "
+                            + event
+                            + " in restidle of projectnublar:entity/tyrannosaurus_rex");
         }
         assertEquals(
                 expected.stream().sorted().toList(),
@@ -225,7 +226,7 @@ class DinoAnimatorTest {
                         .map(line -> line.substring(line.indexOf("Unknown")))
                         .sorted()
                         .toList(),
-                "each clip ran several times");
+                "the clip ran several times");
 
         // A second animal of the species has nothing new to tell.
         assertEquals(List.of(), BakerRig.linesOf(() -> another().play(200)));
@@ -554,11 +555,8 @@ class DinoAnimatorTest {
 
         Map<String, BoneSnapshot> last = scene.shown();
         if (cut == null) {
-            // The gait begins some ticks after the animal does.
-            while (scene.legsState == null) {
-                last = scene.shown();
-                scene.firstFrameOfATick(0.1);
-            }
+            scene.firstFrameOfATick(0.1);
+            assertNotNull(scene.legsState, what);
         } else {
             scene.animal.setState(cut, !scene.animal.getEntityData().get(cut));
             scene.firstFrameOfATick(0);
@@ -598,9 +596,7 @@ class DinoAnimatorTest {
     }
 
     private void firstFrameOfATick(double blocksPerTick) {
-        this.animal.standAt(this.animal.getX() + blocksPerTick, 64, 0);
-        this.animator.clientTick();
-        this.animal.tickCount++;
+        tick(blocksPerTick);
         drawFrame();
     }
 
@@ -614,13 +610,22 @@ class DinoAnimatorTest {
 
     private static void assertSamePose(
             Map<String, BoneSnapshot> expected, Map<String, BoneSnapshot> actual, String what) {
+        assertSamePose(expected, actual, SAME_DEGREES, SAME_PIXELS, what);
+    }
+
+    private static void assertSamePose(
+            Map<String, BoneSnapshot> expected,
+            Map<String, BoneSnapshot> actual,
+            double sameDegrees,
+            double samePixels,
+            String what) {
         for (String name : bonesOf(expected, actual)) {
             BoneSnapshot before = bone(expected, name);
             BoneSnapshot after = bone(actual, name);
             String bone = what + ": " + name;
-            assertEquals(0, Scene.degreesBetween(before, after), SAME_DEGREES, bone);
-            assertEquals(0, pixelsBetween(before, after), SAME_PIXELS, bone);
-            assertEquals(before.getScaleX(), after.getScaleX(), SAME_PIXELS, bone);
+            assertEquals(0, Scene.degreesBetween(before, after), sameDegrees, bone);
+            assertEquals(0, pixelsBetween(before, after), samePixels, bone);
+            assertEquals(before.getScaleX(), after.getScaleX(), samePixels, bone);
         }
     }
 
@@ -719,7 +724,7 @@ class DinoAnimatorTest {
     private static DinoAnimatorTest soonAfterAWalk(String name, BakedAnimations file, int ticks) {
         DinoAnimatorTest scene = awake(name, file);
         scene.play(40);
-        while (nameOfClip(scene.legs).equals("move.walk")) {
+        while (nameOfClip(scene.legs).equals("move.gait")) {
             scene.firstFrameOfATick(0);
         }
         scene.drawFrame();
@@ -740,7 +745,7 @@ class DinoAnimatorTest {
 
         AnimationPoint from = Objects.requireNonNull(scene.bodyState).prevAnimationPoint();
         assertNotNull(from);
-        assertEquals("move.walk", from.animation().name());
+        assertEquals("move.gait", from.animation().name());
     }
 
     /** The most that a bone turns in a frame when a walk stops: a foot of a Dilophosaurus. */
@@ -795,7 +800,7 @@ class DinoAnimatorTest {
     /** Walks for some ticks, and draws the first frame in which the walk no longer plays. */
     private void walkAndStop(int ticks) {
         play(ticks);
-        while (nameOfClip(this.legs).equals("move.walk")) {
+        while (nameOfClip(this.legs).equals("move.gait")) {
             firstFrameOfATick(0);
         }
     }
@@ -855,8 +860,8 @@ class DinoAnimatorTest {
 
     /**
      * Turns a state on and checks the first frame of its clip. A bone that the body moved is where
-     * it was. Every other one is where the legs have it in this frame, and those that the body
-     * takes from a blend of the legs are where that blend had them.
+     * it was. Every other one is where the legs have it in this frame. Those that a hit takes, or
+     * another clip takes from a blend of the legs, are where they were.
      *
      * @param control the same animal, for which nothing changes
      */
@@ -878,7 +883,7 @@ class DinoAnimatorTest {
 
         Map<String, BoneSnapshot> expected = new HashMap<>();
         Scene.apply(control.legsState, expected);
-        if (control.legs.isTransitioning()) {
+        if (control.legs.isTransitioning() || state == Dinosaur.IS_FLINCHING_STATE) {
             Map<String, BoneSnapshot> taken = new HashMap<>();
             Scene.apply(scene.bodyState, taken);
             taken.keySet().forEach(name -> expected.put(name, bone(last, name)));
@@ -1023,7 +1028,7 @@ class DinoAnimatorTest {
         load(MALE);
         this.animal.model = FEMALE;
         play(60);
-        double rate = this.legs.getAnimationSpeed();
+        Animation before = assertWalks();
 
         Map<String, Animation> changed = new HashMap<>(this.files.get(FEMALE).animations());
         Animation walk = changed.get("move.walk");
@@ -1038,11 +1043,11 @@ class DinoAnimatorTest {
         this.files.put(FEMALE, new BakedAnimations(changed));
         drawFrame();
 
-        assertPlays(this.legs, FEMALE, "move.walk");
+        Animation after = assertWalks();
+        assertEquals(before.length() / 2, after.length(), DELTA);
         assertEquals(0, this.legs.getCurrentTimelineTime(), DELTA);
         play(60);
-        assertPlays(this.legs, FEMALE, "move.walk");
-        assertEquals(rate / 2, this.legs.getAnimationSpeed(), 0.01, "the feet slide");
+        assertSame(after, assertWalks());
         assertTrue(this.legs.getCurrentTimelineTime() > BLEND_SECONDS, "the walk starts again");
     }
 
@@ -1162,85 +1167,429 @@ class DinoAnimatorTest {
         assertInTheMiddleAfterFifteenTicks(VELOCIRAPTOR, "startled");
     }
 
-    /** The legs stand between two turns, and the second turn is over after 5 ticks. */
-    @Test
-    void theLegsStepInAShortTurnSoonAfterAnotherOne() throws IOException {
-        load(FEMALE);
-        load(MALE);
-        this.animal.model = FEMALE;
-        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
-        stand(40);
-        this.animal.setState(Dinosaur.TURNING_LEFT_STATE, true);
-        stand(10);
-        assertPlays(this.legs, FEMALE, "move.walk");
-        this.animal.setState(Dinosaur.TURNING_LEFT_STATE, false);
-        stand(2);
-
-        this.animal.setState(Dinosaur.TURNING_RIGHT_STATE, true);
-        stand(1);
-        assertPlays(this.legs, FEMALE, "move.walk");
-        stand(4);
-        this.animal.setState(Dinosaur.TURNING_RIGHT_STATE, false);
-        stand(1);
-        assertPlays(this.legs, FEMALE, "move.walk");
-    }
-
-    /** The body goes to higher x and looks to lower x, as in a lane too narrow for a turn. */
-    @Test
-    void aBodyThatBacksUpPlaysItsWalkFromTheEnd() throws IOException {
-        lookBackward();
-        stand(20);
-        this.animal.setState(Dinosaur.REVERSING, true);
-        play(4, 0.01);
-        assertNotEquals("move.walk", clipOfLegs(), "it sets off");
-        play(20, BACK_PACE);
-        assertEquals(ReversedClip.WALK_BACK, clipOfLegs());
-        double before = this.legs.getCurrentAnimationTime();
-        play(4, BACK_PACE);
-        assertTrue(this.legs.getCurrentAnimationTime() > before, "it plays forward");
-        for (int tick = 0; tick < 6; tick++) {
-            play(1, 0.01);
-            assertNotEquals("move.walk", clipOfLegs(), "it brakes");
+    /** From a stand to the top pace and back: one clip, which starts once and never changes. */
+    @ParameterizedTest
+    @MethodSource("models")
+    void oneClipPlaysAtEveryPace(String model) throws IOException {
+        DinoAnimatorTest scene = walker(model);
+        ExpectedLegs expected = new ExpectedLegs(model);
+        Set<AnimationTimeline> started = Collections.newSetFromMap(new IdentityHashMap<>());
+        double least = 0.004;
+        double top = 1.1 * expected.numbers.runClipSpeed() / 20;
+        double runs = 0;
+        int mixedTicks = 0;
+        for (int tick = 1; tick <= 200; tick++) {
+            double blocks = least + (top - least) * Math.min(tick, 200 - tick) / 100;
+            expected.step.tick(blocks, 20 * blocks, expected.numbers);
+            scene.play(1, blocks);
+            scene.assertWalks();
+            started.add(scene.legs.getTimeline());
+            double share = expected.step.shareAt(0.5F);
+            scene.assertLegs(expected, expected.step.pointAt(0.5F), share, "tick " + tick);
+            runs = Math.max(runs, share);
+            mixedTicks += share > 0.05 && share < 0.95 ? 1 : 0;
         }
-        assertNull(this.legs.getCurrentRawAnimation(), "its legs stand");
+        assertEquals(1, started.size(), "it starts again at another pace");
+        assertEquals(1, runs, DELTA, "it never runs");
+        assertTrue(mixedTicks > 10, "both clips show in only " + mixedTicks + " ticks");
     }
 
-    /** A push with no reverse shows the walk, as a push to any other side. */
-    @Test
-    void aBodyThatIsPushedBackwardPlaysItsWalk() throws IOException {
-        lookBackward();
-        stand(20);
-        play(5, BACK_PACE);
-        assertEquals("move.walk", clipOfLegs());
+    /**
+     * A slow start with a late position packet in it, and then a creep at a tenth of the walk: the
+     * legs go as far as the body in each tick.
+     */
+    @ParameterizedTest
+    @MethodSource("models")
+    void theLegsStepInEveryTickInWhichTheBodyMoves(String model) throws IOException {
+        DinoAnimatorTest scene = walker(model);
+        ExpectedLegs expected = new ExpectedLegs(model);
+        double[] start = {0.0035, 0.0035, 0.0035, 0, 0.0078, 0.0098, 0.0098};
+        double creep = 0.1 * expected.numbers.walkClipSpeed() / 20;
+        double way = 0;
+        int judged = 0;
+        for (int tick = 0; tick < 60; tick++) {
+            double blocks = tick < start.length ? start[tick] : creep;
+            scene.play(1, blocks);
+            scene.assertWalks();
+            // The last frame of the tick is drawn in its middle.
+            double point = (way + blocks / 2) / expected.numbers.walkCycle();
+            judged += scene.assertLegs(expected, point, 0, "tick " + tick) ? 1 : 0;
+            way += blocks;
+        }
+        assertTrue(judged > 40, "only " + judged + " ticks");
     }
 
-    /** The walk of a turn on the spot lasts on until the body is slow. A reverse ends it. */
-    @Test
-    void theWalkOfATurnDoesNotLastIntoAReverse() throws IOException {
-        lookBackward();
-        stand(20);
-        this.animal.setState(Dinosaur.TURNING_LEFT_STATE, true);
-        play(10, 0.005);
-        assertEquals("move.walk", clipOfLegs());
-        this.animal.setState(Dinosaur.TURNING_LEFT_STATE, false);
-        this.animal.setState(Dinosaur.REVERSING, true);
-        for (int tick = 0; tick < 10; tick++) {
-            play(1, 0.005);
-            assertNotEquals("move.walk", clipOfLegs());
+    /**
+     * A body that creeps for some ticks and stands again. The legs wait two ticks for a late
+     * packet, and then they go to rest from the part of the walk that shows.
+     */
+    @ParameterizedTest
+    @MethodSource("models")
+    void aStopInsideTheEaseInBlendsFromThePoseThatShows(String model) throws IOException {
+        for (int ticks = 2; ticks <= 10; ticks++) {
+            DinoAnimatorTest scene = walker(model);
+            scene.stand(10);
+            scene.play(ticks, 0.0035);
+            scene.stand(2);
+            assertTrue(scene.legs.isTransitioning(), "the walk is in after " + ticks);
+            Map<String, BoneSnapshot> last = scene.legBones();
+            double shown = farthestTurn(last, Map.of());
+            assertTrue(shown > 0.5, "the legs are at rest: " + shown);
+
+            scene.firstFrameOfATick(0);
+
+            assertEquals("internal.wait", nameOfClip(scene.legs));
+            String what = model + " after " + ticks;
+            assertSamePose(last, scene.legBones(), EXACT_DEGREES, EXACT_PIXELS, what);
+            scene.stand(2);
+            assertTrue(farthestTurn(scene.legBones(), Map.of()) < 0.8 * shown, "it stays there");
         }
     }
 
-    /** A Tyrannosaurus that is awake and looks to lower x: each test moves it to higher x. */
-    private void lookBackward() throws IOException {
-        load(FEMALE);
-        this.animal.model = FEMALE;
-        this.animal.setState(Dinosaur.IS_RESTING_STATE, false);
-        this.animal.yBodyRot = 90;
+    /** On its way back the animal is at the top of its backward pace, where a way ahead mixes. */
+    @ParameterizedTest
+    @MethodSource("models")
+    void backwardShowsTheWalkClipWithAFallingPoint(String model) throws IOException {
+        DinoAnimatorTest scene = walker(model);
+        ExpectedLegs expected = new ExpectedLegs(model);
+        double top = MassRules.backSpeed(expected.numbers.walkClipSpeed()) / 20;
+        scene.stand(10);
+        scene.animal.setState(Dinosaur.REVERSING, true);
+        double point = 0;
+        for (int tick = 1; tick <= 60; tick++) {
+            double blocks = top * Math.min(tick, 20) / 20;
+            scene.play(1, -blocks);
+            scene.assertWalks();
+            double cycles = blocks / expected.numbers.walkCycle();
+            boolean isIn = scene.assertLegs(expected, point - cycles / 2, 0, "tick " + tick);
+            assertEquals(tick > DinoAnimator.WALK_START_TICKS, isIn, "tick " + tick);
+            point -= cycles;
+        }
+        assertTrue(point < -1, "less than a cycle: " + point);
     }
 
-    private @Nullable String clipOfLegs() {
-        AnimationPoint shown = this.legs.getCurrentAnimationPoint();
-        return shown == null ? null : shown.animation().name();
+    /** The control goes the same way with the flag set: its feet land. */
+    @ParameterizedTest
+    @MethodSource("models")
+    void aPushBackwardWithTheFlagClearShowsForwardLegsAndCountsNoLanding(String model)
+            throws IOException {
+        ExpectedLegs expected = new ExpectedLegs(model);
+        double blocks = expected.numbers.walkClipSpeed() / 20;
+        for (boolean isReversing : new boolean[] {false, true}) {
+            DinoAnimatorTest scene = walker(model);
+            scene.stand(10);
+            scene.animal.setState(Dinosaur.REVERSING, isReversing);
+            double point = 0;
+            int landings = 0;
+            for (int tick = 1; tick <= 100; tick++) {
+                scene.play(1, -blocks);
+                scene.assertWalks();
+                double cycles = (isReversing ? -blocks : blocks) / expected.numbers.walkCycle();
+                scene.assertLegs(expected, point + cycles / 2, 0, "tick " + tick);
+                point += cycles;
+                for (int leg = 0; leg < expected.numbers.legShifts().length; leg++) {
+                    landings += scene.step().landings(leg, 0.3);
+                }
+            }
+            assertEquals(isReversing, landings > 0, landings + " landings");
+        }
+    }
+
+    /**
+     * The body stops at once, out of a walk and out of a run. The legs wait two ticks for a late
+     * packet. In the third one the animal stands, without a new start later.
+     */
+    @ParameterizedTest
+    @MethodSource("models")
+    void theIdleEdgeFiresOnceInTheThirdTickOfAStand(String model) throws IOException {
+        GaitMix.Numbers numbers = new ExpectedLegs(model).numbers;
+        for (double pace : new double[] {numbers.walkClipSpeed(), numbers.runClipSpeed()}) {
+            DinoAnimatorTest scene = walker(model);
+            scene.play(40, pace / 20);
+            for (int tick = 0; tick < 2; tick++) {
+                scene.stand(1);
+                scene.assertWalks();
+                assertNull(scene.body.getTimeline(), "it stands already after " + tick);
+            }
+            scene.assertStandsFromNowOn();
+        }
+    }
+
+    private void assertStandsFromNowOn() {
+        firstFrameOfATick(0);
+        AnimationTimeline legsToRest = this.legs.getTimeline();
+        AnimationTimeline idle = this.body.getTimeline();
+        assertEquals("internal.wait", nameOfClip(this.legs));
+        // The idle of the Triceratops moves no bone, and the Sorna Velociraptor has none.
+        Animation clip = this.files.get(this.animal.model).getAnimation("misc.idle");
+        boolean hasIdle = clip != null && clip.boneAnimations().length > 0;
+        assertEquals(hasIdle ? "misc.idle" : null, idle == null ? null : nameOfClip(this.body));
+        for (int tick = 0; tick < 40; tick++) {
+            stand(1);
+            assertSame(idle, this.body.getTimeline(), "tick " + tick);
+            boolean isOver = this.legs.getCurrentRawAnimation() == null;
+            assertTrue(isOver || this.legs.getTimeline() == legsToRest, "tick " + tick);
+        }
+    }
+
+    /**
+     * The slowest strokes of a swimmer, 0.0113 blocks in a tick, go on through a tick with no
+     * position packet. Vanilla takes a motion of 0.003 blocks for none.
+     */
+    @Test
+    void aSwimmerSwimsThroughAMissedStrokeAndRestsWhenItOnlyFloats() throws IOException {
+        DinoAnimatorTest scene = walker("tyrannosaurus_rex");
+        scene.animal.setState(Dinosaur.IS_SWIMMING_STATE, true);
+        scene.play(20, 0.0113);
+        for (int stroke = 0; stroke < 5; stroke++) {
+            scene.play(4, 0.0113);
+            assertEquals("swim", nameOfClip(scene.body));
+            scene.stand(1);
+            assertEquals("swim", nameOfClip(scene.body));
+        }
+        scene.play(40, 0.003);
+        assertNull(scene.legs.getTimeline(), "the legs still move");
+        assertEquals("misc.idle", nameOfClip(scene.body));
+    }
+
+    /**
+     * An attack and a hit cut into a pace between walk and run, once with the walk in and once in
+     * its ease-in. The bones that they move start where the player saw them last, while the legs
+     * have gone on.
+     */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "tyrannosaurus_rex",
+                "gallimimus",
+                "brachiosaurus",
+                "velociraptor",
+                "dilophosaurus"
+            })
+    void anAttackTakesThePoseOfTheLastFrameAtAShareOfAThirdAndInsideABlend(String model)
+            throws IOException {
+        ExpectedLegs expected = new ExpectedLegs(model);
+        double blocks = expected.speedAtShare(1 / 3.0) / 20;
+        for (int seed = 0; seed < 4; seed++) {
+            for (int ticks : new int[] {5, 60}) {
+                for (EntityDataAccessor<Boolean> action :
+                        List.of(Dinosaur.IS_ATTACKING_STATE, Dinosaur.IS_FLINCHING_STATE)) {
+                    String what = "%s, seed %d, %d, %d".formatted(model, seed, ticks, action.id());
+                    DinoAnimatorTest scene = walker(model);
+                    scene.animal.getRandom().setSeed(seed);
+                    scene.play(ticks, blocks);
+                    assertEquals(ticks == 5, scene.legs.isTransitioning(), what);
+                    Map<String, BoneSnapshot> last = scene.shown();
+
+                    scene.animal.setState(action, true);
+                    scene.firstFrameOfATick(blocks);
+
+                    assertPlainNumbers(scene.bodyState.prevAnimationPoint());
+                    Map<String, BoneSnapshot> first = new HashMap<>();
+                    Scene.apply(scene.bodyState, first);
+                    Map<String, BoneSnapshot> before = new HashMap<>();
+                    first.keySet().forEach(name -> before.put(name, bone(last, name)));
+                    assertSamePose(before, first, EXACT_DEGREES, EXACT_PIXELS, what);
+                    assertTrue(farthestTurn(last, scene.legBones()) > 0.5, what + ": they stand");
+                    if (ticks == 60) {
+                        boolean isAttack = action == Dinosaur.IS_ATTACKING_STATE;
+                        assertEquals(isAttack ? 7 : 2, scene.ticksOfBlend(), DELTA, what);
+                    }
+                }
+            }
+        }
+    }
+
+    /** The models of the mod, each with files of its own. */
+    static Set<String> models() {
+        return GaitNumbersTest.gaitsByModel().keySet();
+    }
+
+    /** An awake animal that has the gait numbers of its species, before its first frame. */
+    private static DinoAnimatorTest walker(String model) throws IOException {
+        DinoAnimatorTest scene = awake(model, MissingClipPoseTest.load(model));
+        String species = model.replace("_male", "").replace("_sorna", "");
+        scene.animal.skins = SkinSets.of(GaitNumbersTest.species(species)).getFirst();
+        return scene;
+    }
+
+    /** The gait numbers of a model in the low pose, and its stalk clip for them. */
+    private static ExpectedLegs stalkOf(DinoAnimatorTest scene) {
+        scene.animal.isLow = true;
+        GaitMix.Numbers numbers = new GaitNumbers().of(scene.animal);
+        scene.animal.isLow = false;
+        Animation stalk = scene.files.get(scene.animal.model).getAnimation("stalk");
+        return new ExpectedLegs(
+                numbers, MixedGait.of("stalk", stalk, numbers, new GaitMix.Phase()));
+    }
+
+    /**
+     * A standing animal gets low: it shows the first frame of the stalk clip, and its walk begins
+     * there. The step has the way per cycle of that clip. When the animal stops, it stays in its
+     * step, and the body plays no idle. When it stands up on its way, the mix goes on.
+     */
+    @ParameterizedTest
+    @CsvSource({"tyrannosaurus_rex, 5.95", "tyrannosaurus_rex_male, 5.85"})
+    void theLowPoseShowsTheStalkClip(String model, double cycle) throws IOException {
+        DinoAnimatorTest scene = walker(model);
+        ExpectedLegs expected = stalkOf(scene);
+        scene.play(20, 0.1);
+        scene.stand(80);
+        scene.animal.isLow = true;
+        scene.stand(15);
+        assertEquals("move.stalk", nameOfClip(scene.legs));
+        assertTrue(scene.body.getCurrentRawAnimation() == null, "an idle plays");
+        scene.assertShows(expected.at(0, 0), "a stand");
+
+        double blocks = 0.1;
+        scene.play(50, blocks);
+        // The last frame of a tick is drawn in its middle.
+        scene.assertShows(expected.at(49.5 * blocks / cycle, 0), "a walk");
+        scene.stand(40);
+        scene.assertShows(expected.at(50 * blocks / cycle, 0), "a stop");
+        assertEquals("move.stalk", nameOfClip(scene.legs));
+
+        scene.play(5, blocks);
+        scene.animal.isLow = false;
+        scene.play(5, blocks);
+        scene.assertWalks();
+        scene.stand(20);
+        assertEquals("misc.idle", nameOfClip(scene.body));
+    }
+
+    /** A rest, getting up and a meal show as in an upright animal: the low hips push them down. */
+    @ParameterizedTest
+    @ValueSource(strings = {"tyrannosaurus_rex", "tyrannosaurus_rex_male"})
+    void aClipThatMovesTheLegsTakesThemFromTheLowPose(String model) throws IOException {
+        for (EntityDataAccessor<Boolean> state :
+                List.of(
+                        Dinosaur.IS_RESTING_STATE,
+                        Dinosaur.IS_RISING_STATE,
+                        Dinosaur.IS_EATING_STATE)) {
+            DinoAnimatorTest upright = walker(model);
+            DinoAnimatorTest low = walker(model);
+            low.animal.isLow = true;
+            for (DinoAnimatorTest scene : List.of(upright, low)) {
+                scene.stand(30);
+                scene.animal.setState(state, true);
+                scene.stand(30);
+            }
+            String clip = nameOfClip(upright.body);
+            assertEquals(clip, nameOfClip(low.body));
+            assertSamePose(upright.shown(), low.shown(), clip);
+
+            low.animal.setState(state, false);
+            low.stand(20);
+            assertEquals("move.stalk", nameOfClip(low.legs), "after " + clip);
+        }
+    }
+
+    private void assertShows(Map<String, BoneSnapshot> expected, String what) {
+        assertSamePose(expected, shown(), EXACT_DEGREES, EXACT_PIXELS, what);
+    }
+
+    /** What the legs of an animal shall show, worked out beside it. */
+    private static final class ExpectedLegs {
+        private final GaitMix.Phase step = new GaitMix.Phase();
+        private final GaitMix.Numbers numbers;
+        private final MixedGait gait;
+
+        ExpectedLegs(String model) throws IOException {
+            this.numbers = GaitNumbers.of(GaitNumbersTest.gaitsByModel().get(model), 1, null);
+            BakedAnimations file = MissingClipPoseTest.load(model);
+            Animation walk = file.getAnimation("move.walk");
+            int run = DinoAnimationAvailability.inFile(file, AnimationChoice.RUN)[0];
+            Animation runs = file.getAnimation(AnimationChoice.RUN.name(run));
+            this.gait = new MixedGait(walk, runs, this.numbers, this.step);
+        }
+
+        ExpectedLegs(GaitMix.Numbers numbers, MixedGait gait) {
+            this.numbers = numbers;
+            this.gait = gait;
+        }
+
+        /** The speed at which the run clip has a share, in blocks per second. */
+        double speedAtShare(double share) {
+            double from = this.numbers.walkClipSpeed();
+            double to = this.numbers.runClipSpeed();
+            for (int half = 0; half < 50; half++) {
+                double middle = (from + to) / 2;
+                boolean isBelow =
+                        MassRules.runClipShare(
+                                        middle,
+                                        this.numbers.walkClipSpeed(),
+                                        this.numbers.runClipSpeed())
+                                < share;
+                from = isBelow ? middle : from;
+                to = isBelow ? to : middle;
+            }
+            return from;
+        }
+
+        Map<String, BoneSnapshot> at(double point, double share) {
+            Map<String, BoneSnapshot> bones = new HashMap<>();
+            this.gait.poseAt(
+                    point,
+                    share,
+                    (name, transform, x, y, z) -> {
+                        BoneSnapshot bone = bones.computeIfAbsent(name, Scene::snapshot);
+                        switch (transform) {
+                            case ROTATION -> bone.setRotation(x, y, z);
+                            case TRANSLATION -> bone.setTranslation(x, y, z);
+                            case SCALE -> bone.setScale(x, y, z);
+                        }
+                    });
+            return bones;
+        }
+    }
+
+    /**
+     * The largest error of a bone that shows one pose, in degrees and in pixels. One step of a
+     * float next to 1, the cosine of no turn, is 0.056 degrees.
+     */
+    private static final double EXACT_DEGREES = 0.15;
+
+    private static final double EXACT_PIXELS = 0.01;
+
+    /**
+     * Checks that the legs show a step of the mix alone, when no blend plays.
+     *
+     * @return whether no blend plays
+     */
+    private boolean assertLegs(ExpectedLegs expected, double point, double share, String what) {
+        if (this.legs.isTransitioning()) {
+            return false;
+        }
+        Map<String, BoneSnapshot> pose = expected.at(point, share);
+        assertSamePose(pose, legBones(), EXACT_DEGREES, EXACT_PIXELS, what);
+        return true;
+    }
+
+    /** The bones as the legs alone wrote them in the last frame. */
+    private Map<String, BoneSnapshot> legBones() {
+        Map<String, BoneSnapshot> bones = new HashMap<>();
+        Scene.apply(this.legsState, bones);
+        return bones;
+    }
+
+    /** The farthest that a bone turns between two poses, in degrees. */
+    private static double farthestTurn(
+            Map<String, BoneSnapshot> one, Map<String, BoneSnapshot> other) {
+        return bonesOf(one, other).stream()
+                .mapToDouble(name -> Scene.degreesBetween(bone(one, name), bone(other, name)))
+                .max()
+                .orElse(0);
+    }
+
+    /** The step that the animator keeps. */
+    private GaitMix.Phase step() {
+        try {
+            Field phase = DinoAnimator.class.getDeclaredField("phase");
+            phase.setAccessible(true);
+            return (GaitMix.Phase) phase.get(this.animator);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** A Tyrannosaurus that walks, awake, before the player looks away. */
@@ -1434,10 +1783,8 @@ class DinoAnimatorTest {
 
     /** Some ticks in which the animal stands still and no frame draws it. */
     private void tickOutOfView(int ticks) {
-        this.animal.standAt(this.animal.getX(), 64, 0);
         for (int tick = 0; tick < ticks; tick++) {
-            this.animator.clientTick();
-            this.animal.tickCount++;
+            tick(0);
             this.age++;
         }
     }
@@ -1460,13 +1807,18 @@ class DinoAnimatorTest {
 
     private void play(int ticks, double blocksPerTick) {
         for (int tick = 0; tick < ticks; tick++) {
-            this.animal.standAt(this.animal.getX() + blocksPerTick, 64, 0);
-            this.animator.clientTick();
-            this.animal.tickCount++;
+            tick(blocksPerTick);
             for (int i = 0; i < FRAMES_PER_TICK; i++) {
                 drawFrame();
             }
         }
+    }
+
+    /** One tick in which the body goes ahead, or back for a way below 0: it looks to higher z. */
+    private void tick(double blocks) {
+        this.animal.standAt(0, 64, this.animal.getZ() + blocks);
+        this.animator.clientTick();
+        this.animal.tickCount++;
     }
 
     /** What the renderer and then GeckoLib do with the clips of an animal in one frame. */
@@ -1497,6 +1849,14 @@ class DinoAnimatorTest {
         assertNotNull(expected, name);
         assertNotSame(expected, this.files.get(other).getAnimation(name));
         assertSame(expected, clipOf(controller), name);
+    }
+
+    /** Checks that the legs show the mix of the model that the animal draws, and returns it. */
+    private Animation assertWalks() {
+        Animation shown = clipOf(this.legs);
+        assertEquals("move.gait", shown.name());
+        assertSame(this.animal.madeClip("move.gait"), shown);
+        return shown;
     }
 
     private static Animation clipOf(AnimationController<Dinosaur> controller) {
@@ -1551,8 +1911,9 @@ class DinoAnimatorTest {
 
         @Override
         public Animation getBakedAnimation(Dinosaur animatable, String name) {
-            if (name.equals(ReversedClip.WALK_BACK)) {
-                return ReversedClip.of(getBakedAnimation(animatable, "move.walk"), name);
+            Animation made = animatable.madeClip(name);
+            if (made != null) {
+                return made;
             }
             return Objects.requireNonNull(
                     DinoAnimatorTest.this
@@ -1564,6 +1925,8 @@ class DinoAnimatorTest {
     }
 
     private static final double TOLERANCE = 1.0E-8;
+
+    private static final RawAnimation GAIT = RawAnimation.begin().thenLoop(MixedGait.CLIP);
 
     private enum Order {
         FRAME_FIRST,
@@ -1584,8 +1947,10 @@ class DinoAnimatorTest {
         TRICERATOPS("triceratops");
 
         final BakedAnimations clips;
+        final GaitMix.Numbers numbers;
 
         Species(String name) {
+            numbers = GaitNumbers.of(GaitNumbersTest.gaitsByModel().get(name), 1, null);
             String file = "entity/" + name + ".animation.json";
             var input =
                     DinoAnimatorTest.class.getResourceAsStream(
@@ -1729,6 +2094,10 @@ class DinoAnimatorTest {
         }
     }
 
+    /**
+     * The slowest pace has about half of the run clip in it. Below it the blend is shorter, and an
+     * attack that moves the feet turns one by up to 43 degrees, as out of a walk.
+     */
     @ParameterizedTest
     @ValueSource(ints = {20, 60, 144})
     void noBoneTurnsMoreThan25DegreesInAFrameWhenAnAttackStartsOutOfARun(int fps) {
@@ -1736,26 +2105,29 @@ class DinoAnimatorTest {
             for (Order order : Order.values()) {
                 for (Clock clock : Clock.values()) {
                     for (int variant : List.of(0, 1)) {
-                        checkRunAttack(new Scene(species, fps, order, clock), variant, 0.5);
-                        checkRunAttack(new Scene(species, fps, order, clock), variant, 1);
-                        checkRunAttack(new Scene(species, fps, order, clock), variant, 1.25);
+                        for (double pace : new double[] {0.7, 0.85, 1, 1.25}) {
+                            checkRunAttack(new Scene(species, fps, order, clock), variant, pace);
+                        }
                     }
                 }
             }
         }
     }
 
-    private static void checkRunAttack(Scene scene, int variant, double rate) {
-        scene.startRun(rate);
+    /**
+     * @param pace the speed of the animal as a share of the one that its run clip is made for
+     */
+    private static void checkRunAttack(Scene scene, int variant, double pace) {
+        scene.startRun(pace);
         Map<String, Quaternionf> previous = scene.rotations();
         assertFalse(previous.isEmpty());
 
         // attack1 leaves the feet running. At 20 fps the uninterrupted run alone can turn
         // a foot 51 degrees. At those speeds check every run-only bone against a second run.
         Scene run = null;
-        if (variant == 0 && scene.fps == 20 && rate >= 1) {
+        if (variant == 0 && scene.fps == 20) {
             run = new Scene(scene.species, scene.fps, scene.order, scene.clock);
-            run.startRun(rate);
+            run.startRun(pace);
             assertEquals(previous, run.rotations());
         }
 
@@ -1771,7 +2143,7 @@ class DinoAnimatorTest {
             Map<String, Quaternionf> next = scene.rotations();
             assertTrue(next.keySet().containsAll(previous.keySet()), scene.toString());
             Map<String, Quaternionf> stride = runOnlyBones(run);
-            String pose = scene + " " + scene.starts + " at " + rate;
+            String pose = scene + " " + scene.starts + " at " + pace;
             for (var entry : next.entrySet()) {
                 String name = entry.getKey();
                 if (stride.containsKey(name)) {
@@ -1813,142 +2185,6 @@ class DinoAnimatorTest {
         assertTrue(point.animTime() >= first, name + " sampled at " + point.animTime());
     }
 
-    @Test
-    void cuttingAWalkDuringEaseInKeepsItsFirstPostKey() {
-        Scene scene = new Scene(Species.GALLIMIMUS, 20, Order.TICK_FIRST);
-        scene.gait = MovementGait.Gait.WALK;
-        scene.play(2);
-        assertTrue(scene.movement.isTransitioning());
-        Map<String, BoneSnapshot> last = new HashMap<>();
-        Scene.apply(scene.legs, last);
-        scene.switchGait(MovementGait.Gait.RUN, 1);
-        scene.frame();
-        Map<String, BoneSnapshot> first = new HashMap<>();
-        Scene.apply(scene.legs, first);
-        assertSamePose(last, first, scene.toString());
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {20, 60, 144})
-    void theBlendFromRunToWalkLastsFiveTicks(int fps) {
-        checkBlend(fps, MovementGait.Gait.RUN, MovementGait.Gait.WALK, 2.2);
-        for (Order order : Order.values()) {
-            for (Clock clock : Clock.values()) {
-                checkBlend(
-                        new Scene(Species.GALLIMIMUS, fps, order, clock),
-                        MovementGait.Gait.IDLE,
-                        MovementGait.Gait.WALK,
-                        0.75);
-            }
-        }
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {20, 60, 144})
-    void theBlendFromWalkToRunLastsFiveTicks(int fps) {
-        checkBlend(fps, MovementGait.Gait.WALK, MovementGait.Gait.RUN, 0.6);
-    }
-
-    private static void checkBlend(
-            int fps, MovementGait.Gait from, MovementGait.Gait to, double rate) {
-        for (Species species : Species.values()) {
-            for (Order order : Order.values()) {
-                for (Clock clock : Clock.values()) {
-                    checkBlend(new Scene(species, fps, order, clock), from, to, rate);
-                }
-            }
-        }
-    }
-
-    private static void checkBlend(
-            Scene scene, MovementGait.Gait from, MovementGait.Gait to, double rate) {
-        scene.gait = from;
-        scene.rate = from == MovementGait.Gait.RUN ? 1.6 : 0.4;
-        scene.play(scene.fps);
-        assertFalse(scene.movement.isTransitioning());
-        scene.switchGait(to, rate);
-        double start = scene.getAnimatableAge();
-        for (int frame = 0; frame <= scene.fps / 4; frame++) {
-            double elapsed = (scene.getAnimatableAge() - start) / 20;
-            scene.frame();
-            assertEquals(
-                    elapsed, scene.movement.getCurrentTimelineTime(), TOLERANCE, scene.toString());
-            if (frame < scene.fps / 4) {
-                assertTrue(scene.movement.isTransitioning(), scene.toString());
-                assertEquals(1, scene.movement.getAnimationSpeed(), TOLERANCE);
-            }
-        }
-        // At exactly five ticks, the sum can round just below the stage boundary.
-        assertEquals(0.25, scene.movement.getTimeline().stages()[0].endTime(), TOLERANCE);
-        if (scene.species == Species.GALLIMIMUS && to == MovementGait.Gait.WALK) {
-            assertFirstPostKeyReached(scene.legs, "legMiddleRight");
-            // move.walk starts at -7.75 degrees on X. GeckoLib reverses that axis when baking.
-            Map<String, BoneSnapshot> bones = new HashMap<>();
-            Scene.apply(scene.legs, bones);
-            assertEquals(
-                    7.75,
-                    Math.toDegrees(bones.get("legMiddleRight").getRotX()),
-                    0.001,
-                    scene.toString());
-        }
-        scene.frame();
-        assertFalse(scene.movement.isTransitioning(), scene.toString());
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {20, 60, 144})
-    void theLegsHaveTheGaitsRateAfterTheBlend(int fps) {
-        for (Species species : Species.values()) {
-            for (Order order : Order.values()) {
-                for (Clock clock : Clock.values()) {
-                    checkStride(
-                            new Scene(species, fps, order, clock), MovementGait.Gait.WALK, 1.95);
-                    checkStride(
-                            new Scene(species, fps, order, clock), MovementGait.Gait.WALK, 0.75);
-                    checkStride(new Scene(species, fps, order, clock), MovementGait.Gait.RUN, 2);
-                }
-            }
-        }
-    }
-
-    private static void checkStride(Scene scene, MovementGait.Gait gait, double rate) {
-        scene.gait =
-                gait == MovementGait.Gait.WALK ? MovementGait.Gait.RUN : MovementGait.Gait.WALK;
-        scene.rate = 0.6;
-        scene.play(scene.fps / 2);
-        scene.switchGait(gait, 2.2);
-        scene.play(scene.fps / 4);
-        assertEquals(1, scene.movement.getAnimationSpeed(), TOLERANCE);
-        scene.rate = rate;
-        scene.frame();
-        if (scene.movement.isTransitioning()) {
-            scene.frame();
-        }
-        double length = scene.legs.animationPoint().animation().length();
-        double blend = scene.movement.getTimeline().stages()[0].endTime();
-        boolean wrapped = false;
-        int frames = (int) Math.ceil(length * scene.fps / rate) + 2;
-        for (int i = 0; i < frames; i++) {
-            assertEquals(rate, scene.movement.getAnimationSpeed(), TOLERANCE, scene.toString());
-            double time = scene.movement.getCurrentTimelineTime();
-            double elapsed = (scene.age(scene.frame) - scene.age(scene.frame - 1)) / 20;
-            scene.frame();
-            double step = scene.movement.getCurrentTimelineTime() - time;
-            if (step < 0) {
-                wrapped = true;
-                step += length;
-            }
-            assertEquals(rate * elapsed, step, TOLERANCE, scene.toString());
-            // The displayed sample may be one post-key offset ahead at the start of a loop.
-            assertEquals(
-                    scene.movement.getCurrentTimelineTime() - blend,
-                    scene.movement.getCurrentAnimationTime(),
-                    1.0E-5,
-                    scene.toString());
-        }
-        assertTrue(wrapped, scene.toString());
-    }
-
     /** The tick and the frame read the same flags. Only a frame can load a GeckoLib timeline. */
     private static final class Scene extends GeoModel<Scene>
             implements GeoAnimatable, GeoRenderState {
@@ -1961,21 +2197,27 @@ class DinoAnimatorTest {
         private final DinoAnimator.Actions actions = new DinoAnimator.Actions(this::pick);
         private final RestartableAnimationController<Scene> movement =
                 new RestartableAnimationController<>(
-                        "movement", DinoAnimator.MOVEMENT_TRANSITION_TICKS, this::move);
+                        "movement", DinoAnimator.MOVEMENT_TRANSITION_TICKS, this::move, true);
         private final RestartableAnimationController<Scene> main =
                 new RestartableAnimationController<>(
                         "dino_controller", DinoAnimator.MAIN_TRANSITION_TICKS, this::act);
 
-        private MovementGait.Gait gait = MovementGait.Gait.IDLE;
-        private @Nullable MovementGait.Gait nextGait;
-        private double nextRate;
-        private double rate = 1;
+        private final GaitMix.Phase phase = new GaitMix.Phase();
+        private final MixedGait gait;
+
+        /** In blocks per second. */
+        private double speed;
+
         private boolean attacking;
         private boolean drinking;
         private boolean eating;
         private OneShotAction shot = OneShotAction.NONE;
         private int variant;
         private int frame;
+
+        /** The frame that shows: its bones are read after the counter has gone on. */
+        private int drawnFrame;
+
         private @Nullable ControllerState legs;
         private @Nullable ControllerState body;
 
@@ -1988,7 +2230,14 @@ class DinoAnimatorTest {
             this.fps = fps;
             this.order = order;
             this.clock = clock;
-            movement.setSoundKeyframeHandler(event -> {});
+            RawAnimation runs = species.clip(AnimationChoice.RUN, 0);
+            this.gait =
+                    new MixedGait(
+                            species.clips.getAnimation("move.walk"),
+                            species.clips.getAnimation(
+                                    runs.getAnimationStages().getFirst().animationName()),
+                            species.numbers,
+                            phase);
             main.setSoundKeyframeHandler(event -> {});
         }
 
@@ -1997,27 +2246,12 @@ class DinoAnimatorTest {
             return species.clip(choice, variant);
         }
 
-        private void startRun(double speed) {
-            gait = MovementGait.Gait.RUN;
-            rate = speed;
-            play(fps / 2);
-        }
-
-        /** Schedule a gait change at a tick boundary. Leave the first new frame for the test. */
-        private void switchGait(MovementGait.Gait next, double rate) {
-            nextGait = next;
-            nextRate = rate;
-            if (order == Order.FRAME_FIRST) {
-                frame();
-            }
+        private void startRun(double pace) {
+            speed = pace * species.numbers.runClipSpeed();
+            play(fps);
         }
 
         private void tick() {
-            if (nextGait != null) {
-                gait = nextGait;
-                rate = nextRate;
-                nextGait = null;
-            }
             observeActions();
         }
 
@@ -2029,16 +2263,13 @@ class DinoAnimatorTest {
             DinoAnimator.Action action = observeActions();
             return action == null
                     ? DinoAnimator.stopController(state)
-                    : action.play(state, movement, gait, 0);
+                    : action.play(state, movement, speed > 0, 0);
         }
 
         private PlayState move(AnimationTest<Scene> state) {
-            if (gait == MovementGait.Gait.IDLE) {
-                return DinoAnimator.blendToRest(state);
-            }
-            AnimationChoice choice =
-                    gait == MovementGait.Gait.RUN ? AnimationChoice.RUN : AnimationChoice.WALK;
-            return DinoAnimator.playGait(state, species.clip(choice, 0), rate, main);
+            return speed == 0
+                    ? DinoAnimator.blendToRest(state)
+                    : DinoAnimator.playGait(state, GAIT, main);
         }
 
         private void play(int frames) {
@@ -2049,6 +2280,10 @@ class DinoAnimatorTest {
 
         private void frame() {
             boolean tickDue = frame == 0 || frame * 20 / fps != (frame - 1) * 20 / fps;
+            if (tickDue) {
+                // The partial tick begins again on this frame, in both orders of the actions.
+                phase.tick(speed / 20, speed, species.numbers);
+            }
             if (tickDue && order == Order.TICK_FIRST) {
                 tick();
             }
@@ -2059,6 +2294,7 @@ class DinoAnimatorTest {
         }
 
         private void render() {
+            drawnFrame = frame;
             legs = extract(movement);
             var previous = main.getTimeline();
             body = extract(main);
@@ -2134,7 +2370,7 @@ class DinoAnimatorTest {
 
         @Override
         public double getAnimatableAge() {
-            return age(frame);
+            return age(drawnFrame);
         }
 
         private double age(int index) {
@@ -2151,7 +2387,8 @@ class DinoAnimatorTest {
 
         @Override
         public Animation getBakedAnimation(Scene animatable, String name) {
-            Animation clip = species.clips.getAnimation(name);
+            Animation clip =
+                    name.equals(MixedGait.CLIP) ? gait.clip() : species.clips.getAnimation(name);
             assertNotNull(clip, species + " " + name);
             return clip;
         }

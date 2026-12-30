@@ -165,8 +165,7 @@ public final class CarcassRenderer extends EntityRenderer<CarcassEntity, Carcass
 
     private static void turnTo(Dinosaur animal, float yaw) {
         animal.setYRot(yaw);
-        animal.yBodyRot = yaw;
-        animal.yBodyRotO = yaw;
+        animal.yRotO = yaw;
         animal.yHeadRot = yaw;
         animal.yHeadRotO = yaw;
     }

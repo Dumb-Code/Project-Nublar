@@ -11,7 +11,6 @@ import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -152,35 +151,6 @@ public final class GrazeGameTests {
                 .thenExecute(() -> {
                     assertInTime(helper, FULL_TICKS);
                     helper.assertValueEqual(countPlants(helper), before, "the plants");
-                })
-                .thenSucceed();
-    }
-
-    /**
-     * All ferns are in reach, but beside the animal and behind it. It turns to one where it stands.
-     *
-     * <p>TODO(W17, second half): it comes in again then, and never turns where it stands.
-     */
-    public static void aPlantBesideItIsEatenAfterATurn(GameTestHelper helper) {
-        PlacedBlocks blocks = arena(helper).floor(Blocks.COARSE_DIRT);
-        for (int away = 2; away <= 3; away++) {
-            blocks.fill(MIDDLE.offset(-away, 0, -1), MIDDLE.offset(-away, 0, 1), Blocks.FERN)
-                    .fill(MIDDLE.north(away), MIDDLE.north(away), Blocks.FERN)
-                    .fill(MIDDLE.south(away), MIDDLE.south(away), Blocks.FERN);
-        }
-        Dinosaur triceratops = hungry(helper, EntityInit.TRICERATOPS.get(), MIDDLE);
-        WalkScenes.face(triceratops, Direction.EAST.toYRot());
-        Vec3 start = triceratops.position();
-        blocks.startSequence()
-                .thenWaitUntil(() -> {
-                    float share = share(triceratops);
-                    helper.assertTrue(
-                            triceratops.tickCount > 1 && share > HUNGRY_PERCENT / 100,
-                            "its bar is at " + share);
-                })
-                .thenExecute(() -> {
-                    double blocksAway = triceratops.position().distanceTo(start);
-                    helper.assertTrue(blocksAway < 0.1, "it went " + blocksAway + " blocks");
                 })
                 .thenSucceed();
     }

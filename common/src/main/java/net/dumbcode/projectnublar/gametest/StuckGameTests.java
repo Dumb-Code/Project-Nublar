@@ -6,9 +6,11 @@ import java.util.List;
 import java.util.Set;
 import net.dumbcode.projectnublar.block.ElectricFencePostBlock;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.entity.dinosaur.DinoMoveControl;
+import net.dumbcode.projectnublar.entity.dinosaur.DinoMoveControl.StuckRung;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl;
-import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl.StuckRung;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress.Answer;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -22,7 +24,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -53,14 +54,17 @@ public final class StuckGameTests {
     private static final int STAND_TICKS = LandPathGameTests.STAND_TICKS;
     private static final int MIDDLE = LandPathGameTests.MIDDLE_ROW;
 
-    /** The counted ticks after which an animal is stuck, and the ones of each rung. */
-    private static final int WINDOW_TICKS = 60;
+    /** An order with no progress for so many ticks uses its next try. */
+    private static final int WINDOW_TICKS = OrderProgress.OVERDUE_TICKS;
 
-    /** The detector looks every second tick, and the test sees the rung a tick later. */
-    private static final int LATE_TICKS = 4;
+    /** The order begins in the tick after the wish, and the test sees the rung a tick later. */
+    private static final int LATE_TICKS = 2;
 
-    /** The window of the detector began when the animal came, and it stood for some ticks first. */
-    private static final int EARLY_TICKS = STAND_TICKS + 2;
+    /** The time before the first try, that of 3 tries, and a tick for each step from one to it. */
+    private static final int NO_WAY_TICKS = 4 * WINDOW_TICKS + 8;
+
+    /** A Velociraptor that goes backward stands after so many ticks. */
+    private static final int BRAKE_TICKS = 10;
 
     private static final int WALL_BLOCKS = 3;
     private static final float EAST = -90;
@@ -70,13 +74,10 @@ public final class StuckGameTests {
         throw new AssertionError("No StuckGameTests instances");
     }
 
-    // The detector.
+    // The clock of the order.
 
-    /**
-     * Each species in a cage of glass, with its goal outside. A slow one has a longer window
-     * ({@link Held#assertStuckInTime}).
-     */
-    public static void anAnimalHeldForSixtyTicksStartsTheLadder(GameTestHelper helper) {
+    /** Each species in a cage of glass, with its goal outside. */
+    public static void anAnimalHeldForAHundredTicksStartsTheLadder(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
         GameTestSequence sequence = helper.startSequence();
         for (EntityType<? extends Dinosaur> type :
@@ -109,7 +110,7 @@ public final class StuckGameTests {
     }
 
     /**
-     * It has the pose of a drink for the 100 ticks of the clip, longer than the 60 of the detector.
+     * It has the pose of a drink for the 100 ticks of the clip, as long as the time of a try.
      * Nothing else changes when the clip ends, and then it is stuck.
      */
     public static void
@@ -140,7 +141,7 @@ public final class StuckGameTests {
     }
 
     /** The wall goes from one side of the arena to the other. */
-    public static void theSameAnimalBehindABlockItCannotPassStartsItAtSixtyCountedTicks(
+    public static void theSameAnimalBehindABlockItCannotPassStartsItAtAHundredTicks(
             GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
         Held held = triceratopsAtAWall(helper);
@@ -157,54 +158,6 @@ public final class StuckGameTests {
         fill(helper, MIDDLE, MIDDLE, 1, 22, Blocks.STONE);
         Vec3 place = new Vec3(MIDDLE - 0.9, FLOOR_Y, MIDDLE + 0.5);
         return new Held(helper, EntityInit.TRICERATOPS.get(), place);
-    }
-
-    /**
-     * A Triceratops in a lane 5 wide gets a point behind it in each tick, so it turns on the spot
-     * for longer than the 60 ticks. As soon as it has no point any more, it is stuck in time.
-     */
-    public static void anAnimalThatStepTurnsIsNotStuck(GameTestHelper helper) {
-        WalkScenes.removeLeftoverDinosaurs(helper);
-        fill(helper, 3, 20, MIDDLE - 3, MIDDLE - 3, Blocks.STONE);
-        fill(helper, 3, 20, MIDDLE + 3, MIDDLE + 3, Blocks.STONE);
-        Held held =
-                new Held(
-                        helper,
-                        EntityInit.TRICERATOPS.get(),
-                        new Vec3(MIDDLE, FLOOR_Y, MIDDLE + 0.5));
-        boolean[] turns = {false};
-        double[] turned = {0};
-        float[] yaw = {EAST};
-        helper.onEachTick(() -> {
-            turned[0] += Mth.degreesDifferenceAbs(yaw[0], held.animal.getYRot());
-            yaw[0] = held.animal.getYRot();
-            if (turns[0]) {
-                Vec3 behind =
-                        held.animal
-                                .position()
-                                .add(Vec3.directionFromRotation(0, yaw[0] + 110).scale(4));
-                held.control.setWantedPosition(behind.x, behind.y, behind.z, 1);
-            }
-        });
-        ChunkLoadWatch.guard(helper);
-        helper.startSequence()
-                .thenIdle(STAND_TICKS)
-                .thenExecute(() -> {
-                    turns[0] = true;
-                    turned[0] = 0;
-                })
-                .thenIdle(2)
-                .thenExecute(() -> held.wantToEast(10))
-                .thenExecuteFor(150, () -> held.assertRung(StuckRung.NONE, "it turns on the spot"))
-                .thenExecute(() -> {
-                    helper.assertTrue(turned[0] > 360, "it turned only " + turned[0] + " degrees");
-                    held.assertBetween(MIDDLE - 0.5, MIDDLE + 0.5, "at its place");
-                    turns[0] = false;
-                    held.wantToEast(10);
-                })
-                .thenWaitUntil(() -> held.assertRung(StuckRung.NEW_PATH, "it stands"))
-                .thenExecute(held::assertStuckInTime)
-                .thenSucceed();
     }
 
     /**
@@ -240,9 +193,8 @@ public final class StuckGameTests {
 
     /**
      * 15 walks that end 3 blocks before the target, as those to water do; then the animal has no
-     * target any more. Each walk is 2 ticks longer than the one before. The animal walks 2 blocks
-     * in about 29 ticks and then its counts are 0, so some walks end shortly before that. Three
-     * animals walk side by side. Each stays where it stopped.
+     * target any more. Each walk is 2 ticks longer than the one before. Three animals walk side by
+     * side. Each stays where it stopped.
      */
     public static void aTriceratopsThatStoppedBeforeItsTargetStartsNoLadder(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
@@ -360,6 +312,236 @@ public final class StuckGameTests {
                 .thenSucceed();
     }
 
+    // Each order ends. Its animal has no way to the goal, whatever happens to it.
+
+    /** A cage of glass leaves the animal no step. */
+    public static void anAnimalHeldFast(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        Held held = new Held(helper, EntityInit.VELOCIRAPTOR.get());
+        held.placeCage(Blocks.GLASS);
+        endsInNoWay(helper, held, NO_WAY_TICKS, () -> held.wantToEast(9), () -> {});
+    }
+
+    /** It asks for a path whenever it has none, and each one ends before the wall. */
+    public static void withPartialPathsThatComeNoNearer(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        Held held = triceratopsAtAWall(helper);
+        endsInNoWay(
+                helper,
+                held,
+                NO_WAY_TICKS,
+                () -> {
+                    held.wantToEast(10);
+                    held.walksByPaths();
+                },
+                () -> {});
+    }
+
+    /** Its behaviour sets a new walk target to the same goal in each tick. */
+    public static void withTheSameGoalAskedAgainEachTime(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        Held held = triceratopsAtAWall(helper);
+        endsInNoWay(helper, held, NO_WAY_TICKS, () -> held.wantToEast(10), held::wantAgain);
+    }
+
+    /** Something carries it a block back and forth before the wall. */
+    public static void oneThatIsMovedAboutButComesNoNearer(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        Held held = triceratopsAtAWall(helper);
+        Vec3 near = held.animal.position();
+        endsInNoWay(
+                helper,
+                held,
+                NO_WAY_TICKS,
+                () -> held.wantToEast(10),
+                () -> {
+                    if (held.ticksSinceWish() % 10 == 0) {
+                        boolean isBack = held.ticksSinceWish() % 20 == 0;
+                        held.animal.snapTo(isBack ? near.subtract(1, 0, 0) : near);
+                    }
+                });
+    }
+
+    /**
+     * The goal lies behind it. It begins its turn, and before it is round something sets it back to
+     * its start. It has the time of its turn once, and one block of way counts once. After a run
+     * straight back it brakes in that time too.
+     */
+    public static void repeatedCheckedTurnsEndInNoWay(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        Held held = new Held(helper, EntityInit.VELOCIRAPTOR.get());
+        Vec3 start = held.animal.position();
+        // Half a circle, and 8 blocks back.
+        double turnBlocks = Math.PI * held.animal.turnLimits().radius() + 8;
+        int turnTicks = Mth.ceil(turnBlocks / held.animal.walkBlocksPerTick());
+        endsInNoWay(
+                helper,
+                held,
+                NO_WAY_TICKS + WINDOW_TICKS + turnTicks + BRAKE_TICKS,
+                () -> {
+                    held.wantToEast(-8);
+                    held.walksByPaths();
+                },
+                () -> {
+                    if (held.ticksSinceWish() % 10 == 0) {
+                        held.animal.snapTo(start.x, start.y, start.z, EAST, 0);
+                    }
+                });
+    }
+
+    /**
+     * Sends an animal off and waits for "no way", which comes in the time of its tries.
+     *
+     * @param mostTicks the deadline, from the wish on
+     * @param wish gives the animal its goal
+     * @param eachTick what happens to it in each tick until the order is over
+     */
+    private static void endsInNoWay(
+            GameTestHelper helper, Held held, int mostTicks, Runnable wish, Runnable eachTick) {
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenIdle(STAND_TICKS)
+                .thenExecute(wish)
+                .thenWaitUntil(() -> {
+                    boolean isOver = held.order().answer() == Answer.NO_WAY;
+                    if (!isOver) {
+                        eachTick.run();
+                    }
+                    helper.assertTrue(isOver, "its order goes on");
+                })
+                .thenExecute(() -> {
+                    long ticks = held.ticksSinceWish();
+                    helper.assertTrue(ticks <= mostTicks, "no way only after " + ticks + " ticks");
+                })
+                .thenExecuteFor(20, held::assertWantsNothing)
+                .thenSucceed();
+    }
+
+    /** One drinks before the wall, and the other one only stands there. */
+    public static void aTriceratopsThatDrinksUsesNoTryAndOneBehindABlockDoes(
+            GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        Held drinks = triceratopsAtAWall(helper);
+        Held stands =
+                new Held(
+                        helper,
+                        EntityInit.TRICERATOPS.get(),
+                        new Vec3(MIDDLE - 0.9, FLOOR_Y, MIDDLE - 6.5));
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenIdle(STAND_TICKS)
+                .thenExecute(() -> {
+                    drinks.wantToEast(10);
+                    stands.wantToEast(10);
+                    DinoAnimationUtils.setAnimationState(drinks.animal, "drink", true);
+                })
+                .thenExecuteAfter(
+                        WINDOW_TICKS,
+                        () -> helper.assertTrue(drinks.animal.isDrinking(), "it does not drink"))
+                .thenExecuteAfter(
+                        LATE_TICKS,
+                        () -> {
+                            helper.assertValueEqual(
+                                    drinks.order().triesLeft(), 3, "the tries of the one");
+                            helper.assertTrue(
+                                    stands.order().triesLeft() < 3, "the other one used no try");
+                        })
+                .thenSucceed();
+    }
+
+    /** Something holds it in its place, and then carries it 2.5 blocks along its way. */
+    public static void aPushTowardTheGoalEarnsNoProgress(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        Held held = new Held(helper, EntityInit.VELOCIRAPTOR.get());
+        Vec3[] place = {held.animal.position()};
+        helper.onEachTick(() -> held.animal.setPos(place[0]));
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenIdle(STAND_TICKS)
+                .thenExecute(() -> held.wantToEast(9))
+                .thenWaitUntil(() -> assertHasATryLess(held))
+                .thenIdle(2)
+                .thenExecuteFor(5, () -> place[0] = place[0].add(0.5, 0, 0))
+                .thenExecuteFor(20, () -> assertHasATryLess(held))
+                .thenExecute(() -> {
+                    Path path = held.animal.getNavigation().getPath();
+                    helper.assertTrue(
+                            path != null && path.getNextNodeIndex() >= 2,
+                            "it is no farther on its path: " + path);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The goal goes 5 blocks to and fro, and something sets the animal back whenever it has walked
+     * 3 blocks. It gets no nearer than that, so its order ends.
+     */
+    public static void aGoalThatGoesToAndFroEarnsNoProgress(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        Vec3 start = new Vec3(4.5, FLOOR_Y, MIDDLE + 0.5);
+        Held held = new Held(helper, EntityInit.VELOCIRAPTOR.get(), start);
+        int swing = 5;
+        // Its tries, the run of one of them, and the first 3 blocks.
+        int mostTicks = 2 * NO_WAY_TICKS;
+        endsInNoWay(
+                helper,
+                held,
+                mostTicks,
+                () -> {
+                    held.wantTo(start.add(10, 0, 0));
+                    held.walksByPaths();
+                },
+                () -> {
+                    int steps = Math.toIntExact(held.ticksSinceWish() / 10);
+                    int beyond = Math.abs(steps % (2 * swing) - swing);
+                    held.wantAgainAt(start.add(10 + swing - beyond, 0, 0));
+                    if (held.relative().x > start.x + 3) {
+                        held.animal.snapTo(helper.absoluteVec(start));
+                    }
+                });
+    }
+
+    /** A wall makes its path long. The wall goes, and it gets a short one where it stands. */
+    public static void aShorterReplacementWithNoMoveEarnsNone(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        fill(helper, MIDDLE + 3, MIDDLE + 3, MIDDLE - 5, MIDDLE + 5, Blocks.STONE);
+        Held held = new Held(helper, EntityInit.VELOCIRAPTOR.get());
+        int[] places = new int[1];
+        ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenIdle(STAND_TICKS)
+                .thenExecute(() -> held.wantTo(held.relative().add(8, 0, 0), 0))
+                .thenWaitUntil(() -> assertHasATryLess(held))
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            Path path = held.animal.getNavigation().getPath();
+                            helper.assertTrue(path != null && path.canReach(), "no way round");
+                            places[0] = path.getNodeCount();
+                            fill(
+                                    helper,
+                                    MIDDLE + 3,
+                                    MIDDLE + 3,
+                                    MIDDLE - 5,
+                                    MIDDLE + 5,
+                                    Blocks.AIR);
+                            BlockPos goal = path.getTarget();
+                            held.animal.getNavigation().stop();
+                            Path shorter = held.animal.getNavigation().createPath(goal, 0);
+                            held.animal.getNavigation().moveTo(shorter, 0);
+                        })
+                .thenExecuteFor(20, () -> assertHasATryLess(held))
+                .thenExecute(() -> {
+                    int now = held.animal.getNavigation().getPath().getNodeCount();
+                    helper.assertTrue(now < places[0] - 2, now + " places, not " + places[0]);
+                })
+                .thenSucceed();
+    }
+
+    private static void assertHasATryLess(Held held) {
+        held.assertRung(StuckRung.NEW_PATH, "it stands");
+    }
+
     // The second rung.
 
     /** One lane has a cactus on its fourth block. 4 animals, one after the other. */
@@ -389,14 +571,18 @@ public final class StuckGameTests {
                 .thenSucceed();
     }
 
-    /** 3 equal lanes: ten times the same one comes up by chance once in 20,000 runs. */
+    /**
+     * 3 equal lanes, and in a lane as narrow as these the animal cannot turn into the one to the
+     * south: it goes ahead or straight back. 16 times the same comes up by chance once in 32,000
+     * runs.
+     */
     public static void overTenEpisodesItDoesNotTakeTheSameLaneEveryTime(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
         placeLanes(helper, Direction.WEST, Direction.EAST, Direction.SOUTH);
         Set<Direction> taken = EnumSet.noneOf(Direction.class);
         ChunkLoadWatch.guard(helper);
         GameTestSequence sequence = helper.startSequence();
-        for (int episode = 0; episode < 10; episode++) {
+        for (int episode = 0; episode < 16; episode++) {
             addLaneEpisode(helper, sequence, taken);
         }
         sequence.thenExecute(() ->
@@ -455,18 +641,29 @@ public final class StuckGameTests {
                 .thenSucceed();
     }
 
-    /** The new goal lies to the west, away from the run. */
+    /**
+     * The new goal lies to the west, away from the run. The animal comes back to the middle within
+     * 40 ticks. No path leads on from there, so its new order can take the lane again after that.
+     */
     public static void aNewGoalEndsTheRunOfAStuckAnimal(GameTestHelper helper) {
         GameTestSequence sequence = helper.startSequence();
         Held held = addRunToTheEast(helper, sequence);
         Vec3[] turn = new Vec3[1];
+        boolean[] isBack = new boolean[1];
         sequence.thenExecute(
                         () -> {
                             turn[0] = held.relative();
                             held.wantTo(new Vec3(2.5, FLOOR_Y, MIDDLE + 0.5));
                         })
                 .thenExecuteFor(
-                        40, () -> held.assertBetween(MIDDLE, turn[0].x + 1, "back from its run"))
+                        40,
+                        () -> {
+                            isBack[0] |= held.relative().x < MIDDLE + 1;
+                            if (!isBack[0]) {
+                                held.assertBetween(MIDDLE, turn[0].x + 1, "back from its run");
+                            }
+                        })
+                .thenExecute(() -> helper.assertTrue(isBack[0], "it is not back in the middle"))
                 .thenSucceed();
     }
 
@@ -552,7 +749,8 @@ public final class StuckGameTests {
 
     /**
      * The hole of the test before, with one low side. A Triceratops stands there, so the snap does
-     * not set the Dilophosaurus into it. When it is gone, the next snap does.
+     * not set the Dilophosaurus into it, and its order ends. When the other one is gone, the snap
+     * of the next order does.
      */
     public static void aSnapSetsNoAnimalIntoAnotherOne(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
@@ -580,12 +778,147 @@ public final class StuckGameTests {
                                 helper.assertTrue(
                                         held.relative().y < FLOOR_Y + 1,
                                         "it stands in the other one, at " + held.relative()))
-                .thenExecute(other::discard)
+                .thenExecute(() -> {
+                    other.discard();
+                    held.wantTo(new Vec3(20.5, FLOOR_Y, MIDDLE + 0.5));
+                })
                 .thenWaitUntil(() ->
                         helper.assertTrue(
                                 held.relative().y > FLOOR_Y + 1.4,
                                 "it is still in the hole, at " + held.relative()))
                 .thenSucceed();
+    }
+
+    /**
+     * Each species near a fence from one side of the arena to the other, with its goal behind it.
+     * It stands at four headings, near the fence and a block from it. Its path ends short, and
+     * nothing holds it: so it walks or stands until "no way", and nothing sets it anywhere.
+     */
+    public static void noAnimalAtALongFenceIsSetAnywhere(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        int fenceX = 16;
+        fill(helper, fenceX, fenceX, 1, 22, Blocks.OAK_FENCE);
+        GameTestSequence sequence = helper.startSequence();
+        for (EntityType<? extends Dinosaur> type :
+                List.of(
+                        EntityInit.VELOCIRAPTOR.get(),
+                        EntityInit.GALLIMIMUS.get(),
+                        EntityInit.DILOPHOSAURUS.get(),
+                        EntityInit.TYRANNOSAURUS_REX.get(),
+                        EntityInit.TRICERATOPS.get(),
+                        EntityInit.BRACHIOSAURUS.get())) {
+            for (int turn = 0; turn < 4; turn++) {
+                double room = turn % 2 == 0 ? 0.25 : 1;
+                float yaw = EAST + 30 * turn;
+                Held[] held = new Held[1];
+                Vec3[] last = new Vec3[1];
+                double[] longest = new double[1];
+                sequence.thenExecute(() -> {
+                            Dinosaur animal =
+                                    LandPathGameTests.walker(
+                                            helper, type, LandPathGameTests.START, 1);
+                            // The sides of a fence begin 6 pixels into its block.
+                            double x = fenceX + 0.375 - room - animal.getBbWidth() / 2;
+                            held[0] = new Held(helper, animal, new Vec3(x, FLOOR_Y, MIDDLE + 0.5));
+                            WalkScenes.face(animal, yaw);
+                        })
+                        .thenIdle(STAND_TICKS)
+                        .thenExecute(() -> {
+                            BlockPos goal = new BlockPos(fenceX + 4, FLOOR_Y, MIDDLE);
+                            held[0].wantTo(Vec3.atBottomCenterOf(goal));
+                            held[0].takePath();
+                            last[0] = held[0].relative();
+                        })
+                        .thenWaitUntil(() -> {
+                            Vec3 at = held[0].relative();
+                            double step = at.subtract(last[0]).horizontalDistance();
+                            last[0] = at;
+                            longest[0] = Math.max(longest[0], step);
+                            helper.assertTrue(
+                                    held[0].order().answer() == Answer.NO_WAY,
+                                    "its order goes on");
+                        })
+                        .thenExecute(() -> {
+                            // A snap goes to the middle of a block, mostly 0.5 to 1 block away.
+                            helper.assertTrue(
+                                    longest[0] < 1.5 * held[0].animal.walkBlocksPerTick(),
+                                    type.toShortString() + " at yaw " + yaw + " was set "
+                                            + longest[0] + " blocks away");
+                            held[0].animal.discard();
+                        })
+                        .thenIdle(2);
+            }
+        }
+        ChunkLoadWatch.guard(helper);
+        sequence.thenSucceed();
+    }
+
+    /**
+     * A Velociraptor in the open does not get on along a whole path. With nothing beside it that is
+     * a corner of a block, and it is set free. With a Triceratops in its way it is set nowhere.
+     */
+    public static void anAnimalBehindAnotherOneIsSetNowhere(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        GameTestSequence sequence = helper.startSequence();
+        for (boolean isAnotherInWay : new boolean[] {false, true}) {
+            addHeldEpisode(helper, sequence, isAnotherInWay);
+        }
+        ChunkLoadWatch.guard(helper);
+        sequence.thenSucceed();
+    }
+
+    /** Holds an animal at the corner of a block until its order ends, or until it is set away. */
+    private static void addHeldEpisode(
+            GameTestHelper helper, GameTestSequence sequence, boolean isAnotherInWay) {
+        Vec3 place = new Vec3(MIDDLE, FLOOR_Y, MIDDLE);
+        Held[] held = new Held[1];
+        Dinosaur[] other = new Dinosaur[1];
+        Vec3[] otherPlace = new Vec3[1];
+        boolean[] isSet = new boolean[1];
+        sequence.thenExecute(() -> {
+                    held[0] = new Held(helper, EntityInit.VELOCIRAPTOR.get(), place);
+                    if (isAnotherInWay) {
+                        other[0] =
+                                GrowthGameTests.spawn(
+                                        helper,
+                                        EntityInit.TRICERATOPS.get(),
+                                        new BlockPos(MIDDLE + 3, FLOOR_Y, MIDDLE),
+                                        1);
+                        double blocks =
+                                (held[0].animal.bodyBoxInWorld().getXsize()
+                                                + other[0].bodyBoxInWorld().getXsize())
+                                        / 2;
+                        otherPlace[0] = helper.absoluteVec(place.add(blocks, 0, 0));
+                        other[0].setPos(otherPlace[0]);
+                    }
+                })
+                .thenIdle(STAND_TICKS)
+                .thenExecute(() -> {
+                    held[0].animal.setPos(helper.absoluteVec(place));
+                    held[0].wantTo(new Vec3(20.5, FLOOR_Y, MIDDLE + 0.5));
+                    held[0].walksByPaths();
+                })
+                .thenWaitUntil(() -> {
+                    // Vanilla's pushes do not hold a body for so long.
+                    double blocks = held[0].relative().subtract(place).horizontalDistance();
+                    isSet[0] |= blocks > 0.4;
+                    held[0].animal.setPos(helper.absoluteVec(place));
+                    if (isAnotherInWay) {
+                        other[0].setPos(otherPlace[0]);
+                    }
+                    helper.assertTrue(
+                            isSet[0] || held[0].order().answer() == Answer.NO_WAY,
+                            "its order goes on");
+                })
+                .thenExecute(() -> {
+                    helper.assertValueEqual(
+                            isSet[0], !isAnotherInWay, "whether it is set to another place");
+                    held[0].animal.discard();
+                    if (isAnotherInWay) {
+                        other[0].discard();
+                    }
+                })
+                .thenIdle(2);
     }
 
     /**
@@ -895,7 +1228,7 @@ public final class StuckGameTests {
     /** One animal with no behaviours that wants to get somewhere, and the rungs that it was on. */
     private static final class Held {
         final Dinosaur animal;
-        final HerdMoveControl control;
+        final DinoMoveControl control;
         private final GameTestHelper helper;
         private final Set<StuckRung> seen = EnumSet.noneOf(StuckRung.class);
         private long wishTick;
@@ -913,7 +1246,7 @@ public final class StuckGameTests {
         Held(GameTestHelper helper, Dinosaur animal, Vec3 place) {
             this.helper = helper;
             this.animal = animal;
-            this.control = (HerdMoveControl) animal.getMoveControl();
+            this.control = animal.ownMoveControl();
             Vec3 at = helper.absoluteVec(place);
             animal.snapTo(at.x, at.y, at.z, EAST, 0F);
             animal.setYBodyRot(EAST);
@@ -929,8 +1262,40 @@ public final class StuckGameTests {
 
         /** Gives it a walk target. It has no behaviour that walks there or drops it. */
         void wantTo(Vec3 place) {
+            this.wantTo(place, 1);
+        }
+
+        void wantTo(Vec3 place, float speedModifier) {
             this.wishTick = this.helper.getTick();
             BlockPos goal = BlockPos.containing(this.helper.absoluteVec(place));
+            BrainUtil.setMemory(
+                    this.animal,
+                    MemoryModuleType.WALK_TARGET,
+                    new WalkTarget(goal, speedModifier, 0));
+        }
+
+        /** Moves its goal; the time of its wish stays. */
+        void wantAgainAt(Vec3 place) {
+            BlockPos goal = BlockPos.containing(this.helper.absoluteVec(place));
+            BrainUtil.setMemory(
+                    this.animal, MemoryModuleType.WALK_TARGET, new WalkTarget(goal, 1F, 0));
+        }
+
+        /** Sets off on one path to its target, and asks for no other one. */
+        void takePath() {
+            WalkTarget walk = BrainUtil.getMemory(this.animal, MemoryModuleType.WALK_TARGET);
+            BlockPos goal = walk.getTarget().currentBlockPosition();
+            this.animal
+                    .getNavigation()
+                    .moveTo(this.animal.getNavigation().createPath(goal, 0), 1);
+        }
+
+        /** Sets a new walk target to the goal that it has. */
+        void wantAgain() {
+            BlockPos goal =
+                    BrainUtil.getMemory(this.animal, MemoryModuleType.WALK_TARGET)
+                            .getTarget()
+                            .currentBlockPosition();
             BrainUtil.setMemory(
                     this.animal, MemoryModuleType.WALK_TARGET, new WalkTarget(goal, 1F, 0));
         }
@@ -945,12 +1310,16 @@ public final class StuckGameTests {
             this.wantTo(this.relative().add(blocks, 0, 0));
         }
 
-        /** Walks to its target by paths, and asks for a new one when the last one ended. */
+        /**
+         * Walks to its target by paths, and asks for a new one when the last one ended, as long as
+         * it has the target.
+         */
         void walksByPaths() {
             WalkTarget walk = BrainUtil.getMemory(this.animal, MemoryModuleType.WALK_TARGET);
             BlockPos goal = walk.getTarget().currentBlockPosition();
             this.helper.onEachTick(() -> {
                 if (this.animal.isAlive()
+                        && BrainUtil.hasMemory(this.animal, MemoryModuleType.WALK_TARGET)
                         && this.animal.getNavigation().isDone()
                         && this.animal.onGround()) {
                     Path path = this.animal.getNavigation().createPath(goal, 0);
@@ -997,6 +1366,17 @@ public final class StuckGameTests {
             return this.helper.getTick() - this.wishTick;
         }
 
+        OrderProgress order() {
+            return this.animal.orderProgress();
+        }
+
+        void assertWantsNothing() {
+            this.helper.assertFalse(
+                    BrainUtil.hasMemory(this.animal, MemoryModuleType.WALK_TARGET),
+                    "it still has a walk target");
+            this.helper.assertTrue(this.animal.getNavigation().isDone(), "it still has a path");
+        }
+
         void assertRung(StuckRung rung, String why) {
             this.helper.assertValueEqual(this.control.stuckRung(), rung, why + ": its rung");
         }
@@ -1005,15 +1385,11 @@ public final class StuckGameTests {
             this.helper.assertTrue(this.seen.contains(rung), "it was never on the rung " + rung);
         }
 
-        /** It got the rung of this tick 60 ticks after its wish. */
+        /** It got the rung of this tick 100 ticks after its wish. */
         void assertStuckInTime() {
             long ticks = this.ticksSinceWish();
-            double attribute = this.animal.getAttributeValue(Attributes.MOVEMENT_SPEED);
-            // A slow animal has a longer window: 79 ticks for a Triceratops, 85 for a
-            // Brachiosaurus.
-            int window = Math.max(WINDOW_TICKS, Mth.ceil(40 * Mth.square(0.25 / attribute)));
             this.helper.assertTrue(
-                    ticks >= window - EARLY_TICKS && ticks <= window + LATE_TICKS,
+                    ticks >= WINDOW_TICKS && ticks <= WINDOW_TICKS + LATE_TICKS,
                     "it was stuck after " + ticks + " ticks");
         }
 

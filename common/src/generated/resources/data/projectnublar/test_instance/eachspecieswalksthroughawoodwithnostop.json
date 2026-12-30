@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:eachspecieswalksthroughawoodwithnostop",
+  "function": "projectnublar:eachspecieswalksthroughawoodwithnostop",
+  "max_ticks": 60000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

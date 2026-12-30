@@ -62,8 +62,8 @@ public final class BabyGameTests {
      */
     private static final double SLOW_STEP_BLOCKS = 0.035;
 
-    /** The walk of an adult Velociraptor, 2.2 blocks per second: its hatchling cannot follow. */
-    private static final double ADULT_STEP_BLOCKS = 0.11;
+    /** An adult Velociraptor in a hurry. Its hatchling runs 0.225 blocks per tick at the most. */
+    private static final double ADULT_STEP_BLOCKS = 0.3;
 
     private static final int TWELVE_BLOCKS_TICKS = 240;
 
@@ -111,15 +111,15 @@ public final class BabyGameTests {
     }
 
     /**
-     * The parent walks 15 blocks at the speed of an adult. The hatchling falls back to more than 9
-     * blocks, outside the box in which it finds a parent, and still arrives.
+     * The parent goes 13 blocks, faster than its hatchling can run. The hatchling falls back to
+     * more than 9 blocks, outside the box in which it finds a parent, and still arrives.
      */
     public static void aHatchlingDoesNotLoseAParentThatWalksFaster(GameTestHelper helper) {
         prepare(helper);
         Dinosaur parent = parentAt(helper, EntityInit.VELOCIRAPTOR.get(), at(8.5, 12.5));
         Dinosaur baby = calfOf(helper, parent, 0, at(3.5, 12.5));
         helper.startSequence()
-                .thenExecuteFor(140, () -> stepEast(parent, ADULT_STEP_BLOCKS))
+                .thenExecuteFor(44, () -> stepEast(parent, ADULT_STEP_BLOCKS))
                 .thenExecute(() -> {
                     double distance = baby.distanceTo(parent);
                     helper.assertTrue(
@@ -575,29 +575,42 @@ public final class BabyGameTests {
         PlacedBlocks pool = new PlacedBlocks(helper).deepPool(6, 12);
         Dinosaur adult = walker(helper, EntityInit.GALLIMIMUS.get(), 1, at(15.5, 12.5));
         double startX = adult.getX();
+        double[] nearestX = {startX};
         float health = adult.getHealth();
         pool.startSequence()
                 .thenExecuteAfter(SETTLE_TICKS, () -> makeThirsty(adult))
                 .thenExecuteFor(
                         LONG_STAY_TICKS,
                         () -> {
+                            nearestX[0] = Math.min(nearestX[0], adult.getX());
                             double y = helper.relativeVec(adult.position()).y;
                             helper.assertTrue(y >= FLOOR_Y, "it left the edge, y " + y);
                             helper.assertTrue(adult.getHealth() >= health, "it is hurt");
                         })
                 .thenExecute(() ->
-                        helper.assertTrue(startX - adult.getX() > 4, "it never walked to the edge"))
+                        helper.assertTrue(startX - nearestX[0] > 4, "it never walked to the edge"))
                 .thenSucceed();
     }
 
-    /** A closed wall stands round the water. It tries again, but not in each tick. */
+    /**
+     * A closed wall stands round the water. It tries again, but not in each tick: when its first
+     * order ends in "no way", it leaves that water for {@code FailedGoals.KEEP_TICKS}.
+     */
     public static void aThirstyAnimalWithNoWayToItsWaterTriesOnlyNowAndThen(GameTestHelper helper) {
         prepare(helper);
         PlacedBlocks pool = new PlacedBlocks(helper).water(5, 12);
         placeRing(helper, new BlockPos(5, FLOOR_Y, 12), Blocks.STONE);
         Dinosaur animal = walker(helper, EntityInit.VELOCIRAPTOR.get(), 0, at(12.5, 12.5));
-        WalkTarget[] last = new WalkTarget[1];
+        int[] last = {animal.orderProgress().order()};
         int[] tries = new int[1];
+        helper.onEachTick(() -> {
+            // It sets its walk target again and again, and that is one order.
+            int order = animal.orderProgress().order();
+            if (order != last[0]) {
+                last[0] = order;
+                tries[0]++;
+            }
+        });
         pool.startSequence()
                 .thenExecuteAfter(SETTLE_TICKS, () -> makeThirsty(animal))
                 .thenWaitUntil(() ->
@@ -605,19 +618,12 @@ public final class BabyGameTests {
                                 BrainUtil.hasMemory(
                                         animal, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE),
                                 "it found a way"))
-                .thenExecuteFor(
+                .thenExecuteAfter(
                         STAND_TICKS,
-                        () -> {
-                            WalkTarget walk =
-                                    BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
-                            if (walk != null && walk != last[0]) {
-                                last[0] = walk;
-                                tries[0]++;
-                            }
-                        })
-                .thenExecute(() ->
-                        helper.assertTrue(
-                                tries[0] >= 2 && tries[0] <= 7, "it tried " + tries[0] + " times"))
+                        () ->
+                                helper.assertTrue(
+                                        tries[0] >= 1 && tries[0] <= 7,
+                                        "it tried " + tries[0] + " times"))
                 .thenSucceed();
     }
 

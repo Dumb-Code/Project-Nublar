@@ -46,6 +46,14 @@ final class MixedGait {
     private static final AnimationPoint.Transform[] TRANSFORMS = AnimationPoint.Transform.values();
     private static final AnimationPoint.Axis[] AXES = AnimationPoint.Axis.values();
 
+    /**
+     * The point and the share of a frame, among its query values from its first look at the mix on.
+     * So a frame keeps its pose when something asks for it after the phase has moved on.
+     */
+    private static final Variable POINT = new Variable("projectnublar_gait_point", 0);
+
+    private static final Variable SHARE = new Variable("projectnublar_gait_share", 0);
+
     /** The names of the bones of either clip. A pose has nine values for each, in this order. */
     private final List<String> bones;
 
@@ -55,6 +63,7 @@ final class MixedGait {
     private final Part[] runParts;
 
     private final double runShift;
+    private final double[] legShifts;
     private final GaitMix.Phase phase;
     private final Animation clip;
 
@@ -91,6 +100,15 @@ final class MixedGait {
      */
     MixedGait(
             Animation walk, @Nullable Animation run, GaitMix.Numbers numbers, GaitMix.Phase phase) {
+        this(CLIP, walk, run, numbers, phase);
+    }
+
+    private MixedGait(
+            String name,
+            Animation walk,
+            @Nullable Animation run,
+            GaitMix.Numbers numbers,
+            GaitMix.Phase phase) {
         Set<String> names = new LinkedHashSet<>();
         addNames(walk, names);
         if (run != null) {
@@ -101,12 +119,24 @@ final class MixedGait {
         this.runPose = restPose();
         this.mixedPose = restPose();
         this.pose = this.walkPose;
-        double[] legShifts = numbers.legShifts();
-        this.walkParts = partsOf(walk, legShifts, this.walkPose);
-        this.runParts = run == null ? new Part[0] : partsOf(run, legShifts, this.runPose);
+        this.legShifts = numbers.legShifts();
+        this.walkParts = partsOf(walk, this.walkPose);
+        this.runParts = run == null ? new Part[0] : partsOf(run, this.runPose);
         this.runShift = numbers.runShift();
         this.phase = phase;
-        this.clip = makeClip(walk.length());
+        this.clip = makeClip(name, walk.length());
+    }
+
+    /**
+     * Returns a gait that shows one clip of one step cycle in place of the mix, at every pace.
+     *
+     * @param name the name of the made clip
+     * @param step the clip
+     * @param numbers the gait numbers of the model
+     * @param phase the phase of the animal
+     */
+    static MixedGait of(String name, Animation step, GaitMix.Numbers numbers, GaitMix.Phase phase) {
+        return new MixedGait(name, step, null, numbers, phase);
     }
 
     private static void addNames(Animation clip, Set<String> names) {
@@ -116,10 +146,10 @@ final class MixedGait {
     }
 
     /** Returns the bones of a clip in parts: those with one shift are at one time of it. */
-    private Part[] partsOf(Animation clip, double[] legShifts, float[] pose) {
+    private Part[] partsOf(Animation clip, float[] pose) {
         Map<Double, List<BoneAnimation>> bonesByShift = new LinkedHashMap<>();
         for (BoneAnimation bone : clip.boneAnimations()) {
-            double shift = shiftOf(bone.boneName(), legShifts);
+            double shift = legShift(WalkLegs.Leg.ofBone(bone.boneName()));
             bonesByShift.computeIfAbsent(shift, _ -> new ArrayList<>()).add(bone);
         }
         return bonesByShift.entrySet().stream()
@@ -127,10 +157,12 @@ final class MixedGait {
                 .toArray(Part[]::new);
     }
 
-    private static double shiftOf(String bone, double[] legShifts) {
-        WalkLegs.Leg leg = WalkLegs.Leg.ofBone(bone);
+    /** Returns the shift of a leg, in cycles; 0 for the bones of no leg, {@code null}. */
+    double legShift(WalkLegs.@Nullable Leg leg) {
         // The shifts have the order of the legs. A biped has two: its arms count as front legs.
-        return leg == null || leg.ordinal() >= legShifts.length ? 0 : legShifts[leg.ordinal()];
+        return leg == null || leg.ordinal() >= this.legShifts.length
+                ? 0
+                : this.legShifts[leg.ordinal()];
     }
 
     private Part partOf(Animation clip, List<BoneAnimation> bones, double legShift, float[] pose) {
@@ -164,7 +196,7 @@ final class MixedGait {
     }
 
     /** Returns a clip with one key on each axis of each bone, which reads the pose of the frame. */
-    private Animation makeClip(double length) {
+    private Animation makeClip(String name, double length) {
         BoneAnimation[] made = new BoneAnimation[this.bones.size()];
         for (int bone = 0; bone < made.length; bone++) {
             made[bone] =
@@ -174,7 +206,7 @@ final class MixedGait {
                             keys(firstValue(bone, AnimationPoint.Transform.TRANSLATION)),
                             keys(firstValue(bone, AnimationPoint.Transform.SCALE)));
         }
-        return Animation.create(CLIP, length, LoopType.LOOP, made, Animation.KeyframeMarkers.EMPTY);
+        return Animation.create(name, length, LoopType.LOOP, made, Animation.KeyframeMarkers.EMPTY);
     }
 
     private KeyframeStack keys(int firstValue) {
@@ -219,10 +251,15 @@ final class MixedGait {
     }
 
     private float valueIn(ControllerState state, int value) {
-        if (this.frame != state.queryValues()) {
-            this.frame = state.queryValues();
-            float partialTick = state.partialTick();
-            workOut(this.phase.pointAt(partialTick), this.phase.shareAt(partialTick));
+        Reference2DoubleMap<Variable> values = state.queryValues();
+        if (this.frame != values) {
+            this.frame = values;
+            if (!values.containsKey(POINT)) {
+                float partialTick = state.partialTick();
+                values.put(POINT, this.phase.pointAt(partialTick));
+                values.put(SHARE, this.phase.shareAt(partialTick));
+            }
+            workOut(values.getDouble(POINT), values.getDouble(SHARE));
         }
         return this.pose[value];
     }

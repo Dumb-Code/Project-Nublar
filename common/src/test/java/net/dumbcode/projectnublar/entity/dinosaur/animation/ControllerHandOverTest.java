@@ -28,6 +28,7 @@ import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.dumbcode.projectnublar.entity.dinosaur.animation.RestartableAnimationController.HandOver;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -96,8 +97,8 @@ class ControllerHandOverTest {
     /** Frames of walk before a stop: past its ease-in, with every walk channel far from rest. */
     private static final int WALK_FRAMES = 50;
     /**
-     * Frames of walk, after the idle handed over, before a switch to run: past the walk's ease-in
-     * (15 frames) and the gait's 8-tick hold ({@code MovementGait.HOLD_TICKS}), as in game.
+     * Frames of walk, after the idle handed over, before the clip changes: past the walk's ease-in
+     * (15 frames).
      */
     private static final int SWITCH_FRAMES = 30;
     /**
@@ -166,6 +167,8 @@ class ControllerHandOverTest {
     /** What the main controller should play; {@code null} when it should stop. */
     private @Nullable RawAnimation mainClip = IDLE;
     private @Nullable RawAnimation mainPlaying;
+    /** The pose of the walk that the main clip takes over. */
+    private HandOver mainTakes = HandOver.SHARED_BONES;
     /** Starts {@link #mainClip} again on the next frame, though it plays: a repeated attack. */
     private boolean restartMain;
     /** The pose of the last frame before the main controller wrote over it. */
@@ -241,7 +244,7 @@ class ControllerHandOverTest {
         if (!this.moving) {
             return DinoAnimator.blendToRest(test);
         }
-        return DinoAnimator.playGait(test, this.gait, 1D, this.main);
+        return DinoAnimator.playGait(test, this.gait, this.main);
     }
 
     /** The main handler, as {@link DinoAnimator#main} with its {@code set} and {@code stop}. */
@@ -255,7 +258,7 @@ class ControllerHandOverTest {
             this.mainPlaying = this.mainClip;
             this.restartMain = false;
         }
-        return DinoAnimator.playMain(test, this.mainClip, this.movement);
+        return DinoAnimator.playMain(test, this.mainClip, this.movement, this.mainTakes);
     }
 
     /**
@@ -389,9 +392,9 @@ class ControllerHandOverTest {
     }
 
     /**
-     * A walk to run switch and back (Task 61), as the game plays it: the walk starts from the idle
-     * by the hand-over, a follower that falls behind starts to run, then it walks again. Each
-     * switch replaces a clip on the movement controller. The run does not key the body position and
+     * A walk clip that a run clip replaces, and back (Task 61): the walk starts from the idle by the
+     * hand-over. The legs of the game play one clip at every pace; this is the rule for any controller.
+     * Each switch replaces a clip on the movement controller. The run does not key the body position and
      * the walk does not key the body scale, so each switch eases one transform to rest, and both
      * clips move the tail with {@code query.anim_time}. Each switch passes the no-jump proof (class
      * comment).
@@ -531,6 +534,47 @@ class ControllerHandOverTest {
             assertEquals(this.movementOnly[WALK_ONLY_ROTATION], withMain[WALK_ONLY_ROTATION], TOLERANCE,
                     "the walk's own bone stays the walk's, frame " + i);
         }
+    }
+
+    /**
+     * An action that cuts in takes the pose of the frame before, as numbers: the walk has moved on when the action
+     * starts, and it goes on under the blend. Cut in the walk, and in the walk's own ease-in.
+     */
+    @Test
+    void anActionThatCutsInTakesThePoseOfTheLastFrame() {
+        this.mainTakes = HandOver.PREVIOUS_SHARED_BONES;
+        for (int walkFrames : new int[] {WALK_FRAMES, BLEND_FRAMES / 2}) {
+            this.mainClip = null;
+            this.moving = true;
+            double before = play(walkFrames)[BODY_ROTATION];
+            this.mainClip = ATTACK;
+            double start = 0.2D;
+            for (int i = 0; i < BLEND_FRAMES; i++) {
+                double expected = before + (start - before) * i / BLEND_FRAMES;
+                assertEquals(expected, frame()[BODY_ROTATION], TOLERANCE, "frame " + i + " after " + walkFrames);
+            }
+            assertTrue(Math.abs(this.movementOnly[BODY_ROTATION] - before) > 0.05D, "the walk stands");
+            this.mainClip = null;
+            this.moving = false;
+            play(2 * BLEND_FRAMES);
+        }
+    }
+
+    /**
+     * A bite cuts another attack while the animal walks. The bite also moves the tail, which only the walk moved
+     * until then: it starts where the last frame showed it, too.
+     */
+    @Test
+    void anActionThatCutsAnotherOneTakesTheOtherBonesFromTheLastFrame() {
+        this.mainTakes = HandOver.PREVIOUS_SHARED_BONES;
+        this.moving = true;
+        this.mainClip = ATTACK;
+        double[] before = play(ATTACK_FRAMES);
+        this.mainClip = BITE;
+        double[] first = frame();
+        assertEquals(before[BODY_ROTATION], first[BODY_ROTATION], TOLERANCE, "the body");
+        assertEquals(before[TAIL_ROTATION], first[TAIL_ROTATION], TOLERANCE, "the tail");
+        assertTrue(Math.abs(this.movementOnly[TAIL_ROTATION] - before[TAIL_ROTATION]) > 0.01D, "the walk stands");
     }
 
     /**

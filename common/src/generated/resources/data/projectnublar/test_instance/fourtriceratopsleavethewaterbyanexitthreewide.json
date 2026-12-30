@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:fourtriceratopsleavethewaterbyanexitthreewide",
   "function": "projectnublar:fourtriceratopsleavethewaterbyanexitthreewide",
-  "max_ticks": 5000,
+  "max_ticks": 8000,
   "sky_access": true,
   "structure": "projectnublar:herd_arena"
 }

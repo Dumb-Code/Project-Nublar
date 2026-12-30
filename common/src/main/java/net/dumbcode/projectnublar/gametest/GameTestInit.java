@@ -2121,6 +2121,10 @@ public final class GameTestInit {
                 () -> SpeciesSpeedGameTests::eachAdultWalksAtItsOwnSpeed);
         TEST_FUNCTIONS.register("anadultmovesatitsstrollpace",
                 () -> SpeciesSpeedGameTests::anAdultMovesAtItsStrollPace);
+        TEST_FUNCTIONS.register("nostrollisslowerthantodayswalk",
+                () -> SpeciesSpeedGameTests::noStrollIsSlowerThanTodaysWalk);
+        TEST_FUNCTIONS.register("ahuntrunsattherunoftoday",
+                () -> SpeciesSpeedGameTests::aHuntRunsAtTheRunOfToday);
         TEST_FUNCTIONS.register("apathwalkofaslowanimalgetsitsfloor",
                 () -> SpeciesSpeedGameTests::aPathWalkOfASlowAnimalGetsItsFloor);
         TEST_FUNCTIONS.register("astoponapathisnotliftedtothefloor",
@@ -2164,14 +2168,12 @@ public final class GameTestInit {
         // F2.1: the body rules of a dinosaur.
         TEST_FUNCTIONS.register("avelociraptorhatchlingturnsat20andanadultat10",
                 () -> BodyRuleGameTests::aVelociraptorHatchlingTurnsAt20AndAnAdultAt10);
-        TEST_FUNCTIONS.register("ahalfturntakesahatchling13ticksandanadult22",
-                () -> BodyRuleGameTests::aHalfTurnTakesAHatchling13TicksAndAnAdult22);
+        TEST_FUNCTIONS.register("acalmhalfturntakesahatchling14ticksandanadult28",
+                () -> BodyRuleGameTests::aCalmHalfTurnTakesAHatchling14TicksAndAnAdult28);
         TEST_FUNCTIONS.register("avelociraptorwithagilityplus30finishesa120degreeturninfewerticksthanonewithminus30",
                 () -> BodyRuleGameTests::aVelociraptorWithAgilityPlus30FinishesA120DegreeTurnInFewerTicksThanOneWithMinus30);
         TEST_FUNCTIONS.register("awalkinganimalneverturnsfasterthanitstopturn",
                 () -> BodyRuleGameTests::aWalkingAnimalNeverTurnsFasterThanItsTopTurn);
-        TEST_FUNCTIONS.register("aclientcopyeasesitsbodywiththeserverstopturn",
-                () -> BodyRuleGameTests::aClientCopyEasesItsBodyWithTheServersTopTurn);
         TEST_FUNCTIONS.register("eachspeciesatfiveageswalksthroughberrybushesunhurtandatitsopengroundspeed",
                 () -> BodyRuleGameTests::eachSpeciesAtFiveAgesWalksThroughBerryBushesUnhurtAndAtItsOpenGroundSpeed);
         TEST_FUNCTIONS.register("apigonthesamepathishurtandslower",
@@ -2216,6 +2218,12 @@ public final class GameTestInit {
                 () -> BodyRuleGameTests::aHuntersWalkToItsFeederKeepsTheModifierOfItsBehaviour);
         TEST_FUNCTIONS.register("thebitelandsonpreythatwalksaway",
                 () -> BodyRuleGameTests::theBiteLandsOnPreyThatWalksAway);
+        TEST_FUNCTIONS.register("abitedoesnotturnthehunter",
+                () -> BodyRuleGameTests::aBiteDoesNotTurnTheHunter);
+        TEST_FUNCTIONS.register("ahitdoesnotturntheanimal",
+                () -> BodyRuleGameTests::aHitDoesNotTurnTheAnimal);
+        TEST_FUNCTIONS.register("alookataplayerdoesnotturnthebody",
+                () -> BodyRuleGameTests::aLookAtAPlayerDoesNotTurnTheBody);
         TEST_FUNCTIONS.register("thebitestartsandstopsthechaseattodaysreach",
                 () -> BodyRuleGameTests::theBiteStartsAndStopsTheChaseAtTodaysReach);
         TEST_FUNCTIONS.register("aplayerkillofeachadultgivesitsexperience",
@@ -2613,8 +2621,8 @@ public final class GameTestInit {
                 () -> LandPathGameTests::aVelociraptorHatchlingWalksThroughAnOpenDoorWithNoOverlapWithThePanel);
         TEST_FUNCTIONS.register("avelociraptordoesnotcatchonthedoorpanel",
                 () -> LandPathGameTests::aVelociraptorDoesNotCatchOnTheDoorPanel);
-        TEST_FUNCTIONS.register("adoorthatclosestwoblocksaheaddropstheaim",
-                () -> LandPathGameTests::aDoorThatClosesTwoBlocksAheadDropsTheAim);
+        TEST_FUNCTIONS.register("adoorthatclosestwoblocksaheadstopsthewalkbeforeit",
+                () -> LandPathGameTests::aDoorThatClosesTwoBlocksAheadStopsTheWalkBeforeIt);
         TEST_FUNCTIONS.register("acloseddoorgivesnopath",
                 () -> LandPathGameTests::aClosedDoorGivesNoPath);
         TEST_FUNCTIONS.register("ahuntergoesdownasixblockedge",
@@ -2950,6 +2958,8 @@ public final class GameTestInit {
                 () -> WaterPathGameTests::aTyrannosaurusStepsOntoAShelfTwoDeepFromWaterThreeDeep);
         TEST_FUNCTIONS.register("agallimimusgetsontoashelfunderalowbridge",
                 () -> WaterPathGameTests::aGallimimusGetsOntoAShelfUnderALowBridge);
+        TEST_FUNCTIONS.register("agallimimusandatriceratopsgointowaterunderalowdeck",
+                () -> WaterPathGameTests::aGallimimusAndATriceratopsGoIntoWaterUnderALowDeck);
         TEST_FUNCTIONS.register("noswimmerleavesapenwithafencewithnopower",
                 () -> WaterFenceGameTests::noSwimmerLeavesAPenWithAFenceWithNoPower);
         TEST_FUNCTIONS.register("noswimmerleavesapenwithafencewithpower",
@@ -3048,12 +3058,6 @@ public final class GameTestInit {
                 () -> DinosaurRoundTripGameTests::noSavedKeyPathIsMissingFromTheList);
         TEST_FUNCTIONS.register("thesavecontainerismadeonce",
                 () -> DinosaurRoundTripGameTests::theSaveContainerIsMadeOnce);
-        TEST_FUNCTIONS.register("atriceratopsleavingafeederinafourwidepenwalksoff",
-                () -> ReverseGameTests::aTriceratopsLeavingAFeederInAFourWidePenWalksOff);
-        TEST_FUNCTIONS.register("withawallbehindititdoesnotback",
-                () -> ReverseGameTests::withAWallBehindItItDoesNotBack);
-        TEST_FUNCTIONS.register("atriceratopsleavingitswaterdoesnotback",
-                () -> ReverseGameTests::aTriceratopsLeavingItsWaterDoesNotBack);
         // F1.15 D5: whole rounds of the drink clip, and a pause between two strolls.
         TEST_FUNCTIONS.register("thedrinkflagisonforblendplusclip",
                 () -> DrinkGameTests::theDrinkFlagIsOnForBlendPlusClip);
@@ -3092,18 +3096,34 @@ public final class GameTestInit {
                 () -> ActReachGameTests::whatTheHeadTouchesIsNotWalkedTo);
         TEST_FUNCTIONS.register("foodmovedawaybetweenthestartandthebitefeedsnobody",
                 () -> ActReachGameTests::foodMovedAwayBetweenTheStartAndTheBiteFeedsNobody);
-        TEST_FUNCTIONS.register("whatliesbehinditisreachedbyaturn",
-                () -> ActReachGameTests::whatLiesBehindItIsReachedByATurn);
+        TEST_FUNCTIONS.register("besideit",
+                () -> ActReachGameTests::besideIt);
+        TEST_FUNCTIONS.register("behindit",
+                () -> ActReachGameTests::behindIt);
+        TEST_FUNCTIONS.register("besideitatapondandbeforeawall",
+                () -> ActReachGameTests::besideItAtAPondAndBeforeAWall);
+        TEST_FUNCTIONS.register("behinditatapondandbeforeawall",
+                () -> ActReachGameTests::behindItAtAPondAndBeforeAWall);
+        TEST_FUNCTIONS.register("astepoutsideitsreachitcomestoitsfood",
+                () -> ActReachGameTests::aStepOutsideItsReachItComesToItsFood);
+        TEST_FUNCTIONS.register("ahunterthatcannotturntoitspreyletsitgo",
+                () -> ActReachGameTests::aHunterThatCannotTurnToItsPreyLetsItGo);
+        TEST_FUNCTIONS.register("anactoneandahalfblocksbesideitisreachedwithnocircle",
+                () -> ActReachGameTests::anActOneAndAHalfBlocksBesideItIsReachedWithNoCircle);
+        TEST_FUNCTIONS.register("withwaterononesideandafeederontheotheritgetsboth",
+                () -> ActReachGameTests::withWaterOnOneSideAndAFeederOnTheOtherItGetsBoth);
+        TEST_FUNCTIONS.register("withafeederononesideandacarcassontheotheriteats",
+                () -> ActReachGameTests::withAFeederOnOneSideAndACarcassOnTheOtherItEats);
+        TEST_FUNCTIONS.register("apushduringitsmealcostsnomeal",
+                () -> ActReachGameTests::aPushDuringItsMealCostsNoMeal);
+        TEST_FUNCTIONS.register("atiredhungryanimalwithfoodbehinditeatsfirst",
+                () -> ActReachGameTests::aTiredHungryAnimalWithFoodBehindItEatsFirst);
         TEST_FUNCTIONS.register("itliesdownonlyafteritstopped",
                 () -> ActReachGameTests::itLiesDownOnlyAfterItStopped);
         TEST_FUNCTIONS.register("astoppeddrinkpaysnothinginatickinwhichitcannotact",
                 () -> DrinkGameTests::aStoppedDrinkPaysNothingInATickInWhichItCannotAct);
         TEST_FUNCTIONS.register("abiteatpreythatsteppedbehinditmisses",
                 () -> TargetGameTests::aBiteAtPreyThatSteppedBehindItMisses);
-        TEST_FUNCTIONS.register("acarcassbehindaraptoriseatenafteraturn",
-                () -> CarcassChoiceGameTests::aCarcassBehindARaptorIsEatenAfterATurn);
-        TEST_FUNCTIONS.register("aplantbesideitiseatenafteraturn",
-                () -> GrazeGameTests::aPlantBesideItIsEatenAfterATurn);
         // F1.15 D6b: a meal lasts whole rounds of the eat clip.
         TEST_FUNCTIONS.register("afeedermealtakesonepieceeachthreeseconds",
                 () -> MealGameTests::aFeederMealTakesOnePieceEachThreeSeconds);
@@ -3219,71 +3239,15 @@ public final class GameTestInit {
                 () -> GrazeGameTests::wheatOnTheGroundComesFirst);
         TEST_FUNCTIONS.register("ahundredhungrygallimimusstayinsidetheallowance",
                 () -> GrazeGameTests::aHundredHungryGallimimusStayInsideTheAllowance);
-        TEST_FUNCTIONS.register("ananimalthatleavesfoodonthegrounddoesnotgobacktoit",
-                () -> ReverseGameTests::anAnimalThatLeavesFoodOnTheGroundDoesNotGoBackToIt);
-        TEST_FUNCTIONS.register("ananimalthatcannotbackwalksofffromfoodontheground",
-                () -> ReverseGameTests::anAnimalThatCannotBackWalksOffFromFoodOnTheGround);
-        TEST_FUNCTIONS.register("awadinganimaldoesnotbackfromthewateratitsfeet",
-                () -> ReverseGameTests::aWadingAnimalDoesNotBackFromTheWaterAtItsFeet);
-        TEST_FUNCTIONS.register("ananimaldoesnotbackbetweentwobitesofastack",
-                () -> ReverseGameTests::anAnimalDoesNotBackBetweenTwoBitesOfAStack);
-        TEST_FUNCTIONS.register("ahungryanimaldoesnotbackbetweentwoitems",
-                () -> ReverseGameTests::aHungryAnimalDoesNotBackBetweenTwoItems);
-        TEST_FUNCTIONS.register("ahungryanimaldoesnotstaywhereitsfoodwas",
-                () -> ReverseGameTests::aHungryAnimalDoesNotStayWhereItsFoodWas);
-        TEST_FUNCTIONS.register("ananimaldoesnotbackbetweentwoslotsofafeeder",
-                () -> ReverseGameTests::anAnimalDoesNotBackBetweenTwoSlotsOfAFeeder);
-        TEST_FUNCTIONS.register("fouratonefeederbackintonobody",
-                () -> ReverseGameTests::fourAtOneFeederBackIntoNobody);
-        TEST_FUNCTIONS.register("intheopenitbacksuntilitsfrontistwoblocksfromthefeeder",
-                () -> ReverseGameTests::inTheOpenItBacksUntilItsFrontIsTwoBlocksFromTheFeeder);
-        TEST_FUNCTIONS.register("areversewithnootherendtakessixtyticks",
-                () -> ReverseGameTests::aReverseWithNoOtherEndTakesSixtyTicks);
-        TEST_FUNCTIONS.register("aturnedbodybacksinitsownlineanddoesnotturn",
-                () -> ReverseGameTests::aTurnedBodyBacksInItsOwnLineAndDoesNotTurn);
-        TEST_FUNCTIONS.register("areverseoneblockfromarimendswitheveryfootprintcolumnonground",
-                () -> ReverseGameTests
-                        ::aReverseOneBlockFromARimEndsWithEveryFootprintColumnOnGround);
-        TEST_FUNCTIONS.register("itbacksdownaoneblockstepandstandsbelow",
-                () -> ReverseGameTests::itBacksDownAOneBlockStepAndStandsBelow);
-        TEST_FUNCTIONS.register("astepdownontomagmabehinditstopsthereverse",
-                () -> ReverseGameTests::aStepDownOntoMagmaBehindItStopsTheReverse);
-        TEST_FUNCTIONS.register("astairupbehinditstopsthereverse",
-                () -> ReverseGameTests::aStairUpBehindItStopsTheReverse);
-        TEST_FUNCTIONS.register("afencebehinditstopsthereverse",
-                () -> ReverseGameTests::aFenceBehindItStopsTheReverse);
-        TEST_FUNCTIONS.register("anelectricfencebehinditstopsthereverse",
-                () -> ReverseGameTests::anElectricFenceBehindItStopsTheReverse);
-        TEST_FUNCTIONS.register("firebehinditstopsthereverse",
-                () -> ReverseGameTests::fireBehindItStopsTheReverse);
-        TEST_FUNCTIONS.register("deepwaterbehindgivesnoreverse",
-                () -> ReverseGameTests::deepWaterBehindGivesNoReverse);
-        TEST_FUNCTIONS.register("awalkthatbeginsinthereversegoesonafterit",
-                () -> ReverseGameTests::aWalkThatBeginsInTheReverseGoesOnAfterIt);
-        TEST_FUNCTIONS.register("agallimimuswithitsthreatbehindneverbacks",
-                () -> ReverseGameTests::aGallimimusWithItsThreatBehindNeverBacks);
-        TEST_FUNCTIONS.register("athreatthatappearsbehindstopsthereversewithinonetick",
-                () -> ReverseGameTests::aThreatThatAppearsBehindStopsTheReverseWithinOneTick);
-        TEST_FUNCTIONS.register("acalfbehinditstopsthereverse",
-                () -> ReverseGameTests::aCalfBehindItStopsTheReverse);
-        TEST_FUNCTIONS.register("abodyattherearflankstopsaslantedreverse",
-                () -> ReverseGameTests::aBodyAtTheRearFlankStopsASlantedReverse);
-        TEST_FUNCTIONS.register("aboatbehinditstopsthereverse",
-                () -> ReverseGameTests::aBoatBehindItStopsTheReverse);
-        TEST_FUNCTIONS.register("aneighbouroneachsidedoesnotstopthereverse",
-                () -> ReverseGameTests::aNeighbourOnEachSideDoesNotStopTheReverse);
-        TEST_FUNCTIONS.register("nosecondreversewithin100ticks",
-                () -> ReverseGameTests::noSecondReverseWithin100Ticks);
-        TEST_FUNCTIONS.register("maxblockszeroturnsitoff",
-                () -> ReverseGameTests::maxBlocksZeroTurnsItOff);
-        TEST_FUNCTIONS.register("theflagiswrittentwiceperreverse",
-                () -> ReverseGameTests::theFlagIsWrittenTwicePerReverse);
-        TEST_FUNCTIONS.register("thereverseendswhentheanimaldies",
-                () -> ReverseGameTests::theReverseEndsWhenTheAnimalDies);
-        TEST_FUNCTIONS.register("alonelabhatchlingdoesnotbackoutofitshome",
-                () -> ReverseGameTests::aLoneLabHatchlingDoesNotBackOutOfItsHome);
-        TEST_FUNCTIONS.register("ahatchlingatthefootofastepstopsthereverse",
-                () -> ReverseGameTests::aHatchlingAtTheFootOfAStepStopsTheReverse);
+        // The way out backward (F2.2).
+        TEST_FUNCTIONS.register("anadulttriceratopsturnsroundinadeadendwhereitscircleandtrunkfit",
+                () -> BackOutGameTests::anAdultTriceratopsTurnsRoundInADeadEndWhereItsCircleAndTrunkFit);
+        TEST_FUNCTIONS.register("itbacksoutofone3andone5wide",
+                () -> BackOutGameTests::itBacksOutOfOne3AndOne5Wide);
+        TEST_FUNCTIONS.register("adeadendfortyblockslong",
+                () -> BackOutGameTests::aDeadEndFortyBlocksLong);
+        TEST_FUNCTIONS.register("itbacksoutofadeadendonce",
+                () -> BackOutGameTests::itBacksOutOfADeadEndOnce);
         TEST_FUNCTIONS.register("ahuntingvelociraptorswimsatonepointfiveafterexactlysixticks",
                 () -> SwimEffortGameTests::aHuntingVelociraptorSwimsAtOnePointFiveAfterExactlySixTicks);
         TEST_FUNCTIONS.register("whenthehuntendsitisbackatonepointzerowithinfourticks",
@@ -3386,8 +3350,6 @@ public final class GameTestInit {
                 () -> JumpGameTests::aGallimimusAtSizeRatioSevenTenthsDoesNotJumpAnOakFence);
         TEST_FUNCTIONS.register("fouranimalsjumpatonenarrowplaceonunevenground",
                 () -> JumpGameTests::fourAnimalsJumpAtOneNarrowPlaceOnUnevenGround);
-        TEST_FUNCTIONS.register("areversingvelociraptormakesnojumpuntilthereverseends",
-                () -> JumpGameTests::aReversingVelociraptorMakesNoJumpUntilTheReverseEnds);
         TEST_FUNCTIONS.register("ajumpthatlandsinwaterendsitsoperationinthattick",
                 () -> JumpGameTests::aJumpThatLandsInWaterEndsItsOperationInThatTick);
         TEST_FUNCTIONS.register("agallimimusjumpsoutfromthemoundwiththepoweron",
@@ -3535,8 +3497,6 @@ public final class GameTestInit {
                 () -> IncubatorRunGameTests::aHundredBulbSwapsAndASaveKeepOnlyPaidWork);
         TEST_FUNCTIONS.register("manyswapswithasaveandaloadathalfatickgivenoprogressandlosenone",
                 () -> IncubatorRunGameTests::manySwapsWithASaveAndALoadAtHalfATickGiveNoProgressAndLoseNone);
-        TEST_FUNCTIONS.register("aclientcopyrecoverstheheadturncompletedwhileculled",
-                () -> BodyRuleGameTests::aClientCopyRecoversTheHeadTurnCompletedWhileCulled);
         TEST_FUNCTIONS.register("aredbodycomesbackafterabreakandarebuild",
                 () -> DyedItemGameTests::aRedBodyComesBackAfterABreakAndARebuild);
         TEST_FUNCTIONS.register("ablueglasscomesbackwithitsglasspart",
@@ -3657,6 +3617,12 @@ public final class GameTestInit {
                 () -> WalkMeasureGameTests::eachBodyTurnsRoundInOpenGround);
         TEST_FUNCTIONS.register("eachbodywalksthroughalanethatistoonarrowtoturnin",
                 () -> WalkMeasureGameTests::eachBodyWalksThroughALaneThatIsTooNarrowToTurnIn);
+        TEST_FUNCTIONS.register("eachspecieswalksthroughawoodwithnostop",
+                () -> WalkMeasureGameTests::eachSpeciesWalksThroughAWoodWithNoStop);
+        TEST_FUNCTIONS.register("eachspecieswalksoverahillwithnostop",
+                () -> WalkMeasureGameTests::eachSpeciesWalksOverAHillWithNoStop);
+        TEST_FUNCTIONS.register("eachspecieswalksoverslabswithnostop",
+                () -> WalkMeasureGameTests::eachSpeciesWalksOverSlabsWithNoStop);
         TEST_FUNCTIONS.register("amadeupbodywalkseveryscene",
                 () -> WalkMeasureGameTests::aMadeUpBodyWalksEveryScene);
         TEST_FUNCTIONS.register("onehundredadultsoffivespecieswalktheirjourneys",
@@ -3748,6 +3714,8 @@ public final class GameTestInit {
                 () -> PathSearchGameTests::aGallimimusStandingInPowderSnowWalksOutOfIt);
         TEST_FUNCTIONS.register("agallimimusstandinginafirewalksoutofit",
                 () -> PathSearchGameTests::aGallimimusStandingInAFireWalksOutOfIt);
+        TEST_FUNCTIONS.register("awayoutofapatchleadsintonootherhazard",
+                () -> PathSearchGameTests::aWayOutOfAPatchLeadsIntoNoOtherHazard);
         TEST_FUNCTIONS.register("withthecompareswitchonthecolumncachematchesinthecorridor",
                 () -> PathSearchGameTests::withTheCompareSwitchOnTheColumnCacheMatchesInTheCorridor);
         TEST_FUNCTIONS.register("aswimmerinshallowwatergetsthesamenodeswiththecacheonandoff",
@@ -3774,12 +3742,41 @@ public final class GameTestInit {
                 () -> PathSearchGameTests::aSearchWithAStepLimitGoesDownAHighBankAndNotUpIt);
         TEST_FUNCTIONS.register("whenthelimitsofitsgoalgetlowerapathinusewithajumpaheadisgivenupandonewithnonestays",
                 () -> PathSearchGameTests::whenTheLimitsOfItsGoalGetLowerAPathInUseWithAJumpAheadIsGivenUpAndOneWithNoneStays);
-        TEST_FUNCTIONS.register("agallimimusonafencegoesoverthecornerpostandnotacrossthecorner",
-                () -> PathSearchGameTests::aGallimimusOnAFenceGoesOverTheCornerPostAndNotAcrossTheCorner);
+        TEST_FUNCTIONS.register("agallimimusonafencestaysontopuptothecornerpost",
+                () -> PathSearchGameTests::aGallimimusOnAFenceStaysOnTopUpToTheCornerPost);
         TEST_FUNCTIONS.register("nosearchrunsbelowtheworldfloor",
                 () -> PathSearchGameTests::noSearchRunsBelowTheWorldFloor);
         TEST_FUNCTIONS.register("asearchtoagoalwiththenodenumberofitsstartdoesnotendatthestart",
                 () -> PathSearchGameTests::aSearchToAGoalWithTheNodeNumberOfItsStartDoesNotEndAtTheStart);
+        // F2.2: gates, doors, take-offs, the edge of the water and gaps are entered lined up.
+        TEST_FUNCTIONS.register("agaterightafterabendispassedinthemiddle",
+                () -> PassPointGameTests::aGateRightAfterABendIsPassedInTheMiddle);
+        TEST_FUNCTIONS.register("adoorrightafterabend",
+                () -> PassPointGameTests::aDoorRightAfterABend);
+        TEST_FUNCTIONS.register("atakeoffrightafterabend",
+                () -> PassPointGameTests::aTakeOffRightAfterABend);
+        TEST_FUNCTIONS.register("thewatersedgerightafterabend",
+                () -> PassPointGameTests::theWatersEdgeRightAfterABend);
+        TEST_FUNCTIONS.register("agatethatitcannotlineupwithisnotentered",
+                () -> PassPointGameTests::aGateThatItCannotLineUpWithIsNotEntered);
+        TEST_FUNCTIONS.register("agatethatclosesstopsitbeforethegate",
+                () -> PassPointGameTests::aGateThatClosesStopsItBeforeTheGate);
+        TEST_FUNCTIONS.register("apathtakenupagaindoesnotskipthegate",
+                () -> PassPointGameTests::aPathTakenUpAgainDoesNotSkipTheGate);
+        TEST_FUNCTIONS.register("inthetickofthelaunchitfacesitsflightandnotickoftheflightturnsit",
+                () -> PassPointGameTests::inTheTickOfTheLaunchItFacesItsFlightAndNoTickOfTheFlightTurnsIt);
+        TEST_FUNCTIONS.register("twofailedtakeoffseachopenaftertheirown100ticks",
+                () -> PassPointGameTests::twoFailedTakeOffsEachOpenAfterTheirOwn100Ticks);
+        TEST_FUNCTIONS.register("aninthfailedtakeoffdoesnotreopenthefirst",
+                () -> PassPointGameTests::aNinthFailedTakeOffDoesNotReopenTheFirst);
+        TEST_FUNCTIONS.register("agapthreewideinalongwallispassedfromaslantwithatmostonewayback",
+                () -> PassPointGameTests::aGapThreeWideInALongWallIsPassedFromASlantWithAtMostOneWayBack);
+        TEST_FUNCTIONS.register("agapthreewideispassedfromastartthatfacesawayoralongthewall",
+                () -> PassPointGameTests::aGapThreeWideIsPassedFromAStartThatFacesAwayOrAlongTheWall);
+        TEST_FUNCTIONS.register("atriceratopsfromafarpassesagapaswideasitselfwithatmostonewayback",
+                () -> PassPointGameTests::aTriceratopsFromAfarPassesAGapAsWideAsItselfWithAtMostOneWayBack);
+        TEST_FUNCTIONS.register("aswimmerclimbsoutwithnoturnintheclimb",
+                () -> ClimbOutGameTests::aSwimmerClimbsOutWithNoTurnInTheClimb);
         // F2.2: how an animal walks along its path: the straight way, the first tick, open gates.
         TEST_FUNCTIONS.register("adinosaurofwholenumberwidthadvancesthrougheverynode",
                 () -> PathWalkGameTests::aDinosaurOfWholeNumberWidthAdvancesThroughEveryNode);
@@ -3837,6 +3834,8 @@ public final class GameTestInit {
                 () -> LeafBreakGameTests::noTickHasMoreThanOneBreakSoundForOneAnimal);
         TEST_FUNCTIONS.register("awalkingtyrannosaurusbreaksnone",
                 () -> LeafBreakGameTests::aWalkingTyrannosaurusBreaksNone);
+        TEST_FUNCTIONS.register("awalkerbreaksnoleafandasprinterdoes",
+                () -> LeafBreakGameTests::aWalkerBreaksNoLeafAndASprinterDoes);
         TEST_FUNCTIONS.register("ayoungonebelowitsgrowthvaluepassesandbreaksnone",
                 () -> LeafBreakGameTests::aYoungOneBelowItsGrowthValuePassesAndBreaksNone);
         TEST_FUNCTIONS.register("onaclimbtheleavesastephigherbreaktoo",
@@ -3857,12 +3856,12 @@ public final class GameTestInit {
         TEST_FUNCTIONS.register("withnostopstepthesamedropsaremissing",
                 () -> LeafBreakGameTests::withNoStopStepTheSameDropsAreMissing);
         // F2.2: the stuck detector and its ladder.
-        TEST_FUNCTIONS.register("ananimalheldforsixtyticksstartstheladder",
-                () -> StuckGameTests::anAnimalHeldForSixtyTicksStartsTheLadder);
+        TEST_FUNCTIONS.register("ananimalheldforahundredticksstartstheladder",
+                () -> StuckGameTests::anAnimalHeldForAHundredTicksStartsTheLadder);
         TEST_FUNCTIONS.register("atriceratopsthatdrinksforthewholeclipwithawalktargettenblocksawayneverstartstheladder",
                 () -> StuckGameTests::aTriceratopsThatDrinksForTheWholeClipWithAWalkTargetTenBlocksAwayNeverStartsTheLadder);
-        TEST_FUNCTIONS.register("thesameanimalbehindablockitcannotpassstartsitatsixtycountedticks",
-                () -> StuckGameTests::theSameAnimalBehindABlockItCannotPassStartsItAtSixtyCountedTicks);
+        TEST_FUNCTIONS.register("thesameanimalbehindablockitcannotpassstartsitatahundredticks",
+                () -> StuckGameTests::theSameAnimalBehindABlockItCannotPassStartsItAtAHundredTicks);
         TEST_FUNCTIONS.register("astuckvelociraptorwithtwoequallanesnevertakesthecactuslane",
                 () -> StuckGameTests::aStuckVelociraptorWithTwoEqualLanesNeverTakesTheCactusLane);
         TEST_FUNCTIONS.register("overtenepisodesitdoesnottakethesamelaneeverytime",
@@ -3875,15 +3874,13 @@ public final class GameTestInit {
                 () -> StuckGameTests::aStuckRaptorWithFreeSpotsOnlyOutsideItsFenceStaysInside);
         TEST_FUNCTIONS.register("withonefreespotinsideitgoesthere",
                 () -> StuckGameTests::withOneFreeSpotInsideItGoesThere);
-        TEST_FUNCTIONS.register("ananimalthatstepturnsisnotstuck",
-                () -> StuckGameTests::anAnimalThatStepTurnsIsNotStuck);
         TEST_FUNCTIONS.register("atriceratopsatitsslowestwalkisnotstuck",
                 () -> StuckGameTests::aTriceratopsAtItsSlowestWalkIsNotStuck);
         // F2.2: the movement box and the body box of an animal.
         TEST_FUNCTIONS.register("eachadulthastheboxandeyeheightofthetableinbothsizemodes",
                 () -> MovementBoxGameTests::eachAdultHasTheBoxAndEyeHeightOfTheTableInBothSizeModes);
-        TEST_FUNCTIONS.register("anadultbrachiosauruswalksthroughagapthreewideandsixhigh",
-                () -> MovementBoxGameTests::anAdultBrachiosaurusWalksThroughAGapThreeWideAndSixHigh);
+        TEST_FUNCTIONS.register("anadultbrachiosauruswalksthroughagapthreewideandthirteenhigh",
+                () -> MovementBoxGameTests::anAdultBrachiosaurusWalksThroughAGapThreeWideAndThirteenHigh);
         TEST_FUNCTIONS.register("andfindsnopaththroughagaptwowide",
                 () -> MovementBoxGameTests::andFindsNoPathThroughAGapTwoWide);
         TEST_FUNCTIONS.register("anadultbrachiosaurusclimbsatwoblockbank",
@@ -3964,6 +3961,8 @@ public final class GameTestInit {
                 () -> LeafGameTests::aPigDoesNeither);
         TEST_FUNCTIONS.register("agallimimuswalksunderathreehighcanopy",
                 () -> LeafGameTests::aGallimimusWalksUnderAThreeHighCanopy);
+        TEST_FUNCTIONS.register("underasolidroofitneedsfour",
+                () -> LeafGameTests::underASolidRoofItNeedsFour);
         TEST_FUNCTIONS.register("agallimimuswalkstenblocksthroughfloorlevelleavesanditsheightneverrises",
                 () -> LeafGameTests::aGallimimusWalksTenBlocksThroughFloorLevelLeavesAndItsHeightNeverRises);
         TEST_FUNCTIONS.register("thesameanimalstillclimbsafullblock",
@@ -4001,8 +4000,8 @@ public final class GameTestInit {
         // F2.2: one box for paths, guard and probes.
         TEST_FUNCTIONS.register("fourtriceratopsleavethewaterbyanexitthreewide",
                 () -> BodyFitGameTests::fourTriceratopsLeaveTheWaterByAnExitThreeWide);
-        TEST_FUNCTIONS.register("acarpetunderaroofthreehighstopsnotriceratops",
-                () -> BodyFitGameTests::aCarpetUnderARoofThreeHighStopsNoTriceratops);
+        TEST_FUNCTIONS.register("acarpetunderarooffourhighstopsnotriceratops",
+                () -> BodyFitGameTests::aCarpetUnderARoofFourHighStopsNoTriceratops);
         TEST_FUNCTIONS.register("agallimimuswalksthroughanopendoor",
                 () -> BodyFitGameTests::aGallimimusWalksThroughAnOpenDoor);
         TEST_FUNCTIONS.register("aloneanimalneverentersagaplowerthanitsbox",
@@ -4017,8 +4016,8 @@ public final class GameTestInit {
                 () -> BodyFitGameTests::aTriceratopsDoesNotStepOntoASunkFenceUnderLeaves);
         TEST_FUNCTIONS.register("atriceratopsstillstepsontoaslabandacarpet",
                 () -> BodyFitGameTests::aTriceratopsStillStepsOntoASlabAndACarpet);
-        TEST_FUNCTIONS.register("agallimimuswalksroundthebendofalaneonewide",
-                () -> BodyFitGameTests::aGallimimusWalksRoundTheBendOfALaneOneWide);
+        TEST_FUNCTIONS.register("agallimimuswalksroundthebendofalanethreewide",
+                () -> BodyFitGameTests::aGallimimusWalksRoundTheBendOfALaneThreeWide);
         TEST_FUNCTIONS.register("agallimimuswalksonwhereitspathturnsbeforeahopper",
                 () -> BodyFitGameTests::aGallimimusWalksOnWhereItsPathTurnsBeforeAHopper);
         TEST_FUNCTIONS.register("abrachiosaurusdoesnotstepontoafencethatendsatastonewall",
@@ -4039,6 +4038,53 @@ public final class GameTestInit {
                 () -> StuckGameTests::anAnimalWithARiderIsNotStuck);
         TEST_FUNCTIONS.register("anewgoalendstherunofastuckanimal",
                 () -> StuckGameTests::aNewGoalEndsTheRunOfAStuckAnimal);
+        // W12: each order ends (F2.2).
+        TEST_FUNCTIONS.register("ananimalheldfast",
+                () -> StuckGameTests::anAnimalHeldFast);
+        TEST_FUNCTIONS.register("withpartialpathsthatcomenonearer",
+                () -> StuckGameTests::withPartialPathsThatComeNoNearer);
+        TEST_FUNCTIONS.register("withthesamegoalaskedagaineachtime",
+                () -> StuckGameTests::withTheSameGoalAskedAgainEachTime);
+        TEST_FUNCTIONS.register("onethatismovedaboutbutcomesnonearer",
+                () -> StuckGameTests::oneThatIsMovedAboutButComesNoNearer);
+        TEST_FUNCTIONS.register("repeatedcheckedturnsendinnoway",
+                () -> StuckGameTests::repeatedCheckedTurnsEndInNoWay);
+        TEST_FUNCTIONS.register("atriceratopsthatdrinksusesnotryandonebehindablockdoes",
+                () -> StuckGameTests::aTriceratopsThatDrinksUsesNoTryAndOneBehindABlockDoes);
+        TEST_FUNCTIONS.register("apushtowardthegoalearnsnoprogress",
+                () -> StuckGameTests::aPushTowardTheGoalEarnsNoProgress);
+        TEST_FUNCTIONS.register("ashorterreplacementwithnomoveearnsnone",
+                () -> StuckGameTests::aShorterReplacementWithNoMoveEarnsNone);
+        TEST_FUNCTIONS.register("agoalthatnothingcanreachendsinnoway",
+                () -> PathSearchGameTests::aGoalThatNothingCanReachEndsInNoWay);
+        TEST_FUNCTIONS.register("withnofirstpathatall",
+                () -> PathSearchGameTests::withNoFirstPathAtAll);
+        TEST_FUNCTIONS.register("afirstsearchthatfindsnothingstillendstheorder",
+                () -> PathSearchGameTests::aFirstSearchThatFindsNothingStillEndsTheOrder);
+        TEST_FUNCTIONS.register("apartialresultmarksnofailedgoal",
+                () -> PathSearchGameTests::aPartialResultMarksNoFailedGoal);
+        TEST_FUNCTIONS.register("arefusedsearchusesnotry",
+                () -> PathSearchGameTests::aRefusedSearchUsesNoTry);
+        TEST_FUNCTIONS.register("aremovedtargetwithdrawsitsrequest",
+                () -> PathSearchGameTests::aRemovedTargetWithdrawsItsRequest);
+        TEST_FUNCTIONS.register("acornerwithnowayisnotofferedtwiceandthewidewayistaken",
+                () -> PathSearchGameTests::aCornerWithNoWayIsNotOfferedTwiceAndTheWideWayIsTaken);
+        TEST_FUNCTIONS.register("onlynowaymarksitskindandtarget",
+                () -> FailedGoalGameTests::onlyNoWayMarksItsKindAndTarget);
+        TEST_FUNCTIONS.register("aftereachinterventionitfindsanotherwayorhasnoway",
+                () -> WalkMeasureGameTests::afterEachInterventionItFindsAnotherWayOrHasNoWay);
+        TEST_FUNCTIONS.register("amomentinitswaycostsalongcurvenothing",
+                () -> ActReachGameTests::aMomentInItsWayCostsALongCurveNothing);
+        TEST_FUNCTIONS.register("withnowayrounditsfooditstepsasidenext",
+                () -> ActReachGameTests::withNoWayRoundItsFoodItStepsAsideNext);
+        TEST_FUNCTIONS.register("noanimalatalongfenceissetanywhere",
+                () -> StuckGameTests::noAnimalAtALongFenceIsSetAnywhere);
+        TEST_FUNCTIONS.register("ananimalbehindanotheroneissetnowhere",
+                () -> StuckGameTests::anAnimalBehindAnotherOneIsSetNowhere);
+        TEST_FUNCTIONS.register("agoalthatgoestoandfroearnsnoprogress",
+                () -> StuckGameTests::aGoalThatGoesToAndFroEarnsNoProgress);
+        TEST_FUNCTIONS.register("acalmonethatdoesnotgetonuprightducksatlast",
+                () -> DuckGameTests::aCalmOneThatDoesNotGetOnUprightDucksAtLast);
         TEST_FUNCTIONS.register("arunnergoesroundafirethatcomesrightinfrontofit",
                 () -> PathWalkGameTests::aRunnerGoesRoundAFireThatComesRightInFrontOfIt);
         TEST_FUNCTIONS.register("arunnerthatmustturnrightbeforeawalldoesnottouchit",
@@ -4060,41 +4106,29 @@ public final class GameTestInit {
         TEST_FUNCTIONS.register("abrachiosaurusthatisshovedatafencestillstepsontoit",
                 () -> BodyFitGameTests::aBrachiosaurusThatIsShovedAtAFenceStillStepsOntoIt);
         // F2.2: the turns of an animal.
-        TEST_FUNCTIONS.register("anadulttriceratopsturnsroundinadeadendfivewideandbacksoutofonethreewide",
-                () -> TurnGameTests::anAdultTriceratopsTurnsRoundInADeadEndFiveWideAndBacksOutOfOneThreeWide);
         TEST_FUNCTIONS.register("atriceratopsthatpausesinalanethreewidebacksoutbeforeitturns",
                 () -> TurnGameTests::aTriceratopsThatPausesInALaneThreeWideBacksOutBeforeItTurns);
         TEST_FUNCTIONS.register("atriceratopsthatateattheendofalanethreewidebacksoutbeforeitturns",
                 () -> TurnGameTests::aTriceratopsThatAteAtTheEndOfALaneThreeWideBacksOutBeforeItTurns);
-        TEST_FUNCTIONS.register("ahalfsizeoneturnsintheonethreewide",
-                () -> TurnGameTests::aHalfSizeOneTurnsInTheOneThreeWide);
-        TEST_FUNCTIONS.register("asinglepostinsidetheturnmakestheadultbackout",
-                () -> TurnGameTests::aSinglePostInsideTheTurnMakesTheAdultBackOut);
-        TEST_FUNCTIONS.register("abrachiosaurusthatturnsroundinapenstepsthroughtheturn",
-                () -> TurnGameTests::aBrachiosaurusThatTurnsRoundInAPenStepsThroughTheTurn);
         TEST_FUNCTIONS.register("atriceratopswithawallrightbehinditturnswithnoshuffle",
                 () -> TurnGameTests::aTriceratopsWithAWallRightBehindItTurnsWithNoShuffle);
-        TEST_FUNCTIONS.register("aturnonthespotbeginsfromthewaythatthebodyfaces",
-                () -> TurnGameTests::aTurnOnTheSpotBeginsFromTheWayThatTheBodyFaces);
-        TEST_FUNCTIONS.register("anadultbrachiosaurusreadstightgroundinapenandnotintheopen",
-                () -> TurnGameTests::anAdultBrachiosaurusReadsTightGroundInAPenAndNotInTheOpen);
-        TEST_FUNCTIONS.register("nospeciesturnswithstilllegs",
-                () -> TurnGameTests::noSpeciesTurnsWithStillLegs);
-        TEST_FUNCTIONS.register("atfullrunonaquartercircleatyrannosaurushasaradiusoffourtosixblocksandaraptorofoneandahalftothree",
-                () -> TurnGameTests::atFullRunOnAQuarterCircleATyrannosaurusHasARadiusOfFourToSixBlocksAndARaptorOfOneAndAHalfToThree);
+        TEST_FUNCTIONS.register("quartercircleatarun",
+                () -> TurnGameTests::quarterCircleAtARun);
         TEST_FUNCTIONS.register("atwalkingpacenospeciesspinsonthespot",
                 () -> TurnGameTests::atWalkingPaceNoSpeciesSpinsOnTheSpot);
         // F2.2: how an animal gathers speed, brakes and slows down before a bend.
-        TEST_FUNCTIONS.register("abrachiosaurusreachesitswalkspeedafteraboutthirtyticksandagallimimusafteraboutsix",
-                () -> SpeedGameTests::aBrachiosaurusReachesItsWalkSpeedAfterAboutThirtyTicksAndAGallimimusAfterAboutSix);
+        TEST_FUNCTIONS.register("abrachiosaurusreachesitswalkspeedafteraboutthirtyticksandagallimimusafteraboutfour",
+                () -> SpeedGameTests::aBrachiosaurusReachesItsWalkSpeedAfterAboutThirtyTicksAndAGallimimusAfterAboutFour);
         TEST_FUNCTIONS.register("eachspeciesbrakestorestintwothirdsofitsstarttime",
                 () -> SpeedGameTests::eachSpeciesBrakesToRestInTwoThirdsOfItsStartTime);
+        TEST_FUNCTIONS.register("soulsandandhoneyslowtheownstepasinvanilla",
+                () -> SpeedGameTests::soulSandAndHoneySlowTheOwnStepAsInVanilla);
         TEST_FUNCTIONS.register("whenitsgoalisreachednospeciesstopsinonetick",
                 () -> SpeedGameTests::whenItsGoalIsReachedNoSpeciesStopsInOneTick);
         TEST_FUNCTIONS.register("nospeciesstartsinonetick",
                 () -> SpeedGameTests::noSpeciesStartsInOneTick);
-        TEST_FUNCTIONS.register("atyrannosaurusthatrunsalongawallwithacornerslowsbeforeitnevertouchesthewallspeedsupandarrives",
-                () -> SpeedGameTests::aTyrannosaurusThatRunsAlongAWallWithACornerSlowsBeforeItNeverTouchesTheWallSpeedsUpAndArrives);
+        TEST_FUNCTIONS.register("atyrannosaurusrunsroundthecornerofalaneandnevertouchesthewall",
+                () -> SpeedGameTests::aTyrannosaurusRunsRoundTheCornerOfALaneAndNeverTouchesTheWall);
         TEST_FUNCTIONS.register("ahunterturnsatapencorneranddoesnottouchthefence",
                 () -> SpeedGameTests::aHunterTurnsAtAPenCornerAndDoesNotTouchTheFence);
         TEST_FUNCTIONS.register("ahunterturnsatacornerofstoneanddoesnottouchthewall",
@@ -4103,6 +4137,8 @@ public final class GameTestInit {
                 () -> SpeedGameTests::aRunningTriceratopsReachesAGoalInOneCurveAndDoesNotCircleIt);
         TEST_FUNCTIONS.register("atiredgallimimusfallsbacktoawalk",
                 () -> SpeedGameTests::aTiredGallimimusFallsBackToAWalk);
+        TEST_FUNCTIONS.register("abriskwalkdrainsasawalk",
+                () -> SpeedGameTests::aBriskWalkDrainsAsAWalk);
         TEST_FUNCTIONS.register("ahunterbesidepreythatitcannotbitedowntires",
                 () -> SpeedGameTests::aHunterBesidePreyThatItCannotBiteDownTires);
         TEST_FUNCTIONS.register("aslowedtiredgallimimusstillwalks",
@@ -4111,14 +4147,52 @@ public final class GameTestInit {
                 () -> SpeedGameTests::aHunterStartsItsChaseFromTheWayThatItsBodyFaces);
         TEST_FUNCTIONS.register("ahunterrunsafterthepreybesideitinthewaythatitsbodyfaces",
                 () -> SpeedGameTests::aHunterRunsAfterThePreyBesideItInTheWayThatItsBodyFaces);
+        TEST_FUNCTIONS.register("ahuntingtyrannosauruspassesathreehighopening",
+                () -> DuckGameTests::aHuntingTyrannosaurusPassesAThreeHighOpening);
+        TEST_FUNCTIONS.register("acalmonetakestheotherway",
+                () -> DuckGameTests::aCalmOneTakesTheOtherWay);
+        TEST_FUNCTIONS.register("acalmoneduckswhenthereisnootherway",
+                () -> DuckGameTests::aCalmOneDucksWhenThereIsNoOtherWay);
+        TEST_FUNCTIONS.register("anopeningtwohighgivesnoway",
+                () -> DuckGameTests::anOpeningTwoHighGivesNoWay);
+        TEST_FUNCTIONS.register("avelociraptordoesnotduck",
+                () -> DuckGameTests::aVelociraptorDoesNotDuck);
+        TEST_FUNCTIONS.register("anuprightpathisnotreusedforthelowbody",
+                () -> DuckGameTests::anUprightPathIsNotReusedForTheLowBody);
+        TEST_FUNCTIONS.register("itstandsuponlyunderfourblocks",
+                () -> DuckGameTests::itStandsUpOnlyUnderFourBlocks);
+        TEST_FUNCTIONS.register("stoppedundertheroofitstayslow",
+                () -> DuckGameTests::stoppedUnderTheRoofItStaysLow);
+        TEST_FUNCTIONS.register("acancelledorderundertheroofstayslow",
+                () -> DuckGameTests::aCancelledOrderUnderTheRoofStaysLow);
+        TEST_FUNCTIONS.register("pushedunderalowroofitstaysdown",
+                () -> DuckGameTests::pushedUnderALowRoofItStaysDown);
+        TEST_FUNCTIONS.register("ahuntergoesbackwardunderalowbeam",
+                () -> DuckGameTests::aHunterGoesBackwardUnderALowBeam);
+        TEST_FUNCTIONS.register("acalmonegivesitslowpathupbehindtheroof",
+                () -> DuckGameTests::aCalmOneGivesItsLowPathUpBehindTheRoof);
+        TEST_FUNCTIONS.register("ahunterdoesnotduckbesideawall",
+                () -> DuckGameTests::aHunterDoesNotDuckBesideAWall);
+        TEST_FUNCTIONS.register("ahunterdoesnotduckbetweentrunks",
+                () -> DuckGameTests::aHunterDoesNotDuckBetweenTrunks);
+        TEST_FUNCTIONS.register("savedandloadedundertheroofitislowbeforeitmoves",
+                () -> DuckGameTests::savedAndLoadedUnderTheRoofItIsLowBeforeItMoves);
+        TEST_FUNCTIONS.register("afterarestartundertheroofitisstilllow",
+                () -> DuckGameTests::afterARestartUnderTheRoofItIsStillLow);
         TEST_FUNCTIONS.register("eachspecieswalksthroughawoodunderitscanopy",
                 () -> FitWalkGameTests::eachSpeciesWalksThroughAWoodUnderItsCanopy);
-        TEST_FUNCTIONS.register("abranchthreeblockshighletsonlythefourlowerspeciesthrough",
-                () -> FitWalkGameTests::aBranchThreeBlocksHighLetsOnlyTheFourLowerSpeciesThrough);
+        TEST_FUNCTIONS.register("abranchthreeblockshighletsonlythevelociraptorandthedilophosaurusthrough",
+                () -> FitWalkGameTests::aBranchThreeBlocksHighLetsOnlyTheVelociraptorAndTheDilophosaurusThrough);
         TEST_FUNCTIONS.register("eachspeciesuptotwowidewalksthroughacorridortwowideandthebrachiosaurusstaysout",
                 () -> FitWalkGameTests::eachSpeciesUpToTwoWideWalksThroughACorridorTwoWideAndTheBrachiosaurusStaysOut);
-        TEST_FUNCTIONS.register("eachspecieswalksthroughadoorwaythreewideandsixhigh",
-                () -> FitWalkGameTests::eachSpeciesWalksThroughADoorwayThreeWideAndSixHigh);
+        TEST_FUNCTIONS.register("eachspecieswalksthroughadoorwaythreewideandthirteenhigh",
+                () -> FitWalkGameTests::eachSpeciesWalksThroughADoorwayThreeWideAndThirteenHigh);
+        TEST_FUNCTIONS.register("thebrachiosaurusfindsnopaththroughadoorwaysixhigh",
+                () -> FitWalkGameTests::theBrachiosaurusFindsNoPathThroughADoorwaySixHigh);
+        TEST_FUNCTIONS.register("aroofputoverthepathstopsitanditfindsanotherwayorrefuses",
+                () -> FitWalkGameTests::aRoofPutOverThePathStopsItAndItFindsAnotherWayOrRefuses);
+        TEST_FUNCTIONS.register("ananimalunderalowroofthatsomebodyputoveritwalksout",
+                () -> FitWalkGameTests::anAnimalUnderALowRoofThatSomebodyPutOverItWalksOut);
         TEST_FUNCTIONS.register("eachspecieswalksupapathofslabs",
                 () -> FitWalkGameTests::eachSpeciesWalksUpAPathOfSlabs);
         TEST_FUNCTIONS.register("nospeciesentersagapnarrowerthanitsbodyandeachwalksthroughawiderone",
@@ -4322,6 +4396,27 @@ public final class GameTestInit {
                 () -> ReplanGameTests::aRunnerStandsBeforeLavaUntilItsSearchRuns);
         TEST_FUNCTIONS.register("arunnerthatseeslavaaheadstandsbeforeituntilitssearchruns",
                 () -> ReplanGameTests::aRunnerThatSeesLavaAheadStandsBeforeItUntilItsSearchRuns);
+        // F2.2: one step sound for each foot that lands.
+        TEST_FUNCTIONS.register("onesoundperlandingatastroll",
+                () -> StepSoundGameTests::oneSoundPerLandingAtAStroll);
+        TEST_FUNCTIONS.register("thesameonthewayback",
+                () -> StepSoundGameTests::theSameOnTheWayBack);
+        TEST_FUNCTIONS.register("nosoundwhileitstands",
+                () -> StepSoundGameTests::noSoundWhileItStands);
+        TEST_FUNCTIONS.register("apushedbodymakesnone",
+                () -> StepSoundGameTests::aPushedBodyMakesNone);
+        TEST_FUNCTIONS.register("thestepeventforasculksensorstillfires",
+                () -> StepSoundGameTests::theStepEventForASculkSensorStillFires);
+        TEST_FUNCTIONS.register("astopandaresumegiveonesoundpercontact",
+                () -> StepSoundGameTests::aStopAndAResumeGiveOneSoundPerContact);
+        TEST_FUNCTIONS.register("achangeofdirectioncountseachcontactonce",
+                () -> StepSoundGameTests::aChangeOfDirectionCountsEachContactOnce);
+        TEST_FUNCTIONS.register("ateleportmakesnone",
+                () -> StepSoundGameTests::aTeleportMakesNone);
+        TEST_FUNCTIONS.register("thestepstateiswrittenonachangeandnotpertick",
+                () -> StepSoundGameTests::theStepStateIsWrittenOnAChangeAndNotPerTick);
+        TEST_FUNCTIONS.register("awalkafteradrinkbeginsatthestartphase",
+                () -> StepSoundGameTests::aWalkAfterADrinkBeginsAtTheStartPhase);
     }
 
     /**

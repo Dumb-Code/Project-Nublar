@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:awalkerbreaksnoleafandasprinterdoes",
+  "function": "projectnublar:awalkerbreaksnoleafandasprinterdoes",
+  "max_ticks": 500,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

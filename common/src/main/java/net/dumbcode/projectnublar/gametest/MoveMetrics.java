@@ -5,9 +5,8 @@ import java.util.BitSet;
 import java.util.List;
 import java.util.Locale;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.entity.dinosaur.DinoMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.GroundSpeed;
-import net.dumbcode.projectnublar.entity.dinosaur.HerdMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.MoveOperation;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -45,9 +44,6 @@ final class MoveMetrics {
     private static final double SHORTEST_LINE = 1;
 
     private static final int NOT_YET = -1;
-
-    /** Whether {@link #noStandingTurn} watches the drawn body too. W14 turns it on. */
-    private static final boolean IS_BODY_YAW_WATCHED = false;
 
     private final String scene;
     private final List<Track> tracks;
@@ -247,21 +243,26 @@ final class MoveMetrics {
     }
 
     /**
-     * Fails the test in the tick in which the animal turns and does not walk at least as far as its
-     * smallest circle asks. It watches from now to the end of the test, on land and in water.
+     * Fails the test in the tick in which the animal or its drawn body turns, and it does not walk
+     * at least as far as its smallest circle asks. It watches to the end of the test, on land and
+     * in water. It begins after the first tick of the animal: up to there a test may place and turn
+     * it.
      *
-     * @param animal the animal, at its start place and with its start yaw
+     * @param animal the animal
      */
     static void noStandingTurn(GameTestHelper helper, Dinosaur animal) {
-        Watch watch = new Watch(animal);
+        Watch[] watch = new Watch[1];
         helper.onEachTick(() -> {
-            watch.tick();
-            Walk walk = watch.walk();
-            int turns = walk.standingTurnTicks();
-            if (IS_BODY_YAW_WATCHED) {
-                turns += walk.standingBodyTurnTicks();
+            if (watch[0] == null) {
+                watch[0] = animal.tickCount > 0 ? new Watch(animal) : null;
+                return;
             }
-            helper.assertTrue(turns == 0, animal + " turns and does not walk");
+            watch[0].tick();
+            Walk walk = watch[0].walk();
+            helper.assertTrue(walk.standingTurnTicks() == 0, animal + " turns and does not walk");
+            helper.assertTrue(
+                    walk.standingBodyTurnTicks() == 0,
+                    "the body of " + animal + " turns and does not walk");
         });
     }
 
@@ -269,9 +270,7 @@ final class MoveMetrics {
     static final class Watch {
         private final Dinosaur animal;
         private final Walk walk;
-
-        /** The speed at which its control drove it in the last tick, in blocks per tick. */
-        private double lastDriven;
+        private boolean wasFalling;
 
         /** Starts to watch an animal: it stands at its start place now. */
         Watch(Dinosaur animal) {
@@ -291,36 +290,26 @@ final class MoveMetrics {
                     this.animal.getYRot(),
                     this.animal.yBodyRot,
                     this.ownMove(),
-                    this.animal.turnRadiusBlocks());
+                    this.animal.turnLimits().radius());
+            boolean isFalling = !this.animal.onGround() && !this.animal.isInWater();
+            // The tick in which it lands is still one of its fall.
+            if (isFalling || this.wasFalling) {
+                this.walk.noteFall();
+            }
+            this.wasFalling = isFalling;
         }
 
         /**
-         * Returns how much of the level move of this tick was the animal's own, in blocks: the part
-         * along its heading, forward or backward, and no more than its control drove it. A push, a
-         * slide along a wall and a fall give none of it. W10 reads the control's own number here.
+         * Returns how much of the level move of this tick was the animal's own, in blocks ({@link
+         * DinoMoveControl#ownMove}): a push, a slide along a wall and a fall give none of it. A way
+         * backward counts like one forward, and the body may turn on it as much. A move operation,
+         * such as the reverse, has no such number, so all of its way counts.
          */
         private double ownMove() {
-            boolean isInWater = this.animal.isInWater();
-            boolean isOperated =
-                    this.animal.getMoveControl() instanceof HerdMoveControl control
-                            && control.moveOperation() != MoveOperation.NONE;
-            double driven = this.animal.zza == 0 ? 0 : this.drivenBlocks(isInWater);
-            // The body keeps a part of the speed of the last tick, so a braking one goes on faster.
-            double most = Math.max(driven, this.lastDriven);
-            this.lastDriven = driven;
-            if (!this.animal.onGround() && !isInWater) {
-                return 0;
-            }
-            double own = this.walk.alongHeading(this.animal);
-            // Only an operation, the reverse, walks backward. Else a move backward is a push.
-            return isOperated ? Math.abs(own) : Math.clamp(own, 0, most);
-        }
-
-        /** Returns the steady speed of the drive of this tick; in water no speed is known. */
-        private double drivenBlocks(boolean isInWater) {
-            return isInWater
-                    ? Double.POSITIVE_INFINITY
-                    : GroundSpeed.groundSpeed(1, this.animal.getSpeed());
+            DinoMoveControl control = this.animal.ownMoveControl();
+            return control.moveOperation() == MoveOperation.NONE
+                    ? Math.abs(control.ownMove())
+                    : Math.abs(this.walk.alongHeading(this.animal));
         }
     }
 
@@ -370,6 +359,9 @@ final class MoveMetrics {
 
         /** The ticks of the order, by their number, in which the animal stopped. */
         private final BitSet stops = new BitSet();
+
+        /** The level move of the last tick, in blocks. */
+        private double moved;
 
         private double walked;
         private double turned;
@@ -485,24 +477,34 @@ final class MoveMetrics {
             if (isStandingTurn(bodyTurn, ownMove, smallestCircle)) {
                 this.standingBodyTurnTicks++;
             }
-            double moved = horizontal(x - this.x, z - this.z);
+            this.moved = horizontal(x - this.x, z - this.z);
             this.x = x;
             this.z = z;
             this.yaw = yaw;
             this.bodyYaw = bodyYaw;
             if (this.hasOrder) {
-                this.tickOrder(turn, moved, ownMove);
+                this.tickOrder(turn, ownMove);
+            }
+        }
+
+        /**
+         * The body fell in the tick that was read last, as down a step. It makes no step of its own
+         * then, and does not stop as long as it swings on.
+         */
+        void noteFall() {
+            if (this.moved >= this.walkSpeed * STOP_SHARE) {
+                this.stops.clear(this.ticks);
             }
         }
 
         private static boolean isStandingTurn(double turn, double ownMove, double smallestCircle) {
             double least = Math.toRadians(Math.abs(turn)) * smallestCircle * ROUNDING;
-            return Math.abs(turn) > LEAST_TURN && ownMove < least;
+            return Math.abs(turn) > LEAST_TURN && Math.abs(ownMove) < least;
         }
 
-        private void tickOrder(double turn, double moved, double ownMove) {
+        private void tickOrder(double turn, double ownMove) {
             this.ticks++;
-            this.walked += moved;
+            this.walked += this.moved;
             this.turned += Math.abs(turn);
             double distance = this.goalDistance();
             if (this.ticks > this.startTicks && ownMove < this.walkSpeed * STOP_SHARE) {

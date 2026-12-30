@@ -26,6 +26,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.tags.TagLoader;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
@@ -248,6 +249,20 @@ class SweptBodyTest {
                 0.145);
     }
 
+    @Test
+    void itStepsOntoNoBlockThatItKeepsOff() {
+        for (Animal animal : Animal.each(this.world)) {
+            SweptBody body = new SweptBody(animal);
+            this.world.put(0, 0, 3, Blocks.STONE.defaultBlockState());
+            Pose on = new Pose(0.5, 3.5, 0, 0, 0);
+            assertTrue(body.isFree(animal.pose(0), on, 0), "width " + animal.width);
+            body.keepOff(new BlockPos(0, 0, 3));
+            assertFalse(body.isFree(animal.pose(0), on, 0), "width " + animal.width);
+            body.keepOff(new BlockPos(0, 0, 9));
+            assertTrue(body.isFree(animal.pose(0), on, 0), "width " + animal.width);
+        }
+    }
+
     private void assertGoesOverTheBlocks(Animal animal, Limits limits, double pace) {
         SweptBody body = new SweptBody(animal);
         Pose at = animal.pose(0);
@@ -263,7 +278,7 @@ class SweptBodyTest {
         }
         assertEquals(1, highest, TINY);
         assertEquals(0, body.feetAt(at), TINY);
-        assertTrue(roundedBends > 0, "the curve has no rounded bend");
+        assertEquals(0, roundedBends, "a rounding left a bend on a straight way");
     }
 
     /** A body of three columns goes between two panes 3.875 apart, with a trunk 3.4 wide. */
@@ -317,6 +332,36 @@ class SweptBodyTest {
         this.world.fill(1, 0, -1, 1, 2, -1, Blocks.STONE);
         assertTrue(body.isFree(animal.pose(0), animal.pose(0), 0), "it does not touch the block");
         assertFalse(body.isFree(animal.pose(0), to, 0));
+    }
+
+    /**
+     * At a slant the body just clears the end of a wall. The box round both ends of a step can
+     * reach into the wall there, and the body does not: a step may begin anywhere.
+     */
+    @Test
+    void aStepThatClearsTheEndOfAWallIsFreeWhereverItBegins() {
+        this.world.fill(-1, 0, -1, -1, 3, -1, Blocks.STONE);
+        for (int i = 0; i <= 10; i++) {
+            double begin = -0.02 * i;
+            assertTrue(this.passesTheWallEnd(0.02, begin), "from " + begin);
+        }
+        assertFalse(this.passesTheWallEnd(-0.03, -0.1), "it goes through the wall");
+    }
+
+    /**
+     * Whether a body 1.2 wide may take a step of 0.2 blocks to higher x and lower z.
+     *
+     * @param gap how far it is before the wall when its side is level with the end, in blocks
+     * @param begin where the step begins, in blocks from there
+     */
+    private boolean passesTheWallEnd(double gap, double begin) {
+        double yaw = Math.toRadians(-130);
+        double end = begin + 0.2;
+        double x = 0.6 - begin * Math.sin(yaw);
+        double z = 0.6 + gap + begin * Math.cos(yaw);
+        Animal animal = new Animal(this.world, x, z, 1.2F, 3F);
+        Pose to = new Pose(0.6 - end * Math.sin(yaw), 0.6 + gap + end * Math.cos(yaw), yaw, 0.2, 0);
+        return new SweptBody(animal).isFree(animal.pose(yaw), to, 0);
     }
 
     /** The real body touches the wall and slides into line. */
@@ -475,6 +520,22 @@ class SweptBodyTest {
         assertFalse(body.isFree(animal.pose(0), new Pose(1.1, 0.5, 0, 0, 0), 0));
     }
 
+    /** Its middle stays over the ground, but a curve with room keeps its side there too. */
+    @Test
+    void onACurveWithRoomTheSideStaysOverTheGround() {
+        this.world = new World();
+        this.world.fill(-8, -1, -8, 3, -1, 24, Blocks.STONE);
+        // Its side is 0.05 blocks before the edge at x 4, and then 0.2 blocks past it.
+        Animal animal = Animal.triceratops(this.world, 3.225, 0.5);
+        SweptBody body = new SweptBody(animal);
+        Pose from = animal.pose(0);
+        Pose over = new Pose(3.475, 0.9, -0.1, 0.1, -BEND);
+        Pose inside = new Pose(3.025, 0.9, 0.1, 0.1, BEND);
+        assertFalse(body.isFree(from, over, 0.25), "with room");
+        assertTrue(body.isFree(from, over, 0), "with no room");
+        assertTrue(body.isFree(from, inside, 0.25), "away from the edge");
+    }
+
     /** The ground ends at 1, and a push took its middle past that. */
     @Test
     void aBodyPastAnEdgeMayGoBackOrAlongIt() {
@@ -529,6 +590,28 @@ class SweptBodyTest {
         this.assertGoesUpAndDown(stair, 1);
         this.assertGoesUpAndDown(Blocks.STONE.defaultBlockState(), 1);
         this.assertGoesUpAndDown(Blocks.MOSS_CARPET.defaultBlockState(), 1.0 / 16);
+    }
+
+    /**
+     * With room, a body looks for a way on which it takes a high step straight on. The trunk of a
+     * Brachiosaurus goes over the step, so nothing else stops it.
+     */
+    @Test
+    void aBodyTurnsOverAHighStepOnlyWithNoRoom() {
+        Animal animal = Animal.brachiosaurus(this.world, 0.5, 0.5);
+        SweptBody body = new SweptBody(animal);
+        Pose from = animal.pose(0);
+        Pose turned = new Pose(0.6, 1.5, -0.1, 0.1, -BEND);
+        this.world.fill(-8, 0, 2, 8, 0, 12, Blocks.SMOOTH_STONE_SLAB);
+        assertTrue(body.isFree(from, turned, CurveLook.ROOM), "a slab");
+
+        this.world.fill(-8, 0, 2, 8, 0, 12, Blocks.STONE);
+        assertFalse(body.isFree(from, turned, CurveLook.ROOM), "with room");
+        assertTrue(body.isFree(from, turned, 0), "with no room");
+        assertTrue(body.isFree(from, new Pose(0.5, 1.5, 0, 0.1, 0), CurveLook.ROOM), "straight on");
+
+        animal.swims = true;
+        assertTrue(body.isFree(from, turned, CurveLook.ROOM), "the water lifts it");
     }
 
     /** A block of a kind lies across the way, and behind it the ground is as high as its top. */
@@ -741,7 +824,308 @@ class SweptBodyTest {
         assertTrue(body.isFree(high, new Pose(3.5, 1.5, 0, 0, 0), 0));
     }
 
+    // The head room.
+
+    /** The feet are at 0, so a block in row 12 begins 12 blocks above the floor. */
+    @Test
+    void headRoomCountsTheWholeFootprint() {
+        Animal animal = Animal.brachiosaurus(this.world, 0.5, 0.5);
+        animal.headRoom = 13;
+        SweptBody body = new SweptBody(animal);
+        Pose to = new Pose(0.5, 2.5, 0, 0, 0);
+        assertTrue(body.isFree(animal.pose(0), to, 0));
+        // The footprint fills x -1 to 1, and z up to 3 at the end.
+        for (int x : new int[] {-1, 1}) {
+            for (int row : new int[] {6, 12}) {
+                this.world.fill(x, row, 3, x, row, 3, Blocks.STONE);
+                assertFalse(body.isFree(animal.pose(0), to, 0), "x " + x + ", row " + row);
+                this.world.fill(x, row, 3, x, row, 3, Blocks.AIR);
+            }
+        }
+        this.world.fill(-3, 13, -3, 4, 13, 8, Blocks.STONE);
+        this.world.fill(2, 12, -3, 2, 12, 8, Blocks.STONE);
+        assertTrue(body.isFree(animal.pose(0), to, 0), "a roof 13 high, and a low one beside it");
+    }
+
+    /** Its front is 0.3 blocks under a roof that somebody built there. */
+    @Test
+    void aBodyWithItsEdgeUnderALowRoofMayGoOn() {
+        Animal animal = Animal.triceratops(this.world, 0.5, 1.575);
+        animal.headRoom = 4;
+        this.world.fill(-3, 3, 2, 4, 3, 8, Blocks.STONE);
+        SweptBody body = new SweptBody(animal);
+        assertTrue(body.isFree(animal.pose(0), new Pose(0.5, 1.4, 0, 0, 0), 0), "out");
+        assertTrue(body.isFree(animal.pose(0), new Pose(0.5, 1.7, 0, 0, 0), 0), "and under it");
+    }
+
+    /** The roof ends at z 0, and the middle of the body passes that edge at a slant. */
+    @Test
+    void fromUnderALowRoofItGetsOutAtASlant() {
+        for (Animal animal : Animal.each(this.world)) {
+            int free = Mth.ceil(animal.height);
+            animal.headRoom = free + 1;
+            this.world.fill(-8, free, -8, 8, free, -1, Blocks.STONE);
+            for (int degrees : new int[] {2, 20, 45, 60}) {
+                animal.z = -1;
+                double way = this.walk(animal, Math.toRadians(degrees), 0.07, 5);
+                assertEquals(5, way, TINY, animal.width + " wide, " + degrees + " degrees");
+            }
+            this.world.fill(-8, free, -8, 8, free, -1, Blocks.AIR);
+        }
+    }
+
+    @Test
+    void aBlockOverOneSideDoesNotHoldIt() {
+        for (Animal animal : Animal.each(this.world)) {
+            int free = Mth.ceil(animal.height);
+            animal.headRoom = free + 1;
+            // 0.1 blocks of its side at higher x are under the block.
+            animal.x = 1.1 - animal.width / 2;
+            this.world.fill(1, free, 0, 1, free, 0, Blocks.STONE);
+            for (int degrees = 0; degrees < 360; degrees += 45) {
+                double way = this.walk(animal, Math.toRadians(degrees), 0.07, 4);
+                assertEquals(4, way, TINY, animal.width + " wide, " + degrees + " degrees");
+            }
+            this.world.fill(1, free, 0, 1, free, 0, Blocks.AIR);
+        }
+    }
+
+    /** It goes right up to the edge, and does not count as a body under the roof there. */
+    @Test
+    void inShortStepsItStopsBeforeALowRoof() {
+        for (Animal animal : Animal.each(this.world)) {
+            int free = Mth.ceil(animal.height);
+            animal.headRoom = free + 1;
+            this.world.fill(-8, free, 4, 8, free, 8, Blocks.STONE);
+            for (double step : new double[] {0.001, 0.0049, 0.01, 0.07}) {
+                for (int degrees : new int[] {0, 30}) {
+                    double yaw = Math.toRadians(degrees);
+                    double front = animal.z + this.walk(animal, yaw, step, 7) * Math.cos(yaw);
+                    double most = 4 - animal.width / 2 + 0.005 + TINY;
+                    assertTrue(front <= most, animal.width + " wide, by " + step + " to " + front);
+                }
+            }
+            this.world.fill(-8, free, 4, 8, free, 8, Blocks.AIR);
+        }
+    }
+
+    /**
+     * The water begins at z 1, level with the ground. A deck over it lies as high as the movement
+     * box needs, and one that reaches over the bank is a low roof.
+     */
+    @Test
+    void itGoesUnderADeckOverWaterInWhichItSwims() {
+        for (Animal animal : Animal.each(this.world)) {
+            int free = Mth.ceil(animal.height);
+            animal.headRoom = free + 1;
+            animal.z = -2;
+            this.world.fill(-8, -1, 1, 8, -1, 24, Blocks.WATER);
+            this.world.fill(-8, free, 1, 8, free, 24, Blocks.STONE);
+            double dry = this.walk(animal, 0, 0.07, 6);
+            assertTrue(dry < 4, animal.width + " wide, in water in which it does not swim");
+            animal.waterFrom = 1;
+            assertEquals(6, this.walk(animal, 0, 0.07, 6), TINY, animal.width + " wide");
+            this.world.fill(-8, free, 0, 8, free, 0, Blocks.STONE);
+            assertTrue(this.walk(animal, 0, 0.07, 6) < 3, animal.width + " wide, over the bank");
+            this.world.fill(-8, free, 0, 8, free, 24, Blocks.AIR);
+            this.world.fill(-8, -1, 1, 8, -1, 24, Blocks.STONE);
+        }
+    }
+
+    /** It goes along the edge of the deep water, and one side of it is over the shallow part. */
+    @Test
+    void aSwimmerGoesUnderADeckThatReachesOverTheShallowWaterBesideIt() {
+        for (Animal animal : Animal.each(this.world)) {
+            int free = Mth.ceil(animal.height);
+            animal.headRoom = free + 1;
+            animal.x = -3;
+            animal.z = 1.3;
+            this.world.fill(1, free, -8, 8, free, 24, Blocks.STONE);
+            double yaw = Math.toRadians(-90);
+            assertTrue(this.walk(animal, yaw, 0.07, 6) < 4, animal.width + " wide, on land");
+            animal.waterFrom = 1;
+            assertEquals(6, this.walk(animal, yaw, 0.07, 6), TINY, animal.width + " wide");
+            this.world.fill(1, free, -8, 8, free, 24, Blocks.AIR);
+        }
+    }
+
+    /** The passage is as high as its head room, and in it lies a carpet, then a layer of slabs. */
+    @Test
+    void aCarpetTakesNothingOffTheHeadRoom() {
+        for (Animal animal : Animal.each(this.world)) {
+            int free = Mth.ceil(animal.height) + 1;
+            animal.headRoom = free;
+            animal.z = -2;
+            this.world.fill(-8, free, 1, 8, free, 3, Blocks.STONE);
+            this.world.fill(-8, 0, 1, 8, 0, 3, Blocks.MOSS_CARPET);
+            assertEquals(8, this.walk(animal, 0, 0.07, 8), TINY, animal.width + " wide");
+            this.world.fill(-8, 0, 1, 8, 0, 3, Blocks.STONE_SLAB);
+            assertTrue(this.walk(animal, 0, 0.07, 8) < 3, animal.width + " wide, on slabs");
+            this.world.fill(-8, 0, 1, 8, free, 3, Blocks.AIR);
+        }
+    }
+
+    /**
+     * A wader under lily pads, which it breaks, is under no roof: the bridge after them holds it.
+     */
+    @Test
+    void aLilyPadOverItsBackIsNoRoof() {
+        Animal animal = Animal.brachiosaurus(this.world, 0.5, 0.5);
+        animal.headRoom = 13;
+        this.world.fill(-8, 0, -8, 8, 5, 24, Blocks.WATER);
+        this.world.fill(-8, 6, -8, 8, 6, 24, Blocks.LILY_PAD);
+        this.world.fill(-8, 8, 6, 8, 8, 24, Blocks.STONE);
+        withWaterTag(() -> {
+            assertEquals(8, this.walk(animal, 0, 0.07, 8), TINY, "under pads that stay");
+            animal.covers = state -> state.is(Blocks.LILY_PAD);
+            double way = this.walk(animal, 0, 0.07, 8);
+            assertTrue(way > 4 && way < 5, "it stops before the bridge: " + way);
+        });
+    }
+
+    /** It gets out from under the first one, and then it is a body with no roof over it. */
+    @Test
+    void inOneIntervalTheNextLowRoofStopsItToo() {
+        for (Animal animal : Animal.each(this.world)) {
+            int free = Mth.ceil(animal.height);
+            animal.headRoom = free + 1;
+            animal.z = -1;
+            this.world.fill(-8, free, -8, 8, free, 8, Blocks.STONE);
+            this.world.fill(-8, free, 0, 8, free, 4, Blocks.AIR);
+            assertEquals(3, this.walk(animal, 0, 3, 3), TINY, animal.width + " wide, between them");
+            assertEquals(0, this.walk(animal, 0, 8, 8), TINY, animal.width + " wide, one interval");
+            assertTrue(this.walk(animal, 0, 0.07, 8) < 6, animal.width + " wide, short ones");
+            this.world.fill(-8, free, -8, 8, free, 8, Blocks.AIR);
+        }
+    }
+
+    /** From an edge of a low roof, and from a bush to the next one of its patch. */
+    @Test
+    void longAndShortIntervalsAgree() {
+        this.putBush(0, 5);
+        this.putBush(1, 6);
+        this.putBush(0, 7);
+        for (Animal animal : Animal.each(this.world)) {
+            int free = Mth.ceil(animal.height);
+            animal.headRoom = free + 1;
+            for (double z : new double[] {-0.4, -0.03, 0.03, 4.8, 5.5}) {
+                this.world.fill(-8, free, -8, 8, free, -1, z < 4 ? Blocks.STONE : Blocks.AIR);
+                animal.z = z;
+                for (int degrees : new int[] {0, 2, 30}) {
+                    double yaw = Math.toRadians(degrees);
+                    boolean isFree = this.walk(animal, yaw, 3, 3) > 0;
+                    for (double step : new double[] {0.25 * animal.width, 0.07, 0.02}) {
+                        String way = animal.width + " wide from z " + z + ", " + degrees;
+                        assertEquals(
+                                isFree, this.walk(animal, yaw, step, 3) >= 3, way + "/" + step);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Walks straight on from the place of an animal, in intervals of one length.
+     *
+     * @return how far it gets, in blocks; {@code far} when nothing stops it
+     */
+    private double walk(Animal animal, double yaw, double step, double far) {
+        SweptBody body = new SweptBody(animal);
+        Pose at = animal.pose(yaw);
+        for (int done = 0; done * step < far; done++) {
+            double x = at.x() - step * Math.sin(yaw);
+            Pose to = new Pose(x, at.z() + step * Math.cos(yaw), yaw, step, 0);
+            if (!body.isFree(at, to, 0)) {
+                return done * step;
+            }
+            at = to;
+        }
+        return far;
+    }
+
+    @Test
+    void leavesAreNoRoof() {
+        Animal animal = Animal.triceratops(this.world, 0.5, 0.5);
+        animal.headRoom = 4;
+        this.world.fill(-3, 3, 2, 4, 3, 8, Blocks.OAK_LEAVES);
+        SweptBody body = new SweptBody(animal);
+        Pose to = new Pose(0.5, 4.5, 0, 0, 0);
+        assertFalse(body.isFree(animal.pose(0), to, 0), "for a body that leaves stop");
+        animal.filter = LEAVES_PASS;
+        assertTrue(body.isFree(animal.pose(0), to, 0));
+        this.world.fill(-3, 3, 3, 4, 3, 3, Blocks.STONE);
+        assertFalse(body.isFree(animal.pose(0), to, 0), "a branch in the leaves");
+    }
+
     // Hazards and water.
+
+    /**
+     * The bushes at z 1 and 3 are joined by the one at z 2 beside the way. The body does not touch
+     * that one, so between the two it has left the patch.
+     */
+    @Test
+    void itMayLeaveThePatchThatItStandsIn() {
+        this.putBush(0, 1);
+        this.putBush(1, 2);
+        this.putBush(0, 3);
+        Animal animal = Animal.velociraptor(this.world, 0.5, 1.5);
+        SweptBody body = new SweptBody(animal);
+        assertTrue(body.isFree(animal.pose(0), new Pose(0.5, 2.5, 0, 0, 0), 0));
+        assertFalse(body.isFree(animal.pose(0), new Pose(0.5, 5.5, 0, 0, 0), 0), "and back in");
+        this.putBush(0, 2);
+        assertTrue(body.isFree(animal.pose(0), new Pose(0.5, 5.5, 0, 0, 0), 0), "all through it");
+        animal.z = -0.5;
+        assertFalse(body.isFree(animal.pose(0), new Pose(0.5, 1.5, 0, 0, 0), 0), "from outside");
+    }
+
+    @Test
+    void itMayNotEnterTheNextPatch() {
+        this.putBush(0, 1);
+        this.putBush(0, 3);
+        Animal animal = Animal.velociraptor(this.world, 0.5, 1.5);
+        SweptBody body = new SweptBody(animal);
+        assertTrue(body.isFree(animal.pose(0), new Pose(0.5, 2.5, 0, 0, 0), 0));
+        assertFalse(body.isFree(animal.pose(0), new Pose(0.5, 3.5, 0, 0, 0), 0));
+        animal.z = 2.5;
+        assertFalse(body.isFree(animal.pose(0), new Pose(0.5, 1.5, 0, 0, 0), 0), "nor go back");
+    }
+
+    /** The other hazards lie right beside the bush. */
+    @Test
+    void norAPatchOfAnotherKind() {
+        this.putBush(0, 1);
+        Animal animal = Animal.velociraptor(this.world, 0.5, 1.5);
+        SweptBody body = new SweptBody(animal);
+        Pose to = new Pose(0.5, 2.5, 0, 0, 0);
+        assertTrue(body.isFree(animal.pose(0), to, 0));
+        for (Block other : List.of(Blocks.POWDER_SNOW, Blocks.LAVA)) {
+            this.world.fill(0, 0, 2, 0, 0, 2, other);
+            assertFalse(body.isFree(animal.pose(0), to, 0), other.toString());
+        }
+        this.world.fill(0, 0, 2, 0, 0, 2, Blocks.AIR);
+        this.world.fill(0, -1, 2, 0, -1, 2, Blocks.MAGMA_BLOCK);
+        assertFalse(body.isFree(animal.pose(0), to, 0), "magma");
+    }
+
+    /** It looks to higher z and goes to lower z. */
+    @Test
+    void backwardTheSameRuleHolds() {
+        this.putBush(0, 5);
+        this.putBush(0, 4);
+        this.putBush(0, 2);
+        Animal animal = Animal.velociraptor(this.world, 0.5, 5.5);
+        SweptBody body = new SweptBody(animal);
+        Pose out = new Pose(0.5, 3.5, 0, 0, 0);
+        assertTrue(body.isFree(animal.pose(0), out, 0));
+        assertFalse(body.isFree(out, new Pose(0.5, 2.5, 0, 0, 0), 0), "the next patch");
+        assertFalse(body.isFree(animal.pose(0), new Pose(0.5, 2.5, 0, 0, 0), 0));
+        this.world.fill(0, 0, 4, 0, 0, 4, Blocks.POWDER_SNOW);
+        assertFalse(body.isFree(animal.pose(0), out, 0), "another kind");
+    }
+
+    private void putBush(int x, int z) {
+        this.world.fill(x, 0, z, x, 0, z, Blocks.SWEET_BERRY_BUSH);
+    }
 
     @Test
     void aHazardIsNoWayUnlessTheBodyTouchesOne() {
@@ -770,6 +1154,46 @@ class SweptBodyTest {
         animal.swims = true;
         assertTrue(body.isFree(animal.pose(0), to, 0));
         assertEquals(0, body.feetAt(to), TINY);
+    }
+
+    /** The water lies one block under the bank, and four blocks deep. */
+    @Test
+    void aBodyGoesFromItsBankIntoDeepWater() {
+        this.world.fill(-8, -1, 3, 8, -1, 12, Blocks.AIR);
+        this.world.fill(-8, -5, 3, 8, -2, 12, Blocks.WATER);
+        Animal animal = Animal.triceratops(this.world, 0.5, 0.5);
+        SweptBody body = new SweptBody(animal);
+        Pose edge = new Pose(0.5, 3.2, 0, 0, 0);
+        Pose inWater = new Pose(0.5, 5.5, 0, 0, 0);
+        assertFalse(body.isFree(animal.pose(0), inWater, 0), "it does not swim");
+
+        animal.swims = true;
+        assertTrue(body.isFree(animal.pose(0), edge, 0));
+        assertEquals(0, body.feetAt(edge), TINY, "the bank holds it");
+        assertTrue(body.isFree(edge, inWater, 0));
+        assertEquals(-1, body.feetAt(inWater), TINY, "it is at the surface");
+    }
+
+    /** Its feet are three blocks under the top of the bank. */
+    @Test
+    void aSwimmerClimbsOntoALedgeInReachOfItsKick() {
+        this.world.fill(-8, -9, -8, 8, -2, 2, Blocks.WATER);
+        this.world.fill(-8, -1, -8, 8, -1, 2, Blocks.AIR);
+        this.world.fill(-8, -9, 3, 8, -1, 12, Blocks.STONE);
+        Animal animal = Animal.triceratops(this.world, 0.5, 0.5);
+        animal.y = -3;
+        animal.swims = true;
+        SweptBody body = new SweptBody(animal);
+        Pose onBank = new Pose(0.5, 5.5, 0, 0, 0);
+        assertFalse(body.isFree(animal.pose(0), onBank, 0), "a step does not reach it");
+
+        animal.highestLedge = 0;
+        assertTrue(body.isFree(animal.pose(0), onBank, 0));
+        assertEquals(0, body.feetAt(onBank), TINY);
+        assertTrue(body.isFree(animal.pose(Math.PI), onBank, 0), "backward too");
+
+        this.world.fill(-8, 0, 3, 8, 0, 12, Blocks.STONE);
+        assertFalse(body.isFree(animal.pose(0), onBank, 0), "the bank is too high");
     }
 
     // The tested space.
@@ -806,17 +1230,23 @@ class SweptBodyTest {
     }
 
     /** A body with the numbers of a species. It stands where a test puts it. */
-    private static final class Animal implements SweptBody.Body {
+    static final class Animal implements SweptBody.Body {
         private final World world;
-        private double x;
-        private double y;
-        private double z;
+        double x;
+        double y;
+        double z;
         private final float width;
         private final float height;
+        private double headRoom;
         private double step = 1;
         private double drop = 3;
-        private BodySpine spine;
+        private double highestLedge = Double.NaN;
+        BodySpine spine;
         private boolean swims;
+
+        /** It swims from this z on. */
+        private double waterFrom = Double.POSITIVE_INFINITY;
+
         private BlockFilter filter = BlockFilter.VANILLA;
         private Predicate<BlockState> covers = state -> false;
 
@@ -826,6 +1256,7 @@ class SweptBodyTest {
             this.z = z;
             this.width = width;
             this.height = height;
+            this.headRoom = height;
             this.spine = BodySpine.ofBox(width, height);
         }
 
@@ -896,8 +1327,18 @@ class SweptBodyTest {
         }
 
         @Override
+        public double headRoom() {
+            return this.headRoom;
+        }
+
+        @Override
         public double step() {
             return this.step;
+        }
+
+        @Override
+        public double highestLedge() {
+            return this.highestLedge;
         }
 
         @Override
@@ -914,6 +1355,16 @@ class SweptBodyTest {
         @Override
         public double trunkReach() {
             return Trunk.reach(this.spine, 1);
+        }
+
+        @Override
+        public double noseReach() {
+            return this.spine.noseReach();
+        }
+
+        @Override
+        public double noseHeight() {
+            return (this.spine.front().bottom() + this.spine.front().top()) / 2;
         }
 
         @Override
@@ -937,12 +1388,12 @@ class SweptBodyTest {
 
         @Override
         public boolean swimsAt(double x, double y, double z) {
-            return this.swims;
+            return this.swims || z >= this.waterFrom;
         }
     }
 
     /** A small world of blocks; every other place is air. */
-    private static final class World implements CollisionGetter {
+    static final class World implements CollisionGetter {
         private final Set<ChunkPos> unloaded = new HashSet<>();
         private final Map<BlockPos, BlockState> states = new HashMap<>();
 
