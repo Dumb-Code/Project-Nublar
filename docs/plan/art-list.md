@@ -105,8 +105,8 @@ Status words:
 
 | Thing | Done | To check in game | Ready to import | Needs export or conversion | Placeholder or missing | Shared, to confirm | Only if the lead approves (not counted) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Tyrannosaurus | 17 | 37 | 1 | 5 | 29 | 0 | 1 |
-| Velociraptor | 38 | 53 | 12 | 3 | 25 | 0 | 1 |
+| Tyrannosaurus | 16 | 38 | 1 | 5 | 29 | 0 | 1 |
+| Velociraptor | 29 | 63 | 12 | 3 | 24 | 0 | 1 |
 | Dilophosaurus | 32 | 45 | 8 | 3 | 20 | 0 | 1 |
 | Triceratops | 37 | 27 | 7 | 6 | 25 | 3 | 0 |
 | Brachiosaurus | 27 | 30 | 7 | 0 | 30 | 7 | 0 |
@@ -128,12 +128,12 @@ Status words:
 | Digsites and villagers | 0 | 0 | 1 | 0 | 7 | 0 | 0 |
 | Vehicles | 0 | 28 | 1 | 3 | 25 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **243** | **350** | **74** | **47** | **347** | **26** | **3** |
+| **Total (without guns)** | **233** | **361** | **74** | **47** | **346** | **26** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
 - **Counted rows:** 1087 (guns not included).
-- **Work left:** 818 rows (347 to make, 47 to export or convert, 74 to import, 350 to check in game), plus 26 shared files for the artist to confirm.
-- **Done:** 243.
+- **Work left:** 828 rows (346 to make, 47 to export or convert, 74 to import, 361 to check in game), plus 26 shared files for the artist to confirm.
+- **Done:** 233.
 - **Not counted:** 3 rows that wait on the lead, 65 rows with no art needed, 51 rows not in Beta (20 of them in the Release 1 part: 8 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
@@ -202,12 +202,12 @@ Milestone: Dinosaurs.
 
 - Sounds (1): Eat (flesh rip, crunch).
 
-**To fix (42)**
+**To fix (43)**
 
 - Skins, JP set (Rexy female, "Ember" male) (13):
   - Check in game: Female: eyelids (closed eyes); Male: eyelids (closed eyes), teeth, nostrils, base, belly, back, pattern, yellow, feet, mouth, eyes, claws.
-- Animations (29):
-  - Check in game (24): Walk; Run; Drink; Attack 2; Roar 1; Roar 2; Call; Call 2; Rest; Rest idle; Get up; Idle; Look left and right; Shake head; Sneeze; Stalk (extra); Death; Lay eggs; Shake body, scratch, speak (extra); Swim; Eat 1; Eat 2; Attack 1 (bite); Yawn.
+- Animations (30):
+  - Check in game (25): Sniff air; Walk; Run; Drink; Attack 2; Roar 1; Roar 2; Call; Call 2; Rest; Rest idle; Get up; Idle; Look left and right; Shake head; Sneeze; Stalk (extra); Death; Lay eggs; Shake body, scratch, speak (extra); Swim; Eat 1; Eat 2; Attack 1 (bite); Yawn.
   - Export: Sleep; Sit; Snarl (extra).
   - Convert: Injured; Turn left and right.
 
@@ -271,40 +271,40 @@ Mod folder: MOD/textures/entity/tyrannosaurus_rex/<gender>/. REPO: dinosaurs/tyr
 | Guard nest | Adult guards the nest and young | Missing | F2.10 | None |
 | Hatch | Young comes out of the egg | Missing | F2.10 | None |
 | Yawn | Yawn effect needs the motion | To check in game | F2.10 | `yawn` (4.6 s). New 2026-12-25. Plays today: now and then while it stands |
-| Sneeze | Sneeze effect needs the motion | To check in game | F2.10 | `sneeze` (4.71 s). New 2026-12-16. Plays today: now and then while it stands |
+| Sneeze | Sneeze effect needs the motion | To check in game | F2.10 | `sneeze` (4.71 s). New 2026-12-16; the male has a newer one of 2026-12-27. Plays today: now and then while it stands |
 | Startled (extra) | Stand-or-flee reaction. T. rex card extra, wanted for every species | Missing | F2.10 | None in the mod or the rex file |
 | Limp | Low-health walk. Replaces the walk below 30 % health, a config value | Placeholder | F2.10 | Stand-in: the Injured clip. Each species needs a new limp clip |
 | Swim | Water | To check in game | F2.10 | `swim` (6 s). Not changed: 14 of 35 bones not in the model. Plays today: in water |
-| Eat 2 | Hunger, variety | To check in game | F2.10 | `eat2` (3.88 s; `eat_run` in the artist's file). Not changed: 13 bones only. Check that the body moves. Plays today: eating, at random with Eat 1 |
+| Eat 2 | Hunger, variety | To check in game | F2.10 | `eat2` (3.88 s; `eat_run` in the artist's file). Not changed: 13 bones only. Check that the body moves; the male has a newer one of 2026-12-27. Plays today: eating, at random with Eat 1 |
 | Attack 1 (bite) | Attack | To check in game | F2.10 | `attack1` (1 s; `attack_1`). 12 bones, 8 not in the model. Plays today: attack, at random with Attack 2 |
-| Call | Warn or gather the pair | To check in game | F2.10 | `call` (2.71 s). New 2026-12-16. Plays today: the leader calls before a journey |
+| Call | Warn or gather the pair | To check in game | F2.10 | `call` (2.71 s). New 2026-12-16; the male has a newer one of 2026-12-27. Plays today: the leader calls before a journey |
 | Roar 2 (warning) | Warning before attack | To check in game | F2.10 | `roar_2` (3.92 s). New 2026-12-16. F2.21 uses it |
 | Sleep | Sleep need | Needs export | F2.10 | Rex file `sleeping` (bones match). Old: tyrannosaurus_adult_sleeping.dca |
 | Sit | Short sit in the idle pool. Release 1: tame stay (R04) | Needs export | F2.10 | Rex file `resting/sit` (bones match) |
-| Stalk (extra) | Slow hunting approach | To check in game | F2.10 | `stalk` (4.16 s). New 2026-12-16. No use yet |
+| Stalk (extra) | Slow hunting approach | To check in game | F2.10 | `stalk` (4.16 s). New version 2026-12-26. No use yet |
 | Snarl (extra) | Short warning | Needs export | F2.10 | Rex file `snarl` (3 bones) |
-| Attack 2 | Attack | To check in game | F2.10 | `attack2` (2.89 s; `attack_2`). New version 2026-12-25. Plays today: attack, at random with Attack 1 |
+| Attack 2 | Attack | To check in game | F2.10 | `attack2` (2.89 s; `attack_2`). New version 2026-12-25; the male has a newer one of 2026-12-27. Plays today: attack, at random with Attack 1 |
 | Injured | Low health | Needs conversion | F2.10 | Rex file `injured`: 36 of 75 bones match. Old: tyrannosaurus_adult_injured.dca |
 | Turn left and right | Turn in place | Needs conversion | F2.10 | `turn_left`, `turn_right` hold one body pose with no leg steps. 9 of their 19 bones are not in the model. No use yet |
-| Walk | Moving | To check in game | F2.10 | `move.walk` (1.67 s; `walk`). New version 2026-12-16. Plays today: walking |
-| Run | Chase and flee | To check in game | F2.10 | `run` (1.25 s). New version 2026-12-25. Plays today: running |
-| Drink | Thirst | To check in game | F2.10 | `drink` (10 s). New version 2026-12-16. Plays today: drinking |
-| Eat 1 | Hunger, carcass | To check in game | F2.10 | `eat1` (7.5 s; was 4.21 s). New version 2026-12-25. Plays today: eating |
+| Walk | Moving | To check in game | F2.10 | `move.walk` (1.67 s; `walk`). New version 2026-12-26: the feet no longer go into the ground. Plays today: walking |
+| Run | Chase and flee | To check in game | F2.10 | `run` (1.25 s). New version 2026-12-25; the male has a newer one of 2026-12-27. Plays today: running |
+| Drink | Thirst | To check in game | F2.10 | `drink` (10 s). New version 2026-12-16; the male has a newer one of 2026-12-27. Plays today: drinking |
+| Eat 1 | Hunger, carcass | To check in game | F2.10 | `eat1` (7.5 s; was 4.21 s). New version 2026-12-26. Plays today: eating |
 | Roar 1 (long roar) | Fights over rank and rare moments | To check in game | F2.10 | `roar` (12.06 s; `roar_1`). New version 2026-12-16, was 7.5 s; the male has a newer one of 2026-12-25. No use yet |
-| Rest (lie down) | Rest need | To check in game | F2.10 | `rest` (3.96 s; `rest_get_in`). New version 2026-12-25. Plays today: lying down |
-| Rest idle | Lying idle | To check in game | F2.10 | `restidle` (4.54 s; `idle_rest`). New version 2026-12-16. Plays today: resting |
-| Get up | Stand after rest or sleep | To check in game | F2.10 | `getup` (3.38 s; `rest_getup`). New version 2026-12-16. Plays today: getting up |
+| Rest (lie down) | Rest need | To check in game | F2.10 | `rest` (3.96 s; `rest_get_in`). New version 2026-12-26. Plays today: lying down |
+| Rest idle | Lying idle | To check in game | F2.10 | `restidle` (`idle_rest`). New version 2026-12-26: formulas move it as it breathes, was 4.54 s of keys. Plays today: resting |
+| Get up | Stand after rest or sleep | To check in game | F2.10 | `getup` (3.38 s; `rest_getup`). New version 2026-12-26. Plays today: getting up |
 | Idle | Standing idle | To check in game | F2.10 | `misc.idle` (3.54 s; `idle`). New version 2026-12-16, 6 bones, small sway. Plays today: standing |
 | Look left and right | Detection | To check in game | F2.10 | `lookleft`, `lookright` (2.5 s each, head and neck). `lookright` is a new version of 2026-12-16. Plays today: now and then while it stands |
-| Sniff air | Detection | Done | F2.10 | `sniffair` (6 s). Plays today: now and then while it stands |
+| Sniff air | Detection | To check in game | F2.10 | `sniffair` (6 s). The male has a new version of 2026-12-27. Plays today: now and then while it stands |
 | Sniff ground | Detection and idle. Scent trails are not in Beta | Done | F2.10 | `sniffground` (7.58 s). Plays today: now and then while it stands |
-| Shake head | Idle | To check in game | F2.10 | `shakehead` (3.33 s; `shake_head`). New version 2026-12-25. Plays today: now and then while it stands |
+| Shake head | Idle | To check in game | F2.10 | `shakehead` (3.33 s; `shake_head`). New version 2026-12-25; the male has a newer one of 2026-12-27. Plays today: now and then while it stands |
 | Flinch | Hit reaction | Done | F2.10 | `flinch` (1.42 s). Plays today: when hit |
 | Death | Death and carcass | To check in game | F2.10 | `dead` (0.96 s). New version 2026-12-16. Plays today: death. `deadpose` is the still end pose, with no use yet |
 | Mating scrape | A pair ready to breed scrapes the ground with the feet, before mating | Missing, only if the lead schedules it | F2.10 | None. The `scratch` clip is a body scratch, not a ground scrape. Motion reference: research_notes/Animation clip references/library/proposal-nest_scrape.md |
 | Lay eggs (nesting) | Female lays eggs | To check in game | F2.10 | `nesting` (2.5 s). New version 2026-12-16. No use yet |
 | Jump and fall (extra) | Jump gene | Done | F2.10 | `jump/fall` (4 s). No use yet |
-| Shake body, scratch, speak (extra) | Idle variety | To check in game | F2.10 | `shakebody` (2.5 s), `scratch` (5.63 s, new version 2026-12-25; the male has the 6.67 s one), `scratch_2` (4.58 s) and `speak` (2.96 s). Plays today: now and then while it stands, but `speak` has no use yet |
+| Shake body, scratch, speak (extra) | Idle variety | To check in game | F2.10 | `shakebody` (2.5 s), `scratch` (5.63 s; the male has the 6.67 s one), `scratch_2` (4.58 s), `speak` (2.96 s), all new versions of 2026-12-26 and 2026-12-27, and `snort` (1.5 s, new 2026-12-29). Plays today: now and then while it stands, but `speak` has no use yet |
 | Tranquilised | Guns are blocked | Blocked (D08) | F4.7 | Rex file `tranqed` |
 
 ### Sounds
@@ -356,12 +356,12 @@ Mod folder: MOD/textures/entity/tyrannosaurus_rex/<gender>/. REPO: dinosaurs/tyr
 The pack hunter. It calls to its pack, screeches before it attacks and pounces on prey.
 Milestone: Dinosaurs.
 
-**To make (25)**
+**To make (24)**
 
 - Skins, Nublar set (1): Bioluminescence glow mask.
 - Skins, crest and quill variants (2): Nublar male with arm quills: arm-quill layer; Sorna male with arm quills: arm-quill layer.
 - Animations: Sorna model (JP3) (7): Call 2, Call 3, Idle 1, Idle 2, Limp, Rest idle, Get up.
-- Animations (8): Call 2; Call 3; Idle 2; Limp; Guard nest; Hatch; Idle 1 (placeholder); Threat display (screech) (placeholder).
+- Animations (7): Call 2; Call 3; Limp; Guard nest; Hatch; Idle 1 (placeholder); Threat display (screech) (placeholder).
 - Sounds (6): Footsteps; Yawn; Sneeze; Nest call; Mating call; Hatchling sounds.
 - Sprites (1): DNA species icon (test tube, syringe, egg).
 
@@ -369,7 +369,7 @@ Milestone: Dinosaurs.
 
 - Sounds (12): Call (2 files); Screech (4 files) and hiss; Growl; Attack snarl and bite (4 files); Pounce charge (3 files); Laugh (2 files); Hurt (2 files); Death (4 files); Exhale and snort (4 files); Snore; Drink (2 files); Eat (flesh rip, crunch).
 
-**To fix (56)**
+**To fix (66)**
 
 - Models (1):
   - Check in game: Sorna adult model (JP3 look).
@@ -384,8 +384,8 @@ Milestone: Dinosaurs.
 - Animations: Sorna model (JP3) (16):
   - Check in game: Walk, Run, Jump, Drink, Eat, Attack 2 (claw strikes), Call, Sleep, Sniff air, Sniff ground, Look left and right, Head shake, Swim, Attack (bite), Death.
   - Other: Sit (convert).
-- Animations (6):
-  - Check in game: Yawn; Run; Scratch, speak (extra); Sniff air.
+- Animations (16):
+  - Check in game: Idle 2; Yawn; Run; Scratch, speak (extra); Sniff air; Death; Sniff ground; Turn left and right; Drink; Pounce; Call; Sleep; Look left and right; Lay eggs (nesting).
   - Convert: Sit; Get up (wake up).
 
 **Waits on the lead, not counted:** Crouch-then-leap.
@@ -495,38 +495,38 @@ The agent makes each one with the F2.4 mapping tool: the set's body layers moved
 | --- | --- | --- | --- | --- |
 | Call 2 | Second call | Missing | F2.10 | None |
 | Call 3 | Third call | Missing | F2.10 | None |
-| Idle 2 | Standing idle | Missing | F2.10 | None |
+| Idle 2 | Standing idle | To check in game | F2.10 | `idle2` (7 s). New 2026-12-29. Plays today: now and then while it stands |
 | Limp | Low-health walk. Replaces the walk below 30 % health, a config value | Missing | F2.10 | None. Each species needs a new limp clip |
 | Injured or flinch | Hit reaction | Done | F2.10 | `flinch` (1.42 s). Plays today: when hit |
 | Guard nest | Adult guards nest and young | Missing | F2.10 | None |
 | Hatch | Young comes out of the egg | Missing | F2.10 | None |
-| Yawn | Yawn effect needs the motion | To check in game | F2.10 | `yawn` (4.6 s). New 2026-12-25. Plays today: now and then while it stands |
+| Yawn | Yawn effect needs the motion | To check in game | F2.10 | `yawn` (2.7 s; `yawn_new`). New version 2026-12-29. Plays today: now and then while it stands |
 | Shake body (extra) | Idle variety. T. rex card extra, wanted for every species | Done | F2.10 | `shakebody` (1.92 s). Plays today: now and then while it stands |
 | Idle 1 | Standing idle | Placeholder | F2.10 | Stand-in: `misc.idle` is a copy of the `startled` clip. The artist's file has no idle clip |
 | Threat display (screech) | Warning before attack. Needs its own clip, apart from the pack call | Placeholder | F2.10 | Stand-in: `roar`, the pack call clip |
 | Attack 2 (claw strikes) | Attack | Done | F2.10 | `attack2` (1.71 s). Plays today: attack. `left_claw_down` and `right_claw_down` (1 bone each) have no use yet |
-| Scratch, speak (extra) | Idle variety | To check in game | F2.10 | `scratch`. Plays today: now and then while it stands. `speak` (2.96 s, new version 2026-12-25), `speak_2` |
+| Scratch, speak (extra) | Idle variety | To check in game | F2.10 | `scratch` (new version 2026-12-29). Plays today: now and then while it stands. `speak` (2.96 s), `speak_2`. Head tilt, peek to both sides and claw tap: `head_tilt`, `peek_left`, `peek_right`, `claw_tap`, new 2026-12-29, plays today: now and then while it stands |
 | Swim | Water | Done | F2.10 | `swim` (4 s) |
 | Attack (bite) | Attack | Done | F2.10 | `attack1` (1.5 s) |
-| Death | Death | Done | F2.10 | `dead` (1.75 s) |
-| Sniff ground | Detection and idle. Scent trails are not in Beta | Done | F2.10 | `sniffground` (5.5 s). Plays today: now and then while it stands |
-| Turn left and right | Turn in place | Done | F2.10 | `turn_left`, `turn_right` (one pose each). No use yet |
+| Death | Death | To check in game | F2.10 | `dead` (1.75 s). New version 2026-12-29 |
+| Sniff ground | Detection and idle. Scent trails are not in Beta | To check in game | F2.10 | `sniffground` (4.4 s, was 5.5 s). New version 2026-12-29. Plays today: now and then while it stands |
+| Turn left and right | Turn in place | To check in game | F2.10 | `turn_left`, `turn_right` (one pose each). New version 2026-12-29. No use yet |
 | Sit | Sit in the idle pool. Release 1: tame stay (R04) | Needs conversion | F2.10 | REPO animations/nublar/velociraptor_adult_nublar_sitting.dca |
 | Get up (wake up) | Stand after sleep | Needs conversion | F2.10 | REPO animations/nublar/velociraptor_adult_nublar_wakingUp.dca |
 | Walk | Moving | Done | F2.10 | `move.walk` |
 | Run | Chase, pack hunt, flee | To check in game | F2.10 | `run`. New version 2026-12-25. Plays today: running |
-| Drink | Thirst | Done | F2.10 | `drink` (6.58 s) |
+| Drink | Thirst | To check in game | F2.10 | `drink` (6.58 s). New version 2026-12-29 |
 | Eat | Hunger | Done | F2.10 | `eat1` |
 | Crouch-then-leap | A crouch before the leap. In Beta, raptors leap with the `pounce` clip | Missing, only if the lead schedules it | F2.10 | None |
-| Pounce | Pack hunt pounce | Done | F2.10 | `pounce` |
-| Call | Pack call | Done | F2.10 | `roar` (2.75 s). It is also the stand-in for the threat screech |
-| Sleep | Sleep need | Done | F2.10 | `sleep` |
+| Pounce | Pack hunt pounce | To check in game | F2.10 | `pounce`. New version 2026-12-29 |
+| Call | Pack call | To check in game | F2.10 | `roar` (2.75 s; `call`). New version 2026-12-29. It is also the stand-in for the threat screech. `bark_signal` (0.9 s) is new and has no use yet |
+| Sleep | Sleep need | To check in game | F2.10 | `sleep`. New version 2026-12-29 |
 | Rest and rest idle | Rest need | Done | F2.10 | `rest`, `restidle`. The artist's file has no `restidle`: the mod keeps its own, the last pose of `rest` |
 | Jump | Jump gene | Done | F2.10 | `jump/fall` |
 | Sniff air | Detection | To check in game | F2.10 | `sniffair`, `sniffair_2` (3.8 s, new 2026-12-25). Plays today: now and then while it stands |
-| Look left and right | Detection | Done | F2.10 | `lookleft`, `lookright`, `lookaround` |
+| Look left and right | Detection | To check in game | F2.10 | `lookleft`, `lookright` (2.2 s; `look_left_2`, `look_right_2`), `lookaround` (4.6 s; `lookaround_new`). New 2026-12-29. Plays today: now and then while it stands. `lookleft_hold` and `lookright_hold` hold the head to a side and have no use yet |
 | Head shake | Idle | Done | F2.10 | `shakehead`, `headshake` |
-| Lay eggs (nesting) | Female lays eggs | Done | F2.10 | `nesting` |
+| Lay eggs (nesting) | Female lays eggs | To check in game | F2.10 | `nesting`. New version 2026-12-29 |
 | Sneeze | Sneeze effect | Done | F2.10 | `sneeze` |
 | Startled (extra) | Stand-or-flee reaction | Done | F2.10 | `startled` |
 
@@ -720,7 +720,7 @@ Clip file: MOD/animations/entity/dilophosaurus.animation.json. It has the artist
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Get up | Stand after rest | To check in game | F2.10 | `getup` (2.77 s). New 2026-12-25. Plays today: getting up |
+| Get up | Stand after rest | To check in game | F2.10 | `getup` (2.93 s; `get_up`). New version 2026-12-26. Plays today: getting up |
 | Jump | Jump gene | To check in game | F2.10 | `jump/fall` (2 s). New 2026-12-25. No use yet |
 | Idle 2 | Standing idle | Missing | F2.10 | None |
 | Limp | Low-health walk. It replaces the walk below 30 % health, a config value | Missing | F2.10 | None. Each species needs a new limp clip |
@@ -729,7 +729,7 @@ Clip file: MOD/animations/entity/dilophosaurus.animation.json. It has the artist
 | Guard nest | Adult guards nest and young | Missing | F2.10 | None |
 | Hatch | Young comes out of the egg | Missing | F2.10 | None |
 | Yawn | Yawn effect needs the motion | To check in game | F2.10 | `yawn` (3 s). New 2026-12-25. Plays today: now and then while it stands |
-| Sneeze | Sneeze effect needs the motion | To check in game | F2.10 | `sneeze` (1.6 s). New 2026-12-25. Plays today: now and then while it stands |
+| Sneeze | Sneeze effect needs the motion | To check in game | F2.10 | `sneeze` (2.24 s, was 1.6 s). New version 2026-12-26. Plays today: now and then while it stands |
 | Startled (extra) | Stand-or-flee reaction. Wanted for every species | Missing | F2.10 | None |
 | Shake body (extra) | Idle variety. Wanted for every species | To check in game | F2.10 | `shakebody` (1.92 s). New 2026-12-25. Plays today: now and then while it stands |
 | Sleep | Sleep need | To check in game | F2.10 | `sleep` (1.92 s). New 2026-12-25. The clip was empty before |
@@ -739,7 +739,7 @@ Clip file: MOD/animations/entity/dilophosaurus.animation.json. It has the artist
 | Fold frill | Close the frill after the display | To check in game | F2.10 | `fold_frill` (3.58 s). New 2026-12-25. No use yet |
 | Roar (older) | Roar clip of its own | Needs conversion | F2.10 | REPO animations/roar_older.dca |
 | Roar (young) | Roar clip of its own | Needs conversion | F2.10 | REPO animations/roar_young.dca |
-| Sit (rest) | Rest need | To check in game | F2.10 | `rest` (2.88 s). New 2026-12-25. Plays today: lying down |
+| Sit (rest) | Rest need | To check in game | F2.10 | `rest` (2.88 s). New version 2026-12-26. Plays today: lying down |
 | Walk | Moving | Done | F2.10 | `move.walk` |
 | Run | Chase and flee | Done | F2.10 | `run` |
 | Swim | Water | Done | F2.10 | `swim` |
