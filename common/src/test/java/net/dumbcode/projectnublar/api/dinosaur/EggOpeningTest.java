@@ -235,7 +235,7 @@ final class EggOpeningTest {
 
     @Test
     void theBabyHasItsOwnSizeAfterTheHatch() {
-        EntityDimensions body = EntityDimensions.scalable(9.332F, 7.723F);
+        EntityDimensions body = EntityDimensions.scalable(10.352F, 8.219F);
         for (float scale : List.of(0.5F, 1F, 1.5F, 2F)) {
             assertEquals(
                     new EggOpening.BabyPose(1, 0, 0, 0),
@@ -246,7 +246,7 @@ final class EggOpeningTest {
     @Test
     void noBoxOfABabyLeavesTheShellBeforeTheCapIsOff() throws IOException {
         checkCorners("triceratops", 2.945F, 2.267F, 1.32F);
-        checkCorners("brachiosaurus", 4.666F, 7.723F, 1.61F);
+        checkCorners("brachiosaurus", 5.176F, 8.219F, 1.51F);
         checkCorners("velociraptor", 5.174F, 3.490F, 0.6F);
         checkCorners("dilophosaurus", 4.915F, 4.248F, 0.84F);
         checkCorners("gallimimus", 2.950F, 3.301F, 1F);
@@ -400,7 +400,7 @@ final class EggOpeningTest {
         checkFit("Dilophosaurus", EggModels.VELOCIRAPTOR, 4.915F, 4.248F, 0.84F);
         checkFit("Gallimimus", EggModels.NORMAL, 2.950F, 3.301F, 1F);
         checkFit("Triceratops", EggModels.TALL_3, 2.945F, 2.267F, 1.32F);
-        checkFit("Brachiosaurus", EggModels.ROUND, 4.666F, 7.723F, 1.61F);
+        checkFit("Brachiosaurus", EggModels.ROUND, 5.176F, 8.219F, 1.51F);
         checkFit("Tyrannosaurus", EggModels.TYRANNOSAURUS, 6.194F, 4.023F, 1F);
     }
 

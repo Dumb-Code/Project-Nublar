@@ -709,8 +709,16 @@ class MaskedPassTest {
         Vector3f hit = new Vector3f(point).mul(share).sub(corner);
         float a = hit.dot(along) / along.lengthSquared();
         float b = hit.dot(up) / up.lengthSquared();
-        float edge = 1e-3F;
-        return a > -edge && a < 1 + edge && b > -edge && b < 1 + edge;
+        return isWithin(a, along.length()) && isWithin(b, up.length());
+    }
+
+    /**
+     * Whether a part of an edge is on it. The places are floats some 80 blocks away, so a line that
+     * nearly lies in a side is off by 0.0001 blocks, and a cheek is 0.006 blocks thin.
+     */
+    private static boolean isWithin(float part, float length) {
+        float margin = Math.max(1e-3F, 2e-4F / length);
+        return part > -margin && part < 1 + margin;
     }
 
     private static Vector3f place(Vertex vertex) {

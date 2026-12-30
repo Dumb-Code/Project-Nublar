@@ -144,7 +144,7 @@ public final class MovementBoxGameTests {
                         new Adult(
                                 EntityInit.BRACHIOSAURUS.get(),
                                 2.37,
-                                5.74,
+                                5.96,
                                 10.5655,
                                 2.37,
                                 12.43,
@@ -705,7 +705,7 @@ public final class MovementBoxGameTests {
     }
 
     /**
-     * The roof is 10 blocks up, and the adult is 12.43 high, 5.74 of them in the box by which it
+     * The roof is 10 blocks up, and the adult is 12.43 high, 5.96 of them in the box by which it
      * walks. From 6.795 blocks it takes passes of 0.2486 and stops at 9.778.
      */
     public static void

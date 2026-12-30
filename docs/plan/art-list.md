@@ -109,7 +109,7 @@ Status words:
 | Velociraptor | 29 | 63 | 12 | 3 | 24 | 0 | 1 |
 | Dilophosaurus | 32 | 45 | 8 | 3 | 20 | 0 | 1 |
 | Triceratops | 37 | 27 | 7 | 6 | 25 | 3 | 0 |
-| Brachiosaurus | 27 | 30 | 7 | 0 | 30 | 7 | 0 |
+| Brachiosaurus | 2 | 62 | 7 | 0 | 23 | 7 | 0 |
 | Gallimimus | 29 | 14 | 8 | 4 | 34 | 11 | 0 |
 | Dinosaur effects | 0 | 1 | 0 | 0 | 39 | 0 | 0 |
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
@@ -128,12 +128,12 @@ Status words:
 | Digsites and villagers | 0 | 0 | 1 | 0 | 7 | 0 | 0 |
 | Vehicles | 0 | 28 | 1 | 3 | 25 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **233** | **361** | **74** | **47** | **346** | **26** | **3** |
+| **Total (without guns)** | **208** | **393** | **74** | **47** | **339** | **26** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
 - **Counted rows:** 1087 (guns not included).
-- **Work left:** 828 rows (346 to make, 47 to export or convert, 74 to import, 361 to check in game), plus 26 shared files for the artist to confirm.
-- **Done:** 233.
+- **Work left:** 853 rows (339 to make, 47 to export or convert, 74 to import, 393 to check in game), plus 26 shared files for the artist to confirm.
+- **Done:** 208.
 - **Not counted:** 3 rows that wait on the lead, 65 rows with no art needed, 51 rows not in Beta (20 of them in the Release 1 part: 8 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
@@ -1002,29 +1002,30 @@ None is in the mod. REPO folder: dinosaurs/triceratops/sounds/ (32 files).
 The tall sauropod. It eats high leaves, stays in open ground and calls over long distances.
 Milestone: Dinosaurs.
 
-**To make (30)**
+**To make (23)**
 
 - Skins, JP and JP3 sets (1): Bioluminescence glow mask.
-- Animations (17): Stand on hind legs to eat; Call 2; Jump; Limp; Turn left and right; Guard nest; Hatch; Yawn; Sneeze; Startled (extra); Shake body (extra); Scratch (extra); Rest idle (placeholder); Death (placeholder); Rest (lie down) (placeholder); Sit (placeholder); Sleep (placeholder).
+- Animations (10): Jump; Limp; Guard nest; Hatch; Startled (extra); Rest idle; Sit (placeholder); Sleep (placeholder); Drink (placeholder); Get up (placeholder).
 - Sounds (10): Eat (leaf rip, chew); Footsteps and stomp; Tail whip; Sleep breath; Yawn; Sneeze; Snort; Nest call; Mating call; Hatchling sounds.
 
 **To import (7)**
 
 - Sounds (7): Call (3) and broadcast (6); Roar (5) and bellow (4); Growl (3); Attack snarl (3); Hurt (2); Death (2); Drink (2).
 
-**To fix (37)**
+**To fix (69)**
 
-- Models (1):
-  - Check in game: Adult model, JP3 look.
-- Skins, JP and JP3 sets (19):
-  - Check in game: JP3 female: base, red, belly, stripes, eyes, mouth, nostrils, toes, eyelids; JP3 male: base, red, stripes, eyelids; JP female: eyelids.
+- Models (2):
+  - Check in game: Adult model, JP1 look (V2); Adult model, JP3 look.
+- Skins, JP and JP3 sets (26):
+  - Check in game: JP3 female: base, red, belly, stripes, eyes, mouth, nostrils, toes, eyelids; JP3 male: base, red, stripes, eyelids; JP female: base, belly, back, eyes, mouth, nostrils, toes, eyelids.
   - Other: JP3 male: belly (confirm shared), eyes (confirm shared), mouth (confirm shared), nostrils (confirm shared), toes (confirm shared).
 - Skins, JW set (9):
   - Check in game: JW male: base, belly, back, blue, eyes, nostrils, eyelids.
   - Other: JW male: mouth (confirm shared), toes (confirm shared).
 - Skins, sets on the other model (D809) (4):
   - Check in game: Nublar female on the Sorna model, Nublar male on the Sorna model, Sorna female on the Nublar model, Sorna male on the Nublar model.
-- Animations (3): Swim (check in game); Eat (second clip) (check in game); JP3 model clip set (export).
+- Animations (27):
+  - Check in game: every clip of the V2 file: Stand on hind legs to eat, Call 2, Turn left and right, Yawn, Sneeze, Shake body, Scratch, Death, Rest (lie down), Swim, Eat (second clip), Walk, Run, Eat high leaves, Attack, Tail whip, Call, Threat display, Idle 1, Idle 2, Flinch, Sniff air, Sniff ground, Look left and right, Head shake, Speak; JP3 model clip set.
 - Sprites (1): DNA species icon (test tube, syringe, egg) (check in game).
 
 **Elsewhere for this species:**
@@ -1041,7 +1042,7 @@ Milestone: Dinosaurs.
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
 | Adult model, JP3 look | JP3 set uses its own model | To check in game | F2.4 | MOD/geckolib/models/entity/brachiosaurus_sorna.geo.json, exported from REPO models/brachiosaurus_adult_JP3.bbmodel |
-| Adult model, JP1 look | The animal | Done | F2.1 | MOD/geo/entity/brachiosaurus.geo.json. REPO models/brachiosaurus_bb.bbmodel |
+| Adult model, JP1 look | The animal | To check in game | F2.1 | MOD/geckolib/models/entity/brachiosaurus.geo.json, exported from REPO models/brachiosaurus_JP1_V2.bbmodel (V2, 2026-12-29) |
 
 ### Skins and textures: JP and JP3 sets
 
@@ -1078,13 +1079,13 @@ Mod folders: MOD/textures/entity/brachiosaurus/female/ (JP female) and MOD/textu
 | JP male: mouth | Fixed layer | No art needed | F2.4 | The Nublar male is the JW male set (D809) |
 | JP male: nostrils | Fixed layer | No art needed | F2.4 | The Nublar male is the JW male set (D809) |
 | JP male: toes | Fixed layer | No art needed | F2.4 | The Nublar male is the JW male set (D809) |
-| JP female: base | Body colour layer | Done | F2.4 | female/base.png |
-| JP female: belly | Colour layer | Done | F2.4 | female/belly.png |
-| JP female: back | Colour layer | Done | F2.4 | female/back.png |
-| JP female: eyes | Fixed layer | Done | F2.4 | female/eyes.png |
-| JP female: mouth | Fixed layer | Done | F2.4 | female/mouth.png |
-| JP female: nostrils | Fixed layer | Done | F2.4 | female/nostrils.png |
-| JP female: toes | Fixed layer | Done | F2.4 | female/toes.png |
+| JP female: base | Body colour layer | To check in game | F2.4 | female/base.png. V2 skin of 2026-12-29 |
+| JP female: belly | Colour layer | To check in game | F2.4 | female/belly.png. V2 skin of 2026-12-29 |
+| JP female: back | Colour layer | To check in game | F2.4 | female/back.png. V2 skin of 2026-12-29 |
+| JP female: eyes | Fixed layer | To check in game | F2.4 | female/eyes.png. V2 skin of 2026-12-29 |
+| JP female: mouth | Fixed layer | To check in game | F2.4 | shared/mouth.png. V2 skin of 2026-12-29 |
+| JP female: nostrils | Fixed layer | To check in game | F2.4 | female/nostrils.png. V2 skin of 2026-12-29 |
+| JP female: toes | Fixed layer | To check in game | F2.4 | shared/toes.png. V2 skin of 2026-12-29 |
 
 ### Skins and textures: JW set
 
@@ -1118,55 +1119,55 @@ The agent makes each one with the F2.4 mapping tool: the set's body layers moved
 | --- | --- | --- | --- | --- |
 | Nublar female on the Sorna model | Nublar female look on the JP3 model | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/on_brachiosaurus_sorna/female/. Made by an agent; the lead approved the pictures, the artist accepts it |
 | Nublar male on the Sorna model | Nublar male look on the JP3 model | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/on_brachiosaurus_sorna/male/. Made by an agent; the lead approved the pictures, the artist accepts it |
-| Sorna female on the Nublar model | Sorna female look on the JP1 model | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/sorna/on_brachiosaurus/female/. Made by an agent; the lead approved the pictures, the artist accepts it |
-| Sorna male on the Nublar model | Sorna male look on the JP1 model | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/sorna/on_brachiosaurus/male/. Made by an agent; the lead approved the pictures, the artist accepts it |
+| Sorna female on the Nublar model | Sorna female look on the JP1 model | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/sorna/on_brachiosaurus/female/. The V2 skin of REPO _skins/v2/JP1_V2/jp3_female/, which the lead approved on 2026-12-23 |
+| Sorna male on the Nublar model | Sorna male look on the JP1 model | To check in game | F2.4 | MOD/textures/entity/brachiosaurus/sorna/on_brachiosaurus/male/. The V2 skin of REPO _skins/v2/JP1_V2/jp3_male/, which the lead approved on 2026-12-23 |
 
 ### Animations
 
-Clip file: MOD/animations/entity/brachiosaurus.animation.json. REPO file: models/brachiosaurus_bb.bbmodel. The mod `rest` is the REPO `sleep` clip, and the mod `rest2` is the REPO `rest` clip.
+Clip file: MOD/geckolib/animations/entity/brachiosaurus.animation.json. REPO file: models/brachiosaurus_JP1_V2.bbmodel (V2, 31 clips). It has no drink clip and no get-up clip: two stand-ins play until the artist pushes them (D1237).
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Stand on hind legs to eat | Reach the highest leaves | Missing | F2.10 | No clip has this name. Artist to check if `eatingtall2` rears up |
-| Call 2 | Second call | Missing | F2.10 | None |
+| Stand on hind legs to eat | Reach the highest leaves | To check in game | F2.10 | `eat_tall`. New V2 clip of 2026-12-29. No use yet |
+| Call 2 | Second call | To check in game | F2.10 | `call_1` (`call` is the REPO `call_2`). New V2 clip of 2026-12-29. No use yet |
 | Jump | Jump gene | Missing | F2.10 | None |
 | Limp | Low-health walk. It replaces the walk below 30 % health, a config value | Missing | F2.10 | None. Each species needs a new limp clip |
-| Turn left and right | Large animal turns in place | Missing | F2.10 | None |
+| Turn left and right | Large animal turns in place | To check in game | F2.10 | `turn_left`, `turn_right` (one pose each). New V2 clip of 2026-12-29. No use yet |
 | Guard nest | Adult guards nest and young | Missing | F2.10 | None |
 | Hatch | Young comes out of the egg | Missing | F2.10 | None |
-| Yawn | Yawn effect needs the motion | Missing | F2.10 | None |
-| Sneeze | Sneeze effect needs the motion | Missing | F2.10 | None |
+| Yawn | Yawn effect needs the motion | To check in game | F2.10 | `yawn`. New V2 clip of 2026-12-29 |
+| Sneeze | Sneeze effect needs the motion | To check in game | F2.10 | `sneeze`. New V2 clip of 2026-12-29 |
 | Startled (extra) | Stand-or-flee reaction. Wanted for every species | Missing | F2.10 | None |
-| Shake body (extra) | Idle variety. Wanted for every species | Missing | F2.10 | None |
-| Scratch (extra) | Idle variety. Wanted for every species | Missing | F2.10 | None |
+| Shake body (extra) | Idle variety. Wanted for every species | To check in game | F2.10 | `shakebody`. New V2 clip of 2026-12-29 |
+| Scratch (extra) | Idle variety. Wanted for every species | To check in game | F2.10 | `scratch`. New V2 clip of 2026-12-29 |
 | JP3 model: rest idle | Lies still between rest and get up | Missing | F2.10 | None in the JP3 file. The animal holds the last picture of lying down |
 | JP3 model: swim | Water | Missing | F2.10 | None in the JP3 file. The Nublar swim clip plays |
-| Rest idle | Lying idle | Placeholder | F2.10 | Stand-in: `restidle` is a copy of the sleep clip |
-| Death | Death | Placeholder | F2.10 | Stand-in: `dead` is a copy of the sleep clip. No death clip anywhere |
-| Rest (lie down) | Rest need. One lying pose cannot serve rest, sit and sleep | Placeholder | F2.10 | Stand-in: `rest2` (REPO `rest`) |
-| Sit | Sit in the idle pool. Release 1: tame stay (R04). It needs its own clip | Placeholder | F2.10 | Stand-in: `rest2` (REPO `rest`) |
-| Sleep | Sleep need, and the ride in the cargo cage (F4.5). It needs its own clip: change this lying pose or make a new one, with the legs tucked in. Today the adult lies 5.8 blocks wide, 3.4 high and 12.6 long. The cargo cage is 5.0 blocks wide outside, so the pose must be narrower than that (D852) | Placeholder | F2.10, F4.5 | Stand-in: `rest` (8.25 s, REPO `sleep`). It ends in almost the same lying pose as `rest2` |
-| Swim | Water | To check in game | F2.10 | `swim` has no length set: check that it loops |
-| Eat (second clip) | Hunger variety | To check in game | F2.10 | `eat1` (REPO `eatingtall`, 12 bones) |
+| Rest idle | Lying idle | Missing | F2.10 | None in the V2 file. The animal holds the last picture of lying down |
+| Death | Death | To check in game | F2.10 | `dead` (REPO `death`). New V2 clip of 2026-12-29 |
+| Rest (lie down) | Rest need. One lying pose cannot serve rest, sit and sleep | To check in game | F2.10 | `rest`, 4.5 s. New V2 clip of 2026-12-29 |
+| Sit | Sit in the idle pool. Release 1: tame stay (R04). It needs its own clip | Placeholder | F2.10 | Stand-in: `rest` |
+| Sleep | Sleep need, and the ride in the cargo cage (F4.5). It needs its own clip: change this lying pose or make a new one, with the legs tucked in. The V2 adult lies 2.8 blocks wide, 10.3 high with its neck up, and 11.3 long. The cargo cage is 5.0 blocks wide outside, so the width fits (D852) | Placeholder | F2.10, F4.5 | Stand-in: `rest`, 4.5 s |
+| Swim | Water | To check in game | F2.10 | `swim`, 3.2 s. New V2 clip of 2026-12-29 |
+| Eat (second clip) | Hunger variety | To check in game | F2.10 | `eat1` (REPO `eatingtall`). New V2 clip of 2026-12-29 |
 | JP3 model clip set | All clips for the JP3 model | To check in game | F2.10 | MOD/geckolib/animations/entity/brachiosaurus_sorna.animation.json, 24 clips. `dead` is a copy of the artist’s sleep clip |
 | Lay eggs (nesting) | Female builds a nest and lays eggs. This species plays an idle clip | No art needed | F2.10 | Uses an idle clip |
-| Walk | Moving | Done | F2.10 | `move.walk` |
-| Run | Flee | Done | F2.10 | `run` |
-| Drink | Thirst | Done | F2.10 | `drink`, `Drinking2` |
-| Eat high leaves | Eats high leaves | Done | F2.10 | `eatingtall2` |
-| Attack (neck attack, stomp) | Attack | Done | F2.10 | `attack1`, `Neck Attack2`, `Stomp` |
-| Tail whip | Defence against predators | Done | F2.10 | `tailwhip` |
-| Call | Long-range call | Done | F2.10 | `call` (11 bones) |
-| Threat display (roar) | Warning before attack | Done | F2.10 | `roar` |
-| Get up | Stand after rest | Done | F2.10 | `getup` |
-| Idle 1 | Standing idle | Done | F2.10 | `misc.idle` |
-| Idle 2 | Standing idle | Done | F2.10 | `idle2` |
-| Flinch | Hit reaction | Done | F2.10 | `flinch` |
-| Sniff air | Detection | Done | F2.10 | `sniffair` |
-| Sniff ground | Detection and idle. Scent trails are not in Beta | Done | F2.10 | `sniffground` |
-| Look left and right | Detection | Done | F2.10 | `lookleft`, `lookright`, `lowlevellookleft`, `lowlevellookright` |
-| Head shake | Idle | Done | F2.10 | `shakehead` |
-| Speak (extra) | Short vocal | Done | F2.10 | `speak` |
+| Walk | Moving | To check in game | F2.10 | `move.walk`. New V2 clip of 2026-12-29 |
+| Run | Flee | To check in game | F2.10 | `run`. New V2 clip of 2026-12-29 |
+| Drink | Thirst | Placeholder | F2.10 | Stand-in: a copy of `sniffground`. The snout stays about 2 blocks over the ground |
+| Eat high leaves | Eats high leaves | To check in game | F2.10 | `eatingtall2`. New V2 clip of 2026-12-29 |
+| Attack (neck attack, stomp) | Attack | To check in game | F2.10 | `attack1` (REPO `neck_attack_1`), `Stomp`. New V2 clip of 2026-12-29 |
+| Tail whip | Defence against predators | To check in game | F2.10 | `tailwhip`. New V2 clip of 2026-12-29 |
+| Call | Long-range call | To check in game | F2.10 | `call` (REPO `call_2`). New V2 clip of 2026-12-29 |
+| Threat display (roar) | Warning before attack | To check in game | F2.10 | `roar`. New V2 clip of 2026-12-29 |
+| Get up | Stand after rest | Placeholder | F2.10 | Stand-in: `rest` played backwards |
+| Idle 1 | Standing idle | To check in game | F2.10 | `misc.idle`. New V2 clip of 2026-12-29 |
+| Idle 2 | Standing idle | To check in game | F2.10 | `idle2`. New V2 clip of 2026-12-29 |
+| Flinch | Hit reaction | To check in game | F2.10 | `flinch`. New V2 clip of 2026-12-29 |
+| Sniff air | Detection | To check in game | F2.10 | `sniffair`, `sniffair_2`. New V2 clip of 2026-12-29 |
+| Sniff ground | Detection and idle. Scent trails are not in Beta | To check in game | F2.10 | `sniffground`. New V2 clip of 2026-12-29 |
+| Look left and right | Detection | To check in game | F2.10 | `lookleft`, `lookright`. New V2 clip of 2026-12-29 |
+| Head shake | Idle | To check in game | F2.10 | `shakehead`. New V2 clip of 2026-12-29 |
+| Speak (extra) | Short vocal | To check in game | F2.10 | `speak`. New V2 clip of 2026-12-29 |
 
 ### Sounds
 
@@ -2883,7 +2884,7 @@ Milestone: World and vehicles.
 
 **Clips for the cages** (counted under each species)
 
-- Brachiosaurus: a lying pose that fits the cargo cage. Today it lies 5.8 blocks wide, and the cage is 5.0 blocks wide outside.
+- Brachiosaurus: the V2 lying pose is 2.8 blocks wide and fits the cargo cage (5.0 blocks wide outside). The Sorna model still lies wider than the cage.
 - Gallimimus and Dilophosaurus: a lying clip. They cannot ride in a cage until it exists.
 
 ### Models

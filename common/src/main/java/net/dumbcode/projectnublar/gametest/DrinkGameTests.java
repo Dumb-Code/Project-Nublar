@@ -127,7 +127,7 @@ public final class DrinkGameTests {
                     new Numbers(EntityInit.VELOCIRAPTOR, 13, 2, 60, 120),
                     new Numbers(EntityInit.DILOPHOSAURUS, 12, 3, 200, 400),
                     new Numbers(EntityInit.TRICERATOPS, 21, 3, 160, 300),
-                    new Numbers(EntityInit.BRACHIOSAURUS, 41, 2, 200, 400),
+                    new Numbers(EntityInit.BRACHIOSAURUS, 41, 4, 200, 400),
                     new Numbers(EntityInit.GALLIMIMUS, 10, 2, 60, 160));
 
     /**
@@ -906,8 +906,8 @@ public final class DrinkGameTests {
         private static int clipOf(Dinosaur animal) {
             String model = animal.drawnModel().getPath();
             return switch (model) {
-                case "brachiosaurus", "brachiosaurus_sorna" ->
-                        animal.actionVariant() == 0 ? 415 : 436;
+                case "brachiosaurus" -> 251;
+                case "brachiosaurus_sorna" -> animal.actionVariant() == 0 ? 415 : 436;
                 case "dilophosaurus" -> 80;
                 case "gallimimus" -> 100;
                 case "triceratops" -> 142;

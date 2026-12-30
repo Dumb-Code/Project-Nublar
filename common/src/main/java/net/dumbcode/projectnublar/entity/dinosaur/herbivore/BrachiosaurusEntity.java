@@ -10,26 +10,25 @@ public class BrachiosaurusEntity extends HerbivoreDinosaur {
      * Adult scale at {@code SIZE} gene 0: 12.5 blocks tall, the lead's interim adult height (D11, {@code docs/plan/feature-specs.md}, "Size").
      * It was 2.5 on 1.20.1.
      */
-    public static final float ADULT_SCALE_OFFSET = 1.61F;
+    public static final float ADULT_SCALE_OFFSET = 1.51F;
     /**
      * Corrected adult body box width, in blocks: the box of {@code docs/dinosaur-hitboxes-and-movement-design.md},
-     * "Part counts and boxes", line 192 (the legs spread 3.68 blocks at render scale 2.5, "Notes on the layouts",
-     * line 223), brought to scale 1.61. The size that a player hits.
+     * "Part counts and boxes", line 192. The torso is 1.88 blocks across and the legs are 2.57, so each foot stands
+     * 0.1 blocks out of it. The size that a player hits.
      */
     private static final float BOX_WIDTH = 2.37F;
     /**
-     * Corrected adult body box height, in blocks: the posed model height 7.723 (measured from
+     * Corrected adult body box height, in blocks: the posed model height 8.219 (measured from
      * {@code brachiosaurus.geo.json} with the bone and cube rotations applied, highest point the male crest) times
-     * render scale 1.61. {@code docs/codebase-analysis.md}, "Model heights", line 2787, lists 7.8; Task 15 confirms
-     * the value with F3+B. The size that a player hits.
+     * render scale 1.51. The size that a player hits.
      */
     private static final float BOX_HEIGHT = 12.43F;
     /**
-     * Adult movement box width, in blocks: {@link #BOX_WIDTH} (torso and legs measure 2.35 blocks across).
+     * Adult movement box width, in blocks: {@link #BOX_WIDTH}.
      */
     private static final float MOVEMENT_BOX_WIDTH = 2.37F;
     /** Adult movement box height, in blocks: the top of the torso, without neck and head (measured, F2.2). */
-    private static final float MOVEMENT_BOX_HEIGHT = 5.74F;
+    private static final float MOVEMENT_BOX_HEIGHT = 5.96F;
     /** {@link #adultBodyBox()}: built once, as herd code reads it in each tick. */
     private static final EntityDimensions BODY_BOX = EntityDimensions.scalable(BOX_WIDTH, BOX_HEIGHT);
     /** {@link #correctedBaseBox()}: built once, as each change of size and the render path read it. */
@@ -40,9 +39,9 @@ public class BrachiosaurusEntity extends HerbivoreDinosaur {
      * origin in {@code brachiosaurus.geo.json}'s bind pose, bone and cube rotations applied (the tail tip). Used only
      * for view culling.
      */
-    private static final float MODEL_REACH = 4.666F;
+    private static final float MODEL_REACH = 5.176F;
     /** Drawn model top, in blocks at render scale 1: the same measurement's highest vertex (the male crest). */
-    private static final float MODEL_TOP = 7.723F;
+    private static final float MODEL_TOP = 8.219F;
     /** {@link #modelBounds()}: built once, as the renderer reads it every frame. */
     private static final EntityDimensions MODEL_BOUNDS = EntityDimensions.scalable(2 * MODEL_REACH, MODEL_TOP);
 

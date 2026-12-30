@@ -95,7 +95,7 @@ public final class FitWalkGameTests {
                 new Adult(EntityInit.DILOPHOSAURUS.get(), 0.94, 2.43, 2.3),
                 new Adult(EntityInit.TRICERATOPS.get(), 1.45, 2.81, 1.4),
                 new Adult(EntityInit.TYRANNOSAURUS_REX.get(), 1.56, 3.81, 2.2),
-                new Adult(EntityInit.BRACHIOSAURUS.get(), 2.37, 5.74, 1.3));
+                new Adult(EntityInit.BRACHIOSAURUS.get(), 2.37, 5.96, 1.3));
     }
 
     // The scenes.

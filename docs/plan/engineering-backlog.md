@@ -8913,6 +8913,38 @@ The swim clip moves the legs and tail. Code tips the whole body on top of it. It
 - The water acceptance lines of F2.1 still pass.
 - In-game playtest: watch each species cross a lake, turn and climb out.
 
+### F2.28: Brachiosaurus V2, Nublar
+
+F2.28 gives the Nublar Brachiosaurus its new model (D1237). The Sorna Brachiosaurus keeps its model until its own V2 has clips.
+
+- **Size:** L
+- **Depends on:** F2.2
+- **Takes from them:** the step table and the paces of F2.2, which are measured on the model.
+
+**In game:** the Nublar Brachiosaurus is as tall as before, holds its neck farther forward and has a new head. It walks, runs, swims, calls, stomps, rests and falls with new clips.
+
+#### Art in ProjectNublar-Assets (checked 2026-12-29, `2d2e383`)
+
+- `models/brachiosaurus_JP1_V2.bbmodel`: 75 bones, 74 cubes with its teeth, 31 clips. The four approved skins are in `textures/_skins/v2/JP1_V2/`.
+- **No drinking clip.** The sniff at the ground stands in (`drink` is a copy of `sniff_ground`). The snout stays about 2 blocks over the ground.
+- **No get-up clip.** `rest` played backwards stands in (`getup`).
+- **No resting clip.** `rest` holds its last pose, so nothing is missed.
+
+#### Scope
+
+- [x] Export the model and clips. The names follow `AnimationChoice`. `eat_tall` (it rears up), `call_1` and the turn poses are in the file, and nothing plays them yet.
+- [x] The four V2 skins, with the Sorna skins on this model, and its eyelids, pigment tables and palettes.
+- [x] The body box, spine, waterline, strides, step table and preview size, measured again. The adult keeps its height of 12.43 blocks. The box by which it walks is 5.96 blocks high (was 5.74).
+- [x] The Sorna model has a step table and a waterline of its own: the old values.
+- [ ] The real drink and get-up clips take the place of the two stand-ins when the artist pushes them.
+- [x] The cheek skin (D1235) has the points that the lead set on the V2 head.
+
+#### Acceptance (both loaders)
+
+- The unit tests of the clips, the standing feet, the pigment tables and the preview pass for the new model.
+- Pictures of both sexes and all four skins beside the showcase pictures of the artist.
+- In-game playtest: watch it walk, stop, swim, eat, drink, lie down and get up. A thirsty adult puts its snout into the water when the real drink clip is in.
+
 ## M3. Park
 
 M3 lets the player keep animals behind powered fences that play like the original 1.12.2 fence, run a power grid with pylons, and feed animals from outside the paddock.
@@ -13659,6 +13691,7 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1232 | F1.15 | Do riders see the song on the gauge and also the game's "Now Playing" line? | Answered 2026-12-29 (lead): both | Answered |
 | D1233 | F1.15 | What does a truck say that stalls in deep water? It has no winch. | Answered 2026-12-29 (lead): "Engine stalled: too deep. Tow it out with a Jeep." | Answered |
 | D1234 | F1.15 | F1 hides the ghosts of machine parts and not those of vehicle parts. Change it? | Answered 2026-12-29 (lead): leave it | Answered |
+| D1237 | F2.28 | The Nublar Brachiosaurus gets the V2 model (lead, 2026-12-29: "ready to replace the one in-game"). V2 has no drinking clip and no get-up clip. Swap now or wait for the two clips? | Answered 2026-12-29 (lead): swap now, with the ground sniff as the drink and `rest` played backwards as the get-up, until the artist pushes the two clips | Answered |
 
 ## Change log
 

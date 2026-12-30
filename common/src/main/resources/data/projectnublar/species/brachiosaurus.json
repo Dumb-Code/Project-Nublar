@@ -3,7 +3,7 @@
   "entity_type": "projectnublar:brachiosaurus",
   "clade": "sauropodomorpha",
   "stats": {
-    "_basis": "max_health, attack_damage, defense, speed and energy: section 11.16 (docs/codebase-analysis.md). hunger and thirst: backlog M0.B00 table, lead 2026-10-12. health_regen_ticks_per_half_heart: the lead's full-heal time of 2026-12-17 (D922), 60 minutes. speed sets no speed of the animal: the body speeds are movement.walk_speed and movement.run_speed. drink_seconds_to_full and stay_after_drink_ticks: F1.15, start values for the playtest; an empty thirst bar takes two rounds of its clip of 20.7 seconds (the second clip: 21.8). stay_after_meal_ticks: F1.15, a start value for the playtest; a plant eater soon looks for its next food.",
+    "_basis": "max_health, attack_damage, defense, speed and energy: section 11.16 (docs/codebase-analysis.md). hunger and thirst: backlog M0.B00 table, lead 2026-10-12. health_regen_ticks_per_half_heart: the lead's full-heal time of 2026-12-17 (D922), 60 minutes. speed sets no speed of the animal: the body speeds are movement.walk_speed and movement.run_speed. drink_seconds_to_full and stay_after_drink_ticks: F1.15, start values for the playtest; an empty thirst bar takes four rounds of its clip of 12.5 seconds (the last for a small rest), the ground sniff that stands in until the drink clip of the V2 model is there (a skin set with the Sorna model: two rounds of 20.7 seconds). stay_after_meal_ticks: F1.15, a start value for the playtest; a plant eater soon looks for its next food.",
     "max_health": 300,
     "health_regen_ticks_per_half_heart": 240,
     "attack_damage": 12,
@@ -47,19 +47,19 @@
     }
   },
   "body": {
-    "_basis": "weight_class: D758. adult_mass_kg: D741, the franchise mass scaled to base_height_blocks. waterline: D742, tuned on the model (the lead, 2026-12-23): the top of the back at the shoulders is about 0.2 blocks above the water, 0.1 to 0.33 in the main idle and 0.2 to 0.6 in the swim clip. acceleration_ticks and wade_share absent: the values of the class (D758). spine: measured on the model on 2026-12-23 (F2.2) in the rest pose, for an adult at size ratio 1, in blocks from the origin. trunk: the torso as two squares, the front one first.",
+    "_basis": "weight_class: D758. adult_mass_kg: D741, the franchise mass scaled to base_height_blocks. waterline: D742, tuned on the model by the rule of the lead of 2026-12-23, that the top of the back is about 0.2 blocks above the water. On the V2 model it is 0.28 at rest, 0.19 to 0.35 in the main idle and 0.14 to 0.27 in the swim clip. The set sorna has the 0.42 of its own model. acceleration_ticks and wade_share absent: the values of the class (D758). spine: measured on the V2 model on 2026-12-29 in the rest pose, for an adult at size ratio 1, in blocks from the origin. trunk: the torso as two squares, the front one first.",
     "weight_class": "titanic",
     "adult_mass_kg": 56400,
-    "waterline": 0.42,
+    "waterline": 0.43,
     "spine": {
-      "nose_reach": 3.45,
-      "chest_reach": 3.08,
-      "hip_reach": 2.47,
-      "tail_reach": 7.51,
+      "nose_reach": 4.93,
+      "chest_reach": 2.95,
+      "hip_reach": 2.79,
+      "tail_reach": 7.81,
       "half_width": 1.185,
       "trunk": [
-        { "ahead": 1.69, "side": 2.77, "bottom": 1.72, "top": 5.74 },
-        { "ahead": -1.09, "side": 2.77, "bottom": 1.72, "top": 5.74 }
+        { "ahead": 1.52, "side": 2.87, "bottom": 1.54, "top": 5.96 },
+        { "ahead": -1.35, "side": 2.87, "bottom": 1.54, "top": 5.96 }
       ]
     }
   },
@@ -162,23 +162,24 @@
           "height_blocks": 7.768,
           "bounds_width": 10.057,
           "bounds_height": 7.768
-        }
+        },
+        "overrides": { "body": { "waterline": 0.42 } }
       }
     ],
     "palettes": [
-      {"layer": "base", "sex": "male", "median": {"saturation": 0.6, "lightness": 34.3}, "palettes": [
+      {"layer": "base", "sex": "male", "median": {"saturation": 0.6, "lightness": 34.7}, "palettes": [
         {"hue": [240, 240], "saturation": [1, 1], "lightness": [34, 35], "weight": 80},
-        {"hue": [240, 240], "saturation": [1, 1], "lightness": [32, 33], "weight": 8},
-        {"hue": [240, 240], "saturation": [1, 1], "lightness": [36, 36], "weight": 8},
-        {"hue": [240, 240], "saturation": [1, 1], "lightness": [30, 31], "weight": 3},
-        {"hue": [240, 240], "saturation": [1, 1], "lightness": [37, 39], "weight": 1}
+        {"hue": [240, 240], "saturation": [1, 1], "lightness": [33, 33], "weight": 8},
+        {"hue": [240, 240], "saturation": [1, 1], "lightness": [36, 37], "weight": 8},
+        {"hue": [240, 240], "saturation": [1, 1], "lightness": [30, 32], "weight": 3},
+        {"hue": [240, 240], "saturation": [1, 1], "lightness": [38, 39], "weight": 1}
       ]},
       {"layer": "back", "sex": "male", "median": {"saturation": 4.3, "lightness": 26.5}, "palettes": [
-        {"hue": [24, 24], "saturation": [4, 5], "lightness": [26, 27], "weight": 80},
-        {"hue": [24, 24], "saturation": [3, 5], "lightness": [24, 25], "weight": 8},
-        {"hue": [24, 24], "saturation": [3, 5], "lightness": [28, 29], "weight": 8},
-        {"hue": [24, 24], "saturation": [3, 6], "lightness": [21, 23], "weight": 3},
-        {"hue": [24, 24], "saturation": [3, 6], "lightness": [30, 31], "weight": 1}
+        {"hue": [25, 25], "saturation": [4, 5], "lightness": [26, 27], "weight": 80},
+        {"hue": [25, 25], "saturation": [3, 5], "lightness": [24, 25], "weight": 8},
+        {"hue": [25, 25], "saturation": [3, 5], "lightness": [28, 29], "weight": 8},
+        {"hue": [25, 25], "saturation": [3, 6], "lightness": [21, 23], "weight": 3},
+        {"hue": [25, 25], "saturation": [3, 6], "lightness": [30, 31], "weight": 1}
       ]},
       {"layer": "belly", "sex": "male", "median": {"saturation": 17.0, "lightness": 61.4}, "palettes": [
         {"hue": [27, 28], "saturation": [16, 18], "lightness": [61, 62], "weight": 40},
@@ -204,12 +205,12 @@
         {"hue": [16, 28], "saturation": [15, 24], "lightness": [40, 42], "weight": 3},
         {"hue": [16, 28], "saturation": [15, 24], "lightness": [48, 49], "weight": 1}
       ]},
-      {"layer": "back", "sex": "female", "median": {"saturation": 6.6, "lightness": 27.6}, "palettes": [
-        {"hue": [7, 7], "saturation": [6, 8], "lightness": [27, 29], "weight": 80},
-        {"hue": [7, 7], "saturation": [5, 8], "lightness": [25, 26], "weight": 8},
-        {"hue": [7, 7], "saturation": [5, 8], "lightness": [30, 31], "weight": 8},
-        {"hue": [7, 7], "saturation": [5, 8], "lightness": [21, 24], "weight": 3},
-        {"hue": [7, 7], "saturation": [5, 8], "lightness": [32, 36], "weight": 1}
+      {"layer": "back", "sex": "female", "median": {"saturation": 6.4, "lightness": 27.5}, "palettes": [
+        {"hue": [5, 5], "saturation": [6, 8], "lightness": [27, 29], "weight": 80},
+        {"hue": [5, 5], "saturation": [5, 8], "lightness": [25, 26], "weight": 8},
+        {"hue": [5, 5], "saturation": [5, 8], "lightness": [30, 31], "weight": 8},
+        {"hue": [5, 5], "saturation": [5, 8], "lightness": [21, 24], "weight": 3},
+        {"hue": [5, 5], "saturation": [5, 8], "lightness": [32, 36], "weight": 1}
       ]},
       {"layer": "belly", "sex": "female", "median": {"saturation": 38.0, "lightness": 80.4}, "palettes": [
         {"hue": [40, 41], "saturation": [37, 39], "lightness": [80, 81], "weight": 40},

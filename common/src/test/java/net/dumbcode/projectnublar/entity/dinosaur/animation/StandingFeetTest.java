@@ -77,7 +77,10 @@ class StandingFeetTest {
                     new Adult("dilophosaurus", 0.84, 0.115, 8),
                     new Adult("tyrannosaurus_rex", 1, 0.11, 20),
                     new Adult("triceratops", 1.32, 0.07, 20),
-                    new Adult("brachiosaurus", 1.61, 0.065, 30));
+                    new Adult("brachiosaurus", 1.51, 0.065, 30));
+
+    /** The most that a foot comes up in a quiet step, in pixels of the model. */
+    private static final double MOST_LIFT_PIXELS = 4.5;
 
     /** The stops of a species are spread over its walk cycle. */
     private static final int STOPS = 12;
@@ -118,7 +121,7 @@ class StandingFeetTest {
             assertTrue(back.standing < 0.1, numbers);
             assertTrue(back.slide < before.stop / 3, numbers);
             assertTrue(back.lowestLift > pixel, numbers);
-            assertTrue(back.highestLift() < 4.5 * pixel, numbers);
+            assertTrue(back.highestLift() < MOST_LIFT_PIXELS * pixel, numbers);
             assertTrue(back.offTheLine < 3 * pixel, numbers);
             assertEquals(0, back.bodyWay, 0.0001, numbers);
             assertEquals(0, back.farthestFromDefault, 0.001, numbers);
@@ -258,7 +261,8 @@ class StandingFeetTest {
             String numbers =
                     "%s: stop %.2f and %.0f, way back %.2f and %.0f"
                             .formatted(adult.species, stopFoot, stopBone, backFoot, backBone);
-            // The Tyrannosaurus lifts its toes early in its walk, so a foot comes down from higher: 0.43.
+            // The Tyrannosaurus lifts its toes early in its walk, so a foot comes down from higher:
+            // 0.43.
             assertTrue(stopFoot < 0.45, numbers);
             assertTrue(stopBone < 40, numbers);
             assertTrue(backFoot < 0.35, numbers);
@@ -661,19 +665,23 @@ class StandingFeetTest {
     /**
      * Every foot of a standing animal is on the ground, in whatever phase its walk ended and in
      * every clip that an animal plays while it stands. A clip that moves the legs too far for that
-     * ends the stance, and may be as far off as it is alone.
+     * ends the stance, and may be as far off as it is alone. After three seconds the legs step back
+     * one by one, and such a foot may go as high as in any quiet step.
      */
     @Test
     void noFootStandsInTheAirOrInTheGroundInAnyClip() {
         for (Adult adult : ADULTS) {
             for (String clip : clipsWhileStanding(adult)) {
-                double alone = height(new Walk(adult, false), clip, 0);
+                Heights alone = heights(new Walk(adult, false), clip, 0);
+                double most = Math.max(0.25, Math.max(alone.standing, alone.stepping) + 0.05);
+                double mostInStep = Math.max(most, MOST_LIFT_PIXELS * adult.scale / 16);
                 for (int i = 0; i < STOPS; i++) {
-                    double height = height(new Walk(adult, true), clip, i);
-                    assertTrue(
-                            height < Math.max(0.25, alone + 0.05),
-                            "%s, %s after stop %d: %.2f, alone %.2f"
-                                    .formatted(adult.species, clip, i, height, alone));
+                    Heights heights = heights(new Walk(adult, true), clip, i);
+                    String numbers =
+                            "%s, %s after stop %d: %s, alone %s"
+                                    .formatted(adult.species, clip, i, heights, alone);
+                    assertTrue(heights.standing < most, numbers);
+                    assertTrue(heights.stepping < mostInStep, numbers);
                 }
             }
         }
@@ -693,15 +701,26 @@ class StandingFeetTest {
         return names;
     }
 
-    private static double height(Walk walk, String clip, int stop) {
+    private static Heights heights(Walk walk, String clip, int stop) {
         walk.walkAndStop(stop);
         walk.play(0, 10);
         walk.act(clip);
         walk.play(0, 8);
         walk.farthestFromGround = 0;
-        walk.play(0, 80);
-        return walk.farthestFromGround;
+        walk.play(0, 40);
+        double standing = walk.farthestFromGround;
+        walk.farthestFromGround = 0;
+        walk.play(0, 40);
+        return new Heights(standing, walk.farthestFromGround);
     }
+
+    /**
+     * How far a foot is from the ground, in blocks.
+     *
+     * @param standing before the first leg steps back to the default pose
+     * @param stepping while the legs do that
+     */
+    private record Heights(double standing, double stepping) {}
 
     /** These clips leave the legs alone: the animal eats, bites or calls in the stride it has. */
     @Test

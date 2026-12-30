@@ -155,7 +155,7 @@ class ShippedSpeciesFilesTest {
         assertTrue(triceratops < lowestNostril - 0.05 && triceratops > lowestNostril - 0.15,
                 "The water is " + triceratops + " blocks above the feet, the nostrils " + lowestNostril);
 
-        double lowestBack = 5.318;
+        double lowestBack = 5.532;
         double brachiosaurus = surfaceAboveFeet("brachiosaurus");
         assertTrue(brachiosaurus < lowestBack - 0.05 && brachiosaurus > lowestBack - 0.2,
                 "The water is " + brachiosaurus + " blocks above the feet, the back " + lowestBack);
@@ -302,9 +302,9 @@ class ShippedSpeciesFilesTest {
                         new BodySpine.TrunkBox(-0.51, 1.67, 0.90, 2.81)),
                 4, breakAtThreeQuarters);
         assertTravels("brachiosaurus",
-                new BodySpine(3.45, 3.08, 2.47, 7.51, 1.185,
-                        new BodySpine.TrunkBox(1.69, 2.77, 1.72, 5.74),
-                        new BodySpine.TrunkBox(-1.09, 2.77, 1.72, 5.74)),
+                new BodySpine(4.93, 2.95, 2.79, 7.81, 1.185,
+                        new BodySpine.TrunkBox(1.52, 2.87, 1.54, 5.96),
+                        new BodySpine.TrunkBox(-1.35, 2.87, 1.54, 5.96)),
                 6, new LeafRule(LeafRule.Mode.BREAK, 0.5));
 
         assertBands("gallimimus", 24, 12, 12);

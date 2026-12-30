@@ -31,7 +31,7 @@ class ActionClipsTest {
     private static final Map<String, Lengths> MODELS =
             Map.of(
                     "brachiosaurus",
-                    new Lengths(ticks(137), ticks(415, 436), ticks(165)),
+                    new Lengths(ticks(137), ticks(251), ticks(91)),
                     "brachiosaurus_sorna",
                     new Lengths(ticks(137), ticks(415, 436), ticks(165)),
                     "dilophosaurus",

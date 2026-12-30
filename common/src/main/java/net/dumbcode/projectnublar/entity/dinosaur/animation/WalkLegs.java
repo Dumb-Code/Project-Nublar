@@ -137,9 +137,10 @@ record WalkLegs(
     record Lift(String clip, double phase, double share, boolean isMirrored) {}
 
     /**
-     * By registry id. The Velociraptor calls its left thigh {@code thighLeft} and its right one
-     * {@code legUpperRight}, so a mirrored bend leaves its thigh as it is and lifts the foot with
-     * the other bones of the leg.
+     * By the id of the species, and by that of a model whose walk is not the one of its species.
+     * The Velociraptor calls its left thigh {@code thighLeft} and its right one {@code
+     * legUpperRight}, so a mirrored bend leaves its thigh as it is and lifts the foot with the
+     * other bones of the leg.
      */
     private static final Map<String, WalkLegs> SPECIES =
             Map.of(
@@ -192,6 +193,20 @@ record WalkLegs(
                                                     step(0.167, 0.651, "ram", 0.737, 0.38))),
                     "brachiosaurus",
                             new WalkLegs(
+                                    0.146,
+                                    0.5,
+                                    Set.of("root", "hips"),
+                                    Map.of("thighLeft", "root", "thighRight", "root"),
+                                    Map.of(
+                                            Leg.LEFT, step(0.17, 0.74, "swim", 0.594, 0.65),
+                                            Leg.RIGHT,
+                                                    mirroredStep(0.67, 0.74, "swim", 0.594, 0.65),
+                                            Leg.FRONT_LEFT,
+                                                    step(0.979, 0.531, "attack1", 0.562, 0.9),
+                                            Leg.FRONT_RIGHT,
+                                                    step(0.479, 0.531, "eat_tall", 0.688, 0.3))),
+                    "brachiosaurus_sorna",
+                            new WalkLegs(
                                     0.083,
                                     0.75,
                                     Set.of("Root", "hips"),
@@ -216,6 +231,18 @@ record WalkLegs(
     /** Returns the legs of a species by its registry id, or {@code null} for one not measured. */
     static @Nullable WalkLegs of(String speciesId) {
         return SPECIES.get(speciesId);
+    }
+
+    /**
+     * Returns the legs of a model, or those of its species when the model has none of its own.
+     *
+     * @param model the id of the model that the animal draws
+     * @param speciesId the registry id of its species
+     * @return the legs, or {@code null} for a species that is not measured
+     */
+    static @Nullable WalkLegs of(String model, String speciesId) {
+        WalkLegs ofModel = SPECIES.get(model);
+        return ofModel == null ? SPECIES.get(speciesId) : ofModel;
     }
 
     private static WalkLegs biped(

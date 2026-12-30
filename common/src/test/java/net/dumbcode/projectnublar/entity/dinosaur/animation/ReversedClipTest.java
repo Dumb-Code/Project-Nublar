@@ -130,12 +130,24 @@ class ReversedClipTest {
         }
     }
 
-    /** Only the walk of the Brachiosaurus has footsteps today. */
     @Test
     void eachMarkerIsMirroredOnce() {
-        Animation walk = walkOf("brachiosaurus");
-        SoundKeyframeData[] steps = walk.keyframeMarkers().sounds();
-        assertEquals(4, steps.length);
+        SoundKeyframeData[] steps = {
+            new SoundKeyframeData(0.25, "left", null),
+            new SoundKeyframeData(1.1667, "right", null),
+            new SoundKeyframeData(2.2083, "left", null),
+            new SoundKeyframeData(3.25, "right", null)
+        };
+        Animation walk =
+                Animation.create(
+                        "walk",
+                        4,
+                        LoopType.LOOP,
+                        new BoneAnimation[0],
+                        new Animation.KeyframeMarkers(
+                                steps,
+                                new ParticleKeyframeData[0],
+                                new CustomInstructionKeyframeData[0]));
         SoundKeyframeData[] back =
                 ReversedClip.of(walk, ReversedClip.WALK_BACK).keyframeMarkers().sounds();
 

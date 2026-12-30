@@ -623,8 +623,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         // Walk or run from the real ground speed (fix P10; GeckoLib's generic walk controller only walks).
         // Blends instead of snaps between animations (fix P12a), and from rest after a stop (RestartableAnimationController).
         // The main controller restarts an animation that plays again (DinoAnimator.set).
-        // Some clips (Brachiosaurus move.walk, run, eatingtall2) have sound keyframes for sounds the mod never
-        // registered: no footstep sound plays, the same as 1.20.1, and the log names each once (reportKeyframes).
+        // A clip may have sound keyframes for sounds the mod never registered: no footstep sound plays, the same as
+        // 1.20.1, and the log names each once (reportKeyframes).
         controllers.add(this.animator.reportKeyframes(new RestartableAnimationController<>("movement",
                 DinoAnimator.MOVEMENT_TRANSITION_TICKS, this.animator::movement)));
         controllers.add(this.animator.reportKeyframes(new RestartableAnimationController<>("dino_controller",

@@ -37,8 +37,8 @@ class MovementGaitTest {
     private static final MovementGait.LegClip RAPTOR_WALK_CLIP = new MovementGait.LegClip(RAPTOR_WALK, 27);
     /** A walk with a very long stride, 3.9 blocks per 20 ticks: made for 0.195 blocks per tick. */
     private static final MovementGait.LegClip LONG_WALK_CLIP = MovementGait.LegClip.of(6.5D, 0.6D, 20);
-    /** Adult Brachiosaurus clips (render scale 2.5): move.walk 4.04 s (81 ticks), run 2.79 s (56 ticks). */
-    private static final MovementGait.Strides BRACHIOSAURUS = MovementGait.strides("brachiosaurus");
+    /** The clips of the first Brachiosaurus model (render scale 2.5): move.walk 81 ticks, run 56 ticks. */
+    private static final MovementGait.Strides BRACHIOSAURUS = new MovementGait.Strides(2.3D, 2.8D);
     private static final MovementGait.LegClip BRACHIOSAURUS_WALK =
             MovementGait.LegClip.of(BRACHIOSAURUS.walk(), 2.5D, 81);
     private static final MovementGait.LegClip BRACHIOSAURUS_RUN =

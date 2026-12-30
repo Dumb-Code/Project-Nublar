@@ -61,7 +61,7 @@ public final class PreviewFit {
                     Constants.modLoc("dilophosaurus"), idle(4.954F, 3.658F),
                     Constants.modLoc("gallimimus"), idle(2.952F, 3.348F),
                     Constants.modLoc("triceratops"), idle(3.018F, 2.292F),
-                    Constants.modLoc("brachiosaurus"), idle(4.744F, 7.765F),
+                    Constants.modLoc("brachiosaurus"), idle(5.322F, 8.392F),
                     Constants.modLoc("brachiosaurus_sorna"), idle(5.093F, 7.894F));
 
     private PreviewFit() {

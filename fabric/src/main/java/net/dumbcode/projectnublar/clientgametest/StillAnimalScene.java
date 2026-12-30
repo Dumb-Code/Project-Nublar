@@ -301,7 +301,7 @@ final class StillAnimalScene {
         DILOPHOSAURUS(2.43, 3.014, 4.129, 0.03, 0.01, 0.55),
         GALLIMIMUS(2.39, 3.301, 2.950, 0.03, 0.01, 0.4),
         TRICERATOPS(2.81, 2.992, 3.887, 0.03, 0.01, 0.85),
-        BRACHIOSAURUS(5.74, 12.434, 7.512, 0.03, 0.01, 1.4);
+        BRACHIOSAURUS(5.96, 12.411, 7.816, 0.03, 0.01, 1.4);
 
         /** The height of the hitbox, by which the animal walks, in both size modes. */
         final double boxHeight;

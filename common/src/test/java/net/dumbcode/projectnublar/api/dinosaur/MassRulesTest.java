@@ -128,7 +128,7 @@ class MassRulesTest {
         assertEquals(1.0, MassRules.stepHeight(2.43), TOLERANCE, "Dilophosaurus");
         assertEquals(1.0, MassRules.stepHeight(2.39), TOLERANCE, "Gallimimus");
         assertEquals(1.0, MassRules.stepHeight(2.81), TOLERANCE, "Triceratops");
-        assertEquals(1.5, MassRules.stepHeight(5.74), TOLERANCE, "Brachiosaurus");
+        assertEquals(1.5, MassRules.stepHeight(5.96), TOLERANCE, "Brachiosaurus");
     }
 
     @Test

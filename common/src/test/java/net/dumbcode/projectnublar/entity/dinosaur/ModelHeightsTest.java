@@ -95,7 +95,7 @@ class ModelHeightsTest {
                     new Shipped(
                             "brachiosaurus",
                             "brachiosaurus",
-                            7.716,
+                            8.219,
                             BrachiosaurusEntity.ADULT_SCALE_OFFSET,
                             12.43));
 

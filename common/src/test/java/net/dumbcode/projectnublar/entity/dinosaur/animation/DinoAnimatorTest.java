@@ -143,7 +143,7 @@ class DinoAnimatorTest {
         load(FEMALE);
         load(MALE);
         this.animal.model = FEMALE;
-        play(40);
+        play(25);
         assertPlays(this.legs, FEMALE, "move.walk");
         assertPlays(this.body, FEMALE, "restidle");
         assertTrue(this.legs.getCurrentAnimationTime() > 0.5, "the walk has not begun");
@@ -1614,7 +1614,6 @@ class DinoAnimatorTest {
         for (Order order : Order.values()) {
             checkAction(fps, order, Species.TYRANNOSAURUS, AnimationChoice.ATTACK, "attack2");
             checkAction(fps, order, Species.TYRANNOSAURUS, AnimationChoice.EAT, "eat2");
-            checkAction(fps, order, Species.BRACHIOSAURUS, AnimationChoice.DRINK, "Drinking2");
             checkAction(fps, order, Species.GALLIMIMUS, AnimationChoice.CALL, "calling");
             checkAction(fps, order, Species.GALLIMIMUS, AnimationChoice.SENTRY, "sentry");
             checkAction(fps, order, Species.GALLIMIMUS, AnimationChoice.STARTLED, "startled");

@@ -67,7 +67,7 @@ public class EntityInit {
                     Dinosaur::createAttributes);
     public static final DeferredSupplier<EntityType<BrachiosaurusEntity>> BRACHIOSAURUS =
             registerEntity("brachiosaurus",
-                    () -> EntityType.Builder.of(BrachiosaurusEntity::new, MobCategory.CREATURE).sized(2.37F, 5.74F).clientTrackingRange(10),
+                    () -> EntityType.Builder.of(BrachiosaurusEntity::new, MobCategory.CREATURE).sized(2.37F, 5.96F).clientTrackingRange(10),
                     Dinosaur::createAttributes);
 
     // Omnivores.

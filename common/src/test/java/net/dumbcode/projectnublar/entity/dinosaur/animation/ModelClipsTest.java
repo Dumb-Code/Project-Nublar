@@ -516,7 +516,12 @@ class ModelClipsTest {
     /** After the lie-down the same clip goes on, without a new start. */
     @Test
     void aModelWithNoRestClipKeepsItsLieDownClipForTheRest() {
-        for (Identifier model : List.of(SORNA_RAPTOR, SORNA_BRACHIOSAURUS, DILOPHOSAURUS)) {
+        for (Identifier model :
+                List.of(
+                        SORNA_RAPTOR,
+                        SORNA_BRACHIOSAURUS,
+                        Constants.modLoc("brachiosaurus"),
+                        DILOPHOSAURUS)) {
             ModelClips clips = clipsOfFile(model);
             RawAnimation down = clips.lieDown();
             assertNotNull(down, model + " does not lie down");
@@ -575,7 +580,6 @@ class ModelClipsTest {
     void aModelWithTheClipsPlaysItsOwn() {
         for (String name :
                 List.of(
-                        "brachiosaurus",
                         "gallimimus",
                         "tyrannosaurus_rex",
                         "tyrannosaurus_rex_male",

@@ -243,8 +243,10 @@ public final class DinoAnimator {
         if (now != this.clips) {
             this.clips = now;
             this.actions.forgetPicks();
-            // Every model of a species has the leg bones and the walk of the species.
-            this.stance = new Stance(WalkLegs.of(species.getPath()));
+            this.stance =
+                    new Stance(
+                            WalkLegs.of(
+                                    this.dinosaur.drawnModel().getPath(), species.getPath()));
             endPreview();
         }
         return now;

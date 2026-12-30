@@ -265,7 +265,7 @@ public final class GrowthGameTests {
         List<EntityType<? extends Dinosaur>> types = allSpecies();
         double[] heights = {0.32, 0.168, 0.2408, 0.208, 0.24, 0.9944};
         double[] widths = {0.1248, 0.0536, 0.0752, 0.096, 0.116, 0.1896};
-        double[] hitboxHeights = {0.3048, 0.1224, 0.1944, 0.1912, 0.2248, 0.4592};
+        double[] hitboxHeights = {0.3048, 0.1224, 0.1944, 0.1912, 0.2248, 0.4768};
         double[] hitboxWidths = {0.1248, 0.0536, 0.0752, 0.064, 0.116, 0.1896};
         for (boolean isScaleModeOn : new boolean[] {true, false}) {
             for (int i = 0; i < heights.length; i++) {

@@ -1158,7 +1158,7 @@ public final class DebugToolGameTests {
         animal.discard();
     }
 
-    /** The roof is far above the box by which it walks (2.37 x 5.74), but not above its neck. */
+    /** The roof is far above the box by which it walks (2.37 x 5.96), but not above its neck. */
     public static void spawnUnderALowRoofGivesAnErrorAndNoEntity(GameTestHelper helper) {
         GrowthGameTests.placeRoof(helper, MIDDLE.above(10), Blocks.STONE.defaultBlockState());
 

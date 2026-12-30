@@ -199,8 +199,8 @@ public final class MovementGait {
             case "dilophosaurus" -> new Strides(3.9D, 6.0D);
             // move.walk 60 ticks: 1.63 / 2.17; run ("Sprint ") 18.3 ticks: 2.70 / 2.78
             case "triceratops" -> new Strides(1.9D, 2.7D);
-            // move.walk 80.8 ticks: 1.89 / 2.77; run 55.8 ticks: 2.27 / 3.25
-            case "brachiosaurus" -> new Strides(2.3D, 2.8D);
+            // move.walk 82.4 ticks: 3.03 / 3.37; run 50 ticks: 3.78 / 3.74
+            case "brachiosaurus" -> new Strides(3.2D, 3.8D);
             // move.walk 80.8 ticks: 2.02 / 2.72; run 55.8 ticks: 2.22 / 3.12
             case "brachiosaurus_sorna" -> new Strides(2.4D, 2.8D);
             default -> Strides.NOT_MEASURED;
