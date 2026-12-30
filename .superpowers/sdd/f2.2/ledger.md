@@ -1,6 +1,6 @@
 # F2.2 ledger (cloud build)
 
-Branch `claude/practical-turing-numiqm`, started from `8f0054a30` (`plan/m2-reorder`).
+Branch `m1/f2.2` (until 2026-12-30 `claude/practical-turing-numiqm`), started from `8f0054a30` (`plan/m2-reorder`).
 
 ## Round 1, 2026-12-28: only what touches no file of F1.15
 
