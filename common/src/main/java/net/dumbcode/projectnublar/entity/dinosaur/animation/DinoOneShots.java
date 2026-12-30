@@ -39,9 +39,6 @@ public final class DinoOneShots {
     private static final long UNSET = -1L;
     private static final double STARTLE_RADIUS_SQR = StartleWatch.RADIUS * StartleWatch.RADIUS;
 
-    /** The call of an adult herd leader: 4 is heard 64 blocks away. */
-    private static final float ADULT_CALL_VOLUME = 4;
-
     private final Dinosaur dinosaur;
     private final OneShotState state = new OneShotState();
     private final StartleWatch startle = new StartleWatch();
@@ -91,7 +88,7 @@ public final class DinoOneShots {
         if (callTicks > 0 && call != null) {
             this.dinosaur.playSound(
                     call,
-                    ADULT_CALL_VOLUME * this.dinosaur.growthVolume(),
+                    this.dinosaur.journeyCallVolume() * this.dinosaur.growthVolume(),
                     this.dinosaur.getVoicePitch());
         }
         return this.journeyCallWait;

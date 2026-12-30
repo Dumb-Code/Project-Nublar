@@ -41,6 +41,9 @@ public class ParasaurolophusEntity extends HerbivoreDinosaur {
     /** {@link #modelBounds()}: built once, as the renderer reads it every frame. */
     private static final EntityDimensions MODEL_BOUNDS = EntityDimensions.scalable(2 * MODEL_REACH, MODEL_TOP);
 
+    /** The call of an adult herd leader is heard 96 blocks away (the lead, 2026-12-29). */
+    private static final float JOURNEY_CALL_VOLUME = 6;
+
     private static final DinosaurVoice VOICE = DinosaurVoice.PARASAUROLOPHUS;
 
     public ParasaurolophusEntity(EntityType<? extends ParasaurolophusEntity> type, Level level) {
@@ -92,17 +95,7 @@ public class ParasaurolophusEntity extends HerbivoreDinosaur {
     }
 
     @Override
-    public SoundEvent getRoarSound() {
-        return VOICE.roar().get();
-    }
-
-    @Override
-    public SoundEvent getAttackGrowlSound() {
-        return VOICE.growl().get();
-    }
-
-    @Override
-    public SoundEvent getAttackSound() {
-        return VOICE.bite().get();
+    public float journeyCallVolume() {
+        return JOURNEY_CALL_VOLUME;
     }
 }

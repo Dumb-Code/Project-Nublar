@@ -146,7 +146,7 @@ public final class GrowthGameTests {
                         new AdultStats(EntityInit.GALLIMIMUS.get(), 40, 3, 2, 0.2521),
                         new AdultStats(EntityInit.TRICERATOPS.get(), 140, 13, 14, 0.1783),
                         new AdultStats(EntityInit.BRACHIOSAURUS.get(), 300, 12, 10, 0.1718),
-                        new AdultStats(EntityInit.PARASAUROLOPHUS.get(), 100, 6, 6, 0.2022));
+                        new AdultStats(EntityInit.PARASAUROLOPHUS.get(), 100, 6, 7, 0.2022));
         Dinosaur[] animals = new Dinosaur[species.size()];
         for (int i = 0; i < animals.length; i++) {
             BlockPos pos = new BlockPos(4 + 5 * (i % 4), FLOOR_Y, 6 + 10 * (i / 4));

@@ -551,12 +551,7 @@ public class ModLangProvider extends LanguageProvider {
     private void addParasaurolophusSubtitles() {
         String subtitle = "subtitles.projectnublar.entity.parasaurolophus.";
         add(subtitle + "ambient", "Parasaurolophus breathes");
-        add(subtitle + "vocals.call", "Parasaurolophus calls");
         add(subtitle + "vocals.broadcast", "Parasaurolophus calls the herd");
-        add(subtitle + "vocals.roar", "Parasaurolophus roars");
-        add(subtitle + "vocals.growl", "Parasaurolophus growls");
-        add(subtitle + "attack.snarl", "Parasaurolophus snarls");
-        add(subtitle + "attack.bite", "Parasaurolophus bites");
         add(subtitle + "hurt", "Parasaurolophus hurts");
         add(subtitle + "death", "Parasaurolophus dies");
     }

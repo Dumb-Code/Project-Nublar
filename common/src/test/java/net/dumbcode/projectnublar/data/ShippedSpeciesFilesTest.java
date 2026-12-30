@@ -479,11 +479,11 @@ class ShippedSpeciesFilesTest {
         Map<String, Integer> colours = Map.of(
                 "tyrannosaurus_rex", 0xC8F03C,
                 "velociraptor", 0xFFB93C,
-                "dilophosaurus", 0xC8F03C,
+                "dilophosaurus", 0xD9D93A,
                 "gallimimus", 0x96D7FF,
                 "triceratops", 0xFF5A1E,
                 "brachiosaurus", 0x96FFAA,
-                "parasaurolophus", 0xFFC24A);
+                "parasaurolophus", 0xE4F06A);
         for (String name : SPECIES) {
             SpeciesData.Eyeshine eyeshine = species(name).eyeshine().orElseThrow();
             assertEquals(colours.get(name), eyeshine.colour(), name);

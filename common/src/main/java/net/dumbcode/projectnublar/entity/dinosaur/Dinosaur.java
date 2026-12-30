@@ -4062,6 +4062,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return null;
     }
 
+    /** The volume of that call for an adult. Vanilla plays 4 up to 64 blocks away, 16 for each 1. */
+    public float journeyCallVolume() {
+        return 4;
+    }
+
     public @Nullable SoundEvent getAttackGrowlSound(){
         return null;
     }

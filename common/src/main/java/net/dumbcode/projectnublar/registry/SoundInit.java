@@ -27,18 +27,8 @@ public class SoundInit {
     /** The noises of a Parasaurolophus. The leader of a herd broadcasts when a journey starts. */
     public static final DeferredSupplier<SoundEvent> PARASAUROLOPHUS_AMBIENT =
             registerSoundEvents("entity.parasaurolophus.ambient");
-    public static final DeferredSupplier<SoundEvent> PARASAUROLOPHUS_CALL =
-            registerSoundEvents("entity.parasaurolophus.vocals.call");
     public static final DeferredSupplier<SoundEvent> PARASAUROLOPHUS_BROADCAST =
             registerSoundEvents("entity.parasaurolophus.vocals.broadcast");
-    public static final DeferredSupplier<SoundEvent> PARASAUROLOPHUS_ROAR =
-            registerSoundEvents("entity.parasaurolophus.vocals.roar");
-    public static final DeferredSupplier<SoundEvent> PARASAUROLOPHUS_GROWL =
-            registerSoundEvents("entity.parasaurolophus.vocals.growl");
-    public static final DeferredSupplier<SoundEvent> PARASAUROLOPHUS_SNARL =
-            registerSoundEvents("entity.parasaurolophus.attack.snarl");
-    public static final DeferredSupplier<SoundEvent> PARASAUROLOPHUS_BITE =
-            registerSoundEvents("entity.parasaurolophus.attack.bite");
     public static final DeferredSupplier<SoundEvent> PARASAUROLOPHUS_HURT =
             registerSoundEvents("entity.parasaurolophus.hurt");
     public static final DeferredSupplier<SoundEvent> PARASAUROLOPHUS_DEATH =

@@ -5,7 +5,7 @@
     },
   "food_blocks": [
     {
-      "_basis": "D1238, start values for the playtest. It grazes low plants on four legs. points: of a bar of 56, so three plants fill about a fifth of it. reach_blocks: from the ground, as the other plant eaters.",
+      "_basis": "D1238, start values for the playtest. It grazes low plants on four legs. points: of a bar of 70, so twenty plants fill it. reach_blocks: from the ground, as the other plant eaters.",
       "tag": "projectnublar:diet/parasaurolophus",
       "points": 3.5,
       "reach_blocks": [0.0, 1.5]

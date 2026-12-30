@@ -155,13 +155,13 @@
       }
     ],
     "palettes": [
-      {"layer": "base", "sex": "male", "median": {"saturation": 15.9, "lightness": 38.0}, "palettes": [
+      {"layer": "base", "sex": "male", "median": {"saturation": 15.8, "lightness": 38.0}, "palettes": [
         {"hue": [47, 48], "saturation": [15, 17], "lightness": [37, 40], "weight": 40},
         {"hue": [48, 50], "saturation": [15, 17], "lightness": [37, 40], "weight": 40},
-        {"hue": [45, 53], "saturation": [14, 20], "lightness": [34, 36], "weight": 8},
-        {"hue": [45, 53], "saturation": [14, 20], "lightness": [41, 43], "weight": 8},
-        {"hue": [41, 58], "saturation": [11, 25], "lightness": [29, 33], "weight": 3},
-        {"hue": [41, 58], "saturation": [11, 25], "lightness": [44, 49], "weight": 1}
+        {"hue": [45, 53], "saturation": [14, 19], "lightness": [34, 36], "weight": 8},
+        {"hue": [45, 53], "saturation": [14, 19], "lightness": [41, 43], "weight": 8},
+        {"hue": [41, 58], "saturation": [11, 24], "lightness": [30, 33], "weight": 3},
+        {"hue": [41, 58], "saturation": [11, 24], "lightness": [44, 49], "weight": 1}
       ]},
       {"layer": "back", "sex": "male", "median": {"saturation": 18.1, "lightness": 28.6}, "palettes": [
         {"hue": [49, 50], "saturation": [17, 19], "lightness": [28, 29], "weight": 40},
@@ -319,8 +319,8 @@
     ]
   },
   "eyeshine": {
-    "_basis": "colour: B3, the lead's pick of 2026-12-23. pupil: D812, 0.55 of the colour.",
-    "colour": "#C8F03C",
+    "_basis": "colour: the lead, 2026-12-29: no two species share one, so it left the green of the Tyrannosaurus. pupil: D812, 0.55 of the colour.",
+    "colour": "#D9D93A",
     "pupil": 0.55
   }
 }
