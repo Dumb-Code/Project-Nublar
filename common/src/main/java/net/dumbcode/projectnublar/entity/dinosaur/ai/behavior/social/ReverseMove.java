@@ -435,7 +435,7 @@ public final class ReverseMove implements BodyMove {
     /** Whether the animal would swim in the water at a cell, by the test of its water mode. */
     private static boolean isDeep(Dinosaur animal, BlockPos cell) {
         double height = BodyMass.heightBlocks(animal);
-        double entry = WaterMotion.swimEntryDepth(BodyMass.profile(animal).wadeShare(), height);
+        double entry = BodyMass.profile(animal).swimEntryDepth(height);
         WaterMotion.Column column =
                 WaterProbe.probe(
                         animal.level(),

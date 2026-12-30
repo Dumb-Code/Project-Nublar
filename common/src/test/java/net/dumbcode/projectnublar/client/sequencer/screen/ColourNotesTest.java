@@ -95,12 +95,12 @@ class ColourNotesTest {
     void withNoViewTheLineShowsNone() {
         ColourNotes notes = new ColourNotes(new WideFont(1), -1);
 
-        notes.follow(null, BELLY, false);
+        notes.follow(null, null, BELLY, false);
 
         assertEquals(ColourNotes.HIDDEN_NONE, ColourNotes.hiddenLine(null, BELLY).text());
         assertNull(ColourNotes.hiddenLine(null, BELLY).swatch());
         assertEquals(ColourNotes.HIDDEN_NONE, ColourNotes.hiddenLine(VIEW, null).text());
-        assertNull(ColourNotes.tooCloseLine(null));
+        assertNull(ColourNotes.tooCloseLine(null, null));
         assertNull(notes.lock());
         assertEquals(ColourNotes.HIDDEN_NONE, notes.narration());
     }
@@ -123,7 +123,7 @@ class ColourNotesTest {
         EditView.open(MENU, answer -> {});
         EditView.accept(VIEW);
         ColourNotes notes = new ColourNotes(new WideFont(1), -1);
-        notes.follow(EditView.current(), BELLY, false);
+        notes.follow(EditView.current(), null, BELLY, false);
         ColourTry colourTry = new ColourTry();
         colourTry.set(Map.of(BASE, LayerColour.of(GREEN)), candidate.model().candidate());
         EditModel tried =
@@ -131,13 +131,13 @@ class ColourNotesTest {
                         colourTry.applyTo(candidate.model().candidate()),
                         ColourControlTest.SPECIES);
 
-        Component line = ColourNotes.tooCloseLine(EditView.current());
+        Component line = ColourNotes.tooCloseLine(EditView.current(), null);
 
         assertEquals(
                 Component.translatable(
                         ColourControl.KEY + "too_close",
-                        ColourRules.layerName(BASE),
-                        ColourRules.layerName(BELLY)),
+                        ColourRules.layerName(null, BASE),
+                        ColourRules.layerName(null, BELLY)),
                 line);
         assertNull(notes.lock(), "a close pair locked the tools");
         assertFalse(ColourRules.isBusy(colourTry, new PresetSave()), "a close pair holds Apply");
@@ -158,15 +158,15 @@ class ColourNotesTest {
         tools.place(0, 0, 90, 0, 100);
         ColourNotes notes = new ColourNotes(new WideFont(1), -1);
 
-        notes.follow(view, BASE, false);
+        notes.follow(view, null, BASE, false);
         assertNull(notes.lock(), "the lead's tools are locked");
         assertNull(notes.lockTooltip(tools, 40, 40));
-        notes.follow(view, BELLY, false);
-        assertEquals(ColourNotes.linkedTo(BASE), notes.lock());
-        assertEquals(ColourNotes.linkedTo(BASE), notes.lockTooltip(tools, 40, 40));
-        assertEquals(ColourNotes.linkedTo(BASE), notes.lockTooltip(tools, 91, 40));
+        notes.follow(view, null, BELLY, false);
+        assertEquals(ColourNotes.linkedTo(null, BASE), notes.lock());
+        assertEquals(ColourNotes.linkedTo(null, BASE), notes.lockTooltip(tools, 40, 40));
+        assertEquals(ColourNotes.linkedTo(null, BASE), notes.lockTooltip(tools, 91, 40));
         assertNull(notes.lockTooltip(tools, 150, 40), "another row names the selected one's lead");
-        notes.follow(view, BELLY, true);
+        notes.follow(view, null, BELLY, true);
         assertEquals(ColourRules.NO_SLOT, notes.lock());
         assertEquals(ColourRules.NO_SLOT, notes.lockTooltip(tools, 150, 40));
     }
@@ -175,8 +175,8 @@ class ColourNotesTest {
     @Test
     void aCutLineShowsWholeUnderThePointerAndForTheReader() {
         ColourNotes wide = new ColourNotes(new WideFont(6), -1);
-        wide.follow(VIEW, BELLY, false);
-        Component close = ColourNotes.tooCloseLine(VIEW);
+        wide.follow(VIEW, null, BELLY, false);
+        Component close = ColourNotes.tooCloseLine(VIEW, null);
         assertNotNull(close);
 
         assertEquals(ColourNotes.HIDDEN, wide.tooltip(HIDDEN_X, ROW_Y));
@@ -186,7 +186,7 @@ class ColourNotesTest {
                 CommonComponents.joinForNarration(ColourNotes.HIDDEN, close), wide.narration());
 
         ColourNotes narrow = new ColourNotes(new WideFont(1), -1);
-        narrow.follow(VIEW, BELLY, false);
+        narrow.follow(VIEW, null, BELLY, false);
         for (int x = 0; x < 198; x++) {
             assertNull(narrow.tooltip(x, ROW_Y), "x " + x);
         }

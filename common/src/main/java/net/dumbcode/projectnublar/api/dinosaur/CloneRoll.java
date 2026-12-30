@@ -36,10 +36,11 @@ import org.jetbrains.annotations.Nullable;
  *   <li>a stat factor from 1 − v to 1 + v for each number gene but size, with v = {@code
  *       editing.variation_percent} (D725). The factor sits apart from the gene values, so gene
  *       effects, breeding and the hunt-style input read the unvaried genes (BD-4, BD-5);
- *   <li>the size: a factor inside the same percent, times the species' {@code gender_size_weights}
- *       value of the rolled gender (decision 24), held inside the height range of the animal's skin
- *       set ({@link #heightRange}, D795). Only the hatch holds it: a load, growth and a reload keep
- *       the saved factor, and a size edit multiplies it;
+ *   <li>the size: a factor inside the species' {@code size_variation_percent}, or else the same
+ *       percent, times the species' {@code gender_size_weights} value of the rolled gender
+ *       (decision 24), held inside the height range of the animal's skin set ({@link #heightRange},
+ *       D795). Only the hatch holds it: a load, growth and a reload keep the saved factor, and a
+ *       size edit multiplies it;
  *   <li>the gender, by {@link EditRules#genderOutcome}. Layers that the player picked for the other
  *       sex give way to those of the rolled one ({@link MixedLook#forSex});
  *   <li>the risk behaviour, at the abnormal behaviour chance of {@link GenomeRisk};
@@ -149,7 +150,7 @@ public final class CloneRoll {
         double sizeFactor =
                 heightRange(species, genome)
                         .hold(
-                                rollFactor(gates.variationPercent(), random)
+                                rollFactor(sizeVariationPercent(species, gates), random)
                                         * genderSizeWeight(species, gender));
         Map<Genes.Gene, Double> statFactors = rollStatFactors(gates.variationPercent(), random);
         RiskBehaviour riskBehaviour = rollRiskBehaviour(genome, numbers.risk(), random);
@@ -436,6 +437,11 @@ public final class CloneRoll {
     /** A factor from 1 − v to 1 + v, with v the variation percent ÷ 100. */
     private static double rollFactor(double variationPercent, RandomSource random) {
         return NO_CHANGE + variationPercent / PERCENT * (2 * random.nextDouble() - 1);
+    }
+
+    /** How far the size of a clone can differ, in percent: the species' own value goes first. */
+    private static double sizeVariationPercent(SpeciesData species, EditGates gates) {
+        return species.growth().sizeVariationPercent().orElse(gates.variationPercent());
     }
 
     /** The species' size weight of a gender (decision 24); 1 for a species with none. */

@@ -190,7 +190,10 @@ class SpeciesProjectionBudgetTest {
         }
     }
 
-    /** What the clients get of the two sexes: only the female Dilophosaurus is larger. */
+    /**
+     * What the clients get of the two sexes: only the female Dilophosaurus is larger than its male.
+     * An average Triceratops or Tyrannosaurus is larger than the base height of its species.
+     */
     @Test
     void theSyncCarriesTheSizeOfEachSexOfTheShippedSpecies() throws IOException {
         Map<EntityType<?>, SpeciesData> before = SpeciesRegistry.records();
@@ -199,8 +202,14 @@ class SpeciesProjectionBudgetTest {
                 SpeciesRegistry.replace(Map.of(EntityTypes.COW, shipped(species)));
                 SpeciesProjection sent = sentAndRead();
 
-                assertEquals(1.0, sent.sizeWeightOf(Gender.MALE), species);
-                double female = species.equals("dilophosaurus") ? 1.1 : 1.0;
+                double male =
+                        switch (species) {
+                            case "triceratops" -> 1.1667;
+                            case "tyrannosaurus_rex" -> 1.25;
+                            default -> 1.0;
+                        };
+                assertEquals(male, sent.sizeWeightOf(Gender.MALE), species);
+                double female = species.equals("dilophosaurus") ? 1.1 : male;
                 assertEquals(female, sent.sizeWeightOf(Gender.FEMALE), species);
             }
         } finally {

@@ -9,6 +9,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
+import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -64,7 +65,7 @@ final class ColourNotes {
     ColourNotes(Font font, int dim) {
         this.font = font;
         this.dim = dim;
-        follow(null, null, false);
+        follow(null, null, null, false);
     }
 
     // ---- What the view says ------------------------------------------------------------------
@@ -88,37 +89,44 @@ final class ColourNotes {
      * Returns "Linked to Base" for a linked follower, or null for any other layer.
      *
      * @param view the server's view, or null before the first one
+     * @param species the species of the genome, or null for none
      * @param layer the layer, or null for none
      */
     static @Nullable Component linkedLine(
-            @Nullable EditViewPayload view, @Nullable VariantLayer layer) {
+            @Nullable EditViewPayload view,
+            @Nullable EntityType<?> species,
+            @Nullable VariantLayer layer) {
         VariantLayer lead = view == null || layer == null ? null : view.leadOfFollower().get(layer);
-        return lead == null ? null : linkedTo(lead);
+        return lead == null ? null : linkedTo(species, lead);
     }
 
     /**
      * Returns "Linked to Base" for a lead layer.
      *
+     * @param species the species of the genome, or null for none
      * @param lead the lead layer
      */
-    static Component linkedTo(VariantLayer lead) {
-        return Component.translatable(ColourControl.KEY + "linked_to", ColourRules.layerName(lead));
+    static Component linkedTo(@Nullable EntityType<?> species, VariantLayer lead) {
+        return Component.translatable(
+                ColourControl.KEY + "linked_to", ColourRules.layerName(species, lead));
     }
 
     /**
      * Returns "Too close: Base and Belly" for the view's pair, or null with no such pair.
      *
      * @param view the server's view, or null before the first one
+     * @param species the species of the genome, or null for none
      */
-    static @Nullable Component tooCloseLine(@Nullable EditViewPayload view) {
+    static @Nullable Component tooCloseLine(
+            @Nullable EditViewPayload view, @Nullable EntityType<?> species) {
         EditViewPayload.ClosePair pair = view == null ? null : view.tooClose().orElse(null);
         if (pair == null) {
             return null;
         }
         return Component.translatable(
                 ColourControl.KEY + "too_close",
-                ColourRules.layerName(pair.first()),
-                ColourRules.layerName(pair.second()));
+                ColourRules.layerName(species, pair.first()),
+                ColourRules.layerName(species, pair.second()));
     }
 
     // ---- The row in the window -----------------------------------------------------------------
@@ -128,18 +136,23 @@ final class ColourNotes {
      * each frame.
      *
      * @param next the server's view, or null before the first one
+     * @param species the species of the genome, or null for none
      * @param selected the selected layer, or null for none
      * @param locked true while the whole window is locked ({@link ColourRules#isLocked})
      */
-    void follow(@Nullable EditViewPayload next, @Nullable VariantLayer selected, boolean locked) {
+    void follow(
+            @Nullable EditViewPayload next,
+            @Nullable EntityType<?> species,
+            @Nullable VariantLayer selected,
+            boolean locked) {
         this.view = next;
         this.windowLocked = locked;
-        this.linked = linkedLine(next, selected);
+        this.linked = linkedLine(next, species, selected);
         HiddenLine line = hiddenLine(next, selected);
         this.hiddenSwatch = line.swatch();
         int swatchRoom = line.swatch() == null ? 0 : SWATCH_GAP + ColourSwatch.SIZE;
         this.hidden = FittedText.of(line.text(), HIDDEN_ROOM - swatchRoom, this.font, false);
-        Component close = tooCloseLine(next);
+        Component close = tooCloseLine(next, species);
         int room = RIGHT - (LEFT + this.hidden.width() + swatchRoom + LINE_GAP);
         this.tooClose =
                 close == null ? FittedText.EMPTY : FittedText.of(close, room, this.font, false);

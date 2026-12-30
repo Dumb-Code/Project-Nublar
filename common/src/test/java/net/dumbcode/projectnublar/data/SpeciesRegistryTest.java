@@ -671,7 +671,7 @@ class SpeciesRegistryTest {
         SpeciesData.Growth growth = base.growth();
         SpeciesData.Growth tall = new SpeciesData.Growth(growth.growthDays(), baseHeightBlocks,
                 growth.heightRangeMin(), growth.heightRangeMax(), growth.youngSizeRatios(),
-                growth.genderSizeWeights());
+                growth.genderSizeWeights(), growth.sizeVariationPercent());
         SpeciesData.Fossil fossil = base.fossil();
         SpeciesData.Fossil dated = new SpeciesData.Fossil(period, fossil.depthMin(),
                 fossil.depthMax(), fossil.biomes(), fossil.fossilSet(), fossil.amberWeight());

@@ -620,7 +620,7 @@ class SpeciesReloadTest {
         SpeciesData loaded = decodeShipped(TRICERATOPS, shippedFile(TRICERATOPS), ONLY_LIGHT,
                 lines);
 
-        assertEquals(new BodyProfile(6940, 20, 0.55, 0.45), loaded.bodyProfile());
+        assertEquals(new BodyProfile(6940, 20, 0.55, 0.45, 1.85), loaded.bodyProfile());
         assertEquals(1, lines.errors().size(), lines.toString());
         assertTrue(lines.errors().getFirst().contains("1 bad reference(s)"), lines.toString());
         assertEquals(List.of("projectnublar:triceratops: 1 bad references:"

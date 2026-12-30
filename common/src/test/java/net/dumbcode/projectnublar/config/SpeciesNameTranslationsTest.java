@@ -104,6 +104,25 @@ class SpeciesNameTranslationsTest {
         }
     }
 
+    /** The looks with a name of their own (D1241). */
+    @Test
+    void theLooksWithTheirOwnNameHaveTheGenusAndTheFullName() throws IOException {
+        Map<String, String> genus = shippedTranslations();
+        Map<String, String> full = shippedTranslations();
+        SpeciesNameTranslations.useFullNames(full);
+        Map<String, String> looks =
+                Map.of(
+                        "velociraptor.sorna", "Velociraptor Galtuul",
+                        "brachiosaurus.sorna", "Brachiosaurus Brancai",
+                        "triceratops.prorsus", "Triceratops Prorsus");
+
+        looks.forEach((look, fullName) -> {
+            String key = "entity.projectnublar." + look;
+            assertEquals(fullName.substring(0, fullName.indexOf(' ')), genus.get(key), key);
+            assertEquals(fullName, full.get(key), key);
+        });
+    }
+
     @Test
     void aTwinKeyOfAnotherModChangesNothing() {
         Map<String, String> translations =

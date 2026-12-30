@@ -6,12 +6,14 @@ A heavy plant eater that lives in a herd.
 
 - It eats wheat and apples, from a feeder and from the ground. It hunts nothing.
 - It never attacks today, so it does not use the run speed yet: that waits for the package that lets it flee.
+- Most adults are 3 to 4 blocks tall, and 3.5 on average. About one in six is outside that range: as small as 2.9 or as tall as 4.1 blocks. Size genes come on top.
+- Curved horns make it a Triceratops prorsus; straight or upturned horns make it a Triceratops horridus. Both are the same animal in every other way.
 - A hatchling has 8 % of the adult height. It is full-size after 47 in-game days.
 - It breaks an unpowered fence of both kinds. This is the decided rule (D536), and package F3.1 builds it. Until then no Triceratops breaks a fence.
 
 ## Stat box
 
-An adult with no gene for size, speed or strength. The test `SpeciesPagesTest` compares these rows with the species file and the code.
+An adult of the base height (3 blocks), with no gene for size, speed or strength. The hitbox and the mass grow with the animal. The test `SpeciesPagesTest` compares these rows with the species file and the code.
 
 | Value | Number | Source |
 | --- | --- | --- |

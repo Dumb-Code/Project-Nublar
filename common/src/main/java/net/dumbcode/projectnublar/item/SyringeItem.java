@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.api.dinosaur.AnimalVariants;
 import net.dumbcode.projectnublar.api.dinosaur.DNAData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DnaSource;
+import net.dumbcode.projectnublar.api.dinosaur.ScientificNames;
 import net.dumbcode.projectnublar.item.api.DNADataItem;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -184,7 +185,7 @@ public class SyringeItem extends DNADataItem {
         if (genome != null) {
             return isDinoEmbryo(pStack)
                     ? Component.translatable("item.projectnublar.syringe.dino_embryo",
-                            genome.getBaseDino().getDescription())
+                            ScientificNames.of(genome))
                     : super.getName(pStack);
         }
         if (pStack.has(DataComponentInit.EMBRYO.get())) {

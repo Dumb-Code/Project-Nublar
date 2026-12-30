@@ -673,6 +673,9 @@ class SpeciesValidationTest {
 
     @Test
     void aSizeAbove15Fails() {
+        assertOneBreak(with("body", "wade_max_blocks", 15.5), "body.wade_max_blocks", "15.5");
+        assertOneBreak(with("growth", "size_variation_percent", 50.5),
+                "growth.size_variation_percent", "50.5");
         assertOneBreak(with("growth", "base_height_blocks", 15.5),
                 "growth.base_height_blocks", "15.5");
     }

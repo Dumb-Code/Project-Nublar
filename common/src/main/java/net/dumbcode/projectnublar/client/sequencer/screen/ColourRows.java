@@ -20,6 +20,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
+import net.minecraft.world.entity.EntityType;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -206,6 +207,7 @@ final class ColourRows {
         /**
          * Shows the layers of the window.
          *
+         * @param species the species of the genome, or null for none
          * @param layers the layers in the order of the window
          * @param colours the colours that the preview shows
          * @param selected the selected layer, or null
@@ -213,6 +215,7 @@ final class ColourRows {
          * @param width the width of a text in the font that draws the rows
          */
         void show(
+                @Nullable EntityType<?> species,
                 List<VariantLayer> layers,
                 Map<VariantLayer, LayerColour> colours,
                 @Nullable VariantLayer selected,
@@ -224,10 +227,10 @@ final class ColourRows {
                 rows.add(
                         new LayerRow(
                                 layer,
-                                ColourRules.layerName(layer),
+                                ColourRules.layerName(species, layer),
                                 colour.isUnset() ? this.dim : ARGB.opaque(colour.rgb()),
                                 layer.equals(selected),
-                                ColourNotes.linkedLine(notes.view(), layer)));
+                                ColourNotes.linkedLine(notes.view(), species, layer)));
             }
             this.notes = notes.narration();
             setRows(rows);

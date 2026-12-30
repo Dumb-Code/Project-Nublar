@@ -36,20 +36,26 @@
     "incubation_minutes": 30
   },
   "growth": {
-    "_basis": "growth_days: D154 (from the card). base_height_blocks: BOX_HEIGHT of TyrannosaurusRexEntity today, unchanged. height_range_min and height_range_max: Tyrannosaurus card. young_size_ratios: D155. gender_size_weights absent: the card gives no numbers.",
+    "_basis": "growth_days: D154 (from the card). base_height_blocks: BOX_HEIGHT of TyrannosaurusRexEntity today, unchanged: the size that the hitbox and the model are made for, not that of an average adult. height_range_min: Tyrannosaurus card. height_range_max: the top of the roll; the card has 6. young_size_ratios: D155. size_variation_percent and gender_size_weights: the lead, 2026-12-29: adults are 4 to 6 blocks tall, with some below and above. An average adult is 5 blocks, both sexes alike, and the roll gives 3.8 to 6.2.",
     "growth_days": 45,
     "base_height_blocks": 4.0,
     "height_range_min": 3.78,
-    "height_range_max": 6.0,
+    "height_range_max": 6.2,
     "young_size_ratios": {
       "hatchling": 0.08,
       "infant": 0.32
-    }
+    },
+    "gender_size_weights": {
+      "male": 1.25,
+      "female": 1.25
+    },
+    "size_variation_percent": 24
   },
   "body": {
-    "_basis": "weight_class: D758. adult_mass_kg: D741, the franchise mass scaled to base_height_blocks. waterline: D742, tuned on the model (the lead, 2026-12-23): about the upper third of the trunk is dry in the main idle and in the swim clip, and the nostrils stay at least 0.1 blocks above the water. acceleration_ticks and wade_share absent: the values of the class (D758). spine: measured on the model on 2026-12-23 (F2.2) in the rest pose, for an adult at size ratio 1, in blocks from the origin, on the male model, the larger one. trunk: the torso as two squares, the front one first.",
+    "_basis": "weight_class: D758. adult_mass_kg: D741, the franchise mass scaled to base_height_blocks. waterline: D742, tuned on the model (the lead, 2026-12-23): about the upper third of the trunk is dry in the main idle and in the swim clip, and the nostrils stay at least 0.1 blocks above the water. acceleration_ticks and wade_share absent: the values of the class (D758). wade_max_blocks: below the surface of a pond 3 blocks deep, so that the largest one swims there and gets out over a steep bank. spine: measured on the model on 2026-12-23 (F2.2) in the rest pose, for an adult at size ratio 1, in blocks from the origin, on the male model, the larger one. trunk: the torso as two squares, the front one first.",
     "weight_class": "heavy",
     "adult_mass_kg": 3820,
+    "wade_max_blocks": 2.85,
     "waterline": 0.77,
     "spine": {
       "nose_reach": 4.09,

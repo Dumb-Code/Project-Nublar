@@ -65,6 +65,8 @@ public final class SpeciesValidation {
     private static final double MIN_SIZE_BLOCKS = 0.01;
     private static final double MAX_SIZE_BLOCKS = 15;
     private static final String SIZE_WEIGHTS_FIELD = "growth.gender_size_weights";
+    /** The highest value of {@code editing.variation_percent} too. */
+    private static final double MAX_SIZE_VARIATION_PERCENT = 50;
     /** A young animal is not larger than the adult: 8 for 0.08 is a typing error. */
     private static final double MAX_YOUNG_SIZE_RATIO = 1;
     private static final String YOUNG_SIZE_RATIO_RULE =
@@ -634,6 +636,8 @@ public final class SpeciesValidation {
         }
         growth.genderSizeWeights().ifPresent(weights ->
                 checkSizeWeights(weights, growth.baseHeightBlocks(), breaks));
+        growth.sizeVariationPercent().ifPresent(percent -> breaks.within(
+                "growth.size_variation_percent", percent, 0, MAX_SIZE_VARIATION_PERCENT));
 
         breaks.notNegative("growth.growth_days", growth.growthDays());
         SpeciesData.YoungSizeRatios young = growth.youngSizeRatios();
@@ -741,6 +745,8 @@ public final class SpeciesValidation {
         body.adultMassKg().ifPresent(mass -> breaks.within("body.adult_mass_kg", mass,
                 WeightClass.MIN_ADULT_MASS_KG, WeightClass.MAX_ADULT_MASS_KG));
         checkBodyValues(body.accelerationTicks(), body.wadeShare(), body.waterline(), breaks);
+        body.wadeMaxBlocks().ifPresent(depth -> breaks.within("body.wade_max_blocks", depth,
+                MIN_SIZE_BLOCKS, MAX_SIZE_BLOCKS));
         body.spine().ifPresent(spine -> checkSpine(spine, breaks));
     }
 

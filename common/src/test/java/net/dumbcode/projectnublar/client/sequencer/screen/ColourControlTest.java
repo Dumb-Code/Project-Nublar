@@ -284,6 +284,7 @@ class ColourControlTest {
     private static ColourRows.LayerList focusedLayers() {
         ColourRows.LayerList list = new ColourRows.LayerList(-1, key -> {});
         list.show(
+                null,
                 List.of(BASE, BELLY),
                 Map.of(),
                 BELLY,
@@ -300,7 +301,7 @@ class ColourControlTest {
         ColourRows.LayerList list = focusedLayers();
         assertSame(list.rows().get(1), list.keyboardRow());
         assertNotNull(list.focusTip());
-        assertEquals(ColourRules.layerName(BELLY), list.focusTip().text());
+        assertEquals(ColourRules.layerName(null, BELLY), list.focusTip().text());
         assertEquals(new ScreenRectangle(0, 11, 81, 11), list.focusTip().row());
     }
 
@@ -351,10 +352,10 @@ class ColourControlTest {
         assertEquals(BELLY, listed.get(1));
         ColourRows.LayerList list = new ColourRows.LayerList(-1, key -> {});
         ColourNotes notes = new ColourNotes(new TestFont(), -1);
-        list.show(listed, Map.of(), BASE, notes, String::length);
+        list.show(null, listed, Map.of(), BASE, notes, String::length);
         assertEquals(listed.size(), list.rows().size());
         assertTrue(list.scroll().canScroll());
-        Component stripes = ColourRules.layerName(VariantLayer.ownSet("body-stripes"));
+        Component stripes = ColourRules.layerName(null, VariantLayer.ownSet("body-stripes"));
         assertEquals("Body stripes", stripes.getString());
     }
 
@@ -369,12 +370,12 @@ class ColourControlTest {
                         3, 1, HiddenColours.NONE, Optional.empty(), Map.of(STRIPES, BELLY));
         Component linked =
                 Component.translatable(
-                        ColourControl.KEY + "linked_to", ColourRules.layerName(BELLY));
+                        ColourControl.KEY + "linked_to", ColourRules.layerName(null, BELLY));
         ColourNotes notes = new ColourNotes(new TestFont(), -1);
-        notes.follow(view, STRIPES, false);
+        notes.follow(view, null, STRIPES, false);
         ColourRows.LayerList list = new ColourRows.LayerList(-1, key -> {});
 
-        list.show(List.of(BASE, BELLY, STRIPES), Map.of(), STRIPES, notes, text -> 1);
+        list.show(null, List.of(BASE, BELLY, STRIPES), Map.of(), STRIPES, notes, text -> 1);
 
         for (ColourRows.LayerRow row : list.rows()) {
             boolean follower = row.key().equals(STRIPES);
@@ -385,15 +386,15 @@ class ColourControlTest {
                     row.narration());
         }
         // A name that is cut shows whole over the lead.
-        list.show(List.of(STRIPES), Map.of(), STRIPES, notes, text -> text.length() * 100);
+        list.show(null, List.of(STRIPES), Map.of(), STRIPES, notes, text -> text.length() * 100);
         assertEquals(
-                CommonComponents.joinLines(ColourRules.layerName(STRIPES), linked),
+                CommonComponents.joinLines(ColourRules.layerName(null, STRIPES), linked),
                 list.rows().getFirst().cutText());
         ColourControl.LayerTools tools = layerTools(1000, changes -> {});
         tools.follow(STRIPES, LayerColour.of(RED), PAINTED, notes.lock());
         Component tip = Component.translatable(ColourControl.KEY + "saturation.tip");
         assertEquals(CommonComponents.joinLines(tip, linked), tools.tooltip(0));
-        notes.follow(view, BELLY, false);
+        notes.follow(view, null, BELLY, false);
         assertNull(notes.lock(), "the lead's tools are locked");
     }
 
@@ -426,7 +427,7 @@ class ColourControlTest {
                         ColourRules.serverAnswer(
                                 refused, answer -> null, new ColourTry(), genome());
 
-                assertEquals(ColourNotes.linkedTo(lead), reason);
+                assertEquals(ColourNotes.linkedTo(null, lead), reason);
             }
         } finally {
             EditView.clear();

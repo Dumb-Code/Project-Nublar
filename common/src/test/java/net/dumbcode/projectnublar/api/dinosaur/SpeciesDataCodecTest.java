@@ -108,7 +108,8 @@ class SpeciesDataCodecTest {
                 new SpeciesData.Breeding(12, 24, 0.06, 0.75, 30),
                 new SpeciesData.Growth(45, 4.0, Optional.of(3.78), Optional.of(6.0),
                         new SpeciesData.YoungSizeRatios(0.08, 0.32),
-                        Optional.of(new SpeciesData.GenderSizeWeights(1.0, 1.1))),
+                        Optional.of(new SpeciesData.GenderSizeWeights(1.0, 1.1)),
+                        Optional.of(8.0)),
                 new SpeciesData.Behaviour(ActivityWindow.CATHEMERAL,
                         List.of(new SleepWindow(16000, 21000), new SleepWindow(7000, 9000)),
                         List.of(new SleepWindow(3000, 5000)),
@@ -151,7 +152,8 @@ class SpeciesDataCodecTest {
                 new SpeciesData.CarriedOver(5.0, 5.0, 2.5, 1.5, 2.0, 0.75, 0.4, true, 50, 100, 100,
                         80, 10, 100, 10),
                 Optional.of(new SpeciesData.Body("heavy", Optional.of(3820.0), Optional.of(18),
-                        Optional.of(0.6), Optional.of(0.45), Optional.of(spine()))),
+                        Optional.of(0.6), Optional.of(0.45), Optional.of(spine()),
+                        Optional.of(2.75))),
                 new SpeciesData.Mouth(Optional.of(new SpeciesData.SpitOpening(-0.25, 3, 1.5))),
                 BodyProfile.FALLBACK,
                 Optional.of(new SpeciesData.Eyeshine(0xC8F03C, 0.4)));
@@ -764,8 +766,8 @@ class SpeciesDataCodecTest {
 
         // Each value by its own accessor, so a key that reads into another component fails.
         assertEquals(new SpeciesData.Body("heavy", Optional.of(3820.0), Optional.of(18),
-                Optional.of(0.6), Optional.of(0.45), Optional.of(spine())),
-                data.body().orElseThrow());
+                Optional.of(0.6), Optional.of(0.45), Optional.of(spine()),
+                Optional.of(2.75)), data.body().orElseThrow());
         assertEquals(8, data.movement().turnRateDegPerTick(), DELTA);
         assertEquals(16, data.movement().hatchlingTurnRateDegPerTick(), DELTA);
         assertTrue(data.movement().twoBlockJump());
@@ -781,7 +783,8 @@ class SpeciesDataCodecTest {
         // The names of the keys in the file.
         JsonObject json = toJson(data);
         assertEquals(Set.of("weight_class", "adult_mass_kg", "acceleration_ticks", "wade_share",
-                "waterline", "spine"), json.getAsJsonObject("body").keySet());
+                "waterline", "spine", "wade_max_blocks"),
+                json.getAsJsonObject("body").keySet());
         assertTrue(json.getAsJsonObject("movement").keySet().containsAll(List.of(
                 "turn_rate_deg_per_tick", "hatchling_turn_rate_deg_per_tick", "two_block_jump")));
         assertTrue(json.getAsJsonObject("behaviour").keySet().containsAll(List.of("hearing",

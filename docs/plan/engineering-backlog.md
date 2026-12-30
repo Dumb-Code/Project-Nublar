@@ -608,7 +608,7 @@ Check on that day the current stable versions. Write them with dates and URLs in
 - stats: `max_health`, `health_regen_ticks_per_half_heart`, `attack_damage`, `defense`, `speed`, `energy`, `hunger`, `thirst`
 - walk speed and run speed, in blocks per second (F2.1, D960), and the walk-to-run switch speed (F2.10): 1.5 times the walk speed (D292)
 - `group_size_min`/`max`, `egg_clutch_min`/`max`, `hatch_success` (nest), `lab_hatch_success` (lab egg), `growth_days`
-- `base_height_blocks`, `height_range_min`/`max`, `gender_size_weights`, `incubation_minutes` (30 for every species in Beta)
+- `base_height_blocks`, `height_range_min`/`max`, `gender_size_weights`, `size_variation_percent`, `incubation_minutes` (30 for every species in Beta)
 - `diet` tag id
 - three prey lists: `prey_preferences` (clade to weight), `avoids` (clades) and `never_attacks` (clades). A clade is in one list at most.
 - `fossil_set` id, `amber_weight`, `biomes` (biome tag to percent), `period`, optional `depth_min`/`max`. A species with no depth pair takes a default band from `period`.
@@ -1937,7 +1937,7 @@ The lines that the check of 2026-12-15 found unfinished are in F1.5b (D877).
 
 - [x] Per-clone variation rolls at hatch, not at synthesis. An egg carries no rolled values. F1.9 calls the roll.
   - Stats within ± `editing.variation_percent` (8 %) (D725). The draw is saved and multiplies the effective stats. It never changes a gene value, so the F2.3 gene effects and breeding read the unvaried genes, and two unedited clones get equal gene effects (BD-5).
-  - Size with the gender weights, drawn from the base height and height range of the animal's skin set (D795). The hatch saves the size factor (drawn height ÷ that base). Growth, a skin change and a reload use it again and never roll again (BD-30).
+  - Size with the gender weights, drawn from the base height and height range of the animal's skin set (D795). The size of a clone differs by ± 8 %, or by the `growth.size_variation_percent` of its species: 17 for the Triceratops, 24 for the Tyrannosaurus (D1240). The hatch saves the size factor (drawn height ÷ that base). Growth, a skin change and a reload use it again and never roll again (BD-30).
   - Layer colours.
   - Pigment genes (F2.4).
   - The rest is in F1.5b: the size roll inside the species' height range.
@@ -4283,7 +4283,7 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death and bab
   - Water that the animal can wade costs less than other water, so animals cross shallow rivers (D383).
   - Path prices are checked once (BD-34, row B51b). At config load, a price that is not finite or not above 0 takes its default and logs one warning. Each animal caches its water and heat prices, with the gene factors, capped at 32. It rebuilds them only on a config reload, a growth step, a genome change or a profile change. A gene never turns a closed cell (lava, a closed swim cell) into a price.
 - Wading and swimming: water no deeper than a share of the body height (the wade depth) is wadeable, and deeper water is swim water. The path search uses this one test (D382). In movement, an animal starts to swim above the wade depth and wades again only by the exit rule below (BD-15, row I6). After a spawn or a load, the first update sets the mode from the depth and from whether the animal stands on the ground (BD-15).
-  - Start share: the weight class's `wade_share` (0.55), which a species may override (D758). The Gallimimus has 0.52, so a large one is not caught in a pond 2 blocks deep. Tuned in game.
+  - Start share: the weight class's `wade_share` (0.55), which a species may override (D758). The Gallimimus has 0.52, so a large one is not caught in a pond 2 blocks deep. For the same reason `body.wade_max_blocks` makes a tall Triceratops swim from 1.85 blocks on and a tall Tyrannosaurus from 2.85, in ponds of 2 and 3 blocks (D1240). Tuned in game.
   - A long-necked species (Brachiosaurus) wades while most of its neck stays above the water, also when its body is under. The bake gives the neck point.
   - Depth is the water surface minus the top of the solid block shape below it.
   - Wadeable water is walkable ground for that animal's path. A shore cell is walkable only when its 27 neighbours are dry or wadeable.
@@ -5102,7 +5102,7 @@ F2.4 makes each animal render its own genome, with complete Beta skin sets and a
   - The mask is skipped while the eyelids are closed (blink, sleep, death).
 - Closed eyes: every species has an eyelid layer. An animal that shows a pigment condition gets lids in its own colours.
 - Render scale: the base height of the animal's skin set (its override, else the species' `base_height_blocks`) ÷ the measured height of the model that the set draws, computed once per model at each species load. The saved size roll (`CloneVariation.sizeFactor`) multiplies it (D795, BD-30).
-  - Adult heights: Tyrannosaurus 4.0 blocks, Triceratops 3.0 (scale 1.32), Brachiosaurus 12.43, Dilophosaurus 3.01. The male Tyrannosaurus has a model and a scale of his own.
+  - Base heights: Tyrannosaurus 4.0 blocks, Triceratops 3.0 (scale 1.32), Brachiosaurus 12.43, Dilophosaurus 3.01. An average adult Tyrannosaurus is 5 blocks tall and an average Triceratops 3.5 (`growth.gender_size_weights`, D1240). The male Tyrannosaurus has a model and a scale of his own.
   - Growth scale multiplies it.
   - The female Dilophosaurus is 10 % larger than the male, 3.31 blocks (`growth.gender_size_weights`). `body.wade_share` is 0.52, so she swims in water 2 blocks deep.
 - The four frill layers of the Dilophosaurus are four parts of one frill, and all draw.
@@ -5653,7 +5653,7 @@ F2.8 lets a player stand on the back of a large animal that stands still, and le
   - The back opens after 10 ticks of stillness: on the ground, not swimming, standing, not ridden, no move, turn or move operation. A back beside a fence opens as anywhere else.
   - It holds only a player whose feet are above its top, so the sides and the belly stay open. Other mobs never stand on a back.
   - A synced flag `BACK_OPEN` clears on the tick before a move, a turn or a lie-down starts. Then each stander slides off at 0.3 to 0.7 blocks per tick to the nearer clear flank, else the far flank, else drops through the body. A clear flank has no fence-like block, fire, lava, cactus, powder snow or `projectnublar:no_slide_into` block in the slide and has ground under it. Fall damage is normal.
-  - It qualifies every adult Tyrannosaurus, Triceratops and Brachiosaurus, and their young from 86 %, 70 % and 35 % of adult height. Never a Velociraptor, Dilophosaurus or Gallimimus.
+  - It qualifies every adult Tyrannosaurus, Triceratops and Brachiosaurus, and their young from 86 %, 70 % and 35 % of the base height. Never a Velociraptor, Dilophosaurus or Gallimimus.
 - [ ] You really stand on the back of a still giant and do not fall through when it breathes. While `BACK_OPEN` is set, the two torso boxes hold still. Growth or a new pose that would move them closes the back first. (audit 181)
 - [ ] When a Brachiosaurus walks off, you land beside it and not under its belly. The slide off a back is faster the farther you have to go: from `contact.slide_speed` (0.3) to `contact.slide_speed_max` (0.7 blocks per tick, start values). (audit 461)
 - [ ] You can log out on a dinosaur's back and come back unhurt. When a player leaves the game on an open back, he is first put on the ground by the flank rule of the slide. (audit 462)
@@ -13745,6 +13745,8 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1237 | F2.28 | The Nublar Brachiosaurus gets the V2 model (lead, 2026-12-29: "ready to replace the one in-game"). V2 has no drinking clip and no get-up clip. Swap now or wait for the two clips? | Answered 2026-12-29 (lead): swap now, with the ground sniff as the drink and `rest` played backwards as the get-up, until the artist pushes the two clips | Answered |
 | D1238 | F2.28 | How does the Parasaurolophus walk, which crest does it have, and what does it do in danger? | Answered 2026-12-29 (lead): on two legs when it runs or flees, to look around, to reach high leaves and on some calm walks, else on four. The crest is set by the fossil biome, picked by the player at 100 % DNA, and inherited by laid eggs. By biome like the real finds, a start value: Walkeri from forest, taiga, hills, river and caves, Tubicen from desert and badlands, Cyrtocristatus from plains and swamp. In danger it calls a warning, then the herd runs; a cornered one fights, adults stand up for young, and the call warns other species | Answered |
 | D1239 | F2.28 | The numbers of the Parasaurolophus | Answered 2026-12-29 (lead): 4 to 4.5 blocks high, with the Cyrtocristatus crest 4.5 to 5, and some animals outside these ranges, 100 health and 30 minutes to heal, walk 1.8 and run 6.0, herds of 5 to 10 at 7 to 10 blocks, 6 damage, 46 days to grow, fossils in all nine biome groups, the normal egg model. Height, health, speeds, fossils and skins by biome are start values for the playtest | Answered |
+| D1240 | F2.1, F2.4 | How tall are the Triceratops and the Tyrannosaurus? | Answered 2026-12-29 (lead): Triceratops 3 to 4 blocks at the top of the frill, Tyrannosaurus 4 to 6 as in the films, "with allowance for some individuals to fall below or above those ranges". Start values: the size roll gives 2.9 to 4.1 and 3.8 to 6.2 blocks, so about one in six is outside | Answered |
+| D1241 | F2.4, F1.5 | What are the looks of a species called? | Answered 2026-12-29 (lead): by species names where one fits, "to have a bit of scientific grounding". Brachiosaurus: Nublar is Altithorax, Sorna is Brancai. Velociraptor: Nublar is Mongoliensis, Sorna is Galtuul (named in PNAS, December 2026). Triceratops: straight and upturned horns (`horn4`, `horn2`) are Horridus, curved horns (`horn1`, `horn3`) Prorsus. Every other look keeps the name of its set, because too few valid species names fit: Nublar and Sorna for the skins of the Triceratops, JP and JPTG for the Dilophosaurus, JP and JW for the Gallimimus. They stay looks of one animal, and no saved id changes | Answered |
 
 ## Change log
 

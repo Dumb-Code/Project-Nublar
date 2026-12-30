@@ -652,14 +652,14 @@ class EditCandidateTest {
         EditCandidate candidate = following(baseOnly().withSourceDrive(DRIVE_ID));
         candidate.pageShown(GATES);
         assertEquals(
-                ColourNotes.linkedTo(OWN_BASE),
-                ColourNotes.linkedLine(candidate.viewOf(candidate.model()), belly));
+                ColourNotes.linkedTo(null, OWN_BASE),
+                ColourNotes.linkedLine(candidate.viewOf(candidate.model()), null, belly));
 
         this.selected = EntityTypes.MULE;
         candidate.pageShown(GATES);
 
         assertSame(EntityTypes.MULE, candidate.model().candidate().getBaseDino());
-        assertNull(ColourNotes.linkedLine(candidate.viewOf(candidate.model()), belly));
+        assertNull(ColourNotes.linkedLine(candidate.viewOf(candidate.model()), null, belly));
     }
 
     /**
@@ -702,7 +702,7 @@ class EditCandidateTest {
         EditViewPayload ofDonkey = candidate.viewOf(candidate.model());
         assertSame(EntityTypes.DONKEY, candidate.model().candidate().getBaseDino());
         assertEquals(List.of(BLUE), ofDonkey.namedVariants());
-        assertNull(ColourNotes.linkedLine(ofDonkey, belly));
+        assertNull(ColourNotes.linkedLine(ofDonkey, null, belly));
 
         this.selected = EntityTypes.MULE;
         candidate.pageShown(GATES);
@@ -710,7 +710,8 @@ class EditCandidateTest {
         assertSame(EntityTypes.MULE, candidate.model().candidate().getBaseDino());
         EditViewPayload ofMule = candidate.viewOf(candidate.model());
         assertEquals(List.of(grey), ofMule.namedVariants());
-        assertEquals(ColourNotes.linkedTo(OWN_BASE), ColourNotes.linkedLine(ofMule, belly));
+        assertEquals(
+                ColourNotes.linkedTo(null, OWN_BASE), ColourNotes.linkedLine(ofMule, null, belly));
     }
 
     /**
