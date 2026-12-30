@@ -138,6 +138,7 @@ final class PatchBody {
         TAIL("tail", "undertail"),
         FOOT(
                 "foot",
+                "hand",
                 "toe",
                 "claw",
                 "leftindex",

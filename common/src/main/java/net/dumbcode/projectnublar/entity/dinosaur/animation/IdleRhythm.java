@@ -49,6 +49,23 @@ final class IdleRhythm {
         }
     }
 
+    /**
+     * An act begins that the animal did not pick, such as the way down from two legs after a walk.
+     *
+     * @param act the act, one of {@link AnimationChoice#IDLE}
+     * @param endsAt the age of the animal at which it is over, in ticks
+     */
+    void begin(int act, long endsAt) {
+        this.idle = act;
+        this.isRunning = true;
+        this.endsAt = endsAt;
+    }
+
+    /** Returns the ticks until the idle of now is over; 0 or less when it is. */
+    long ticksLeft(long now) {
+        return this.isRunning ? this.endsAt - now : 0;
+    }
+
     /** Returns the idle of the last {@link #next}, or the main idle after a {@link #stop}. */
     int current() {
         return this.idle;

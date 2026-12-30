@@ -105,7 +105,7 @@ class PaletteListTest {
     }
 
     @Test
-    void theSixFilesLoadWithNoWarning() {
+    void theShippedFilesLoadWithNoWarning() {
         Map<Identifier, JsonElement> files = shippedFiles();
 
         Map<EntityType<?>, SpeciesData> loaded = decodeShipped(files);
@@ -156,7 +156,8 @@ class PaletteListTest {
                 "dilophosaurus", EntityTypes.SHEEP,
                 "gallimimus", EntityTypes.CHICKEN,
                 "triceratops", EntityTypes.WOLF,
-                "brachiosaurus", EntityTypes.CAT);
+                "brachiosaurus", EntityTypes.CAT,
+                "parasaurolophus", EntityTypes.GOAT);
     }
 
     private Map<EntityType<?>, SpeciesData> decodeShipped(Map<Identifier, JsonElement> files) {

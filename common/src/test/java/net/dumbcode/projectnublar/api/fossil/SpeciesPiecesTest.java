@@ -15,7 +15,7 @@ class SpeciesPiecesTest {
     @Test
     void tableMatchesThePlan() {
         assertEquals(List.of("tyrannosaurus_rex", "velociraptor", "gallimimus", "dilophosaurus",
-                "triceratops", "brachiosaurus").stream().map(Constants::modLoc).toList(),
+                "triceratops", "brachiosaurus", "parasaurolophus").stream().map(Constants::modLoc).toList(),
                 SpeciesPieces.species());
         assertRow("tyrannosaurus_rex", "tyrannosaurus_skull", "bipedal_arm", "bipedal_leg",
                 "neck", "ribcage", "tail", "tyrannosaurus_foot", "tyrannosaurus_hand",
@@ -29,6 +29,8 @@ class SpeciesPiecesTest {
         assertRow("triceratops", "triceratops_skull", "quadruped_leg", "neck",
                 "ribcage", "tail", "pelvis");
         assertRow("brachiosaurus", "brachiosaurus_skull", "quadruped_leg", "sauropod_neck",
+                "ribcage", "tail", "pelvis");
+        assertRow("parasaurolophus", "parasaurolophus_skull", "quadruped_leg", "neck",
                 "ribcage", "tail", "pelvis");
     }
 
@@ -65,13 +67,13 @@ class SpeciesPiecesTest {
 
     @Test
     void statesPerBlockMatchTheLayout() {
-        assertEquals(List.of(324, 252, 252, 252, 216, 216),
+        assertEquals(List.of(324, 252, 252, 252, 216, 216, 216),
                 SpeciesPieces.species().stream().map(SpeciesPieces::statesPerBlock).toList());
     }
 
     @Test
-    void totalStatesIs4536() {
-        assertEquals(4536, SpeciesPieces.totalStates());
+    void totalStatesIs5184() {
+        assertEquals(5184, SpeciesPieces.totalStates());
     }
 
     @Test

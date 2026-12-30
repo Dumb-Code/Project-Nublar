@@ -37,6 +37,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.carnivore.DilophosaurusEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.carnivore.TyrannosaurusRexEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.carnivore.VelociraptorEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.herbivore.BrachiosaurusEntity;
+import net.dumbcode.projectnublar.entity.dinosaur.herbivore.ParasaurolophusEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.herbivore.TriceratopsEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.omnivore.GallimimusEntity;
 import net.minecraft.resources.Identifier;
@@ -85,7 +86,11 @@ class LegPaceTest {
                     new Animal(
                             "brachiosaurus",
                             "brachiosaurus",
-                            BrachiosaurusEntity.ADULT_SCALE_OFFSET));
+                            BrachiosaurusEntity.ADULT_SCALE_OFFSET),
+                    new Animal(
+                            "parasaurolophus",
+                            "parasaurolophus",
+                            ParasaurolophusEntity.ADULT_SCALE_OFFSET));
 
     /** A Gallimimus as a client saw it start and stop, in blocks per tick: pieces of 3 ticks. */
     private static final Mover GALLIMIMUS =

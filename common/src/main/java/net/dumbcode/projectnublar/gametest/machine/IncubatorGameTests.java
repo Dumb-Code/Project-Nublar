@@ -518,7 +518,7 @@ public final class IncubatorGameTests {
             incubator.removeItem(0, 1);
             placed++;
         }
-        helper.assertValueEqual(placed, 6, "unincubated eggs of the tab");
+        helper.assertValueEqual(placed, 7, "unincubated eggs of the tab");
         helper.succeed();
     }
 

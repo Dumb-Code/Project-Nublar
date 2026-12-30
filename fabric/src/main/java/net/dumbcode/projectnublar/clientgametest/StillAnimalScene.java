@@ -9,6 +9,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
+import net.dumbcode.projectnublar.api.dinosaur.CrestLook;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.clientgametest.PlacedEggLookClientGameTest.EggScene;
@@ -153,7 +154,7 @@ final class StillAnimalScene {
 
     /** Spawns a still animal with a clean genome. */
     UUID spawn(Body body, double fraction, Vec3 feet) {
-        return spawn(body, DefaultBase.cleanGenome(body.type()), fraction, feet);
+        return spawn(body, body.cleanGenome(), fraction, feet);
     }
 
     /**
@@ -269,7 +270,7 @@ final class StillAnimalScene {
     /** Returns a genome of the species whose clone rolled this size. */
     static DinoData sized(Body body, double factor) {
         CloneVariation none = CloneVariation.EMPTY;
-        return DefaultBase.cleanGenome(body.type())
+        return body.cleanGenome()
                 .withVariation(
                         new CloneVariation(
                                 none.statFactors(),
@@ -292,7 +293,7 @@ final class StillAnimalScene {
     }
 
     /**
-     * The adult bodies of the six species, in blocks. The numbers are written here, so that a wrong
+     * The adult bodies of the seven species, in blocks. The numbers are written here, so that a wrong
      * number of the game does not check itself.
      */
     enum Body {
@@ -301,7 +302,9 @@ final class StillAnimalScene {
         DILOPHOSAURUS(2.43, 3.014, 4.129, 0.03, 0.01, 0.55),
         GALLIMIMUS(2.39, 3.301, 2.950, 0.03, 0.01, 0.4),
         TRICERATOPS(2.81, 2.992, 3.887, 0.03, 0.01, 0.85),
-        BRACHIOSAURUS(5.96, 12.411, 7.816, 0.03, 0.01, 1.4);
+        BRACHIOSAURUS(5.96, 12.411, 7.816, 0.03, 0.01, 1.4),
+        /** With the Tubicen crest, the highest one ({@link #cleanGenome}). */
+        PARASAUROLOPHUS(3.77, 4.308, 5.820, 0.03, 0.01, 0.98);
 
         /** The height of the hitbox, by which the animal walks, in both size modes. */
         final double boxHeight;
@@ -344,7 +347,15 @@ final class StillAnimalScene {
                 case GALLIMIMUS -> EntityInit.GALLIMIMUS.get();
                 case TRICERATOPS -> EntityInit.TRICERATOPS.get();
                 case BRACHIOSAURUS -> EntityInit.BRACHIOSAURUS.get();
+                case PARASAUROLOPHUS -> EntityInit.PARASAUROLOPHUS.get();
             };
+        }
+
+        /** Returns a clean genome. The one of a Parasaurolophus names a crest, or the UUID picks. */
+        DinoData cleanGenome() {
+            DinoData genome = DefaultBase.cleanGenome(type());
+            // The second of the three shapes.
+            return CrestLook.withShownCrest(genome, new UUID(0, 1));
         }
 
         /** Returns the box round the model of an animal of a size ratio that stands side-on. */

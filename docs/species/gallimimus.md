@@ -1,6 +1,6 @@
 # Gallimimus
 
-The fastest runner of the six species. It lives in a herd.
+The fastest runner of the seven species. It lives in a herd.
 
 ## In the game
 

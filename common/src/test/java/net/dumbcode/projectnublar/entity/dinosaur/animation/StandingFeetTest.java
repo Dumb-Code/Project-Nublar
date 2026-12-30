@@ -77,7 +77,8 @@ class StandingFeetTest {
                     new Adult("dilophosaurus", 0.84, 0.115, 8),
                     new Adult("tyrannosaurus_rex", 1, 0.11, 20),
                     new Adult("triceratops", 1.32, 0.07, 20),
-                    new Adult("brachiosaurus", 1.51, 0.065, 30));
+                    new Adult("brachiosaurus", 1.51, 0.065, 30),
+                    new Adult("parasaurolophus", 1.731, 0.09, 20));
 
     /** The most that a foot comes up in a quiet step, in pixels of the model. */
     private static final double MOST_LIFT_PIXELS = 4.5;
@@ -263,9 +264,11 @@ class StandingFeetTest {
                             .formatted(adult.species, stopFoot, stopBone, backFoot, backBone);
             // The Tyrannosaurus lifts its toes early in its walk, so a foot comes down from higher:
             // 0.43.
-            assertTrue(stopFoot < 0.45, numbers);
-            assertTrue(stopBone < 40, numbers);
-            assertTrue(backFoot < 0.35, numbers);
+            // The Parasaurolophus has the largest scale, so its feet go farther: 0.54, 46 and 0.38.
+            boolean isLarge = adult.species.equals("parasaurolophus");
+            assertTrue(stopFoot < (isLarge ? 0.58 : 0.45), numbers);
+            assertTrue(stopBone < (isLarge ? 50 : 40), numbers);
+            assertTrue(backFoot < (isLarge ? 0.4 : 0.35), numbers);
             assertTrue(backBone < 25, numbers);
         }
     }
@@ -311,7 +314,8 @@ class StandingFeetTest {
                         "tyrannosaurus_rex", List.of("sniffair", "eat2", "attack1", "call"),
                         "tyrannosaurus_rex_male", List.of("attack1"),
                         "triceratops", List.of("call", "attack1", "attack2"),
-                        "brachiosaurus", List.of("eat1", "call"));
+                        "brachiosaurus", List.of("eat1", "call"),
+                        "parasaurolophus", List.of("shakehead"));
         clips.forEach((species, names) -> {
             assertTrue(keepsStance(species, "misc.idle"), species);
             for (String name : names) {
@@ -453,7 +457,7 @@ class StandingFeetTest {
         throw new IllegalArgumentException(species + " has no run clip");
     }
 
-    /** A drink that begins inside the soft start. It bends the legs of all six species. */
+    /** A drink that begins inside the soft start. It bends the legs of all seven species. */
     @Test
     void noFootJumpsWhenAnActionBeginsInTheBlend() {
         for (Adult adult : ADULTS) {
@@ -732,7 +736,8 @@ class StandingFeetTest {
                         "dilophosaurus", List.of("attack1", "call"),
                         "tyrannosaurus_rex", List.of("eat2", "attack1", "call"),
                         "triceratops", List.of("call", "attack1", "attack2"),
-                        "brachiosaurus", List.of("eat1", "call"));
+                        "brachiosaurus", List.of("eat1", "call"),
+                        "parasaurolophus", List.of("shakehead"));
         for (Adult adult : ADULTS) {
             for (String action : actions.get(adult.species)) {
                 double alone = slideInAction(adult, false, action);
@@ -952,6 +957,7 @@ class StandingFeetTest {
                 case "tyrannosaurus_rex" -> new Drags(0.15, 0.3);
                 case "triceratops" -> new Drags(0.26, 0.4);
                 case "brachiosaurus" -> new Drags(0.24, 0.55);
+                case "parasaurolophus" -> new Drags(0.32, 0.98);
                 default -> throw new IllegalArgumentException(this.species);
             };
         }
@@ -964,6 +970,7 @@ class StandingFeetTest {
                 case "dilophosaurus" -> 0.19;
                 case "tyrannosaurus_rex" -> 0.25;
                 case "brachiosaurus" -> 0.3;
+                case "parasaurolophus" -> 0.17;
                 default -> throw new IllegalArgumentException(this.species);
             };
         }
@@ -1544,7 +1551,7 @@ class StandingFeetTest {
 
         private void add(GeoBone bone) {
             this.bones.put(bone.name(), bone);
-            if (bone.name().startsWith("foot")
+            if ((bone.name().startsWith("foot") || bone.name().startsWith("hand"))
                     && bone instanceof CuboidGeoBone foot
                     && foot.cubes.length > 0) {
                 this.feet.add(bone);

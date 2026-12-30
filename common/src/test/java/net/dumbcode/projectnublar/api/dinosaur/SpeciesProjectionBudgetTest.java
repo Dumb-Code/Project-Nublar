@@ -39,7 +39,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The size of the species sync: the largest projection that the byte bounds allow, 256 of them in
- * chunks that each stay inside the budget of one payload, and the six shipped species.
+ * chunks that each stay inside the budget of one payload, and the seven shipped species.
  */
 class SpeciesProjectionBudgetTest {
     private static final int BUDGET = 524_288;
@@ -52,7 +52,8 @@ class SpeciesProjectionBudgetTest {
                     "dilophosaurus",
                     "gallimimus",
                     "triceratops",
-                    "brachiosaurus");
+                    "brachiosaurus",
+                    "parasaurolophus");
 
     /** Every biome group, by its name in a species file. */
     private static final List<String> GROUPS =
@@ -154,7 +155,7 @@ class SpeciesProjectionBudgetTest {
     }
 
     @Test
-    void theSixShippedSpeciesAreOneChunk() throws IOException {
+    void theShippedSpeciesAreOneChunk() throws IOException {
         List<EntityType<?>> standIns =
                 List.of(
                         EntityTypes.COW,
@@ -162,7 +163,8 @@ class SpeciesProjectionBudgetTest {
                         EntityTypes.PIG,
                         EntityTypes.CHICKEN,
                         EntityTypes.GOAT,
-                        EntityTypes.FOX);
+                        EntityTypes.FOX,
+                        EntityTypes.WOLF);
         Map<EntityType<?>, SpeciesData> records = new HashMap<>();
         for (int i = 0; i < SHIPPED.size(); i++) {
             records.put(standIns.get(i), shipped(SHIPPED.get(i)));
@@ -177,11 +179,11 @@ class SpeciesProjectionBudgetTest {
             List<SpeciesSyncPayload> payloads = SpeciesRegistry.syncPayloads();
 
             assertEquals(1, payloads.size());
-            assertEquals(6, payloads.getFirst().species().size());
+            assertEquals(7, payloads.getFirst().species().size());
             assertEquals(1, payloads.getFirst().chunk().count());
             RegistryFriendlyByteBuf buf = encoded(payloads.getFirst());
             Constants.LOG.info(
-                    "The species sync of the 6 shipped species takes {} bytes",
+                    "The species sync of the 7 shipped species takes {} bytes",
                     buf.readableBytes());
             assertEquals(payloads.getFirst(), SpeciesSyncPayload.STREAM_CODEC.decode(buf));
         } finally {

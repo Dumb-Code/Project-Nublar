@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:nospeciesentersagapnarrowerthanitsbodyandeachwalksthroughawiderone",
   "function": "projectnublar:nospeciesentersagapnarrowerthanitsbodyandeachwalksthroughawiderone",
-  "max_ticks": 3400,
+  "max_ticks": 4000,
   "sky_access": true,
   "structure": "projectnublar:herd_arena"
 }

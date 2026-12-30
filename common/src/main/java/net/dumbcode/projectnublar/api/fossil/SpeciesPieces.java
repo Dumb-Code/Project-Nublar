@@ -7,6 +7,7 @@ import static net.dumbcode.projectnublar.api.fossil.FossilPiece.BRACHIOSAURUS_SK
 import static net.dumbcode.projectnublar.api.fossil.FossilPiece.DILOPHOSAURUS_SKULL;
 import static net.dumbcode.projectnublar.api.fossil.FossilPiece.GALLIMIMUS_SKULL;
 import static net.dumbcode.projectnublar.api.fossil.FossilPiece.NECK;
+import static net.dumbcode.projectnublar.api.fossil.FossilPiece.PARASAUROLOPHUS_SKULL;
 import static net.dumbcode.projectnublar.api.fossil.FossilPiece.PELVIS;
 import static net.dumbcode.projectnublar.api.fossil.FossilPiece.QUADRUPED_LEG;
 import static net.dumbcode.projectnublar.api.fossil.FossilPiece.RIBCAGE;
@@ -55,6 +56,8 @@ public final class SpeciesPieces {
                 NECK, RIBCAGE, TAIL, PELVIS));
         pieces.put(Constants.modLoc("brachiosaurus"), List.of(BRACHIOSAURUS_SKULL, QUADRUPED_LEG,
                 SAUROPOD_NECK, RIBCAGE, TAIL, PELVIS));
+        pieces.put(Constants.modLoc("parasaurolophus"), List.of(PARASAUROLOPHUS_SKULL,
+                QUADRUPED_LEG, NECK, RIBCAGE, TAIL, PELVIS));
         return Collections.unmodifiableMap(pieces);
     }
 

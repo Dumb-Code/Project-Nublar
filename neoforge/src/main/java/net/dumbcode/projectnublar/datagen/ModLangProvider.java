@@ -93,6 +93,7 @@ public class ModLangProvider extends LanguageProvider {
             "brachiosaurus", "Brachiosaurus Altithorax",
             "dilophosaurus", "Dilophosaurus Wetherilli",
             "gallimimus", "Gallimimus Bullatus",
+            "parasaurolophus", "Parasaurolophus Walkeri",
             "triceratops", "Triceratops Horridus",
             "velociraptor", "Velociraptor Mongoliensis");
 
@@ -428,6 +429,7 @@ public class ModLangProvider extends LanguageProvider {
         addVehicles();
         addVehicleKeys();
         addVehicleSubtitles();
+        addParasaurolophusSubtitles();
     }
 
     /** The spawn eggs, by the name of the species and of the look where it has one. */
@@ -444,6 +446,10 @@ public class ModLangProvider extends LanguageProvider {
         addSpawnEgg(EntityInit.BRACHIOSAURUS, "sorna", "%s Sorna Spawn Egg");
         addSpawnEgg(EntityInit.GALLIMIMUS, SkinSets.BASE, "%s Spawn Egg");
         addSpawnEgg(EntityInit.GALLIMIMUS, "jw", "%s JW Spawn Egg");
+        addSpawnEgg(EntityInit.PARASAUROLOPHUS, SkinSets.BASE, "%s Spawn Egg");
+        addSpawnEgg(EntityInit.PARASAUROLOPHUS, "tlw", "%s TLW Spawn Egg");
+        addSpawnEgg(EntityInit.PARASAUROLOPHUS, "jp3", "%s JP3 Spawn Egg");
+        addSpawnEgg(EntityInit.PARASAUROLOPHUS, "jw", "%s JW Spawn Egg");
     }
 
     private void addSpawnEgg(DeferredSupplier<? extends EntityType<?>> species, String lookSet,
@@ -540,6 +546,19 @@ public class ModLangProvider extends LanguageProvider {
         add(hook + "attach", "%s attach");
         add(hook + "hook_vehicle", "%s hook this vehicle");
         add(hook + "put_back", "%s put the hook back");
+    }
+
+    private void addParasaurolophusSubtitles() {
+        String subtitle = "subtitles.projectnublar.entity.parasaurolophus.";
+        add(subtitle + "ambient", "Parasaurolophus breathes");
+        add(subtitle + "vocals.call", "Parasaurolophus calls");
+        add(subtitle + "vocals.broadcast", "Parasaurolophus calls the herd");
+        add(subtitle + "vocals.roar", "Parasaurolophus roars");
+        add(subtitle + "vocals.growl", "Parasaurolophus growls");
+        add(subtitle + "attack.snarl", "Parasaurolophus snarls");
+        add(subtitle + "attack.bite", "Parasaurolophus bites");
+        add(subtitle + "hurt", "Parasaurolophus hurts");
+        add(subtitle + "death", "Parasaurolophus dies");
     }
 
     /** One subtitle for each of the 33 vehicle sounds. */
@@ -1228,6 +1247,7 @@ public class ModLangProvider extends LanguageProvider {
         add(advanced + "no_jump", "%s · no jump for this species");
         add(advanced + "phenotype", "Phenotype");
         add(advanced + "horn_set", "Horn set");
+        add(advanced + "crest", "Crest");
         add(advanced + "horn_colour", "Horn color");
         add(advanced + "yellow_tips", "Yellow tips");
         add(advanced + "special_gene", "Special gene");
@@ -1269,6 +1289,11 @@ public class ModLangProvider extends LanguageProvider {
         add(advanced + "id.horn2", "Horn set 2");
         add(advanced + "id.horn3", "Horn set 3");
         add(advanced + "id.horn4", "Horn set 4");
+        add(advanced + "id.walkeri", "Walkeri");
+        add(advanced + "id.tubicen", "Tubicen");
+        add(advanced + "id.cyrtocristatus", "Cyrtocristatus");
+        add(advanced + "id.jp3", "JP3");
+        add(advanced + "id.tlw", "TLW");
         add(advanced + "id.brown", "Brown");
         add(advanced + "id.grey", "Gray");
         add(advanced + "id.black", "Black");

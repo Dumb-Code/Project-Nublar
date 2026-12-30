@@ -11,7 +11,7 @@ How to read the table:
 - "Read by" names the class that reads the key. `SpeciesReloadListener` loads and checks every file. The other classes read their keys from the loaded record of the dinosaur's species, on the server.
 - "planned: <package>" means no code reads the key yet. That work package adds the reader.
 - A `carried_over` key keeps a 1.20.1 value under its old name. Three do not: F1.15 added `hunger_drain_days` and `thirst_drain_days` and set `uncomfortable_threshold`. "until <package>" names the work package that replaces it. "until M2" means no package is named yet.
-- The blocks `movement`, `look`, `body`, `mouth` and `eyeshine` are optional. All six Beta files have `movement`, `look`, `body` and `eyeshine`, and none has `mouth` yet.
+- The blocks `movement`, `look`, `body`, `mouth` and `eyeshine` are optional. All seven Beta files have `movement`, `look`, `body` and `eyeshine`, and none has `mouth` yet.
 
 ## Keys
 
@@ -20,20 +20,20 @@ How to read the table:
 | `entity_type` | root | id | Required. A registered entity type. At most one file for each type; a second file that names the same type does not load | `SpeciesReloadListener` |
 | `clade` | root | string | Optional. The clade of the species, which the prey lists of other species name (see "Clades and prey lists") | `CladeResolution` |
 | `max_health` | `stats` | number | Required. Not negative | `DinoNeedsUtils` |
-| `health_regen_ticks_per_half_heart` | `stats` | whole number | Optional. Not negative. Ticks to heal half a heart (1 health point) for an animal that is left alone; the health regen gene divides it by its factor. Absent: the species does not heal by itself. All six Beta files have it (D922) | `GenomeEffects` (from F1.5b); planned: F2.12 |
+| `health_regen_ticks_per_half_heart` | `stats` | whole number | Optional. Not negative. Ticks to heal half a heart (1 health point) for an animal that is left alone; the health regen gene divides it by its factor. Absent: the species does not heal by itself. All seven Beta files have it (D922) | `GenomeEffects` (from F1.5b); planned: F2.12 |
 | `attack_damage` | `stats` | number | Required. Not negative | `DinoNeedsUtils` |
 | `defense` | `stats` | number | Required. Not negative. Sets the armour value | `DinoNeedsUtils` |
 | `speed` | `stats` | number | Required. 0.05 to 2.0. It sets no speed of the animal: no code reads it. The body speeds are `movement.walk_speed` and `movement.run_speed` | planned: F2.12 |
 | `energy` | `stats` | number | Required. Not negative. The stamina maximum | `DinoNeedsUtils` |
 | `hunger` | `stats` | number | Required. Not negative | `CarcassEntity` (the food in the carcass); planned: F2.12 |
 | `thirst` | `stats` | number | Required. Not negative | planned: F2.12 |
-| `drink_seconds_to_full` | `stats` | number | Required. 1 to 600. In seconds. An empty thirst bar gets full after so much time of the drink clip. The animal drinks whole rounds of its clip, so it can take a little longer. Tyrannosaurus 20, Velociraptor 13, Dilophosaurus 12, Triceratops 21, Brachiosaurus 41, Gallimimus 10 | `Drink` |
+| `drink_seconds_to_full` | `stats` | number | Required. 1 to 600. In seconds. An empty thirst bar gets full after so much time of the drink clip. The animal drinks whole rounds of its clip, so it can take a little longer. Tyrannosaurus 20, Velociraptor 13, Dilophosaurus 12, Triceratops 21, Brachiosaurus 41, Gallimimus 10, Parasaurolophus 21 | `Drink` |
 | `stay_after_drink_ticks` | `stats` | list of 2 whole numbers: the least and the most | Required. 0 to 12,000, in ticks. An animal with no herd that drank until it was full takes no stroll for a time between the two. A walk to food or water, a hunt and a flight do not wait. One number, not in a list, is the least and the most | `Drink` |
 | `stay_after_meal_ticks` | `stats` | list of 2 whole numbers: the least and the most | Required. 0 to 12,000, in ticks. An animal with no herd that ate from the ground or from a feeder until it was full, or until the food was gone, takes no stroll for a time between the two. A walk to food or water, a hunt and a flight do not wait. One number, not in a list, is the least and the most | `RoundMeal` |
 | `group_size_min` | `group` | whole number | Required. At most `group_size_max`. In animals | planned: F2.12 |
 | `group_size_max` | `group` | whole number | Required. In animals. The group capacity | `JoinGroup` |
 | `dominance_weights` | `group` | object: `age`, `size`, `aggression` (numbers) | Required. Each weight 0 to 1, and the three sum to 1 (to 0.001) | `Dominance` |
-| `band_limit` | `group` | whole number | Optional. At least 2. The largest herd that walks as one band. A larger herd walks in bands of `band_size` animals. Absent: the species never makes bands. 24 for the Gallimimus, 6 for the Triceratops, 5 for the Brachiosaurus; the three hunters have none (D1112) | `Band`, `DinoGroup` |
+| `band_limit` | `group` | whole number | Optional. At least 2. The largest herd that walks as one band. A larger herd walks in bands of `band_size` animals. Absent: the species never makes bands. 24 for the Gallimimus, 6 for the Triceratops, 5 for the Brachiosaurus, 20 for the Parasaurolophus; the three hunters have none (D1112) | `Band`, `DinoGroup` |
 | `band_size` | `group` | whole number | Optional. At least 2 and at most `band_limit`. The most animals of one band. Absent: the value of `band_limit`. 12, 6 and 5 for the same three species (D1112) | `Band`, `DinoGroup` |
 | `band_gap_blocks` | `group` | number | Optional, default 12. 0 to 24. The free ground between two bands on a relaxed journey in open ground, in blocks. In a narrow place and on an urgent trip there is no gap. 12, 12 and 16 for the same three species (D1113) | `Band` |
 | `roams_freely` | `group` | boolean | Optional, default true. With false, the group makes a roaming journey only when its home area lacks food or water. False for the Tyrannosaurus, the Velociraptor and the Dilophosaurus (D1114) | `LeaderJourney`, `HerdLeading` |
@@ -49,7 +49,7 @@ How to read the table:
 | `height_range_min` | `growth` | number | Optional. 0.01 to 15. At most `height_range_max`. The size roll at hatch gives no adult below it: the factor is at least `height_range_min` ÷ `base_height_blocks` | `CloneRoll`, `GrowthPass` |
 | `height_range_max` | `growth` | number | Optional. 0.01 to 15. The size roll at hatch gives no adult above it: the factor is at most `height_range_max` ÷ `base_height_blocks` | `CloneRoll`, `GrowthPass` |
 | `young_size_ratios` | `growth` | object: `hatchling`, `infant` (numbers) | Required. Fractions of the adult height, each above 0 and at most 1. `hatchling` is at most `infant` | `GrowthPass` |
-| `gender_size_weights` | `growth` | object: `male`, `female` (numbers) | Optional. The size roll at hatch multiplies the rolled size by the weight of the rolled gender; 1 with no weights. Each weight times `base_height_blocks` is 0.01 to 15 | `CloneRoll`, `SpeciesProjection` (for the previews of the Sequencer) |
+| `gender_size_weights` | `growth` | object: `male`, `female` (numbers) | Optional. The size roll at hatch multiplies the rolled size by the weight of the rolled gender; 1 with no weights. A Parasaurolophus with the Cyrtocristatus crest gets 1.191 on top of it, from the code (`CrestLook`). Each weight times `base_height_blocks` is 0.01 to 15 | `CloneRoll`, `SpeciesProjection` (for the previews of the Sequencer) |
 | `activity_window` | `behaviour` | one of `diurnal`, `nocturnal`, `cathemeral` | Required | `SpeciesData`, `Dinosaur` |
 | `sleep_windows` | `behaviour` | list of objects: `start`, `end` (day ticks) | Optional, default empty. A cathemeral species needs it. Each window is inside 0 to 24,000 and starts before it ends | `SpeciesData` (for `Rest`, `HerdNeeds`, `JourneyPolicy`) |
 | `shifted_sleep_windows` | `behaviour` | list of objects: `start`, `end` (day ticks) | Optional, default empty. The windows of a diurnal herbivore that the nocturnal gene shifts | planned: F2.12 |
@@ -60,25 +60,25 @@ How to read the table:
 | `intelligence_rating_min` | `behaviour` | number | Required. At most `intelligence_rating_max` | planned: F2.21 |
 | `intelligence_rating_max` | `behaviour` | number | Required | planned: F2.21 |
 | `default_special_gene` | `behaviour` | string | Optional. The gene every animal carries from hatch | planned: F2.20 |
-| `tracking_range_chunks` | `behaviour` | whole number | Required. 1 to 32, in chunks (1 chunk is 16 blocks). How far the server sends the animal to a player; the view distance can make it smaller. An animal that is in the world gets a new value when it is next added to a level. The six Beta files say 10 (D964); a data pack may set another value (lead, 2026-12-22) | `SpeciesTracking` |
+| `tracking_range_chunks` | `behaviour` | whole number | Required. 1 to 32, in chunks (1 chunk is 16 blocks). How far the server sends the animal to a player; the view distance can make it smaller. An animal that is in the world gets a new value when it is next added to a level. The seven Beta files say 10 (D964); a data pack may set another value (lead, 2026-12-22) | `SpeciesTracking` |
 | `follow_range` | `behaviour` | number | Optional. In blocks | planned: F2.21 |
 | `view_cone_degrees` | `behaviour` | number | Optional. In degrees | planned: F2.21 |
 | `attack_reach` | `behaviour` | number | Optional. In blocks, for the hit tick | planned: F2.7 |
 | `hearing` | `behaviour` | number | Optional, default 1.0. 0 to 2. Multiplies the distance at which the species hears a sound. No Beta file sets it | planned: F2.21 |
-| `blind_spot_degrees` | `behaviour` | number | Optional, default 0. Not negative. The angle ahead of the snout in which the species sees nothing. Above 0 it needs `view_cone_degrees`, and it is at most 0.6 of half of `view_cone_degrees`. 0 in all six Beta files (D717) | planned: F2.21 |
-| `cornered_defence` | `behaviour` | boolean | Optional, default false. A cornered adult attacks the threat. True only in the file of the Gallimimus; true in another species' file stops that file (D711) | planned: F2.21 |
-| `lead_snap_distance` | `behaviour` | number | Optional, default 12. 4 to 32. The distance at which a lead on the animal snaps, in blocks. 12 in all six Beta files (D788) | planned: F2.23 |
-| `idle` | `behaviour` | object: `calm_ticks` (list of 2 whole numbers: the least and the most), `acts` (object: name of a clip to whole number) | Optional (see "Idle"). Absent: calm for 240 to 440 ticks, and each act as often as the others. All six Beta files have it | `SpeciesProjection` (for `IdleRhythm`, on the clients) |
+| `blind_spot_degrees` | `behaviour` | number | Optional, default 0. Not negative. The angle ahead of the snout in which the species sees nothing. Above 0 it needs `view_cone_degrees`, and it is at most 0.6 of half of `view_cone_degrees`. 0 in all seven Beta files (D717) | planned: F2.21 |
+| `cornered_defence` | `behaviour` | boolean | Optional, default false. A cornered adult attacks the threat. True only in the files of the Gallimimus and the Parasaurolophus; true in another species' file stops that file (D711) | planned: F2.21 |
+| `lead_snap_distance` | `behaviour` | number | Optional, default 12. 4 to 32. The distance at which a lead on the animal snaps, in blocks. 12 in all seven Beta files (D788) | planned: F2.23 |
+| `idle` | `behaviour` | object: `calm_ticks` (list of 2 whole numbers: the least and the most), `acts` (object: name of a clip to whole number) | Optional (see "Idle"). Absent: calm for 240 to 440 ticks, and each act as often as the others. All seven Beta files have it | `SpeciesProjection` (for `IdleRhythm`, on the clients) |
 | `walk_speed` | `movement` | number | Optional. 0.5 to 8, in blocks per second. The normal pace of an adult: its ground speed at the speed modifier 1.0 (D960). A file has both `walk_speed` and `run_speed`, or neither | `GenomeEffects` |
 | `run_speed` | `movement` | number | Optional. 0.5 to 12, in blocks per second, and at or above `walk_speed`. The run of an adult to its attack target, through `Dinosaur.runModifier` (D960, D969). A file has both speeds, or neither | `Dinosaur` |
 | `walk_to_run_switch_speed` | `movement` | number | Optional. In blocks per second. The walk becomes a run at this speed | planned: F2.10 |
 | `turn_rate_deg_per_tick` | `movement` | number | Optional, default 10. 2 to 30. The top turn rate of an adult, in degrees per tick. No Beta file sets it | `Dinosaur`, `SpeciesProjection` |
 | `hatchling_turn_rate_deg_per_tick` | `movement` | number | Optional. 2 to 30. The top turn rate at hatch, in degrees per tick. Absent: the rate of the adult (D965) | `Dinosaur`, `SpeciesProjection` |
 | `two_block_jump` | `movement` | boolean | Optional, default false. The species jumps a rise of two blocks. True only in the files of the Velociraptor and the Gallimimus; true in another species' file stops that file (D754) | `JumpRules`, `HerdMoveControl` |
-| `turn_radius_blocks` | `movement` | number | Optional, default 0. 0 to 32. The radius of the tightest circle of an adult at its run speed, in blocks; 0 is no limit. Tyrannosaurus 5, Velociraptor 2, Dilophosaurus 2.5, Gallimimus 2.5, Triceratops 4, Brachiosaurus 6 | `Dinosaur`, `BendBrake` |
-| `walk_turn_radius_blocks` | `movement` | number | Optional, default 0. 0 to 32. The radius of the curve on which an adult turns at its walk in open ground, in blocks; never wider than the circle at its run. 0: the curve that its slow turn on the spot gives, by its length. With a tighter curve than that one the species also turns faster on the spot. Brachiosaurus 3.1, Gallimimus 1.1, Velociraptor 0.63 | `Dinosaur`, `TurnCircle` |
+| `turn_radius_blocks` | `movement` | number | Optional, default 0. 0 to 32. The radius of the tightest circle of an adult at its run speed, in blocks; 0 is no limit. Tyrannosaurus 5, Velociraptor 2, Dilophosaurus 2.5, Gallimimus 2.5, Triceratops 4, Brachiosaurus 6, Parasaurolophus 3.5 | `Dinosaur`, `BendBrake` |
+| `walk_turn_radius_blocks` | `movement` | number | Optional, default 0. 0 to 32. The radius of the curve on which an adult turns at its walk in open ground, in blocks; never wider than the circle at its run. 0: the curve that its slow turn on the spot gives, by its length. With a tighter curve than that one the species also turns faster on the spot. Brachiosaurus 3.1, Parasaurolophus 2, Gallimimus 1.1, Velociraptor 0.63 | `Dinosaur`, `TurnCircle` |
 | `adult_step_height_blocks` | `movement` | number | Optional. 0.5 to 4. The highest bank that an adult steps up, in blocks. Absent: the height of the movement box gives it. Only the file of the Brachiosaurus sets it: 2.5 | `GrowthPass` |
-| `path_node_cap` | `movement` | whole number | Optional, default 200. 50 to 2,000. The most places that one path search of the animal looks at on land; one that comes to water in which it swims looks at 560, or at this number when it is higher. 200 in all six Beta files | `PathCosts` |
+| `path_node_cap` | `movement` | whole number | Optional, default 200. 50 to 2,000. The most places that one path search of the animal looks at on land; one that comes to water in which it swims looks at 560, or at this number when it is higher. 200 in all seven Beta files | `PathCosts` |
 | `leaves` | `movement` | object: `mode` (one of `pass`, `break`, `solid`), `break_from_growth` (number) | Optional (see "Leaves"). The Tyrannosaurus and the Triceratops break leaves from a growth of 0.75, the Brachiosaurus from 0.5; the other three pass them (D1103) | `BlockFilter`, `BodyBreaks` |
 | `breaks_logs_on_charge` | `movement` | boolean | Optional, default false. The animal breaks logs while it charges. True for the Tyrannosaurus, the Triceratops and the Brachiosaurus | `BlockFilter` |
 | `egg_model` | `look` | id | Optional. A registered shell shape. Defaults to `projectnublar:normal` | `EggModels`, `SpeciesValidation`, `SpeciesRegistry` |
@@ -98,23 +98,23 @@ How to read the table:
 | `depth_min` | `fossil` | whole number | Optional. A y level, may be negative. Give both depth ends or neither. At most `depth_max`. With neither, the species takes its period's band | `FossilTable` |
 | `depth_max` | `fossil` | whole number | Optional. The inclusive upper y level, paired with `depth_min` | `FossilTable` |
 | `biomes` | `fossil` | object of biome groups to whole percentages | Required. Each percentage is 0 to 100. Fossil placement requires a positive percentage for the origin's group | `FossilTable` |
-| `fossil_set` | `fossil` | id string | Optional in the file. The species needs a loaded set to enter the table. All six Beta files use `projectnublar:<species>` | `FossilTable` |
-| `amber_weight` | `fossil` | number | Optional. Relative weight for selecting a species from amber. The default is 0. All six Beta files set `0.05` | `FossilTable` |
+| `fossil_set` | `fossil` | id string | Optional in the file. The species needs a loaded set to enter the table. All seven Beta files use `projectnublar:<species>` | `FossilTable` |
+| `amber_weight` | `fossil` | number | Optional. Relative weight for selecting a species from amber. The default is 0. All seven Beta files set `0.05` | `FossilTable` |
 | `weight_class` | `body` | string | Required in the block. The name of a class of the weight class file (see "Weight class file"). A class that is not there stops the file (D758) | `SpeciesReloadListener` |
-| `adult_mass_kg` | `body` | number | Optional. 0.1 to 200,000. The mass of an adult of the height `base_height_blocks`, in kilograms. Absent: the value of the class. All six Beta files set it (D741) | `BodyProfile` (for `BodyMass`), `SpeciesProjection` |
+| `adult_mass_kg` | `body` | number | Optional. 0.1 to 200,000. The mass of an adult of the height `base_height_blocks`, in kilograms. Absent: the value of the class. All seven Beta files set it (D741) | `BodyProfile` (for `BodyMass`), `SpeciesProjection` |
 | `acceleration_ticks` | `body` | whole number | Optional. 1 to 200. The ticks that an adult takes from rest to full speed. Absent: the value of the class. No Beta file sets it | `BodyProfile` (for `BodyMass`) |
 | `wade_share` | `body` | number | Optional. 0.2 to 1.0. The water depth above which the animal swims, as a share of its height. Absent: the value of the class. Only the file of the Gallimimus sets it: 0.52 | `BodyProfile` (for `SwimTravel`, `SwimEffort`, `WaterNodes`, `ReverseMove`) |
-| `waterline` | `body` | number | Optional. 0.2 to 0.9. The share of its height that is under water while the animal floats. Absent: the value of the class. All six Beta files set it, each for its own model (D742) | `BodyProfile` (for `SwimTravel`, `SwimEffort`, `WaterNodes`) |
-| `spine` | `body` | object (see "Body spine") | Optional. The reaches and the trunk of an adult, in blocks. Absent: the trunk is the box of the animal, and nothing reaches out of it. All six Beta files set it | `Dinosaur`, `LevelBodies`, `HerdSpacing` |
+| `waterline` | `body` | number | Optional. 0.2 to 0.9. The share of its height that is under water while the animal floats. Absent: the value of the class. All seven Beta files set it, each for its own model (D742) | `BodyProfile` (for `SwimTravel`, `SwimEffort`, `WaterNodes`) |
+| `spine` | `body` | object (see "Body spine") | Optional. The reaches and the trunk of an adult, in blocks. Absent: the trunk is the box of the animal, and nothing reaches out of it. All seven Beta files set it | `Dinosaur`, `LevelBodies`, `HerdSpacing` |
 | `spit_opening` | `mouth` | object: `side`, `up`, `forward` (numbers) | Optional. The point where the spit leaves the mouth, in blocks from the feet of an adult of the height `base_height_blocks`. `side` is toward the animal's right. Each number is −16 to 16. No Beta file sets it: F2.14 measures it on the model | planned: F2.24 |
-| `colour` | `eyeshine` | hex colour | Required in the block. The colour of the iris in the dark, in `#RRGGBB`. The Tyrannosaurus and the Dilophosaurus have `#C8F03C`, the Velociraptor `#FFB93C`, the Triceratops `#FF5A1E`, the Brachiosaurus `#96FFAA`, the Gallimimus `#96D7FF`. The eyes of a species with no block stay dark (D812) | `SkinData`, `GlowMasks` |
+| `colour` | `eyeshine` | hex colour | Required in the block. The colour of the iris in the dark, in `#RRGGBB`. The Tyrannosaurus and the Dilophosaurus have `#C8F03C`, the Velociraptor `#FFB93C`, the Triceratops `#FF5A1E`, the Brachiosaurus `#96FFAA`, the Gallimimus `#96D7FF`, the Parasaurolophus `#FFC24A`. The eyes of a species with no block stay dark (D812) | `SkinData`, `GlowMasks` |
 | `pupil` | `eyeshine` | number | Optional, default 0.55. 0 to 1. How bright the pupil is, as a share of `colour` (D812) | `SkinData`, `GlowMasks` |
 | `eat_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value. The hunger steps of an animal in a day. It takes one at dawn and the others at random times of its active hours. When several are due at once, because its chunk was unloaded, it takes one | `DinoNeedsUtils`, `Dinosaur`; until F2.12 |
 | `drink_rate_per_day` | `carried_over` | number | Required. Above 0, at most 100: a safety ceiling for the daily need schedule, not a balance value. The thirst steps of an animal in a day, with the rules of `eat_rate_per_day` and random times of their own | `DinoNeedsUtils`, `Dinosaur`; until F2.12 |
-| `hunger_drain_days` | `carried_over` | number | Required. 0.25 to 30. The in-game days in which the hunger steps empty a full bar. An empty hunger bar costs 1 health each 4 seconds. All six Beta files set 2 (D258) | `DinoNeedsUtils`; until F2.12 |
-| `thirst_drain_days` | `carried_over` | number | Required. 0.25 to 30. The in-game days in which the thirst steps empty a full bar. An empty thirst bar costs 1 health each 2 seconds. All six Beta files set 1 (D259) | `DinoNeedsUtils`; until F2.12 |
+| `hunger_drain_days` | `carried_over` | number | Required. 0.25 to 30. The in-game days in which the hunger steps empty a full bar. An empty hunger bar costs 1 health each 4 seconds. All seven Beta files set 2 (D258) | `DinoNeedsUtils`; until F2.12 |
+| `thirst_drain_days` | `carried_over` | number | Required. 0.25 to 30. The in-game days in which the thirst steps empty a full bar. An empty thirst bar costs 1 health each 2 seconds. All seven Beta files set 1 (D259) | `DinoNeedsUtils`; until F2.12 |
 | `stamina_drain_per_second` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.12 |
-| `uncomfortable_threshold` | `carried_over` | number | Required. A fraction of the thirst maximum. Below it the animal looks for water, until its bar is full. All six Beta files set 0.75 | `DinoNeedsUtils`; until F2.12 |
+| `uncomfortable_threshold` | `carried_over` | number | Required. A fraction of the thirst maximum. Below it the animal looks for water, until its bar is full. All seven Beta files set 0.75 | `DinoNeedsUtils`; until F2.12 |
 | `rage_threshold` | `carried_over` | number | Required. A fraction of a need's maximum | `DinoNeedsUtils`, `HerdNeeds`; until F2.12 |
 | `can_form_group` | `carried_over` | boolean | Required | `JoinGroup`; until M2 |
 | `max_social_need` | `carried_over` | number | Required | `DinoNeedsUtils`; until F2.12 |
@@ -146,6 +146,7 @@ The acts are the clips `idle2`, `sniffair`, `sniffair_2`, `sniffground`, `lookle
 | Triceratops | 240 to 440 | `sniffground` 3, `lookleft` 2, `lookright` 2 |
 | Brachiosaurus | 240 to 400 | `lookleft` 2, `lookright` 2, `sniffair` 2 |
 | Gallimimus | 100 to 200 | `lookleft` 3, `lookright` 3 |
+| Parasaurolophus | 160 to 320 | `quadruped_to_stand` 4, `sniffground` 3, `lookleft` 2, `lookright` 2 |
 
 ## Body spine
 
@@ -205,7 +206,7 @@ The shipped classes, each with `wade_share` 0.55 and `waterline` 0.5:
 | --- | --- | --- | --- |
 | `light` | 150 | 6 | Velociraptor, Gallimimus |
 | `medium` | 900 | 8 | Dilophosaurus |
-| `heavy` | 2,400 | 20 | Tyrannosaurus, Triceratops |
+| `heavy` | 2,400 | 20 | Tyrannosaurus, Triceratops, Parasaurolophus |
 | `titanic` | 8,000 | 30 | Brachiosaurus |
 
 What a species file gets:
@@ -233,6 +234,7 @@ The clades of the shipped species:
 | --- | --- |
 | Tyrannosaurus | `tyrannosauridae` |
 | Triceratops | `ceratopsia` |
+| Parasaurolophus | `hadrosaurid` |
 | Gallimimus | `ornithomimosaurid` |
 | Brachiosaurus | `sauropodomorpha` |
 | Velociraptor | `paraves` |
@@ -366,6 +368,9 @@ Every biome group that this table does not name for a species gives the base set
 | Velociraptor | `sorna` | Sorna, with the Sorna crest. The male has quills on his head | `velociraptor_sorna` | badlands, hills, caves |
 | Dilophosaurus | `jptg` | One body for both sexes. The colours of the male are weaker (`male_colour_strength` 0.65) | of the species | badlands |
 | Triceratops | `sorna` | Sorna | of the species | badlands, forest, taiga, hills |
+| Parasaurolophus | `tlw` | TLW | of the species | plains, desert |
+| Parasaurolophus | `jp3` | JP3 | of the species | forest, swamp, taiga |
+| Parasaurolophus | `jw` | JW | of the species | badlands, caves |
 | Brachiosaurus | `sorna` | Sorna | `brachiosaurus_sorna` | desert, forest, hills |
 | Gallimimus | `jw` | JW | of the species | badlands, caves |
 

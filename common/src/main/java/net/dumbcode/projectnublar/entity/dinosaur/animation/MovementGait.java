@@ -134,10 +134,17 @@ public final class MovementGait {
     /**
      * The ground the planted feet cover in one leg cycle, in blocks at render scale 1: the walk ({@code move.walk}) and
      * the run (the species' {@link AnimationChoice#RUN} clip).
+     *
+     * @param upright the walk on two legs of an animal that else walks on four ({@link TwoLegs}); 0 for none
      */
-    public record Strides(double walk, double run) {
+    public record Strides(double walk, double run, double upright) {
         /** A species with no measurement: its leg clips play at rate 1. */
         public static final Strides NOT_MEASURED = new Strides(0D, 0D);
+
+        /** The strides of an animal with one walk. */
+        public Strides(double walk, double run) {
+            this(walk, run, 0D);
+        }
     }
 
     /**
@@ -203,6 +210,9 @@ public final class MovementGait {
             case "brachiosaurus" -> new Strides(3.2D, 3.8D);
             // move.walk 80.8 ticks: 2.02 / 2.72; run 55.8 ticks: 2.22 / 3.12
             case "brachiosaurus_sorna" -> new Strides(2.4D, 2.8D);
+            // move.walk 33.2 ticks: 2.45 / 2.30 (hind feet 3.06 / 2.61, front feet 1.81 / 1.98); run 25 ticks:
+            // 7.29 / 5.12; move.walk_upright 33.2 ticks: 4.07 / 3.32
+            case "parasaurolophus" -> new Strides(2.4D, 6.2D, 3.7D);
             default -> Strides.NOT_MEASURED;
         };
     }

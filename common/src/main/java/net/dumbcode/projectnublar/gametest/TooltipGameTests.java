@@ -162,10 +162,10 @@ public final class TooltipGameTests {
     public static void theEggTabHoldsOneMaleAndOneFemaleEggOfEachOfTheSixSpecies(
             GameTestHelper helper) {
         var missing = new HashMap<EntityType<?>, EnumSet<GenderChoice>>();
-        for (var type : sixSpecies()) {
+        for (var type : allSpecies()) {
             missing.put(type, EnumSet.of(GenderChoice.MALE, GenderChoice.FEMALE));
         }
-        var toIncubate = new HashSet<>(sixSpecies());
+        var toIncubate = new HashSet<>(allSpecies());
         for (var stack : tabItems(helper, CreativeTabInit.EGG_TAB.get())) {
             boolean incubated = stack.is(ItemInit.INCUBATED_EGG.get());
             if (!incubated && !stack.is(ItemInit.UNINCUBATED_EGG.get())) {
@@ -220,7 +220,7 @@ public final class TooltipGameTests {
      * AllVariantTubeGameTests}).
      */
     public static void theDnaTabHasNoPlacedEggTube(GameTestHelper helper) {
-        var missing = new HashSet<>(sixSpecies());
+        var missing = new HashSet<>(allSpecies());
         for (var stack : tabItems(helper, CreativeTabInit.DNA_TAB.get())) {
             if (stack.getItem() != ItemInit.TEST_TUBE_ITEM.get()) {
                 continue;
@@ -252,14 +252,15 @@ public final class TooltipGameTests {
         return List.copyOf(tab.getDisplayItems());
     }
 
-    private static Set<EntityType<?>> sixSpecies() {
+    private static Set<EntityType<?>> allSpecies() {
         return Set.of(
                 EntityInit.TYRANNOSAURUS_REX.get(),
                 EntityInit.DILOPHOSAURUS.get(),
                 EntityInit.VELOCIRAPTOR.get(),
                 EntityInit.TRICERATOPS.get(),
                 EntityInit.BRACHIOSAURUS.get(),
-                EntityInit.GALLIMIMUS.get());
+                EntityInit.GALLIMIMUS.get(),
+                EntityInit.PARASAUROLOPHUS.get());
     }
 
     /**

@@ -13,6 +13,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import com.geckolib.animatable.GeoAnimatable;
@@ -176,6 +177,14 @@ public final class DinoAnimator {
     private final LegClock legClock = new LegClock();
     /** Where the feet of the animal stand; another one for another model file ({@link #followModel}). */
     private Stance stance = new Stance(null);
+    /**
+     * Whether an animal with two gaits ({@link TwoLegs}) walks on two legs; while it stands, whether its next walk is
+     * on two.
+     */
+    private boolean walksUpright;
+    /** Whether the last clip that moved the legs of such an animal had it on two legs. */
+    private boolean isUpright;
+
     /** The model's pose for {@link #turn}; {@code null} with none. */
     private @Nullable RawAnimation turnPose;
 
@@ -243,6 +252,8 @@ public final class DinoAnimator {
         if (now != this.clips) {
             this.clips = now;
             this.actions.forgetPicks();
+            this.walksUpright = false;
+            this.isUpright = false;
             this.stance =
                     new Stance(
                             WalkLegs.of(
@@ -356,13 +367,16 @@ public final class DinoAnimator {
         double groundSpeed = Math.sqrt(dx * dx + dz * dz) + this.dinosaur.eggCrawlStep();
         double attribute = this.dinosaur.getAttributeBaseValue(Attributes.MOVEMENT_SPEED);
         boolean isReversing = this.dinosaur.getEntityData().get(Dinosaur.REVERSING);
+        boolean wasMoving = this.gait.moving();
+        MovementGait.LegClip walk = this.walksUpright ? clips.uprightClip() : clips.walkClip();
         if (isReversing) {
             this.gait.backTick(backwardSpeed(dx, dz, this.dinosaur.yBodyRot), clips.walkClip());
         } else if (floats()) {
             this.gait.swimTick(groundSpeed, attribute, clips.walkClip(), clips.runClip());
         } else {
-            this.gait.tick(groundSpeed, attribute, clips.walkClip(), clips.runClip());
+            this.gait.tick(groundSpeed, attribute, walk, clips.runClip());
         }
+        followPosture(clips, wasMoving);
         followTurn();
         // The walk of a turn can last on into a reverse, and it goes forward.
         this.stepping &= !isReversing;
@@ -370,6 +384,32 @@ public final class DinoAnimator {
 
         observeActions();
         followHeldState();
+    }
+
+    /**
+     * Decides on how many legs an animal with two gaits walks ({@link TwoLegs}). It comes out of a run on two legs, and
+     * it walks on two when it stood on two. Any other walk is on two by chance, and only where there is room for it.
+     * Each client decides for itself, as it does for the idles.
+     *
+     * @param wasMoving whether the legs moved on the tick before
+     */
+    private void followPosture(ModelClips clips, boolean wasMoving) {
+        if (!clips.hasTwoGaits() || floats() || this.gait.gait() == MovementGait.Gait.BACK) {
+            this.walksUpright = false;
+        } else if (this.gait.gait() == MovementGait.Gait.RUN || clips.standsUp()) {
+            this.walksUpright = true;
+        } else if (wasMoving && !this.gait.moving()) {
+            this.walksUpright = this.dinosaur.getRandom().nextDouble() < TwoLegs.CALM_WALK_CHANCE;
+        } else if (!wasMoving && this.gait.moving() && this.walksUpright) {
+            this.walksUpright = hasRoomOnTwoLegs();
+        }
+    }
+
+    /** Whether nothing is over the animal that its head would go into on two legs. */
+    private boolean hasRoomOnTwoLegs() {
+        AABB box = this.dinosaur.getBoundingBox();
+        return this.dinosaur.level()
+                .noCollision(this.dinosaur, box.expandTowards(0D, TwoLegs.ROOM_ABOVE * box.getYsize(), 0D));
     }
 
     /**
@@ -637,7 +677,7 @@ public final class DinoAnimator {
                     ? blendToRest(state)
                     : playLegs(state, walkBack, this.stance.walksBack(this.legClock.rate()));
         }
-        AnimationChoice choice = this.gait.gait() == MovementGait.Gait.RUN ? AnimationChoice.RUN : AnimationChoice.WALK;
+        AnimationChoice choice = legChoice();
         RawAnimation animation = clips.first(choice);
         if (animation == null) {
             AnimationChoice fallback = AnimationChoice.resolve(choice, false);
@@ -647,7 +687,23 @@ public final class DinoAnimator {
             return blendToRest(state);
         }
         boolean isWalk = choice == AnimationChoice.WALK;
-        return playLegs(state, animation, this.stance.walks(isWalk, this.legClock.rate()));
+        boolean goesUpright = clips.hasTwoGaits() && !isWalk;
+        // From four legs to two, or back, in the middle of a way: the whole body turns.
+        boolean changesLegs = goesUpright != this.isUpright && !this.movementController.isAtRest();
+        this.isUpright = goesUpright;
+        PlayState played = playLegs(state, animation, this.stance.walks(isWalk, this.legClock.rate()));
+        if (changesLegs) {
+            this.movementController.setTransitionTicks(FAR_TRANSITION_TICKS);
+        }
+        return played;
+    }
+
+    /** The state whose clip the legs play now: a run, a walk, or a walk on two legs. */
+    private AnimationChoice legChoice() {
+        if (this.gait.gait() == MovementGait.Gait.RUN) {
+            return AnimationChoice.RUN;
+        }
+        return this.walksUpright && this.gait.moving() ? AnimationChoice.WALK_UPRIGHT : AnimationChoice.WALK;
     }
 
     /** Plays a leg clip on the {@link #legClock}, from {@code startPhase} when it starts on this frame. */
@@ -774,7 +830,12 @@ public final class DinoAnimator {
         this.clips.play(action.clip);
         int fromTicks = this.lastEntryTicks;
         this.lastEntryTicks = action.choice.entryTicks();
-        return action.play(state, this.movementController, this.gait.gait(), fromTicks);
+        // A walk on two legs is as far from an attack as a run is.
+        MovementGait.Gait from = legsMove() && this.isUpright ? MovementGait.Gait.RUN : this.gait.gait();
+        if (!legsMove()) {
+            this.isUpright = this.clips.isHighMeal(action.clip);
+        }
+        return action.play(state, this.movementController, from, fromTicks);
     }
 
     /**
@@ -801,9 +862,13 @@ public final class DinoAnimator {
         return PlayState.CONTINUE;
     }
 
-    /** Whether a hit shows. A model with no flinch clip goes on with what it does, as the Triceratops. */
+    /**
+     * Whether a hit shows. A model with no flinch clip goes on with what it does, as the Triceratops. So does an animal
+     * that runs or walks on two legs: its flinch has it on four, and it would drop and rise again on the way.
+     */
     private boolean showsFlinch() {
-        return this.dinosaur.isFlinching() && this.clips.first(AnimationChoice.FLINCH) != null;
+        return this.dinosaur.isFlinching() && this.clips.first(AnimationChoice.FLINCH) != null
+                && !(this.isUpright && legsMove());
     }
 
     /** Whether the animal is in deep water. The server's flag, not {@code isInWater}: an animal that wades walks. */
@@ -814,6 +879,7 @@ public final class DinoAnimator {
     /** Plays {@code animation} for {@code choice}, or the choice's fallback when the model has none. */
     private PlayState play(AnimationTest<Dinosaur> state, AnimationChoice choice, @Nullable RawAnimation animation) {
         if (animation != null) {
+            this.isUpright = false;
             blendInto(state, choice);
             return set(state, animation);
         }
@@ -864,7 +930,13 @@ public final class DinoAnimator {
                 != null) {
             this.clips.comeBackIntoView(this.dinosaur.tickCount);
         }
-        RawAnimation idle = mainOnly || this.dinosaur.drawnSkin().screenRoom() != null
+        long now = this.dinosaur.tickCount;
+        if (this.isUpright) {
+            this.isUpright = false;
+            this.clips.comeDown(now, blendTicks);
+        }
+        boolean onlyMain = mainOnly || this.dinosaur.drawnSkin().screenRoom() != null;
+        RawAnimation idle = onlyMain && !this.clips.isComingDown(now)
                 ? this.clips.mainIdle()
                 : this.clips.idle(this.dinosaur.tickCount, blendTicks, this.dinosaur.idleHabits(),
                         this.dinosaur.getRandom());

@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
+import net.dumbcode.projectnublar.api.dinosaur.CrestLook;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DonorTint;
 import net.dumbcode.projectnublar.api.dinosaur.EditContext;
@@ -210,14 +211,16 @@ final class PreviewSubject<A> {
     }
 
     /**
-     * The candidate, or a copy with the variant that the biome of the drive's DNA gives: the rule
-     * by which the server prints the egg ({@link NamedVariants#withBiomeVariant}). It changes the
-     * variant only, so the preview keeps the layers that the player picked.
+     * The candidate, or a copy with the variant and the crest that the biome of the drive's DNA
+     * gives: the rules by which the server prints the egg ({@link NamedVariants#withBiomeVariant},
+     * {@link CrestLook#withBiomeCrest}). It changes nothing else, so the preview keeps the layers
+     * that the player picked.
      */
     private static DinoData withShownVariant(DinoData candidate, EditModel.Sources sources) {
         EditContext context =
                 new EditContext(sources.drive(), sources.table(), sources.gates(), sources.base());
-        return NamedVariants.withBiomeVariant(candidate, context);
+        return CrestLook.withBiomeCrest(
+                NamedVariants.withBiomeVariant(candidate, context), sources.drive());
     }
 
     /**
@@ -252,17 +255,18 @@ final class PreviewSubject<A> {
     }
 
     /**
-     * Returns a genome from before the hatch with the size that an average clone of its sex gets:
+     * Returns a genome from before the hatch with the size that an average clone of its sex and crest gets:
      * the size roll of the hatch at its middle. A species whose two sexes have one size keeps the
      * genome as it is. It is not held to the height range of the species, which a client does not
      * know.
      *
      * @param genome the genome, whose {@link DinoData#gender()} is the sex to show
      * @param species what the server sent of the species, or null for none
-     * @return the genome, or a copy with the size factor of the sex
+     * @return the genome, or a copy with the size factor of the sex and the crest
      */
     static DinoData withAverageSize(DinoData genome, @Nullable SpeciesProjection species) {
-        double sizeFactor = species == null ? 1 : species.sizeWeightOf(genome.gender());
+        double ofSex = species == null ? 1 : species.sizeWeightOf(genome.gender());
+        double sizeFactor = ofSex * CrestLook.sizeWeight(genome);
         if (sizeFactor == 1) {
             return genome;
         }

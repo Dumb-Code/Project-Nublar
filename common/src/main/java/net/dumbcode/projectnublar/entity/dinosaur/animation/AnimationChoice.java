@@ -22,6 +22,8 @@ import java.util.function.Predicate;
  */
 public enum AnimationChoice {
     WALK(Loop.LOOP, "move.walk"),
+    /** The walk on two legs of an animal that else walks on four: the Parasaurolophus ({@link TwoLegs}). */
+    WALK_UPRIGHT(Loop.LOOP, "move.walk_upright"),
     /** {@code "Sprint "} with a trailing space is how {@code triceratops.animation.json} names its run. */
     RUN(Loop.LOOP, "run", "Sprint", "Sprint "),
     ATTACK(Loop.LOOP, DinoAnimator.REACTION_TRANSITION_TICKS, "attack1", "attack2", "Attack2"),
@@ -44,12 +46,13 @@ public enum AnimationChoice {
     IDLE(Loop.FILE, "misc.idle", "idle2", "sniffair", "sniffground", "lookleft", "lookright", "lookaround",
             "shakehead", "headshake", "head_shake", "shakebody", "scratch",
             "scratch_2", "sneeze", "yawn", "sniffair_2", "curious", "snort", "head_tilt", "peek_left", "peek_right",
-            "claw_tap"),
+            "claw_tap", AnimationChoice.RISE),
     /** Sitting down. The file's own loop type: some species hold the last frame, some loop. */
     SIT(Loop.FILE, DinoAnimator.FAR_TRANSITION_TICKS, "rest"),
     REST(Loop.LOOP, DinoAnimator.FAR_TRANSITION_TICKS, "restidle"),
     SWIM(Loop.LOOP, "swim"),
-    EAT(Loop.LOOP, DinoAnimator.FAR_TRANSITION_TICKS, "eat1", "eat2"),
+    /** The last one only comes for food that hangs high ({@code ActionClips}), and never by chance. */
+    EAT(Loop.LOOP, DinoAnimator.FAR_TRANSITION_TICKS, "eat1", "eat2", AnimationChoice.EAT_HIGH),
     DRINK(Loop.LOOP, DinoAnimator.FAR_TRANSITION_TICKS, "drink", "drink2", "Drinking2"),
     GET_UP(Loop.FILE, DinoAnimator.FAR_TRANSITION_TICKS, "getup"),
     DEAD(Loop.HOLD, "dead");
@@ -78,6 +81,10 @@ public enum AnimationChoice {
     public static final int MAIN_IDLE = 0;
     /** In place of the index of an act of {@link #IDLE}: none. */
     public static final int NO_ACT = -1;
+    /** The act of an animal that goes up on two legs to look around: how it rises ({@link TwoLegs}). */
+    static final String RISE = "quadruped_to_stand";
+    /** The meal of an animal that stands on two legs. */
+    static final String EAT_HIGH = "eat_tall";
     /** The act that puts the head on the ground. */
     private static final String GROUND_SNIFF = "sniffground";
 
@@ -182,6 +189,24 @@ public enum AnimationChoice {
      */
     public int pick(int[] available, double roll) {
         return available.length == 0 ? -1 : available[(int) (roll * available.length)];
+    }
+
+    /**
+     * Returns the candidate for food that hangs high, or else a random one of the others.
+     *
+     * @param available the candidate indices of {@link #EAT} from {@link #availableIndices}
+     * @param isHigh    whether the animal has to stand up on two legs for its food
+     * @param roll      a random number in [0, 1)
+     * @return a candidate index from {@code available}, or -1 when none fits
+     */
+    public static int pickMeal(int[] available, boolean isHigh, double roll) {
+        int high = EAT.names.length - 1;
+        boolean hasHigh = available.length > 0 && available[available.length - 1] == high;
+        if (hasHigh && isHigh) {
+            return high;
+        }
+        int others = hasHigh ? available.length - 1 : available.length;
+        return others == 0 ? -1 : available[(int) (roll * others)];
     }
 
     /** Whether a file with these candidates of {@link #IDLE} has the main idle. */

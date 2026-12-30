@@ -80,7 +80,7 @@ public final class RemainsItemGameTests {
         helper.succeed();
     }
 
-    /** Checks that each piece of the six loaded sets draws the art of its best fossil. */
+    /** Checks that each piece of the seven loaded sets draws the art of its best fossil. */
     public static void theFreshBoneModelHasACaseForEveryPieceOfEveryShippedSet(
             GameTestHelper helper) {
         JsonObject select = readAsset("items/fresh_bone.json").getAsJsonObject("model");
@@ -113,7 +113,7 @@ public final class RemainsItemGameTests {
     public static void theFreshBoneIsInTheCreativeTab(GameTestHelper helper) {
         var stacks = AllVariantTubeGameTests.contents(helper, CreativeTabInit.MISC_TAB.get());
         long total = stacks.stream().filter(stack -> stack.is(ItemInit.FRESH_BONE.get())).count();
-        helper.assertValueEqual(total, 42L, "fresh bones in the tab");
+        helper.assertValueEqual(total, 48L, "fresh bones in the tab");
         for (Identifier species : SpeciesPieces.species()) {
             for (FossilPiece piece : SpeciesPieces.of(species)) {
                 ItemStack bone = RemainsItem.freshBone(species, piece);

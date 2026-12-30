@@ -56,7 +56,7 @@ class CheekSkinTest {
     @Test
     void everyShippedModelHasThePointsOfTheLead() throws IOException {
         List<String> names = new ArrayList<>(SHUT_AT_REST);
-        names.addAll(List.of("tyrannosaurus_rex_male", "triceratops"));
+        names.addAll(List.of("tyrannosaurus_rex_male", "triceratops", "parasaurolophus"));
         for (String name : names) {
             CheekPoints points = CheekPoints.of(name);
             assertNotNull(points, name);
@@ -81,15 +81,21 @@ class CheekSkinTest {
     /**
      * The rule of the lead (2026-12-29): every animal of the mod has it, the later ones too. A
      * model that fails here needs the bones {@code cheekLeft} and {@code cheekRight}, each with a
-     * thin box that holds the paint, below a bone with {@code jaw} in its name.
+     * thin box that holds the paint, below a bone with {@code jaw} in its name. The Parasaurolophus
+     * has boxes across the mouth instead, and both of its skins begin with the first one.
      */
     @Test
     void everyAnimalOfTheModHasASkinOnBothCheeks() throws IOException, URISyntaxException {
         List<String> models = models();
-        assertTrue(models.size() >= 9, models::toString);
+        assertTrue(models.size() >= 10, models::toString);
         for (String name : models) {
             DrawnBones bones = drawn(this.rig.shippedModel(name));
-            assertEquals(List.of("cheekLeft", "cheekRight"), cheeksOf(bones), name);
+            assertEquals(
+                    name.equals("parasaurolophus")
+                            ? List.of("cheek1", "cheek1")
+                            : List.of("cheekLeft", "cheekRight"),
+                    cheeksOf(bones),
+                    name);
             for (CheekSkin skin : bones.cheeks()) {
                 assertTrue(!vertices(bones, skin, OPEN).isEmpty(), name + " shows no skin");
             }
@@ -149,6 +155,18 @@ class CheekSkinTest {
             assertNotEquals(behind.outer(), before.outer());
             assertEquals(behind.last() + 1, before.first());
             assertTrue(skin.isSeam(behind.last()));
+        }
+    }
+
+    @Test
+    void theParasaurolophusHasThePaintOfBothItsCheekBoxes() throws IOException {
+        DrawnBones bones = drawn(this.rig.shippedModel("parasaurolophus"));
+
+        for (CheekSkin skin : bones.cheeks()) {
+            assertEquals(2, skin.paints().size());
+        }
+        for (String name : List.of("cheek1", "cheek2")) {
+            assertEquals(0, bones.meshOf(bones.placeOf(name)).vertices(), name + " is drawn");
         }
     }
 

@@ -45,9 +45,9 @@ class FossilTableTest {
     }
 
     @Test
-    void sixSpeciesSortedById() {
-        assertEquals(List.of("brachiosaurus", "dilophosaurus", "gallimimus", "triceratops",
-                "tyrannosaurus_rex", "velociraptor"), names(table.species()));
+    void theSpeciesAreSortedById() {
+        assertEquals(List.of("brachiosaurus", "dilophosaurus", "gallimimus",
+                "parasaurolophus", "triceratops", "tyrannosaurus_rex", "velociraptor"), names(table.species()));
     }
 
     @Test
@@ -108,6 +108,7 @@ class FossilTableTest {
     void forestTaigaAndSwampSharesAreDoubled() throws IOException {
         Map<String, Map<String, Integer>> doubled = Map.of(
                 "brachiosaurus", Map.of("forest", 60, "swamp", 30),
+                "parasaurolophus", Map.of("forest", 60, "taiga", 60, "swamp", 30),
                 "triceratops", Map.of("forest", 60, "taiga", 60),
                 "tyrannosaurus_rex", Map.of("forest", 60, "taiga", 60),
                 "velociraptor", Map.of("swamp", 30));

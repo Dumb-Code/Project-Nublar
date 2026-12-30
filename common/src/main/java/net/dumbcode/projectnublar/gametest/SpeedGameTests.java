@@ -71,7 +71,7 @@ public final class SpeedGameTests {
     }
 
     /**
-     * The adults of the six species on one lane each, side by side across the track.
+     * The adults of the seven species on one lane each, side by side across the track.
      *
      * @param type the species
      * @param lane the row of its lane
@@ -90,10 +90,11 @@ public final class SpeedGameTests {
         return List.of(
                 new Adult(EntityInit.TYRANNOSAURUS_REX.get(), 3, 0.11, 20, 13),
                 new Adult(EntityInit.VELOCIRAPTOR.get(), 6, 0.11, 6, 4),
-                new Adult(EntityInit.DILOPHOSAURUS.get(), 9, 0.115, 8, 5),
-                new Adult(EntityInit.GALLIMIMUS.get(), 12, 0.14, 6, 4),
-                new Adult(EntityInit.TRICERATOPS.get(), 15, 0.07, 20, 13),
-                new Adult(EntityInit.BRACHIOSAURUS.get(), 19, 0.065, 30, 20));
+                new Adult(EntityInit.DILOPHOSAURUS.get(), 8, 0.115, 8, 5),
+                new Adult(EntityInit.GALLIMIMUS.get(), 10, 0.14, 6, 4),
+                new Adult(EntityInit.TRICERATOPS.get(), 16, 0.07, 20, 13),
+                new Adult(EntityInit.BRACHIOSAURUS.get(), 20, 0.065, 30, 20),
+                new Adult(EntityInit.PARASAUROLOPHUS.get(), 13, 0.09, 20, 13));
     }
 
     // Starts and stops on an open field.

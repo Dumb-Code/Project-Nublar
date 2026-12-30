@@ -39,9 +39,9 @@ import org.junit.jupiter.api.Test;
  */
 class SpeciesDataCodecTest {
     private static final double DELTA = 1e-9;
-    /** The names of the six shipped species files. */
+    /** The names of the seven shipped species files. */
     static final List<String> SHIPPED = List.of("tyrannosaurus_rex", "velociraptor",
-            "dilophosaurus", "gallimimus", "triceratops", "brachiosaurus");
+            "dilophosaurus", "gallimimus", "triceratops", "brachiosaurus", "parasaurolophus");
 
     /** The record of one of the {@link #SHIPPED} files. */
     static SpeciesData shipped(String species) {

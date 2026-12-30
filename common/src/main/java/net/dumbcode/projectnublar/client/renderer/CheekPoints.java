@@ -22,9 +22,8 @@ import org.jetbrains.annotations.Nullable;
  */
 record CheekPoints(float jointIn, Point top, Point bottom, Point middle, Lips lips) {
     /**
-     * By the name of the model file. The Parasaurolophus and the last one are not in the mod yet; a
-     * model that takes the place of another one must bring its points along under the name that it
-     * gets.
+     * By the name of the model file. The last one is not in the mod yet; a model that takes the
+     * place of another one must bring its points along under the name that it gets.
      */
     private static final Map<String, CheekPoints> BY_MODEL =
             Map.ofEntries(

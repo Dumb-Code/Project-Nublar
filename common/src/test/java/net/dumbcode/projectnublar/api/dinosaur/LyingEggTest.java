@@ -69,6 +69,7 @@ final class LyingEggTest {
                         "tyrannosaurus_rex", EntityDimensions.scalable(0.7875F, 0.25F),
                         "triceratops", EntityDimensions.scalable(0.61875F, 0.25F),
                         "gallimimus", EntityDimensions.scalable(0.63125F, 0.3125F),
+                        "parasaurolophus", EntityDimensions.scalable(0.63125F, 0.3125F),
                         "velociraptor", EntityDimensions.scalable(0.63125F, 0.3125F),
                         "dilophosaurus", EntityDimensions.scalable(0.63125F, 0.3125F));
         for (var expected : boxes.entrySet()) {

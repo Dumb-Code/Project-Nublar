@@ -100,7 +100,8 @@ class DinoGlowLayerTest {
                         "dilophosaurus",
                         "gallimimus",
                         "triceratops",
-                        "brachiosaurus")) {
+                        "brachiosaurus",
+                        "parasaurolophus")) {
             for (Gender sex : Gender.values()) {
                 boolean isMaleRex = species.equals("tyrannosaurus_rex") && sex == Gender.MALE;
                 String model = isMaleRex ? "tyrannosaurus_rex_male" : species;

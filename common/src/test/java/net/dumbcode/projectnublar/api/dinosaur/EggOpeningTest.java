@@ -250,6 +250,7 @@ final class EggOpeningTest {
         checkCorners("velociraptor", 5.174F, 3.490F, 0.6F);
         checkCorners("dilophosaurus", 4.915F, 4.248F, 0.84F);
         checkCorners("gallimimus", 2.950F, 3.301F, 1F);
+        checkCorners("parasaurolophus", 3.362F, 2.489F, 1.731F);
         checkCorners("tyrannosaurus_rex", 6.194F, 4.023F, 1F);
         checkCorners("tyrannosaurus_rex_male", 6.194F, 4.023F, 4F / 4.14F);
         checkCorners("velociraptor_sorna", 5.174F, 3.515F, 2.1F / 3.515F);

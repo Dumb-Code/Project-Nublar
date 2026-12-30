@@ -39,12 +39,12 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /**
- * The natural colour palettes of the six shipped species files (F1.5 Task 8b, D572, D587), read
- * through the codec. Each colour layer of each skin set and sex has its own palettes, and every
- * range lies inside the 10th to 90th percentile spread of the layer's own texture plus a small
- * margin, as {@code tools/palettes/draft_palettes.py} measures it: the texels that draw, alpha 0.1
- * and up and on a face of the sex's model. A near-grey layer has its own rules (F1.5b Task 17): one
- * hue, the mean of its texels by chroma, and rolls that stay close to its median saturation.
+ * The natural colour palettes of the shipped species files (F1.5 Task 8b, D572, D587), read through
+ * the codec. Each colour layer of each skin set and sex has its own palettes, and every range lies
+ * inside the 10th to 90th percentile spread of the layer's own texture plus a small margin, as
+ * {@code tools/palettes/draft_palettes.py} measures it: the texels that draw, alpha 0.1 and up and
+ * on a face of the sex's model. A near-grey layer has its own rules (F1.5b Task 17): one hue, the
+ * mean of its texels by chroma, and rolls that stay close to its median saturation.
  */
 class SpeciesPalettesTest {
     private static final List<String> SPECIES =
@@ -54,7 +54,8 @@ class SpeciesPalettesTest {
                     "dilophosaurus",
                     "gallimimus",
                     "triceratops",
-                    "brachiosaurus");
+                    "brachiosaurus",
+                    "parasaurolophus");
 
     /** The layers that keep the artist's colour: they are drawn untinted (basic layer -1). */
     private static final Set<String> FIXED_LAYERS =
@@ -69,7 +70,11 @@ class SpeciesPalettesTest {
                     "frills",
                     "frillsgreen",
                     "frillswhite",
-                    "frillsred");
+                    "frillsred",
+                    "color",
+                    "crest_walkeri",
+                    "crest_tubicen",
+                    "crest_cyrtocristatus");
 
     private static final int SHEET_ROLLS = 10;
     private static final long SHEET_SEED = 1;
@@ -582,7 +587,7 @@ class SpeciesPalettesTest {
     }
 
     @Test
-    void theSixSpeciesFilesStillLoad() throws IOException {
+    void theSpeciesFilesStillLoad() throws IOException {
         for (String species : SPECIES) {
             JsonObject json = file(species);
             assertEquals(List.of(), SpeciesValidation.unknownKeys(json), species);

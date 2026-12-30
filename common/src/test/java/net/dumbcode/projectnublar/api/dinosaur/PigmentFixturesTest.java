@@ -29,7 +29,7 @@ class PigmentFixturesTest {
             Path.of("common/src/main/resources/assets/projectnublar/pigment");
 
     /** One file per skin and sex of the art manifest. */
-    private static final int FILES = 22;
+    private static final int FILES = 30;
 
     private static final int LEVEL_TOLERANCE = 1;
     private static final double SHIFT_TOLERANCE = 1e-5;

@@ -73,6 +73,7 @@ public class DinoData {
     private static final String SOURCE_DRIVE_KEY = "sourceDrive";
     private static final String PIGMENT_KEY = "pigment";
     private static final String PIGMENT_PULL_KEY = "pigmentPull";
+    private static final String CREST_KEY = "crest";
 
     /**
      * The most layer colours a genome holds, each under its {@link VariantLayer} (D811). Today's
@@ -373,7 +374,7 @@ public class DinoData {
         EditFields fields = editFields;
         setEditFields(new EditFields(colours, fields.genderChoice(), fields.genderSure(),
                 fields.look(), fields.variation(), fields.sourceDrive(), fields.pigment(),
-                fields.pigmentPull()));
+                fields.pigmentPull(), fields.crest()));
     }
 
     /** Sets the F1.5 fields and works out again what the renderer reads from them each frame. */
@@ -434,7 +435,7 @@ public class DinoData {
         EditFields fields = editFields;
         return withEditFields(new EditFields(fields.layerColours(), choice, sure, fields.look(),
                 fields.variation(), fields.sourceDrive(), fields.pigment(),
-                fields.pigmentPull()));
+                fields.pigmentPull(), fields.crest()));
     }
 
     /** Returns the looks that the player picked; {@link LookChoices#NONE} when none. */
@@ -452,7 +453,7 @@ public class DinoData {
         EditFields fields = editFields;
         return withEditFields(new EditFields(fields.layerColours(), fields.genderChoice(),
                 fields.genderSure(), look, fields.variation(), fields.sourceDrive(),
-                fields.pigment(), fields.pigmentPull()));
+                fields.pigment(), fields.pigmentPull(), fields.crest()));
     }
 
     /** Returns what the hatch rolled; {@link CloneVariation#EMPTY} before the hatch. */
@@ -470,7 +471,7 @@ public class DinoData {
         EditFields fields = editFields;
         return withEditFields(new EditFields(fields.layerColours(), fields.genderChoice(),
                 fields.genderSure(), fields.look(), variation, fields.sourceDrive(),
-                fields.pigment(), fields.pigmentPull()));
+                fields.pigment(), fields.pigmentPull(), fields.crest()));
     }
 
     /**
@@ -500,7 +501,7 @@ public class DinoData {
         EditFields fields = editFields;
         return withEditFields(new EditFields(fields.layerColours(), fields.genderChoice(),
                 fields.genderSure(), fields.look(), fields.variation(), fields.sourceDrive(),
-                genes, fields.pigmentPull()));
+                genes, fields.pigmentPull(), fields.crest()));
     }
 
     /**
@@ -521,7 +522,29 @@ public class DinoData {
         EditFields fields = editFields;
         return withEditFields(new EditFields(fields.layerColours(), fields.genderChoice(),
                 fields.genderSure(), fields.look(), fields.variation(), fields.sourceDrive(),
-                fields.pigment(), pull));
+                fields.pigment(), pull, fields.crest()));
+    }
+
+    /**
+     * Returns the crest that the animal was given, by the biomes of its fossils or by a parent;
+     * empty for a species with one crest or none, and for an animal of a spawn egg. A pick of the
+     * player lies over it ({@link CrestLook#shape}).
+     */
+    public Optional<String> crest() {
+        return editFields.crest();
+    }
+
+    /**
+     * Returns a copy of this genome with another crest that the animal was given.
+     *
+     * @param shape one of {@link CrestLook#SHAPES}
+     * @return the new genome; this one does not change
+     */
+    DinoData withCrest(String shape) {
+        EditFields fields = editFields;
+        return withEditFields(new EditFields(fields.layerColours(), fields.genderChoice(),
+                fields.genderSure(), fields.look(), fields.variation(), fields.sourceDrive(),
+                fields.pigment(), fields.pigmentPull(), Optional.of(shape)));
     }
 
     /**
@@ -543,7 +566,7 @@ public class DinoData {
         EditFields fields = editFields;
         return withEditFields(new EditFields(fields.layerColours(), fields.genderChoice(),
                 fields.genderSure(), fields.look(), fields.variation(), Optional.of(drive),
-                fields.pigment(), fields.pigmentPull()));
+                fields.pigment(), fields.pigmentPull(), fields.crest()));
     }
 
     /**
@@ -562,7 +585,7 @@ public class DinoData {
         EditFields fields = editFields;
         DinoData young = withEditFields(new EditFields(fields.layerColours(), GenderChoice.RANDOM,
                 false, fields.look().forBredYoung(), CloneVariation.EMPTY, fields.sourceDrive(),
-                fields.pigment(), PigmentPull.NONE));
+                fields.pigment(), PigmentPull.NONE, fields.crest()));
         // The roll keeps an old gene's gender (a creative-tab egg); with no gene it flips a coin.
         young.advancedGenes.remove(GENDER_GENE);
         return NamedVariants.withoutName(young);
@@ -1008,15 +1031,17 @@ public class DinoData {
      * @param sourceDrive the drive of the last checked edit
      * @param pigment the pigment genes
      * @param pigmentPull the DNA shares of the biomes that favour a pigment condition
+     * @param crest the crest that the animal was given ({@link CrestLook})
      */
     private record EditFields(Map<VariantLayer, LayerColour> layerColours,
                               GenderChoice genderChoice, boolean genderSure, LookChoices look,
                               CloneVariation variation, Optional<UUID> sourceDrive,
-                              PigmentGenes pigment, PigmentPull pigmentPull) {
+                              PigmentGenes pigment, PigmentPull pigmentPull,
+                              Optional<String> crest) {
         /** Nothing picked, rolled or named: the value of a genome saved before F1.5. */
         static final EditFields NONE = new EditFields(Map.of(), GenderChoice.RANDOM, false,
                 LookChoices.NONE, CloneVariation.EMPTY, Optional.empty(), PigmentGenes.NORMAL,
-                PigmentPull.NONE);
+                PigmentPull.NONE, Optional.empty());
 
         /**
          * The keys, each optional. Too many layer colours, a key twice, a percent outside 0 to 100
@@ -1041,7 +1066,9 @@ public class DinoData {
                         PigmentGenes.CODEC.optionalFieldOf(PIGMENT_KEY, PigmentGenes.NORMAL)
                                 .forGetter(EditFields::pigment),
                         PigmentPull.CODEC.optionalFieldOf(PIGMENT_PULL_KEY, PigmentPull.NONE)
-                                .forGetter(EditFields::pigmentPull)
+                                .forGetter(EditFields::pigmentPull),
+                        VariantLayer.ID.optionalFieldOf(CREST_KEY)
+                                .forGetter(EditFields::crest)
                 ).apply(instance, EditFields::new));
 
         /**
@@ -1056,6 +1083,7 @@ public class DinoData {
             Objects.requireNonNull(sourceDrive, "sourceDrive");
             Objects.requireNonNull(pigment, "pigment");
             Objects.requireNonNull(pigmentPull, "pigmentPull");
+            Objects.requireNonNull(crest, "crest");
         }
     }
 }

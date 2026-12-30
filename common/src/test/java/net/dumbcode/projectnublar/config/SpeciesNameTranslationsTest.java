@@ -39,6 +39,7 @@ class SpeciesNameTranslationsTest {
                     "brachiosaurus", "Brachiosaurus Altithorax",
                     "dilophosaurus", "Dilophosaurus Wetherilli",
                     "gallimimus", "Gallimimus Bullatus",
+                    "parasaurolophus", "Parasaurolophus Walkeri",
                     "triceratops", "Triceratops Horridus",
                     "velociraptor", "Velociraptor Mongoliensis");
 

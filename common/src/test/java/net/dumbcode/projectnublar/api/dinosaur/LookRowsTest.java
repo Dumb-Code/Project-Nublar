@@ -148,7 +148,7 @@ public class LookRowsTest {
     }
 
     /**
-     * Only two of the six species have a {@code base} row, but each set has a base file for its own
+     * Only two of the seven species have a {@code base} row, but each set has a base file for its own
      * model. On the model of another set it needs a fitted one.
      */
     @Test
@@ -188,7 +188,7 @@ public class LookRowsTest {
         return SkinSets.of(SpeciesData.FALLBACK.withLook(look));
     }
 
-    /** The facts that the server has of one of the six shipped species, with its real rows. */
+    /** The facts that the server has of one of the seven shipped species, with its real rows. */
     public static BaseSpecies shippedFacts(String species) {
         return BaseSpecies.ofLook(
                 Constants.modLoc(species), false, SpeciesDataCodecTest.shipped(species));

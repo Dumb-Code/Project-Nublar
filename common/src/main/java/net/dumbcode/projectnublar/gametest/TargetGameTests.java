@@ -63,7 +63,7 @@ public final class TargetGameTests {
     /** First walkable layer of the arena. */
     private static final int FLOOR_Y = 1;
 
-    /** The morning of day 0: outside the sleep windows of all six species for each whole test. */
+    /** The morning of day 0: outside the sleep windows of all seven species for each whole test. */
     private static final long MORNING = 1_000L;
 
     static final BlockPos HUNTER_POS = new BlockPos(8, FLOOR_Y, 12);
@@ -371,11 +371,12 @@ public final class TargetGameTests {
                 List.of(
                         EntityInit.GALLIMIMUS.get(),
                         EntityInit.TRICERATOPS.get(),
-                        EntityInit.BRACHIOSAURUS.get());
+                        EntityInit.BRACHIOSAURUS.get(),
+                        EntityInit.PARASAUROLOPHUS.get());
         List<Dinosaur> herbivores = new ArrayList<>(types.size());
         List<Pig> pigs = new ArrayList<>(types.size());
         for (int i = 0; i < types.size(); i++) {
-            BlockPos pos = new BlockPos(4 + 7 * i, FLOOR_Y, 9);
+            BlockPos pos = new BlockPos(3 + 6 * i, FLOOR_Y, 9);
             herbivores.add(spawnAwake(helper, types.get(i), pos, 1));
             pigs.add(helper.spawn(EntityTypes.PIG, pos.south(4)));
         }
@@ -410,10 +411,11 @@ public final class TargetGameTests {
                         EntityInit.DILOPHOSAURUS.get(),
                         EntityInit.GALLIMIMUS.get(),
                         EntityInit.TRICERATOPS.get(),
-                        EntityInit.BRACHIOSAURUS.get());
+                        EntityInit.BRACHIOSAURUS.get(),
+                        EntityInit.PARASAUROLOPHUS.get());
         List<Dinosaur> young = new ArrayList<>(types.size());
         for (int i = 0; i < types.size(); i++) {
-            BlockPos pos = new BlockPos(5 + 7 * (i % 3), FLOOR_Y, 6 + 11 * (i / 3));
+            BlockPos pos = new BlockPos(4 + 5 * (i % 4), FLOOR_Y, 6 + 11 * (i / 4));
             young.add(spawnAwake(helper, types.get(i), pos, HALF_GROWN));
         }
         Player player = joinPlayer(helper, new BlockPos(12, FLOOR_Y, 12));

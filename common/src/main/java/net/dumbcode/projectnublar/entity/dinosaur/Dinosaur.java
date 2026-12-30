@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.api.dinosaur.BodySpine;
 import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
 import net.dumbcode.projectnublar.api.dinosaur.DeathRules;
 import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
+import net.dumbcode.projectnublar.api.dinosaur.CrestLook;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.api.dinosaur.EffectStamp;
@@ -3660,7 +3661,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 Dinosaur father = (Dinosaur) (mother == this ? mate : this);
                 // The baby gets a genome of its own: synced data must not be changed in place (P121).
                 // The rolled values and the gender of the parents are theirs: the baby rolls its own.
-                dinosaur.prepareHatchling(CloneRoll.bredYoung(mother.getDinoData(), father.getDinoData(),
+                dinosaur.prepareHatchling(CloneRoll.bredYoung(
+                        CrestLook.withShownCrest(mother.getDinoData(), mother.getUUID()),
+                        CrestLook.withShownCrest(father.getDinoData(), father.getUUID()),
                         dinosaur.getSpeciesData(), dinosaur.getUUID(), level.getRandom()));
                 dinosaur.setDinoFamilyUuid(this.getFamilyId());
                 dinosaur.snapTo(this.getX(), this.getY(), this.getZ(), 0.0F, 0.0F);
@@ -3882,7 +3885,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         super.applyImplicitComponents(components);
         SpawnEggChoice choice = components.get(DataComponentInit.SPAWN_EGG.get());
         if (choice != null) {
-            this.prepareSpawn(choice.genome(this.getType(), this.getSpeciesData()),
+            this.prepareSpawn(choice.genome(this.getType(), this.getSpeciesData(), this.getUUID()),
                     this.isBaby() ? 0.0D : 1.0D);
         }
     }
@@ -4053,6 +4056,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     public @Nullable SoundEvent getRoarSound(){
         return null;
     }
+
+    /** The call of a herd leader that starts a roaming journey, or null for a species with none. */
+    public @Nullable SoundEvent getJourneyCallSound() {
+        return null;
+    }
+
     public @Nullable SoundEvent getAttackGrowlSound(){
         return null;
     }

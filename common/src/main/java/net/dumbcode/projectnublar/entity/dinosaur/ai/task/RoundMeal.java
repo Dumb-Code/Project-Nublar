@@ -61,6 +61,11 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
         return this.isFoodInReach(animal, WalkToNearestFeeder.STILL_BLOCKS);
     }
 
+    /** Returns whether an animal on four legs must go up on two for the food. */
+    boolean isFoodHigh() {
+        return false;
+    }
+
     /** Returns the block of the food. */
     abstract BlockPos foodPos();
 
@@ -97,7 +102,8 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
                 this.bite(animal, now);
             }
         } else if (this.hasSettled(animal, now)) {
-            ActionClips.Round round = ActionClips.startMeal(animal, TICKS_WITHOUT_CLIP);
+            ActionClips.Round round =
+                    ActionClips.startMeal(animal, this.isFoodHigh(), TICKS_WITHOUT_CLIP);
             DinoAnimationUtils.setAnimationState(animal, "eat", true);
             this.rounds.start(now, round.firstTicks(), round.clipTicks());
         }

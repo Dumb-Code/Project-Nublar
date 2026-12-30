@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.registry.DataComponentInit;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -86,13 +87,17 @@ public record SpawnEggChoice(String lookSet, boolean male) {
      *
      * @param type the species
      * @param species the species record of {@code type}
+     * @param animal the UUID of the animal, which picks the crest of a Parasaurolophus
      * @return a new genome
      * @throws NullPointerException if an argument is null
      */
-    public DinoData genome(EntityType<?> type, SpeciesData species) {
+    public DinoData genome(EntityType<?> type, SpeciesData species, UUID animal) {
         DinoData clean = DefaultBase.cleanGenome(type);
         Phenotype look = new Phenotype(Optional.of(lookSet), Optional.empty(), Optional.empty());
         DinoData dressed = clean.withLookChoices(clean.lookChoices().withPhenotype(look));
-        return CloneRoll.averageOfSex(species, dressed, male ? Gender.MALE : Gender.FEMALE);
+        return CloneRoll.averageOfSex(
+                species,
+                CrestLook.withShownCrest(dressed, animal),
+                male ? Gender.MALE : Gender.FEMALE);
     }
 }

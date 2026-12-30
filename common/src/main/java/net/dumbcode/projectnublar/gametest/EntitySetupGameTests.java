@@ -16,7 +16,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 
 /**
- * GameTests of the six dinosaur entity types (F2.1): their category, that vanilla never removes an
+ * GameTests of the seven dinosaur entity types (F2.1): their category, that vanilla never removes an
  * animal by itself, and how far the server sends each species to a player. Run a test with {@code
  * /test run projectnublar:<name>}, where the name is the method name in lower case:
  *
@@ -29,7 +29,7 @@ import net.minecraft.world.entity.MobCategory;
  */
 public final class EntitySetupGameTests {
     /** The number of dinosaur species. */
-    private static final int SPECIES_COUNT = 6;
+    private static final int SPECIES_COUNT = 7;
 
     /** Vanilla counts a tracking range in chunks and measures it in blocks. */
     private static final int BLOCKS_PER_CHUNK = 16;
@@ -47,7 +47,7 @@ public final class EntitySetupGameTests {
         throw new AssertionError("No EntitySetupGameTests instances");
     }
 
-    /** All six types are creatures, also the carnivores, and a Peaceful world keeps them. */
+    /** All seven types are creatures, also the carnivores, and a Peaceful world keeps them. */
     public static void everyDinosaurTypeIsACreatureAndIsAllowedOnPeaceful(GameTestHelper helper) {
         List<EntityType<?>> types = EntityInit.dinosaurTypes();
         helper.assertValueEqual(types.size(), SPECIES_COUNT, "dinosaur types");

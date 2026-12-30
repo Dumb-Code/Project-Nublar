@@ -52,6 +52,7 @@ class ModelClipsTest {
                     "brachiosaurus_sorna",
                     "dilophosaurus",
                     "gallimimus",
+                    "parasaurolophus",
                     "triceratops",
                     "tyrannosaurus_rex",
                     "tyrannosaurus_rex_male",

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "projectnublar:item/spawn_egg/parasaurolophus_jw_spawn_egg"
+  }
+}

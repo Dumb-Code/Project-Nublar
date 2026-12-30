@@ -14,7 +14,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.minecraft.util.GsonHelper;
 import org.junit.jupiter.api.Test;
 
-/** The six species files and the item definitions share five egg models. */
+/** The seven species files and the item definitions share five egg models. */
 class EggModelsTest {
     @Test
     void eachBetaSpeciesNamesItsBacklogModel() throws IOException {
@@ -30,6 +30,7 @@ class EggModelsTest {
         checkSpecies("tyrannosaurus_rex", "tyrannosaurus", 0xE8D8C0);
         checkSpecies("triceratops", "tall_3", 0xE8DFC8);
         checkSpecies("gallimimus", "normal", 0xE0E4EC);
+        checkSpecies("parasaurolophus", "normal", 0xE2D8E6);
         checkSpecies("velociraptor", "velociraptor", 0xEAD9C9);
         checkSpecies("dilophosaurus", "velociraptor", 0xD8E8DC);
     }

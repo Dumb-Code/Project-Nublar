@@ -40,7 +40,7 @@ import org.jetbrains.annotations.Nullable;
  * environment of its own.
  *
  * <p>How (F1.15): in whole rounds of its drink clip, and then it stays for a while. In each of
- * these tests the six species drink one after the other ({@link #eachSpecies}).
+ * these tests the seven species drink one after the other ({@link #eachSpecies}).
  */
 public final class DrinkGameTests {
 
@@ -49,7 +49,7 @@ public final class DrinkGameTests {
 
     private static final int DAY = 3;
 
-    /** The morning of {@link #DAY}: outside the sleep windows of all six species. */
+    /** The morning of {@link #DAY}: outside the sleep windows of all seven species. */
     static final long MORNING = DAY * DAY_LENGTH_TICKS + 1000L;
 
     /** The save keys of a dinosaur's day count and need data ({@code Dinosaur}). */
@@ -128,7 +128,8 @@ public final class DrinkGameTests {
                     new Numbers(EntityInit.DILOPHOSAURUS, 12, 3, 200, 400),
                     new Numbers(EntityInit.TRICERATOPS, 21, 3, 160, 300),
                     new Numbers(EntityInit.BRACHIOSAURUS, 41, 4, 200, 400),
-                    new Numbers(EntityInit.GALLIMIMUS, 10, 2, 60, 160));
+                    new Numbers(EntityInit.GALLIMIMUS, 10, 2, 60, 160),
+                    new Numbers(EntityInit.PARASAUROLOPHUS, 21, 3, 100, 220));
 
     /**
      * The numbers of one species.
@@ -240,7 +241,7 @@ public final class DrinkGameTests {
         stopsItsDrinkWhenTheWaterTurnsToLava(helper, EntityInit.VELOCIRAPTOR.get());
     }
 
-    // How an animal drinks. Each test runs the six species, one after the other.
+    // How an animal drinks. Each test runs the seven species, one after the other.
 
     /** One round of the clip fills the bar. */
     public static void theDrinkFlagIsOnForBlendPlusClip(GameTestHelper helper) {
@@ -910,6 +911,7 @@ public final class DrinkGameTests {
                 case "brachiosaurus_sorna" -> animal.actionVariant() == 0 ? 415 : 436;
                 case "dilophosaurus" -> 80;
                 case "gallimimus" -> 100;
+                case "parasaurolophus" -> 144;
                 case "triceratops" -> 142;
                 case "tyrannosaurus_rex", "tyrannosaurus_rex_male" -> 200;
                 case "velociraptor" -> 132;

@@ -13,7 +13,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.LayerColour;
@@ -193,7 +192,7 @@ final class HerdCostCases {
 
     /** Returns a clean genome of a sex with a saved colour on the named layers of its own set. */
     static DinoData genome(Body body, Gender sex, Map<String, LayerColour> colours) {
-        DinoData genome = DefaultBase.cleanGenome(body.type());
+        DinoData genome = body.cleanGenome();
         if (sex == Gender.MALE) {
             genome.setGeneValue(GeneInit.GENDER.get(), MALE_GENE);
         }

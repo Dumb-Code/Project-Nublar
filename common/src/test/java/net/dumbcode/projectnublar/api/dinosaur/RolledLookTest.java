@@ -314,7 +314,8 @@ class RolledLookTest {
                         "dilophosaurus",
                         "gallimimus",
                         "triceratops",
-                        "brachiosaurus")) {
+                        "brachiosaurus",
+                        "parasaurolophus")) {
             SpeciesData species = SpeciesDataCodecTest.shippedWithNoCrest(name);
             for (GenderChoice sex : List.of(GenderChoice.MALE, GenderChoice.FEMALE)) {
                 DinoData egg = egg().withGenderChoice(sex, true);

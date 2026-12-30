@@ -15,6 +15,7 @@ import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
 import net.dumbcode.projectnublar.api.dinosaur.CloneRoll;
+import net.dumbcode.projectnublar.api.dinosaur.CrestLook;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.HornLook;
@@ -66,7 +67,8 @@ final class LookSets {
                     Body.DILOPHOSAURUS, List.of(SkinSets.BASE, JPTG),
                     Body.GALLIMIMUS, List.of(SkinSets.BASE, "jw"),
                     Body.TRICERATOPS, List.of(SkinSets.BASE, SORNA),
-                    Body.BRACHIOSAURUS, List.of(SkinSets.BASE, SORNA));
+                    Body.BRACHIOSAURUS, List.of(SkinSets.BASE, SORNA),
+                    Body.PARASAUROLOPHUS, List.of(SkinSets.BASE, "tlw", "jp3", "jw"));
 
     /** The male of the JPTG set has 65 % of the colour strength of the female. */
     private static final double PALE = 0.8;
@@ -181,7 +183,7 @@ final class LookSets {
                 "The skin of " + name + " has the layers " + drawn + ", not " + expected);
     }
 
-    /** The base and each row of the set but the closed eyes; one horn row and maybe its tips. */
+    /** The base and each row of the set but the closed eyes; one horn row and maybe its tips, or one crest row. */
     private static Set<Identifier> expectedFiles(
             UUID id, Body body, SkinSet set, Gender sex, DinoData genome) {
         Identifier species = EntityType.getKey(body.type());
@@ -198,7 +200,9 @@ final class LookSets {
             boolean isDrawn =
                     name.startsWith("horn")
                             ? name.equals(horns) || name.equals(tips) && hasTips(body, sex)
-                            : !name.equals("eyelids");
+                            : CrestLook.isRow(name)
+                                    ? CrestLook.isRowOf(name, CrestLook.shape(genome, id))
+                                    : !name.equals("eyelids");
             if (isDrawn) {
                 Identifier file = files.file(name, files.model());
                 require(file != null, set + " has no file of its row " + name);

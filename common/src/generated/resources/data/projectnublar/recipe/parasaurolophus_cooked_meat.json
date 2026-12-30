@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "category": "food",
+  "experience": 0.35,
+  "ingredient": "projectnublar:parasaurolophus_raw_meat",
+  "result": {
+    "id": "projectnublar:parasaurolophus_cooked_meat"
+  }
+}

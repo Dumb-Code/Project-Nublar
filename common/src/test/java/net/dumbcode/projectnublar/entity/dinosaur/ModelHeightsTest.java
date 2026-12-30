@@ -30,6 +30,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.carnivore.DilophosaurusEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.carnivore.TyrannosaurusRexEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.carnivore.VelociraptorEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.herbivore.BrachiosaurusEntity;
+import net.dumbcode.projectnublar.entity.dinosaur.herbivore.ParasaurolophusEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.herbivore.TriceratopsEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.omnivore.GallimimusEntity;
 import org.joml.Vector3f;
@@ -97,7 +98,14 @@ class ModelHeightsTest {
                             "brachiosaurus",
                             8.219,
                             BrachiosaurusEntity.ADULT_SCALE_OFFSET,
-                            12.43));
+                            12.43),
+                    // With the Tubicen crest, the highest of its three.
+                    new Shipped(
+                            "parasaurolophus",
+                            "parasaurolophus",
+                            2.489,
+                            ParasaurolophusEntity.ADULT_SCALE_OFFSET,
+                            4.25));
 
     /** The model of each skin set that has one: its height, and two times its reach. */
     private static final Map<String, SkinModel> MODELS_OF_SETS =
@@ -144,7 +152,8 @@ class ModelHeightsTest {
                         "dilophosaurus",
                         "gallimimus",
                         "triceratops",
-                        "brachiosaurus")) {
+                        "brachiosaurus",
+                        "parasaurolophus")) {
             List<SkinModel> models =
                     species(name).look().variants().stream()
                             .flatMap(set -> set.model().stream())

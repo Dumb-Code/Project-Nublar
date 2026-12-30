@@ -1088,8 +1088,8 @@ public final class FossilGameTests {
                 total += count;
             }
         }
-        helper.assertTrue(FossilBlocks.fossilOres().size() == 18 && total == 4536,
-                "Expected 18 fossil ores with 4536 states, got " + total + " states");
+        helper.assertTrue(FossilBlocks.fossilOres().size() == 21 && total == 5184,
+                "Expected 21 fossil ores with 5184 states, got " + total + " states");
         helper.succeed();
     }
 
@@ -1304,7 +1304,7 @@ public final class FossilGameTests {
         tab.buildContents(new CreativeModeTab.ItemDisplayParameters(level.enabledFeatures(), false,
                 level.registryAccess()));
         var stacks = tab.getDisplayItems();
-        helper.assertTrue(stacks.size() == 169, "Expected 169 tab entries, got " + stacks.size());
+        helper.assertTrue(stacks.size() == 193, "Expected 193 tab entries, got " + stacks.size());
         var entries = stacks.iterator();
         for (Identifier species : SpeciesPieces.species()) {
             for (FossilPiece piece : SpeciesPieces.of(species)) {
@@ -1479,8 +1479,8 @@ public final class FossilGameTests {
 
     /** Checks the snapshot published at server startup. */
     public static void serverPublishesSixFossilSpecies(GameTestHelper helper) {
-        helper.assertTrue(FossilTable.current().species().size() == 6,
-                "Expected six published species, got " + FossilTable.current().species());
+        helper.assertTrue(FossilTable.current().species().size() == 7,
+                "Expected seven published species, got " + FossilTable.current().species());
         helper.succeed();
     }
 

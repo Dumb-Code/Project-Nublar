@@ -147,7 +147,7 @@ public final class SpeciesValidation {
             List.of(Constants.modLoc("velociraptor"), Constants.modLoc("gallimimus"));
     /** The species that may set {@code behaviour.cornered_defence} (D711), as {@link #JUMPERS}. */
     private static final List<Identifier> CORNERED_DEFENDERS =
-            List.of(Constants.modLoc("gallimimus"));
+            List.of(Constants.modLoc("gallimimus"), Constants.modLoc("parasaurolophus"));
 
     private SpeciesValidation() {
         throw new AssertionError("No instances");
@@ -288,7 +288,7 @@ public final class SpeciesValidation {
      * {@code behaviour.tracking_range_chunks} 1 to 32; {@code behaviour.idle.calm_ticks} 0 to 600,
      * and {@code behaviour.idle.acts} at most 24 weights that are not 1, each 0 to 100;
      * {@code movement.two_block_jump} true only for the Velociraptor and the Gallimimus, and
-     * {@code behaviour.cornered_defence} only for the Gallimimus; {@code behaviour.hearing} 0 to 2;
+     * {@code behaviour.cornered_defence} only for the Gallimimus and the Parasaurolophus; {@code behaviour.hearing} 0 to 2;
      * {@code behaviour.blind_spot_degrees} not negative, and above 0 only with a view cone and at
      * most 0.6 of half of it; {@code behaviour.lead_snap_distance} 4 to 32; a clade in one of the
      * three prey lists at most; each number of {@code mouth.spit_opening} -16 to 16;

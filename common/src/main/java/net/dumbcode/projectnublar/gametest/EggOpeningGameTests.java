@@ -80,8 +80,8 @@ public final class EggOpeningGameTests {
 
     private static final BlockPos SECOND_BED = BED.east(6);
 
-    /** The unincubated, the male and the female egg of each of the six species. */
-    private static final int TAB_EGGS = 18;
+    /** The unincubated, the male and the female egg of each of the seven species. */
+    private static final int TAB_EGGS = 21;
 
     /** The most ticks after the climb until the baby's first step. */
     private static final int MOST_STEP_TICKS = 20;

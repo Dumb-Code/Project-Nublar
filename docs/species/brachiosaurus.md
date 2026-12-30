@@ -1,6 +1,6 @@
 # Brachiosaurus
 
-The tallest and heaviest of the six species, and the one with the most health. It lives in a herd.
+The tallest and heaviest of the seven species, and the one with the most health. It lives in a herd.
 
 ## In the game
 

@@ -11,6 +11,7 @@ import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.CrestLook;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EditRules;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
@@ -894,15 +895,15 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         }
 
         /**
-         * Adds a row for each detail layer that the shown animal draws. The horns have lists of
-         * their own.
+         * Adds a row for each detail layer that the shown animal draws. The horns and
+         * the crest of a Parasaurolophus have lists of their own.
          */
         private void addDetails(
                 List<Line> lines, DinoData genome, Map<String, String> fixed, String variant) {
             Gender sex = genome.genderChoice() == GenderChoice.MALE ? Gender.MALE : Gender.FEMALE;
             boolean first = true;
             for (String name : this.model.sources().base().detailNames(variant, sex)) {
-                if (name.startsWith("horn")) {
+                if (name.startsWith("horn") || CrestLook.isRow(name)) {
                     continue;
                 }
                 if (first) {

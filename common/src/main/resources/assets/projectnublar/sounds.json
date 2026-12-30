@@ -93,6 +93,109 @@
     ]
   },
 
+  "entity.parasaurolophus.ambient":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.entity.parasaurolophus.ambient",
+    "sounds": [
+      "projectnublar:entity/parasaurolophus/ambient/breath_1",
+      "projectnublar:entity/parasaurolophus/ambient/breath_2",
+      "projectnublar:entity/parasaurolophus/ambient/breath_3"
+    ]
+  },
+
+  "entity.parasaurolophus.vocals.call":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.entity.parasaurolophus.vocals.call",
+    "sounds": [
+      "projectnublar:entity/parasaurolophus/vocals/call/call_1",
+      "projectnublar:entity/parasaurolophus/vocals/call/call_2",
+      "projectnublar:entity/parasaurolophus/vocals/call/call_3",
+      "projectnublar:entity/parasaurolophus/vocals/call/call_4",
+      "projectnublar:entity/parasaurolophus/vocals/call/call_5"
+    ]
+  },
+
+  "entity.parasaurolophus.vocals.broadcast":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.entity.parasaurolophus.vocals.broadcast",
+    "sounds": [
+      "projectnublar:entity/parasaurolophus/vocals/broadcast/broadcast_1",
+      "projectnublar:entity/parasaurolophus/vocals/broadcast/broadcast_2",
+      "projectnublar:entity/parasaurolophus/vocals/broadcast/broadcast_3",
+      "projectnublar:entity/parasaurolophus/vocals/broadcast/broadcast_4"
+    ]
+  },
+
+  "entity.parasaurolophus.vocals.roar":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.entity.parasaurolophus.vocals.roar",
+    "sounds": [
+      "projectnublar:entity/parasaurolophus/vocals/roar/roar_1",
+      "projectnublar:entity/parasaurolophus/vocals/roar/roar_2",
+      "projectnublar:entity/parasaurolophus/vocals/roar/roar_3"
+    ]
+  },
+
+  "entity.parasaurolophus.vocals.growl":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.entity.parasaurolophus.vocals.growl",
+    "sounds": [
+      "projectnublar:entity/parasaurolophus/vocals/growl/growl_1",
+      "projectnublar:entity/parasaurolophus/vocals/growl/growl_2",
+      "projectnublar:entity/parasaurolophus/vocals/growl/growl_3",
+      "projectnublar:entity/parasaurolophus/vocals/growl/growl_4",
+      "projectnublar:entity/parasaurolophus/vocals/growl/growl_5"
+    ]
+  },
+
+  "entity.parasaurolophus.attack.snarl":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.entity.parasaurolophus.attack.snarl",
+    "sounds": [
+      "projectnublar:entity/parasaurolophus/attack/snarl/attack_snarl_1",
+      "projectnublar:entity/parasaurolophus/attack/snarl/attack_snarl_2"
+    ]
+  },
+
+  "entity.parasaurolophus.attack.bite":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.entity.parasaurolophus.attack.bite",
+    "sounds": [
+      "projectnublar:entity/parasaurolophus/attack/bite/bite_1",
+      "projectnublar:entity/parasaurolophus/attack/bite/bite_2",
+      "projectnublar:entity/parasaurolophus/attack/bite/bite_3"
+    ]
+  },
+
+  "entity.parasaurolophus.hurt":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.entity.parasaurolophus.hurt",
+    "sounds": [
+      "projectnublar:entity/parasaurolophus/hurt/hurt_1",
+      "projectnublar:entity/parasaurolophus/hurt/hurt_2",
+      "projectnublar:entity/parasaurolophus/hurt/hurt_3"
+    ]
+  },
+
+  "entity.parasaurolophus.death":
+  {
+    "category": "neutral",
+    "subtitle": "subtitles.projectnublar.entity.parasaurolophus.death",
+    "sounds": [
+      "projectnublar:entity/parasaurolophus/death/death_1",
+      "projectnublar:entity/parasaurolophus/death/death_2",
+      "projectnublar:entity/parasaurolophus/death/death_3"
+    ]
+  },
+
   "block.basic_generator.ignite":
   {
     "category": "block",

@@ -1824,11 +1824,12 @@ public final class PathSearchGameTests {
         }
     }
 
-    /** The six species, the largest one first. */
+    /** The seven species, the largest one first. */
     private static List<EntityType<? extends Dinosaur>> species() {
         return List.of(
                 EntityInit.BRACHIOSAURUS.get(),
                 EntityInit.TYRANNOSAURUS_REX.get(),
+                EntityInit.PARASAUROLOPHUS.get(),
                 EntityInit.TRICERATOPS.get(),
                 EntityInit.DILOPHOSAURUS.get(),
                 EntityInit.GALLIMIMUS.get(),

@@ -29,7 +29,7 @@ final class GeneGrid extends AbstractWidget {
     static final String KEY = "gui." + Constants.MODID + ".sequencer.edit.advanced.";
     static final Identifier HOVER = Constants.modLoc("sequencer/edit/gene_bar_hover");
 
-    /** The DNA percent that opens the Phenotype gene ({@link EditRules#isOpen}). */
+    /** The DNA percent that opens the Phenotype gene and the crest list ({@link EditRules#isOpen}). */
     static final int PHENOTYPE_DNA = 100;
 
     private static final Identifier LOCKED = Constants.modLoc("sequencer/edit/gene_bar");
@@ -78,11 +78,21 @@ final class GeneGrid extends AbstractWidget {
         return Component.translatable(KEY + "used", model.editsUsed(), model.editSlots());
     }
 
+    /** Returns the name of a bar for the species of a model. */
+    static Component name(Bar bar, EditModel model) {
+        return isCrest(bar, model) ? Component.translatable(KEY + "crest") : name(bar);
+    }
+
     static Component name(Bar bar) {
         if (bar.gene() != null) {
             return Component.translatable("gene." + Constants.MODID + "." + bar.gene().name());
         }
         return Component.translatable(KEY + bar.look().name().toLowerCase(Locale.ROOT));
+    }
+
+    /** Whether the bar of the horn set offers the crests of the species instead. */
+    private static boolean isCrest(Bar bar, EditModel model) {
+        return bar.look() == LookChoice.HORN_SET && model.sources().base().hasCrests();
     }
 
     /** Returns the full name of a gene for its tooltip, such as "Stomach capacity" for Stomach. */
@@ -106,8 +116,8 @@ final class GeneGrid extends AbstractWidget {
     }
 
     /** Returns the tooltip of a bar that opens: the full name of a gene, or the name of a look. */
-    private static Component openTip(Bar bar) {
-        return bar.gene() != null ? fullName(bar.gene()) : name(bar);
+    private static Component openTip(Bar bar, EditModel model) {
+        return bar.gene() != null ? fullName(bar.gene()) : name(bar, model);
     }
 
     /**
@@ -128,26 +138,29 @@ final class GeneGrid extends AbstractWidget {
         if (setBy != null) {
             return setBy;
         }
+        if (isCrest(bar, model)) {
+            return needs(name(bar, model), PHENOTYPE_DNA);
+        }
         if (bar.look() == LookChoice.HORN_SET
                 || bar.look() == LookChoice.HORN_COLOUR
                 || bar.look() == LookChoice.YELLOW_TIPS) {
-            return needs(name(bar), gates.hornListThreshold());
+            return needs(name(bar, model), gates.hornListThreshold());
         }
         if (!EditRules.canEdit(model.baseDnaPercent(), gates)) {
-            return needs(name(bar), gates.editThreshold());
+            return needs(name(bar, model), gates.editThreshold());
         }
         if (gene != null
                 && gene.attackOrDefense()
                 && !EditRules.canEditAttackDefense(model.baseDnaPercent(), gates)) {
-            return needs(name(bar), gates.attackDefenseThreshold());
+            return needs(name(bar, model), gates.attackDefenseThreshold());
         }
         if (bar.look() == LookChoice.PHENOTYPE) {
-            return needs(name(bar), PHENOTYPE_DNA);
+            return needs(name(bar, model), PHENOTYPE_DNA);
         }
         if (gene != null && model.gainsNothing(gene)) {
-            return Component.translatable(KEY + "no_jump", name(bar));
+            return Component.translatable(KEY + "no_jump", name(bar, model));
         }
-        return Component.translatable(KEY + "locked", name(bar));
+        return Component.translatable(KEY + "locked", name(bar, model));
     }
 
     /** Returns the text of a control that opens at more DNA, "Horn set · needs 75% DNA". */
@@ -164,7 +177,7 @@ final class GeneGrid extends AbstractWidget {
                             || (bar.look() != null && ChoiceList.hasEntries(bar.look(), model));
             this.unlocked[index] = listed && editable(bar, model);
             this.tips[index] =
-                    !listed ? null : this.unlocked[index] ? openTip(bar) : reason(bar, model);
+                    !listed ? null : this.unlocked[index] ? openTip(bar, model) : reason(bar, model);
         }
         announce();
     }

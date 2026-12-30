@@ -43,7 +43,7 @@ import org.jetbrains.annotations.Nullable;
  * each idle with its ticks.
  *
  * <ul>
- *   <li>{@code f115_idle_rhythm}: the six animals after two minutes.
+ *   <li>{@code f115_idle_rhythm}: the seven animals after two minutes.
  *   <li>{@code f115_idle_rhythm_rest}: a Triceratops 200 ticks after its rest began. It lies.
  * </ul>
  */
@@ -66,7 +66,7 @@ public final class IdleRhythmClientGameTest implements FabricClientGameTest {
     private static final int COLUMN_BLOCKS = 16;
 
     private static final int ROW_BLOCKS = 16;
-    private static final int COLUMNS = 3;
+    private static final int COLUMNS = 4;
     private static final int FIRST_ROW = 12;
 
     private static final int WAIT_TICKS = 400;

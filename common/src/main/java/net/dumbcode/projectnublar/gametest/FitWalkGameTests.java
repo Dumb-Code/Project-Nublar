@@ -94,6 +94,7 @@ public final class FitWalkGameTests {
                 new Adult(EntityInit.GALLIMIMUS.get(), 0.8, 2.39, 2.8),
                 new Adult(EntityInit.DILOPHOSAURUS.get(), 0.94, 2.43, 2.3),
                 new Adult(EntityInit.TRICERATOPS.get(), 1.45, 2.81, 1.4),
+                new Adult(EntityInit.PARASAUROLOPHUS.get(), 1.63, 3.77, 1.8),
                 new Adult(EntityInit.TYRANNOSAURUS_REX.get(), 1.56, 3.81, 2.2),
                 new Adult(EntityInit.BRACHIOSAURUS.get(), 2.37, 5.96, 1.3));
     }
@@ -119,8 +120,8 @@ public final class FitWalkGameTests {
 
     /**
      * In the leaves lies a branch across the whole wood, 3 blocks over the ground. The four species
-     * that are lower walk under it. The Tyrannosaurus and the Brachiosaurus find no way and stay
-     * before it.
+     * that are lower walk under it. The Parasaurolophus, the Tyrannosaurus and the Brachiosaurus
+     * find no way and stay before it.
      */
     public static void aBranchThreeBlocksHighLetsOnlyTheFourLowerSpeciesThrough(
             GameTestHelper helper) {

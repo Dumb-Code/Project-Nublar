@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:astoppeddrinkkeepswhatitdrank",
   "function": "projectnublar:astoppeddrinkkeepswhatitdrank",
-  "max_ticks": 2000,
+  "max_ticks": 2350,
   "sky_access": true,
   "structure": "projectnublar:herd_arena"
 }

@@ -60,7 +60,7 @@ record WalkLegs(
 
         /** Returns whether a bone of a leg is its foot or a toe. */
         static boolean isFoot(String bone) {
-            return bone.startsWith("foot") || bone.startsWith("toe");
+            return bone.startsWith("foot") || bone.startsWith("toe") || bone.startsWith("hand");
         }
 
         /** Returns the name of the same bone on the other side. */
@@ -85,7 +85,7 @@ record WalkLegs(
 
     private static final double MOST_BODY_TURN = 12;
 
-    private static final Set<String> FRONT_BONES = Set.of("delt", "bicep", "forearm");
+    private static final Set<String> FRONT_BONES = Set.of("delt", "bicep", "forearm", "hand");
     private static final Set<String> HIND_BONES =
             Set.of("thigh", "leg", "calf", "ankle", "foot", "toe");
 
@@ -217,7 +217,30 @@ record WalkLegs(
                                             Leg.RIGHT, step(0.766, 0.719, "rest2", 0.11, 0.4),
                                             Leg.FRONT_LEFT, step(0.14, 0.65, "rest2", 0.17, 0.3),
                                             Leg.FRONT_RIGHT,
-                                                    step(0.51, 0.661, "sniffground", 0.97, 0.65))));
+                                                    step(0.51, 0.661, "sniffground", 0.97, 0.65))),
+                    // Its walk on four legs. It has no stance on two: it comes down when it stops.
+                    "parasaurolophus",
+                            new WalkLegs(
+                                    0.1,
+                                    0.6,
+                                    Set.of("root", "hips"),
+                                    Map.of("thighLeft", "root", "thighRight", "root"),
+                                    Map.of(
+                                            Leg.LEFT,
+                                                    mirroredStep(
+                                                            0.24, 0.56, "move.walk", 0.542, 0.4),
+                                            Leg.RIGHT,
+                                                    mirroredStep(
+                                                            0.74, 0.56, "move.walk", 0.042, 0.4),
+                                            Leg.FRONT_LEFT,
+                                                    step(0.46, 0.6, "drop_to_quadruped", 0.042, 0.15),
+                                            Leg.FRONT_RIGHT,
+                                                    step(
+                                                            0.96,
+                                                            0.6,
+                                                            "drop_to_quadruped",
+                                                            0.042,
+                                                            0.15))));
 
     /** Keeps the legs in the order in which their feet land in the walk. */
     WalkLegs {

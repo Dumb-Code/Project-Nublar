@@ -245,7 +245,7 @@ public record BaseSpecies(
                 horns,
                 variants,
                 colourLayersOf(look),
-                lookListsOf(horns),
+                lookListsOf(id),
                 detailLayersOf(id, variants),
                 colourUnitsOf(look),
                 look.namedVariants(),
@@ -316,7 +316,7 @@ public record BaseSpecies(
                 horns,
                 variants,
                 layers,
-                lookListsOf(horns),
+                lookListsOf(id),
                 detailLayersOf(id, variants),
                 Map.of(),
                 namedVariants,
@@ -344,8 +344,16 @@ public record BaseSpecies(
         return EntityInit.TRICERATOPS.getId().equals(species);
     }
 
-    private static LookLists lookListsOf(boolean horns) {
-        return horns ? HornLook.lookLists() : LookLists.NONE;
+    private static LookLists lookListsOf(Identifier species) {
+        if (CrestLook.isCrested(species)) {
+            return CrestLook.lookLists();
+        }
+        return hasHorns(species) ? HornLook.lookLists() : LookLists.NONE;
+    }
+
+    /** Returns whether the horn set list of the species holds crests ({@link CrestLook}). */
+    public boolean hasCrests() {
+        return this.lookLists.hornSets().equals(CrestLook.SHAPES);
     }
 
     /** Returns the ids of the skin sets; the base set alone when none is known. */
@@ -582,7 +590,8 @@ public record BaseSpecies(
      * for the species; the screen lists them and the check refuses any other pick ({@link
      * EditRules#lookEntries}).
      *
-     * @param hornSets the Triceratops horn sets (D571)
+     * @param hornSets the Triceratops horn sets (D571), or the crests of a Parasaurolophus ({@link
+     *     CrestLook})
      * @param hornColours the Triceratops horn colours (D571)
      * @param yellowTips the entries of the Triceratops yellow tips ({@link HornLook#TIPS})
      * @param specialGenes the special genes

@@ -202,8 +202,8 @@ public class ItemInit {
     }
 
     /**
-     * The spawn eggs, one for each species and look, in the order of the Eggs tab. The second look
-     * of a species is the first entry of {@code look.variants} in its file.
+     * The spawn eggs, one for each species and look, in the order of the Eggs tab. The looks
+     * after the first are the entries of {@code look.variants} in the file of the species.
      */
     public static final List<SpawnEgg> SPAWN_EGGS = List.of(
             registerSpawnEgg(EntityInit.TYRANNOSAURUS_REX, SkinSets.BASE),
@@ -216,7 +216,11 @@ public class ItemInit {
             registerSpawnEgg(EntityInit.BRACHIOSAURUS, SkinSets.BASE),
             registerSpawnEgg(EntityInit.BRACHIOSAURUS, "sorna"),
             registerSpawnEgg(EntityInit.GALLIMIMUS, SkinSets.BASE),
-            registerSpawnEgg(EntityInit.GALLIMIMUS, "jw"));
+            registerSpawnEgg(EntityInit.GALLIMIMUS, "jw"),
+            registerSpawnEgg(EntityInit.PARASAUROLOPHUS, SkinSets.BASE),
+            registerSpawnEgg(EntityInit.PARASAUROLOPHUS, "tlw"),
+            registerSpawnEgg(EntityInit.PARASAUROLOPHUS, "jp3"),
+            registerSpawnEgg(EntityInit.PARASAUROLOPHUS, "jw"));
 
     /**
      * The spawn egg of one look of a species.

@@ -121,6 +121,12 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
         return false;
     }
 
+    /** Food whose reach does not begin at the ground hangs on a tree. */
+    @Override
+    boolean isFoodHigh() {
+        return this.food != null && this.food.reachBlocks().minInclusive() > 0;
+    }
+
     @Override
     BlockPos foodPos() {
         return this.plant;

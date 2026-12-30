@@ -79,10 +79,10 @@ class SpeciesSelectorTest {
     @Test
     void equalAmberWeightsGiveEqualShares() {
         var counts = amberCounts(shipped);
-        assertEquals(5, counts.size());
-        for (String species : List.of("brachiosaurus", "gallimimus", "triceratops",
-                "tyrannosaurus_rex", "velociraptor")) {
-            assertEquals(2_000, counts.get(Constants.modLoc(species)), 200, species);
+        assertEquals(6, counts.size());
+        for (String species : List.of("brachiosaurus", "gallimimus", "parasaurolophus",
+                "triceratops", "tyrannosaurus_rex", "velociraptor")) {
+            assertEquals(1_667, counts.get(Constants.modLoc(species)), 200, species);
         }
     }
 

@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.SwimEffort;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoAnimationLengths;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.monster.Enemy;
@@ -23,7 +24,8 @@ import java.util.List;
  * <ul>
  *   <li><b>Calling</b>: the herd leader calls when it starts a roaming journey ({@link #beginJourneyCall});
  *       the journey's first walk waits for the call, at most {@link OneShotAction#JOURNEY_CALL_MAX_WAIT_TICKS}
- *       ({@code HerdLeading} counts the wait down). A species without a call sets off at once.</li>
+ *       ({@code HerdLeading} counts the wait down). A species without a call sets off at once. One with a sound
+ *       for it is heard ({@link Dinosaur#getJourneyCallSound});</li>
  *   <li><b>Sentry</b>: a check every 200-400 ticks with a 30% chance, while the herd leader stands in GRAZE and
  *       is not eating, drinking or resting, and does not float in deep water: the clip is a stand on land. It ends
  *       early when that stops being true.</li>
@@ -36,6 +38,9 @@ import java.util.List;
 public final class DinoOneShots {
     private static final long UNSET = -1L;
     private static final double STARTLE_RADIUS_SQR = StartleWatch.RADIUS * StartleWatch.RADIUS;
+
+    /** The call of an adult herd leader: 4 is heard 64 blocks away. */
+    private static final float ADULT_CALL_VOLUME = 4;
 
     private final Dinosaur dinosaur;
     private final OneShotState state = new OneShotState();
@@ -82,6 +87,13 @@ public final class DinoOneShots {
     public int beginJourneyCall() {
         int callTicks = start(OneShotAction.CALLING);
         this.journeyCallWait = OneShotAction.journeyWaitTicks(callTicks);
+        SoundEvent call = this.dinosaur.getJourneyCallSound();
+        if (callTicks > 0 && call != null) {
+            this.dinosaur.playSound(
+                    call,
+                    ADULT_CALL_VOLUME * this.dinosaur.growthVolume(),
+                    this.dinosaur.getVoicePitch());
+        }
         return this.journeyCallWait;
     }
 

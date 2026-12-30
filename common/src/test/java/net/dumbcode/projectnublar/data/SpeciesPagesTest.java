@@ -28,6 +28,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.carnivore.DilophosaurusEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.carnivore.TyrannosaurusRexEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.carnivore.VelociraptorEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.herbivore.BrachiosaurusEntity;
+import net.dumbcode.projectnublar.entity.dinosaur.herbivore.ParasaurolophusEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.herbivore.TriceratopsEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.omnivore.GallimimusEntity;
 import net.minecraft.util.GsonHelper;
@@ -58,7 +59,8 @@ class SpeciesPagesTest {
                     "dilophosaurus", DilophosaurusEntity.class,
                     "gallimimus", GallimimusEntity.class,
                     "triceratops", TriceratopsEntity.class,
-                    "brachiosaurus", BrachiosaurusEntity.class);
+                    "brachiosaurus", BrachiosaurusEntity.class,
+                    "parasaurolophus", ParasaurolophusEntity.class);
 
     /** Reading a species class loads {@link Dinosaur}, whose superclasses need the registries. */
     @BeforeAll
@@ -152,7 +154,8 @@ class SpeciesPagesTest {
                         "dilophosaurus", "Low Security only",
                         "gallimimus", "none",
                         "triceratops", "Low Security and High Security",
-                        "brachiosaurus", "Low Security and High Security");
+                        "brachiosaurus", "Low Security and High Security",
+                        "parasaurolophus", "none");
         for (Map.Entry<String, Class<? extends Dinosaur>> entry : SPECIES.entrySet()) {
             String species = entry.getKey();
             Map<String, String> box = statBox(species);

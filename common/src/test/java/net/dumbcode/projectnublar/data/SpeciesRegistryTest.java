@@ -332,7 +332,8 @@ class SpeciesRegistryTest {
                 Constants.modLoc("dilophosaurus"), EntityTypes.PIG,
                 Constants.modLoc("gallimimus"), EntityTypes.CHICKEN,
                 Constants.modLoc("triceratops"), EntityTypes.GOAT,
-                Constants.modLoc("brachiosaurus"), EntityTypes.FOX);
+                Constants.modLoc("brachiosaurus"), EntityTypes.FOX,
+                Constants.modLoc("parasaurolophus"), EntityTypes.WOLF);
         Map<Identifier, JsonElement> files = new HashMap<>();
         for (Identifier file : standIns.keySet()) {
             files.put(file, SpeciesReloadListener.builtInFile(file).orElseThrow());

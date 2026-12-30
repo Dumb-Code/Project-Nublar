@@ -37,7 +37,11 @@ final class SpawnEggFilesTest {
                     "brachiosaurus_spawn_egg",
                     "brachiosaurus_sorna_spawn_egg",
                     "gallimimus_spawn_egg",
-                    "gallimimus_jw_spawn_egg");
+                    "gallimimus_jw_spawn_egg",
+                    "parasaurolophus_spawn_egg",
+                    "parasaurolophus_tlw_spawn_egg",
+                    "parasaurolophus_jp3_spawn_egg",
+                    "parasaurolophus_jw_spawn_egg");
 
     @Test
     void eachEggHasItsOwnSprite() throws IOException {

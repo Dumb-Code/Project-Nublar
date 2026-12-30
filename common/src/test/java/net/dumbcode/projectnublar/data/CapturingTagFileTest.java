@@ -36,6 +36,7 @@ final class CapturingTagFileTest {
                         "projectnublar:triceratops",
                         "projectnublar:brachiosaurus",
                         "projectnublar:gallimimus",
+                        "projectnublar:parasaurolophus",
                         "projectnublar:dinosaur_part_entity",
                         "projectnublar:jeep",
                         "projectnublar:truck",

@@ -72,7 +72,7 @@ public final class SpeciesSpeedGameTests {
         throw new AssertionError("No SpeciesSpeedGameTests instances");
     }
 
-    /** All six walk side by side. */
+    /** All seven walk side by side. */
     public static void eachAdultWalksAtItsOwnSpeed(GameTestHelper helper) {
         List<Walk> walks =
                 List.of(
@@ -81,7 +81,8 @@ public final class SpeciesSpeedGameTests {
                         new Walk(helper, EntityInit.DILOPHOSAURUS.get(), 9, 0.115),
                         new Walk(helper, EntityInit.GALLIMIMUS.get(), 12, 0.14),
                         new Walk(helper, EntityInit.TRICERATOPS.get(), 15, 0.07),
-                        new Walk(helper, EntityInit.BRACHIOSAURUS.get(), 19, 0.065));
+                        new Walk(helper, EntityInit.BRACHIOSAURUS.get(), 19, 0.065),
+                        new Walk(helper, EntityInit.PARASAUROLOPHUS.get(), 22, 0.09));
         helper.onEachTick(() -> walks.forEach(Walk::measure));
         helper.startSequence()
                 .thenExecuteAfter(LandPathGameTests.STAND_TICKS, () -> walks.forEach(Walk::start))

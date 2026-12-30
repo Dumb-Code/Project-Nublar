@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Test;
  * day: the male Brachiosaurus {@code blue} drew fixed and is a colour layer at the same place; the
  * Velociraptor had only its {@code base}; every species has eyelids; a Triceratops has the yellow
  * tips of its horns; and the male Dilophosaurus has a skin of its own, with three layers fewer than
- * the female.
+ * the female. The Parasaurolophus is new: its lists are those of the artist's files.
  */
 class SpeciesLayersTest {
     private static final int FIXED = -1;
@@ -184,6 +184,36 @@ class SpeciesLayersTest {
                                     row("claws", FIXED),
                                     row("nostrils", FIXED),
                                     row("eyes", FIXED),
+                                    row("eyelids", FIXED))),
+                    "parasaurolophus",
+                    sexes(
+                            List.of(
+                                    row("greenback", 1),
+                                    row("purpleback", 1),
+                                    row("color", FIXED),
+                                    row("stripes", 3),
+                                    row("feet", 3),
+                                    row("belly", 2),
+                                    row("mouth", FIXED),
+                                    row("eyes", FIXED),
+                                    row("nostrils", FIXED),
+                                    row("toes", FIXED),
+                                    row("crest_walkeri", FIXED, "stripes"),
+                                    row("crest_tubicen", FIXED, "stripes"),
+                                    row("crest_cyrtocristatus", FIXED, "stripes"),
+                                    row("eyelids", FIXED)),
+                            List.of(
+                                    row("greenback", 1),
+                                    row("blackback", 1),
+                                    row("stripes", 3),
+                                    row("belly", 2),
+                                    row("mouth", FIXED),
+                                    row("eyes", FIXED),
+                                    row("nostrils", FIXED),
+                                    row("toes", FIXED),
+                                    row("crest_walkeri", FIXED, "stripes"),
+                                    row("crest_tubicen", FIXED, "stripes"),
+                                    row("crest_cyrtocristatus", FIXED, "stripes"),
                                     row("eyelids", FIXED))));
 
     @BeforeAll
@@ -260,6 +290,45 @@ class SpeciesLayersTest {
                 "darker-color belly stripes (claws) (mouth)* (nostrils)* (eyes)* (eyelids)",
                 "lighter-color head-light body-spots white leg-spots (claws) (nostrils)* (mouth)*"
                         + " (eyes)* (eyelids)");
+        String crests = " (crest_walkeri) (crest_tubicen) (crest_cyrtocristatus) (eyelids)";
+        assertSet(
+                "parasaurolophus",
+                "jp3",
+                "belly spots stripes black-stripe tan-stripe red (mouth) (claws) (eyes) (nostrils)"
+                        + crests,
+                "dark-spots belly leg-stripes black-stripe tan-stripe red (mouth) (claws) (eyes)"
+                        + " (nostrils)"
+                        + crests);
+        String jw = "back belly stripes (mouth)* (eyes)* (nostrils)* (toes)*" + crests;
+        assertSet("parasaurolophus", "jw", jw, jw);
+        assertSet(
+                "parasaurolophus",
+                "tlw",
+                "tan-tail stripe-yellow tan dark-yellow back-striping brown (claws) (mouth)"
+                        + " eyesockets (eyes) (nostrils)"
+                        + crests,
+                "tan feet yellow red brown (claws) (mouth) (eyes) (nostrils)" + crests);
+    }
+
+    /** The crest files paint the beak too, and would hide the nostrils from above. */
+    @Test
+    void theNostrilsOfAParasaurolophusLieOverEachCrest() {
+        for (String set : List.of(VariantLayer.OWN_SET, "jp3", "jw", "tlw")) {
+            for (Gender sex : Gender.values()) {
+                List<String> drawn =
+                        LookRows.inDrawingOrder(
+                                        SpeciesLayers.of(
+                                                Constants.modLoc("parasaurolophus"), set, sex))
+                                .stream()
+                                .map(SpeciesLayers.Layer::name)
+                                .toList();
+                for (String shape : CrestLook.SHAPES) {
+                    int crest = drawn.indexOf("crest_" + shape);
+                    assertTrue(crest >= 0, set + " " + sex + " " + shape);
+                    assertTrue(crest < drawn.indexOf("nostrils"), set + " " + sex + " " + shape);
+                }
+            }
+        }
     }
 
     /** A young of a JW male takes the white of its father as its belly. */

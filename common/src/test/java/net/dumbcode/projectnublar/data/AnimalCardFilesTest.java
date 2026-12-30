@@ -111,6 +111,7 @@ class AnimalCardFilesTest {
                     "dilophosaurus", "carnivore",
                     "triceratops", "herbivore",
                     "brachiosaurus", "herbivore",
+                    "parasaurolophus", "herbivore",
                     "gallimimus", "omnivore");
     private static final Set<String> DONORS_WITHOUT_CARDS = Set.of("silverfish");
 
@@ -139,7 +140,7 @@ class AnimalCardFilesTest {
     }
 
     @Test
-    void sixSpeciesCardsMatchTheSpeciesTable() throws IOException {
+    void theSpeciesCardsMatchTheSpeciesTable() throws IOException {
         for (var species : SPECIES_DIETS.entrySet()) {
             assertEquals(
                     species.getValue(),

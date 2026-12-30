@@ -112,7 +112,7 @@ class DinoAnimationAvailabilityTest {
     void withNoLoadedFileEachCandidateCounts() {
         List<String> lines =
                 linesOf(() ->
-                        assertAvailable(new int[] {0, 1}, MODEL, AnimationChoice.EAT, Map.of()));
+                        assertAvailable(new int[] {0, 1, 2}, MODEL, AnimationChoice.EAT, Map.of()));
 
         assertEquals(List.of(), lines);
     }

@@ -57,7 +57,8 @@ class PreyRulesTest {
                     "dilophosaurus", "",
                     "gallimimus", "ornithomimosaurid",
                     "triceratops", "ceratopsia",
-                    "brachiosaurus", "sauropodomorpha");
+                    "brachiosaurus", "sauropodomorpha",
+                    "parasaurolophus", "hadrosaurid");
 
     private final SpeciesData hunter =
             species(
@@ -219,7 +220,7 @@ class PreyRulesTest {
     }
 
     @Test
-    void theSixShippedFilesHaveNoUnknownClade() throws IOException {
+    void theShippedFilesHaveNoUnknownClade() throws IOException {
         Set<String> listed = new HashSet<>();
         for (String name : SHIPPED_CLADES.keySet()) {
             SpeciesData species = shipped(name);

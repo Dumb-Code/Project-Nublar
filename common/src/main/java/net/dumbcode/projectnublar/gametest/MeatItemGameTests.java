@@ -24,6 +24,7 @@ public final class MeatItemGameTests {
                     "brachiosaurus",
                     "dilophosaurus",
                     "gallimimus",
+                    "parasaurolophus",
                     "triceratops",
                     "tyrannosaurus_rex",
                     "velociraptor");

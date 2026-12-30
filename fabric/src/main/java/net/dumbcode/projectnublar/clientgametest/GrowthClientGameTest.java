@@ -7,7 +7,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import net.dumbcode.projectnublar.Constants;
-import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.Restore;
 import net.dumbcode.projectnublar.clientgametest.ProcessorScene.WindowSize;
 import net.dumbcode.projectnublar.clientgametest.StillAnimalScene.Body;
@@ -352,7 +351,7 @@ public final class GrowthClientGameTest implements FabricClientGameTest {
             return this.scene.eggs.context.computeOnClient(client -> {
                 Dinosaur display =
                         StillAnimalScene.display(
-                                client, body, DefaultBase.cleanGenome(body.type()));
+                                client, body, body.cleanGenome());
                 DrawnAnimal drawn = DrawnAnimal.of(client, display, 0);
                 double top = drawn.top();
                 Constants.LOG.info("Playtest: an adult {} is drawn {} high", body, top);

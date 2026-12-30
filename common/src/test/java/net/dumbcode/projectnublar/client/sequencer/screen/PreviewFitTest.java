@@ -117,6 +117,10 @@ class PreviewFitTest {
     private static final Shown SORNA_BRACHIOSAURUS =
             new Shown("brachiosaurus_sorna", 10.057F, 7.768F, 1.600154F, 5.093, 7.894, 7.894);
 
+    /** Measured with all three crests. */
+    private static final Shown PARASAUROLOPHUS =
+            new Shown("parasaurolophus", 6.724F, 2.489F, 1.731F, 3.487, 2.584, 2.584);
+
     private static final List<Shown> TYRANNOSAURS = List.of(TYRANNOSAURUS, MALE_TYRANNOSAURUS);
 
     /** The species, and the models of their skin sets, with the sexes that differ. */
@@ -129,7 +133,8 @@ class PreviewFitTest {
                     List.of(GALLIMIMUS),
                     List.of(TRICERATOPS),
                     List.of(BRACHIOSAURUS),
-                    List.of(SORNA_BRACHIOSAURUS));
+                    List.of(SORNA_BRACHIOSAURUS),
+                    List.of(PARASAUROLOPHUS));
 
     private static final List<Shown> ANIMALS = SPECIES.stream().flatMap(List::stream).toList();
 

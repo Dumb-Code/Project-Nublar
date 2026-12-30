@@ -338,6 +338,7 @@ final class LyingEggOpeningTest {
                 Look.of("velociraptor", 5.174F, 3.490F, 0.6F),
                 Look.of("dilophosaurus", 4.915F, 4.248F, 0.84F),
                 Look.of("gallimimus", 2.950F, 3.301F, 1F),
+                Look.of("parasaurolophus", 3.362F, 2.489F, 1.731F),
                 Look.of("tyrannosaurus_rex", 6.194F, 4.023F, 1F),
                 Look.of("tyrannosaurus_rex_male", 6.194F, 4.023F, 4F / 4.14F),
                 Look.of("velociraptor_sorna", 5.174F, 3.515F, 2.1F / 3.515F),

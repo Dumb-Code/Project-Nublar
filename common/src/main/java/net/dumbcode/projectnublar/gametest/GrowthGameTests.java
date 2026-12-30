@@ -134,7 +134,7 @@ public final class GrowthGameTests {
     // Size and stats.
 
     /**
-     * Six adults made as {@code /summon} makes them have the stats of their species files, and each
+     * Seven adults made as {@code /summon} makes them have the stats of their species files, and each
      * species has its own pace.
      */
     public static void eachSummonedSpeciesHasTheStatsOfItsFile(GameTestHelper helper) {
@@ -145,10 +145,11 @@ public final class GrowthGameTests {
                         new AdultStats(EntityInit.DILOPHOSAURUS.get(), 40, 6, 3, 0.2285),
                         new AdultStats(EntityInit.GALLIMIMUS.get(), 40, 3, 2, 0.2521),
                         new AdultStats(EntityInit.TRICERATOPS.get(), 140, 13, 14, 0.1783),
-                        new AdultStats(EntityInit.BRACHIOSAURUS.get(), 300, 12, 10, 0.1718));
+                        new AdultStats(EntityInit.BRACHIOSAURUS.get(), 300, 12, 10, 0.1718),
+                        new AdultStats(EntityInit.PARASAUROLOPHUS.get(), 100, 6, 6, 0.2022));
         Dinosaur[] animals = new Dinosaur[species.size()];
         for (int i = 0; i < animals.length; i++) {
-            BlockPos pos = new BlockPos(5 + 7 * (i % 3), FLOOR_Y, 6 + 10 * (i / 3));
+            BlockPos pos = new BlockPos(4 + 5 * (i % 4), FLOOR_Y, 6 + 10 * (i / 4));
             animals[i] = HerdGameTests.summon(helper, species.get(i).type(), pos);
             animals[i].setNoAi(true);
         }
@@ -263,10 +264,10 @@ public final class GrowthGameTests {
     /** The body box and the hitbox, by which the animal walks; the same in both size modes. */
     public static void eachHatchlingBoxIsEightPercentOfItsAdultBox(GameTestHelper helper) {
         List<EntityType<? extends Dinosaur>> types = allSpecies();
-        double[] heights = {0.32, 0.168, 0.2408, 0.208, 0.24, 0.9944};
-        double[] widths = {0.1248, 0.0536, 0.0752, 0.096, 0.116, 0.1896};
-        double[] hitboxHeights = {0.3048, 0.1224, 0.1944, 0.1912, 0.2248, 0.4768};
-        double[] hitboxWidths = {0.1248, 0.0536, 0.0752, 0.064, 0.116, 0.1896};
+        double[] heights = {0.32, 0.168, 0.2408, 0.208, 0.24, 0.9944, 0.34};
+        double[] widths = {0.1248, 0.0536, 0.0752, 0.096, 0.116, 0.1896, 0.1304};
+        double[] hitboxHeights = {0.3048, 0.1224, 0.1944, 0.1912, 0.2248, 0.4768, 0.3016};
+        double[] hitboxWidths = {0.1248, 0.0536, 0.0752, 0.064, 0.116, 0.1896, 0.1304};
         for (boolean isScaleModeOn : new boolean[] {true, false}) {
             for (int i = 0; i < heights.length; i++) {
                 EntityType<? extends Dinosaur> type = types.get(i);
@@ -1226,7 +1227,7 @@ public final class GrowthGameTests {
 
     /** The drawn top of each adult, or its box where the box is higher. */
     public static void theStandingHeightOfEachAdult(GameTestHelper helper) {
-        double[] heights = {4.02, 2.10, 3.01, 3.30, 3.00, 12.43};
+        double[] heights = {4.02, 2.10, 3.01, 3.30, 3.00, 12.43, 4.31};
         List<EntityType<? extends Dinosaur>> types = allSpecies();
         for (int i = 0; i < heights.length; i++) {
             Dinosaur animal = create(helper, types.get(i));
@@ -1781,7 +1782,8 @@ public final class GrowthGameTests {
                 EntityInit.DILOPHOSAURUS.get(),
                 EntityInit.GALLIMIMUS.get(),
                 EntityInit.TRICERATOPS.get(),
-                EntityInit.BRACHIOSAURUS.get());
+                EntityInit.BRACHIOSAURUS.get(),
+                EntityInit.PARASAUROLOPHUS.get());
     }
 
     /**

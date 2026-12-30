@@ -221,6 +221,7 @@ class MaskedPassTest {
                         "brachiosaurus",
                         "dilophosaurus",
                         "gallimimus",
+                        "parasaurolophus",
                         "triceratops",
                         "tyrannosaurus_rex",
                         "velociraptor")) {
@@ -452,6 +453,7 @@ class MaskedPassTest {
                     "brachiosaurus",
                     "dilophosaurus",
                     "gallimimus",
+                    "parasaurolophus",
                     "triceratops",
                     "tyrannosaurus_rex",
                     "velociraptor");
@@ -516,8 +518,12 @@ class MaskedPassTest {
             Animal animal = new Animal(model, meshes, withSkins, open);
 
             List<Vertex> body = drawPosed(animal, null);
-            List<Vertex> flat = boxes.masked(maskOf(model, "cheekLeft", "cheekRight"));
-            List<Vertex> skins = drawPosed(animal, maskOf(model, "cheekLeft", "cheekRight"));
+            String[] cheeks =
+                    species.equals("parasaurolophus")
+                            ? new String[] {"cheek1", "cheek2"}
+                            : new String[] {"cheekLeft", "cheekRight"};
+            List<Vertex> flat = boxes.masked(maskOf(model, cheeks));
+            List<Vertex> skins = drawPosed(animal, maskOf(model, cheeks));
             List<Vertex> rest = new ArrayList<>(boxes.body());
             rest.removeAll(flat);
 

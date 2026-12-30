@@ -26,7 +26,7 @@ class PoorLookFilesTest {
 
     @Test
     void everyPieceHasAPoorLook() throws IOException {
-        assertEquals(18, FossilPiece.values().length);
+        assertEquals(19, FossilPiece.values().length);
         for (FossilPiece piece : FossilPiece.values()) {
             Path path = poorPath(piece);
             Path artist = SOURCE.resolve(path);
