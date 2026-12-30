@@ -11768,6 +11768,21 @@ R08 adds the Pteranodon, the first animal that flies.
 
 - The Pteranodon gets its stat card, species file, fossil set and digsite entries, model, clips, skins and sounds, as each species of R02 does (D484).
 - It needs flight. No design and no tasks for flight until its clips exist: idle, walk, takeoff, flap, soar, land, dive, fall, air death (D392). Its model, skins and sounds exist in the asset repo.
+- Wing skin (D1218): the model is `pteranodon_adult_jp3`. Code draws its wing skin as one joined sheet between the wing bones, so the wing folds with no gap and no overlap.
+  - The five flat membrane cubes of each wing are hidden. The bones and the artist's wing art stay.
+  - The skin starts on the arm and finger bones, never in front of them. A small separate piece fills the crook in front of the elbow when the wing is open. It shrinks away as the wing folds, and it never hangs below the arm.
+  - Every edge is a straight line from joint to joint: no pixel steps and no curves.
+  - The folded wing follows the film Jurassic Park III (the film, the Stan Winston suit and the production drawing), not the games. One full sheet hangs from flank to elbow to finger, and its free edge dips only a little behind the elbow. Along the finger the skin is a narrow blade that faces the body and tapers evenly to the tip. The folded skin is smooth: no creases (lead, 2026-12-29). The whole skin has one even light: the average light of its faces, one value for the top and one for the underside, the same on both wings. So no fold shows as a light or dark band.
+  - The inner edge of the skin runs inside the body boxes: shoulder, hip, knee, ankle, or shoulder and hip when the skin attaches at the body. So no hole shows between skin and body.
+  - The paint keeps its true size and stays fixed to its bone. When the wing folds, the paint that has no room goes into the crease; it is never squeezed. The skin in front of the arm shows the paint that belongs there, the dashed rim and the dark band.
+  - The skin has no keys of its own. Clips move only the wing bones (upper arm, forearm and three finger bones on each side) and the legs, and the code draws the skin from them in each frame.
+  - The lead changes the limbs of the model to match the film. The skin needs the five wing bones of each side under the same names, and one pose with the wing open and flat, which ties the painted skin to the bones.
+- Wing skin gene (D1219): a look gene that only the Pteranodon has. It picks where the wing skin attaches: at the **ankle**, as in pterosaur fossils, or at the **body**, as in Jurassic Park 3.
+  - It is a choice gene in the Sequencer, like the Triceratops horn set. It changes the look only.
+  - It follows the horn set rules. The list opens at 75 % Pteranodon DNA, a pick uses one edit slot, a clone with no pick gets either one with equal chance, and a bred young takes it from a random parent.
+  - Folding comes first. A ripple with speed and wind is a later addition.
+  - This is the only exception to the rule that all models are cuboids. The rest of the Pteranodon stays cuboid.
+  - Reference: the Book of Dragons panels between four bones. Nublar writes its own code and adds no library.
 - Flight references, once the clips exist: JurassiCraft 3.1.0 Ludodactylus flight for take-off checks, the landing-spot scan and banking (D392). Ice and Fire CE flight stamina: a climb costs more, a descent gives some back, and a tired animal flies again only when fully rested. The values are in `research_notes/Ice and Fire CE and Jupiter review/iaf_ce_changes_and_skipped_systems.md` (D434).
 - Dive splash (Dino VFX, D484): it uses the F2.14 water splash system. Its trigger is set in the flight design, once the dive clip exists (D392). No splash art exists yet.
 - Flight reference from the Book of Dragons research, for the flight design once the clips exist: AI flight holds a height band over the terrain, comes down on a glide line and flares before touch-down. Check the headroom before the take-off cost is paid.
@@ -11810,21 +11825,6 @@ These items are not in Beta and not in Release 1. Section 11.13, a register row 
 - Amber that drops a plant sample. It needs the R01 plants.
 - Sea lamprey ore as a marine DNA source. It needs the R02 sea species.
 - A bedding block, or a nest bonus, that speeds a hatch. Nests themselves are in Beta (F2.22).
-- Wing skin (D1218): the model is `pteranodon_adult_jp3`. Code draws its wing skin as one joined sheet between the wing bones, so the wing folds with no gap and no overlap.
-  - The five flat membrane cubes of each wing are hidden. The bones and the artist's wing art stay.
-  - The skin starts on the arm and finger bones, never in front of them. A small separate piece fills the crook in front of the elbow when the wing is open. It shrinks away as the wing folds, and it never hangs below the arm.
-  - Every edge is a straight line from joint to joint: no pixel steps and no curves.
-  - The folded wing follows the film Jurassic Park III (the film, the Stan Winston suit and the production drawing), not the games. One full sheet hangs from flank to elbow to finger, and its free edge dips only a little behind the elbow. Along the finger the skin is a narrow blade that faces the body and tapers evenly to the tip. The folded skin is smooth: no creases (lead, 2026-12-29). The whole skin has one even light: the average light of its faces, one value for the top and one for the underside, the same on both wings. So no fold shows as a light or dark band.
-  - The inner edge of the skin runs inside the body boxes: shoulder, hip, knee, ankle, or shoulder and hip when the skin attaches at the body. So no hole shows between skin and body.
-  - The paint keeps its true size and stays fixed to its bone. When the wing folds, the paint that has no room goes into the crease; it is never squeezed. The skin in front of the arm shows the paint that belongs there, the dashed rim and the dark band.
-  - The skin has no keys of its own. Clips move only the wing bones (upper arm, forearm and three finger bones on each side) and the legs, and the code draws the skin from them in each frame.
-  - The lead changes the limbs of the model to match the film. The skin needs the five wing bones of each side under the same names, and one pose with the wing open and flat, which ties the painted skin to the bones.
-- Wing skin gene (D1219): a look gene that only the Pteranodon has. It picks where the wing skin attaches: at the **ankle**, as in pterosaur fossils, or at the **body**, as in Jurassic Park 3.
-  - It is a choice gene in the Sequencer, like the Triceratops horn set. It changes the look only.
-  - It follows the horn set rules. The list opens at 75 % Pteranodon DNA, a pick uses one edit slot, a clone with no pick gets either one with equal chance, and a bred young takes it from a random parent.
-  - Folding comes first. A ripple with speed and wind is a later addition.
-  - This is the only exception to the rule that all models are cuboids. The rest of the Pteranodon stays cuboid.
-  - Reference: the Book of Dragons panels between four bones. Nublar writes its own code and adds no library.
 - Turf wars, movement-based vision.
 - The "Dino Feed" item, coprolites. The Fish Feeder moved to R06.
 - The mod's own frog and goat and other non-dinosaur animals.
@@ -13652,6 +13652,8 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1215 | F1.15 | How does the winch pull? | Answered 2026-12-26 (lead): 24 blocks, faster, with the gas in the seat or a click from outside. On a vehicle: "Drive off and drag it" | Answered |
 | D1216 | F1.15 | Are doors needed to drive? | Answered 2026-12-26 (lead): no. There is a Jeep door and a truck door | Answered |
 | D1217 | F1.15 | How does the vehicle HUD look? | Answered 2026-12-27 (lead): "Yes, use them": the Jeep has one round gauge with an orange-red needle, the truck a steel speed dial with a rev dial over its edge. With the lights on the marks turn amber (Jeep) and pale green (truck) | Answered |
+| D1218 | R08 | How is the wing membrane of the Pteranodon made, and on which model? | Answered 2026-12-29 (lead): "Yes, use it on JP3". Code draws the skin between the wing bones of `pteranodon_adult_jp3`, in place of its flat membrane cubes. It is an exception to the cuboid rule for the wing skin only | Answered |
+| D1219 | R08, F1.5 | Does the wing skin of the Pteranodon attach at the ankle, like the real animal, or at the body, like Jurassic Park 3? | Answered 2026-12-29 (lead): "Both (let's tie this to the gene editing)". A look gene picks one of the two. Follow-up the same day: "Use the horn set rules". The list opens at 75 % Pteranodon DNA, a pick uses one edit slot, a clone with no pick gets either one with equal chance, and a bred young takes it from a random parent | Answered |
 | D1230 | F1.15 | At top speed at night the lit road ahead still pulses by about 10 % (Jeep) and 7 % (truck). Build a fourth remedy? | Answered 2026-12-29 (lead): leave it | Answered |
 | D1231 | F1.15 | How does a slack tow cable go tight? | Answered 2026-12-29 (lead): softer. The Jeep gets slow over about half a second before the end of the cable, and the vehicle on the hook gets its speed over half a second | Answered |
 | D1232 | F1.15 | Do riders see the song on the gauge and also the game's "Now Playing" line? | Answered 2026-12-29 (lead): both | Answered |
@@ -13695,8 +13697,6 @@ An entry before 2026-12-22 that says "old" before a package number means the old
 - **2026-10-12 (M3 open-items pass):** the lead answered most M3 open items. D21 to D24, D26, D27, D35 and D86 answered, and gap 1 of D78. Register rows D183 to D203 added. D186, D188, D194, D200 and gap 2 of D78 stay open. Main changes:
   - Reversals: the voltage sign is the parity empty-hand click, with no item. The fence gets sounds beyond parity. The grid remembers power while a generator's chunk is not loaded (D21). No comparator output and no power meter (D27). A live fence shocks a vehicle's driver (D26).
   - F1.11: the D21 grid memory, and no generator comparator.
-| D1218 | R08 | How is the wing membrane of the Pteranodon made, and on which model? | Answered 2026-12-29 (lead): "Yes, use it on JP3". Code draws the skin between the wing bones of `pteranodon_adult_jp3`, in place of its flat membrane cubes. It is an exception to the cuboid rule for the wing skin only | Answered |
-| D1219 | R08, F1.5 | Does the wing skin of the Pteranodon attach at the ankle, like the real animal, or at the body, like Jurassic Park 3? | Answered 2026-12-29 (lead): "Both (let's tie this to the gene editing)". A look gene picks one of the two. Follow-up the same day: "Use the horn set rules". The list opens at 75 % Pteranodon DNA, a pick uses one edit slot, a clone with no pick gets either one with equal chance, and a bred young takes it from a random parent | Answered |
   - Old F3.1: hum, zap and snap sounds, 12 spool stages, the voltage sign cycle, and a list of the additions to parity.
   - Old F3.2: the Large Generator screen, blinking lights and drafted values, and the pylon range, links, feed and hum.
   - Old F3.3: seven in-ground hatch feeders on a timer, a virtual shaft, a gauge with overflow slots, three screens and herbivore food tags. The Live-Bait Feeder gets a pen, an interval release and bait by size.
