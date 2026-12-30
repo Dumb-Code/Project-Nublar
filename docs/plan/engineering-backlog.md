@@ -4153,7 +4153,7 @@ The time away adds no key. The drift setting of each vehicle (PT46) does. F1.15 
 
 #### Art
 
-The time away needs none. The spawn egg sprites, the doors and the vehicle HUD are in the mod. No new clips are made (lead, 2026-12-27).
+The time away needs none. The spawn egg sprites, the doors and the vehicle HUD are in the mod. No clip is made to order for its speeds (lead, 2026-12-27).
 
 #### Acceptance (both loaders)
 
