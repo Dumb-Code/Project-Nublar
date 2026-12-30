@@ -5,6 +5,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.zip.CRC32;
@@ -36,13 +37,14 @@ final class SmallPng {
     /**
      * Returns the shortest form that this class finds, or the file itself.
      *
-     * @param png a PNG file
+     * @param file a PNG file; bytes after its end part are left out
      * @param clearsHidden whether the colour of a fully clear pixel may go; false keeps it exact
      * @param name the file's name, for the error text
      * @throws IOException if the file cannot be read
      * @throws IllegalStateException if the new file has other pixels
      */
-    static byte[] of(byte[] png, boolean clearsHidden, String name) throws IOException {
+    static byte[] of(byte[] file, boolean clearsHidden, String name) throws IOException {
+        byte[] png = upToItsEnd(file);
         ByteBuffer header = ByteBuffer.wrap(png, HEADER_AT, 13);
         int width = header.getInt();
         int height = header.getInt();
@@ -224,6 +226,15 @@ final class SmallPng {
         return pixels;
     }
 
+    /** Some of the artist's files have stray bytes after the end part, which no reader looks at. */
+    private static byte[] upToItsEnd(byte[] file) {
+        int at = SIGNATURE.length;
+        while (!isPart(file, at, "IEND")) {
+            at += 12 + lengthAt(file, at);
+        }
+        return Arrays.copyOf(file, at + 12);
+    }
+
     private static byte[] dataOf(byte[] png) {
         ByteArrayOutputStream data = new ByteArrayOutputStream();
         for (int at = SIGNATURE.length; at < png.length; at += 12 + lengthAt(png, at)) {
@@ -256,7 +267,11 @@ final class SmallPng {
     }
 
     private static boolean isData(byte[] png, int at) {
-        return new String(png, at + 4, 4, StandardCharsets.US_ASCII).equals("IDAT");
+        return isPart(png, at, "IDAT");
+    }
+
+    private static boolean isPart(byte[] png, int at, String type) {
+        return new String(png, at + 4, 4, StandardCharsets.US_ASCII).equals(type);
     }
 
     private static byte[] file(int width, int height, int depth, int type, byte[] colours,
