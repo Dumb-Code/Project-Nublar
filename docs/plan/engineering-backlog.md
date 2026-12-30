@@ -8974,6 +8974,7 @@ F2.28 brings in two animals whose art is ready: the new model of the Nublar Brac
 | Growth | 46 Minecraft days |
 | Fossils | Late Cretaceous, about y 50 to 73. Desert 75 %, badlands 75 %, plains 35 %, forest 60 %, taiga 60 %, hills 15 %, swamp 30 %, river 15 %, caves 15 % (tune) |
 | Skins by fossil biome | TLW: plains, desert. JP3: forest, swamp, taiga. JW: badlands, caves. JP: hills, river and a tie (tune) |
+| Crest by fossil biome | Walkeri: forest, taiga, hills, river, caves. Tubicen: desert, badlands. Cyrtocristatus: plains, swamp (tune) |
 
 #### Parasaurolophus: its behaviour (D1238)
 
@@ -8985,7 +8986,6 @@ F2.28 brings in two animals whose art is ready: the new model of the Nublar Brac
 
 #### Open
 
-- Which fossil biome gives which crest.
 - Whether the second model (JWD) is in the Beta. The cheek skin leaves it out.
 
 #### Acceptance (both loaders)
@@ -13743,7 +13743,7 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1235 | All species | How are the cheeks of the dinosaurs made? | Answered 2026-12-29 (lead): code stretches a skin from the upper lip to the lower lip, as with the wing skin (D1218), in place of the flat cheek panels. The shape follows the film animals. The lead set the points of each of the nine models. "I want this applied across all the entities, current and future" | Answered |
 | D1236 | F2.28, R02 | When does the Parasaurolophus come? | Answered 2026-12-29 (lead): in the Beta. "pull up parasaurolophus into beta, all its anims are done and it's ready to go in", and on its place in the build order "just throw it in like the other dinos". It is not a package of its own | Answered |
 | D1237 | F2.28 | The Nublar Brachiosaurus gets the V2 model (lead, 2026-12-29: "ready to replace the one in-game"). V2 has no drinking clip and no get-up clip. Swap now or wait for the two clips? | Answered 2026-12-29 (lead): swap now, with the ground sniff as the drink and `rest` played backwards as the get-up, until the artist pushes the two clips | Answered |
-| D1238 | F2.28 | How does the Parasaurolophus walk, which crest does it have, and what does it do in danger? | Answered 2026-12-29 (lead): on two legs when it runs or flees, to look around, to reach high leaves and on some calm walks, else on four. The crest is set by the fossil biome, picked by the player at 100 % DNA, and inherited by laid eggs. In danger it calls a warning, then the herd runs; a cornered one fights, adults stand up for young, and the call warns other species | Answered |
+| D1238 | F2.28 | How does the Parasaurolophus walk, which crest does it have, and what does it do in danger? | Answered 2026-12-29 (lead): on two legs when it runs or flees, to look around, to reach high leaves and on some calm walks, else on four. The crest is set by the fossil biome, picked by the player at 100 % DNA, and inherited by laid eggs. By biome like the real finds, a start value: Walkeri from forest, taiga, hills, river and caves, Tubicen from desert and badlands, Cyrtocristatus from plains and swamp. In danger it calls a warning, then the herd runs; a cornered one fights, adults stand up for young, and the call warns other species | Answered |
 | D1239 | F2.28 | The numbers of the Parasaurolophus | Answered 2026-12-29 (lead): 4.0 blocks high, 100 health and 30 minutes to heal, walk 1.8 and run 6.0, herds of 5 to 10 at 7 to 10 blocks, 6 damage, 46 days to grow, fossils in all nine biome groups, the normal egg model. Height, health, speeds, fossils and skins by biome are start values for the playtest | Answered |
 
 ## Change log
