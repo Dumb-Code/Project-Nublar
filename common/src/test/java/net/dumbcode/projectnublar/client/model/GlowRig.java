@@ -16,6 +16,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 import javax.imageio.ImageIO;
 import net.dumbcode.projectnublar.api.dinosaur.Gender;
 import net.dumbcode.projectnublar.api.dinosaur.PigmentTable;
@@ -159,10 +160,28 @@ public final class GlowRig implements GlowMasks.Game {
 
     /** Puts a shipped model here. */
     public BakedGeoModel shippedModel(String name) throws IOException {
-        try (InputStream stream = open("geckolib/models/entity/" + name + ".geo.json")) {
+        return shippedModel(name, name);
+    }
+
+    /** Puts a shipped model here under another name, as if it were the one of a new animal. */
+    public BakedGeoModel shippedModel(String source, String name) throws IOException {
+        return shippedModel(source, name, _ -> {});
+    }
+
+    /**
+     * Puts a changed copy of a shipped model here.
+     *
+     * @param change changes the JSON object of each bone of the file
+     */
+    public BakedGeoModel shippedModel(String source, String name, Consumer<JsonObject> change)
+            throws IOException {
+        try (InputStream stream = open("geckolib/models/entity/" + source + ".geo.json")) {
             JsonObject file =
                     JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8))
                             .getAsJsonObject();
+            JsonObject geometry =
+                    file.getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();
+            geometry.getAsJsonArray("bones").forEach(bone -> change.accept(bone.getAsJsonObject()));
             BakedGeoModel model = bake(name, file);
             this.models.put(id(name), model);
             return model;
