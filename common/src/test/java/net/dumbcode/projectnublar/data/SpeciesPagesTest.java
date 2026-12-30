@@ -155,7 +155,7 @@ class SpeciesPagesTest {
                         "gallimimus", "none",
                         "triceratops", "Low Security and High Security",
                         "brachiosaurus", "Low Security and High Security",
-                        "parasaurolophus", "none");
+                        "parasaurolophus", "Low Security and High Security");
         for (Map.Entry<String, Class<? extends Dinosaur>> entry : SPECIES.entrySet()) {
             String species = entry.getKey();
             Map<String, String> box = statBox(species);

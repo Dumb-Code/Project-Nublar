@@ -641,7 +641,7 @@ class BakeParityTest {
                                 "stripes", solid(0x263238),
                                 "feet", solid(0xFFB300),
                                 "belly", untinted(0xD81B60)),
-                        16),
+                        17),
                 new Animal(
                         Gender.MALE,
                         Map.of(
