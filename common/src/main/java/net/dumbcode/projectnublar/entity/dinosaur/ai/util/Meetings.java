@@ -73,6 +73,7 @@ final class Meetings {
     private final FenceAwareNavigation navigation;
     private final Dinosaur animal;
     private final OrderProgress progress;
+    private final JumpEdge.TakeOffs takeOffs;
     private final Passage passage = new Passage();
 
     /** The game time until which it keeps the curve in use, although it would meet somebody. */
@@ -100,10 +101,15 @@ final class Meetings {
     /** How long it waited at its present place. */
     private final QueueWait queue = new QueueWait();
 
-    Meetings(FenceAwareNavigation navigation, Dinosaur animal, OrderProgress progress) {
+    Meetings(
+            FenceAwareNavigation navigation,
+            Dinosaur animal,
+            OrderProgress progress,
+            JumpEdge.TakeOffs takeOffs) {
         this.navigation = navigation;
         this.animal = animal;
         this.progress = progress;
+        this.takeOffs = takeOffs;
     }
 
     /**
@@ -175,6 +181,7 @@ final class Meetings {
         }
         Obstacle other = this.nextOn(path, route, ahead, pace, blocks, false);
         if (other == null) {
+            this.goRoundLanding(path, route.lastPlace(path), blocks);
             return beside != null
                     && beside.isCreature()
                     && this.goesRound(beside.entity())
@@ -193,6 +200,22 @@ final class Meetings {
         return false;
     }
 
+    /**
+     * Asks a way round a body that rests where the next jump of the path lands. One that walks is
+     * gone when the animal comes there, or the animal waits for it at the take-off.
+     */
+    private void goRoundLanding(Path path, int takeOff, double sight) {
+        if (!JumpEdge.isTakeOff(path, takeOff)
+                || path.getNodePos(takeOff).distToCenterSqr(this.animal.position())
+                        > sight * sight) {
+            return;
+        }
+        Obstacle other = this.takeOffs.bodyOnLanding(path, takeOff);
+        if (other != null && isResting(other) && this.goesRound(other.entity())) {
+            this.goRound(other, 0, sight);
+        }
+    }
+
     /** Tells each meeting where the two are, so that it hears when they are past each other. */
     private void noteWhoPassed() {
         for (Meeting meeting : this.passage.meetings()) {
@@ -203,7 +226,7 @@ final class Meetings {
                         this.animal.position(),
                         this.turnBlocks(),
                         other.position(),
-                        navigationOf(other).meetings().turnBlocks(),
+                        other.ownNavigation().meetings().turnBlocks(),
                         this.now());
             }
         }
@@ -380,7 +403,7 @@ final class Meetings {
     }
 
     /** Whether a body stays where it is: one that walks, or waits on its way, goes on. */
-    private static boolean isResting(Obstacle other) {
+    static boolean isResting(Obstacle other) {
         return other.isStanding() && orderOf(other.entity()) == Passage.NO_ORDER;
     }
 
@@ -407,6 +430,17 @@ final class Meetings {
         return pace > 0 ? this.nextOn(path, route, here, pace, this.turnBlocks(), true) : null;
     }
 
+    /** Returns the first animal or player that walks through a space, or null for none. */
+    @Nullable
+    Obstacle walkerIn(AABB space) {
+        for (Obstacle one : this.animal.sweptBody().bodiesWithin(this.turnBlocks())) {
+            if (!one.isStanding() && one.boxes().getFirst().intersects(space)) {
+                return one;
+            }
+        }
+        return null;
+    }
+
     /**
      * Stands before a body past which no curve leads, or ends the walk there.
      *
@@ -423,6 +457,18 @@ final class Meetings {
             path.setNextNodeIndex(path.getNodeCount());
             return true;
         }
+        return this.waitsBefore(met);
+    }
+
+    /**
+     * Stands before a body until that is out of the way, and asks a way round it. The walk goes on
+     * after that, also when the body stands at its goal.
+     *
+     * @param met the body, or null for nothing
+     * @return false when nothing is there for which it waits, or the wait is over
+     */
+    boolean waitsBefore(@Nullable Obstacle met) {
+        Entity other = met == null ? null : met.entity();
         if (!this.waitsFor(other)) {
             return false;
         }
@@ -488,7 +534,7 @@ final class Meetings {
         if (!(other instanceof Dinosaur dinosaur)) {
             return false;
         }
-        Entity next = navigationOf(dinosaur).meetings().waitedFor;
+        Entity next = dinosaur.ownNavigation().meetings().waitedFor;
         return next != null && next != this.animal;
     }
 
@@ -538,7 +584,7 @@ final class Meetings {
     /** Returns whether the one for which the animal waits goes back for it now. */
     boolean isRoomBeingMade() {
         return this.waitedFor instanceof Dinosaur other
-                && navigationOf(other).meetings().isGoingBackFor(this.animal);
+                && other.ownNavigation().meetings().isGoingBackFor(this.animal);
     }
 
     private boolean isGoingBackFor(Dinosaur other) {
@@ -554,14 +600,17 @@ final class Meetings {
      * the way any more ends first.
      *
      * @param met what is on the next stretch of the path ({@link #nextInWay}), or null for nothing
+     * @return whether a wait ended: what the animal has seen so far is a way with that body in it
      */
-    void beginWait(@Nullable Obstacle met) {
-        if (this.waited != null && (met == null || met.entity() != this.waitedFor)) {
+    boolean beginWait(@Nullable Obstacle met) {
+        boolean isOver = this.waited != null && (met == null || met.entity() != this.waitedFor);
+        if (isOver) {
             this.end();
         }
         if (this.waited == null && met != null && met.isStanding() && this.waitsFor(met.entity())) {
             this.nextLook = this.now();
         }
+        return isOver;
     }
 
     /**
@@ -579,12 +628,8 @@ final class Meetings {
         this.isOutside = false;
     }
 
-    private static FenceAwareNavigation navigationOf(Dinosaur animal) {
-        return (FenceAwareNavigation) animal.getNavigation();
-    }
-
     private static boolean isBackingOut(@Nullable Entity body) {
-        return body instanceof Dinosaur dinosaur && navigationOf(dinosaur).isBackingOut();
+        return body instanceof Dinosaur dinosaur && dinosaur.ownNavigation().isBackingOut();
     }
 
     // Back for the other one.
@@ -656,7 +701,7 @@ final class Meetings {
         if (other == null || other.getTarget() == this.animal || isBackingOut(other)) {
             return;
         }
-        Meetings others = navigationOf(other).meetings();
+        Meetings others = other.ownNavigation().meetings();
         others.waited = this.yield.meeting;
         others.waitedFor = this.animal;
     }
@@ -723,7 +768,7 @@ final class Meetings {
      * same tick.
      */
     private static boolean isOtherBetweenWalls(Dinosaur other, double blocks) {
-        boolean isBetween = navigationOf(other).isBetweenWalls(blocks);
+        boolean isBetween = other.ownNavigation().isBetweenWalls(blocks);
         other.sweptBody().forgetObstacles();
         return isBetween;
     }
@@ -753,7 +798,7 @@ final class Meetings {
                 place,
                 self.at(this.isInLaneForOne(other)),
                 side.at(isOtherBetweenWalls(other, this.roomFor(other))),
-                navigationOf(other).meetings().passage(),
+                other.ownNavigation().meetings().passage(),
                 this.now());
     }
 
@@ -770,8 +815,11 @@ final class Meetings {
                 : new Side(body.getId(), Passage.NO_ORDER, false, 1, 0, body.position());
     }
 
+    /** The order of an animal with no AI stands still for ever, so it counts as none. */
     private static int orderOf(Entity body) {
-        return body instanceof Dinosaur dinosaur && dinosaur.orderProgress().isRunning()
+        return body instanceof Dinosaur dinosaur
+                        && !dinosaur.isNoAi()
+                        && dinosaur.orderProgress().isRunning()
                 ? dinosaur.orderProgress().order()
                 : Passage.NO_ORDER;
     }

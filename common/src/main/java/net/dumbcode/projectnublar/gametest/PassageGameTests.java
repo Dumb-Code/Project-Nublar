@@ -16,6 +16,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
@@ -343,25 +345,25 @@ public final class PassageGameTests {
     }
 
     /**
-     * Six want through a gap for one, each to a place of its own. After each one that goes through
-     * another player steps into the gap and stands there for 3 seconds. The queue gets on all the
-     * time, so everybody comes through, however long the last one waits.
+     * Six stand one behind the other in a lane for one, each on its way to a place of its own.
+     * After each one that comes out another player steps into the way out and stands there for 4.5
+     * seconds. The queue gets on after each of them, so everybody comes through with all tries,
+     * however long the last one waits.
      */
     public static void aQueueOfSixComesThroughAGapForOne(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
-        int wallX = 12;
-        int gapRow = 11;
-        layClosedLane(helper, 2, 20);
-        layWall(helper, wallX, wallX, 2, gapRow - 1);
-        layWall(helper, wallX, wallX, gapRow + 1, 21);
+        int row = 24;
+        int gapX = 28;
+        layWall(helper, 1, gapX, row - 1, row - 1);
+        layWall(helper, 1, gapX, row + 1, row + 1);
+        layWall(helper, 1, 1, row, row);
         Walker[] six = new Walker[6];
         for (int i = 0; i < six.length; i++) {
-            double x = i % 2 == 0 ? 8.5 : 4.5;
-            double z = 8.5 + 3 * (i / 2);
-            BlockPos goal = new BlockPos(19, FLOOR_Y, 4 + 3 * i);
-            six[i] = new Walker(helper, EntityInit.VELOCIRAPTOR.get(), x, z, goal);
+            BlockPos goal = new BlockPos(34, FLOOR_Y, row - 10 + 4 * i);
+            double x = gapX - 3.5 - 4 * i;
+            six[i] = new Walker(helper, EntityInit.VELOCIRAPTOR.get(), x, row + 0.5, goal);
         }
-        Vec3 gap = helper.absoluteVec(new Vec3(wallX + 0.5, FLOOR_Y, gapRow + 0.5));
+        Vec3 gap = helper.absoluteVec(new Vec3(gapX + 0.5, FLOOR_Y, row + 0.5));
         Player[] player = new Player[1];
         int[] ticks = new int[1];
         int[] through = {-1};
@@ -372,7 +374,7 @@ public final class PassageGameTests {
         });
         helper.onEachTick(() -> {
             if (player[0] != null) {
-                if (++ticks[0] == 60) {
+                if (++ticks[0] == WAIT_TICKS - LOOK_TICKS) {
                     player[0].discard();
                     player[0] = null;
                 }
@@ -382,7 +384,7 @@ public final class PassageGameTests {
             boolean isFree = true;
             AABB room = AABB.ofSize(gap.add(0, 1, 0), 1, 2, 1);
             for (Walker walker : six) {
-                now += helper.relativeVec(walker.animal.position()).x > wallX + 1 ? 1 : 0;
+                now += helper.relativeVec(walker.animal.position()).x > gapX + 1 ? 1 : 0;
                 isFree &= boxesOf(walker.animal).stream().noneMatch(room::intersects);
             }
             if (isFree && now > through[0] && now < six.length) {
@@ -396,7 +398,7 @@ public final class PassageGameTests {
         Meeting meeting = new Meeting(helper, six);
         helper.startSequence()
                 .thenExecuteAfter(STAND_TICKS, meeting::begin)
-                .thenWaitUntil(meeting::assertAllArrived)
+                .thenWaitUntil(meeting::assertAllArrivedWithAllTries)
                 .thenSucceed();
     }
 
@@ -943,6 +945,32 @@ public final class PassageGameTests {
         helper.startSequence()
                 .thenExecuteAfter(STAND_TICKS, meeting::begin)
                 .thenWaitUntil(meeting::assertAllArrived)
+                .thenSucceed();
+    }
+
+    /**
+     * A Velociraptor sits on a cow beside its way, and steers that: the game then gives the way of
+     * the cow for that of the Velociraptor. The animal walks past the two.
+     */
+    public static void itWalksPastOneThatRidesACow(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        Mob cow = helper.spawnWithNoFreeWill(EntityTypes.COW, new BlockPos(12, FLOOR_Y, 15));
+        helper.runBeforeTestEnd(cow::discard);
+        Dinosaur rider = stander(helper, EntityInit.VELOCIRAPTOR.get(), 12.5, 15.5, Direction.EAST);
+        helper.assertTrue(rider.startRiding(cow, true, true), "it does not ride");
+        Walker walker = gallimimusTo(helper, 5, new BlockPos(20, FLOOR_Y, 11));
+        Meeting meeting = new Meeting(helper, walker);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        STAND_TICKS,
+                        () -> {
+                            helper.assertTrue(
+                                    rider.getNavigation() == cow.getNavigation(),
+                                    "it does not steer the cow");
+                            meeting.begin();
+                        })
+                .thenWaitUntil(meeting::assertAllArrivedWithAllTries)
+                .thenExecute(cow::discard)
                 .thenSucceed();
     }
 

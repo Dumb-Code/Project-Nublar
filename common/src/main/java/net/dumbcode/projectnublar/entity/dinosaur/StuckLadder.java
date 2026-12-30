@@ -480,7 +480,7 @@ final class StuckLadder {
     }
 
     private FenceAwareNavigation navigation() {
-        return (FenceAwareNavigation) this.dinosaur.getNavigation();
+        return this.dinosaur.ownNavigation();
     }
 
     // The tries.

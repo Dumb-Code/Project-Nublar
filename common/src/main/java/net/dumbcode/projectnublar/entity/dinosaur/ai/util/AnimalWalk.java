@@ -204,7 +204,7 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         this.level = level;
         this.takeOffs = new JumpEdge.TakeOffs(animal, level, evaluator);
         this.stand = new ActStand(animal, this::hasRoomFor);
-        this.meetings = new Meetings(navigation, animal, this.progress);
+        this.meetings = new Meetings(navigation, animal, this.progress, this.takeOffs);
         this.planner = new WalkPlanner(this, this, this.progress);
     }
 
@@ -347,8 +347,7 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
                 return;
             }
         } else if (isStanding) {
-            this.meetings.beginWait(
-                    this.meetings.nextInWay(path, this, this.groundSpeed(modifier)));
+            this.lookForAWait(path, this.groundSpeed(modifier));
         }
         if (!this.planner.isBackingOut()) {
             // A way back of its own begins in this order, if it begins now.
@@ -377,7 +376,7 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         }
         if (this.meetings.hasWaitedInVain()) {
             // That one can have gone since the last look: then the wait was not in vain.
-            this.meetings.beginWait(this.meetings.nextInWay(path, this, pace));
+            this.lookForAWait(path, pace);
         }
         if (this.meetings.hasWaitedInVain()) {
             this.meetings.end();
@@ -385,6 +384,16 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
             return true;
         }
         return false;
+    }
+
+    /**
+     * Begins the wait for one that stands in the way, or ends the wait for one that does not any
+     * more. Then the planner looks anew: with that one there it could find no curve.
+     */
+    private void lookForAWait(Path path, double pace) {
+        if (this.meetings.beginWait(this.meetings.nextInWay(path, this, pace))) {
+            this.planner.lookAnew();
+        }
     }
 
     /**
@@ -800,7 +809,7 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
                 this.planner.passJump(path);
             }
             case LANDING_TAKEN -> {
-                return !this.waitsForLanding(path) || path.isDone();
+                return !this.waitsForLanding(path);
             }
             case REFUSED -> this.refuseJump(path, next);
             case NOT_YET -> {
@@ -816,20 +825,26 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
 
     /**
      * Whether the animal waits at its take-off for the one on the landing, by the rules of any
-     * other way in use. When that wait is over the way failed: the jump itself stays open. A
-     * vehicle that stands or a boat does not go away, so the next search leaves that jump out.
+     * other way in use. When that wait is over the way failed. The next searches still take the
+     * jump, but not where the other one rests, or is a vehicle that stands or a boat: that one
+     * stays there.
      */
     private boolean waitsForLanding(Path path) {
         Obstacle other = this.takeOffs.onLanding();
-        if (this.meetings.stopsBefore(other, path)) {
+        int takeOff = path.getNextNodeIndex();
+        // Before the fence it is not at its goal, whoever stands there.
+        if (this.meetings.waitsBefore(other)) {
             return true;
         }
         this.meetings.end();
-        if (other.isCreature()) {
-            this.giveUp(path);
-        } else {
-            this.refuseJump(path, path.getNextNodeIndex());
+        if (!other.isCreature()) {
+            this.refuseJump(path, takeOff);
+            return false;
         }
+        if (Meetings.isResting(other)) {
+            this.takeOffs.refuse(path, takeOff);
+        }
+        this.giveUp(path);
         return false;
     }
 
@@ -879,7 +894,9 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         Path failed = this.path;
         int next = failed.getNextNodeIndex();
         double pace = this.groundSpeed(this.speedModifier());
-        Obstacle other = this.meetings.nextInWay(failed, this, pace);
+        Obstacle inWay = this.meetings.nextInWay(failed, this, pace);
+        // Nobody is on the path, but one that walks past beside it can close the curves.
+        Obstacle other = inWay == null ? this.meetings.walkerIn(way.tested()) : inWay;
         if (this.meetings.stopsBefore(other, failed)) {
             return;
         }
@@ -971,11 +988,20 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         }
         for (int i = last; i >= Math.max(1, path.getNextNodeIndex()); i--) {
             if (this.isPastStepDown(path, i)
-                    || (JumpEdge.isLandingAt(path, i) && this.endsBetweenWalls(path))) {
+                    || (this.isPastFence(path, i) && this.endsBetweenWalls(path))) {
                 this.entry.begin(path, i);
                 return;
             }
         }
+    }
+
+    /**
+     * Whether a path comes to a place by a jump over something. From a ledge onto which it jumped
+     * the animal gets down again.
+     */
+    private boolean isPastFence(Path path, int index) {
+        return JumpEdge.isLandingAt(path, index)
+                && path.getNode(index).y <= path.getNode(index - 1).y;
     }
 
     /** Whether the end of a path has less room on both sides than the smallest circle needs. */

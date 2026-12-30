@@ -1002,6 +1002,42 @@ public final class JumpGameTests {
     }
 
     /**
+     * The mate stands at the goal itself, and that is where the jump lands. The animal waits before
+     * the fence: there it is not at its goal. When the mate is gone it jumps, and arrives.
+     */
+    public static void beforeTheFenceItIsNotAtItsGoalBehindIt(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        setNarrowFence(helper);
+        Dinosaur raptor = walker(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        BlockPos landing = new BlockPos(LINE_X + 1, FLOOR_Y, MIDDLE);
+        Dinosaur mate = walker(helper, EntityInit.VELOCIRAPTOR.get(), landing, 1);
+        Jumps jumps = new Jumps(helper, raptor);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            mate.setPos(helper.absoluteVec(Vec3.atBottomCenterOf(landing)));
+                            assertWay(helper, raptor, landing);
+                        })
+                .thenWaitUntil(() -> {
+                    double x = place(helper, raptor).x;
+                    helper.assertTrue(x > LINE_X - 1, "it is only at x " + x);
+                })
+                .thenExecuteFor(
+                        60,
+                        () -> {
+                            jumps.assertCount(0);
+                            helper.assertTrue(
+                                    raptor.orderProgress().isRunning(),
+                                    "its walk is over: " + raptor.orderProgress().answer());
+                        })
+                .thenExecute(mate::discard)
+                .thenExecuteAfter(10, () -> jumps.assertCount(1))
+                .thenWaitUntil(() -> assertAt(helper, raptor, landing))
+                .thenSucceed();
+    }
+
+    /**
      * Behind the fence lies a dead end 2 blocks wide. The animal could not turn round there, and it
      * cannot go back over the fence: so it does not jump in. When its walls are gone it does.
      */

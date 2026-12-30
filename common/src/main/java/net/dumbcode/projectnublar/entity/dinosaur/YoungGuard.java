@@ -285,10 +285,21 @@ public final class YoungGuard {
         }
         Vec3 way = adult.position().subtract(this.jumpStart).multiply(1, 0, 1);
         if (way.lengthSqr() > 0 && hasYoung(adult)) {
-            this.jumpMiddle = this.jumpStart.add(way.scale(0.5));
-            this.jumpWay = acrossObstacle(way);
+            this.noteJump(this.jumpStart.add(way.scale(0.5)), acrossObstacle(way));
         }
         this.jumpStart = null;
+    }
+
+    /**
+     * Notes a jump or a high step. While a young is left behind only one that leads on the same way
+     * counts: on its way back over a bank the animal can come down again on the wrong side, and it
+     * would forget its young there.
+     */
+    private void noteJump(Vec3 middle, Vec3 way) {
+        if (this.jumpMiddle == null || way.dot(this.jumpWay) > 0) {
+            this.jumpMiddle = middle;
+            this.jumpWay = way;
+        }
     }
 
     /**
@@ -304,8 +315,7 @@ public final class YoungGuard {
                 && isHighStep(rise, adult.maxUpStep())
                 && !BodyFit.canStep(rise, youngReach(adult).climbRise())) {
             Vec3 way = acrossObstacle(new Vec3(x - this.lastX, 0, z - this.lastZ)).normalize();
-            this.jumpMiddle = adult.position().add(way.scale(adult.getBbWidth() / 2));
-            this.jumpWay = way;
+            this.noteJump(adult.position().add(way.scale(adult.getBbWidth() / 2)), way);
         }
         this.lastX = x;
         this.lastY = y;

@@ -137,6 +137,8 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     private static final float AVOIDED_PRICE = 16;
     /** The price of each step on the ground of another body, in blocks of way: the animal leaves it soon (a guess). */
     private static final float TAKEN_PRICE = 8;
+    /** The price of a jump onto another body, for the same reason: beside it there is mostly another landing (a guess). */
+    private static final float TAKEN_LANDING_PRICE = 32;
 
     /**
      * The three electric blocks. The search tests each block that the body covers at each place, and a lookup in
@@ -452,7 +454,10 @@ public class FenceAwareNodeEvaluator extends WalkNodeEvaluator {
     private float priceOf(Node from, Node to) {
         float corner = this.mob instanceof Dinosaur dinosaur
                 ? CornerCost.stepCost(dinosaur, this.currentContext.level(), from.cameFrom, from, to) : 0;
-        float price = this.isTaken(to) ? corner + TAKEN_PRICE : corner;
+        float price = corner;
+        if (this.isTaken(to)) {
+            price += this.isJump(from, to) ? TAKEN_LANDING_PRICE : TAKEN_PRICE;
+        }
         return this.avoided != null && entersAvoided(from, to, this.avoided) ? price + AVOIDED_PRICE : price;
     }
 

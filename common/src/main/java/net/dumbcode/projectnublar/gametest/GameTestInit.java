@@ -4491,6 +4491,10 @@ public final class GameTestInit {
                 () -> PassageGameTests::itWaitsAsLongAsTheOneBeforeItGoesOutBackward);
         TEST_FUNCTIONS.register("awaitforanotheronehasitsowntime",
                 () -> PassageGameTests::aWaitForAnotherOneHasItsOwnTime);
+        TEST_FUNCTIONS.register("itwalkspastonethatridesacow",
+                () -> PassageGameTests::itWalksPastOneThatRidesACow);
+        TEST_FUNCTIONS.register("beforethefenceitisnotatitsgoalbehindit",
+                () -> JumpGameTests::beforeTheFenceItIsNotAtItsGoalBehindIt);
         TEST_FUNCTIONS.register("awaitwhoseendfindsthewayfreeusesnotry",
                 () -> PassageGameTests::aWaitWhoseEndFindsTheWayFreeUsesNoTry);
         TEST_FUNCTIONS.register("whostandsbehindonethatwaitsusesnotrywithit",

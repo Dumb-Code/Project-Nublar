@@ -163,7 +163,7 @@ final class Surroundings {
     private static Onward onwardOf(Entity body) {
         if (body instanceof Dinosaur dinosaur) {
             double pace = paceOf(dinosaur);
-            PathNavigation navigation = dinosaur.getNavigation();
+            PathNavigation navigation = dinosaur.ownNavigation();
             if (pace > 0 && !navigation.isDone()) {
                 return Onward.along(navigation.getPath(), dinosaur, pace);
             }
@@ -178,7 +178,7 @@ final class Surroundings {
     private static double paceOf(Dinosaur animal) {
         DinoMoveControl control = animal.ownMoveControl();
         double now = control.ownMove();
-        Curve curve = ((FenceAwareNavigation) animal.getNavigation()).keptCurve();
+        Curve curve = animal.ownNavigation().keptCurve();
         boolean isSpeedingUp =
                 curve != null
                         && curve.wantedSpeed() > now

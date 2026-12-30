@@ -900,6 +900,14 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
             return true;
         }
 
+        /** Returns the body where the jump from a place of a path would land now; null for none. */
+        @Nullable
+        Obstacle bodyOnLanding(Path path, int takeOff) {
+            Vec3 landing = ProbeGrid.placeOnPath(path, takeOff + 1, this.animal);
+            Vec3 way = landing.subtract(this.animal.position());
+            return this.bodyIn(this.animal.getBoundingBox().move(way));
+        }
+
         /**
          * Returns the body in the box of a landing now, or null for none: one round which the
          * animal walks, or one at which the game stops it. Like a walk, a jump may push the prey of

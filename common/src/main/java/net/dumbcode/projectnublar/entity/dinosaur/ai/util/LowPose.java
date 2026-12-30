@@ -123,9 +123,7 @@ public final class LowPose {
      * has none a low animal stays low: the next curve can lead anywhere.
      */
     private static boolean isRoofAhead(Dinosaur animal) {
-        if (!(animal.getNavigation() instanceof FenceAwareNavigation navigation)) {
-            return false;
-        }
+        FenceAwareNavigation navigation = animal.ownNavigation();
         double way = Trunk.length(animal) + (animal.isCrouching() ? MARGIN_BLOCKS : 0);
         if (navigation.isOffItsPath()) {
             // It walks by no path, and on the floor on which it stands.

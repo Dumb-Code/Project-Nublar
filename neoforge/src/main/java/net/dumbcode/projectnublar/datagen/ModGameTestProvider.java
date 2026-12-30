@@ -2838,6 +2838,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             // The jump of two blocks (F2.1), registered by GameTestInit.
             ownGrowthTest("anadultvelociraptorreachesfoodonatwoblockledgewithnoramp", 900),
             ownGrowthTest("ajumpwaitsuntilitslandingisfree", 600),
+            ownGrowthTest("beforethefenceitisnotatitsgoalbehindit", 600),
             ownGrowthTest("nobodyjumpsintoadeadendthatitcannotleave", 900),
             ownGrowthTest("aledgeunderalowroofgivesnolaunch", 600),
             growthTest("theflightfollowstheplanboxeswithinahundredthofablock", 300),
@@ -3858,8 +3859,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             trackTest("itwaitsaslongastheonebeforeitgoesoutbackward", 1200),
             ownGrowthTest("awaitforanotheronehasitsowntime", 1200),
             ownGrowthTest("awaitwhoseendfindsthewayfreeusesnotry", 1200),
+            ownGrowthTest("itwalkspastonethatridesacow", 1200),
             ownGrowthTest("whostandsbehindonethatwaitsusesnotrywithit", 1200),
-            ownGrowthTest("aqueueofsixcomesthroughagapforone", 2400),
+            walkTest("aqueueofsixcomesthroughagapforone", 2400),
             walkTest("awaybackthatfailsusesnotryofthenextorder", 2400),
             ownGrowthTest("aplayerwhostandsinthelaneendsthewaitintimetoo", 1200),
             ownGrowthTest("awallsetbeforeitslowsitinitsnexttick", 1200),

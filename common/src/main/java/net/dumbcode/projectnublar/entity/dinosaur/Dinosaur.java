@@ -2786,9 +2786,17 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.navigation instanceof FenceAwareNavigation own && own.goesRoundVehicles();
     }
 
+    /**
+     * Returns the navigation of this animal itself, also while it rides: {@code getNavigation} then gives that of the
+     * mob under it. The server's only.
+     */
+    public FenceAwareNavigation ownNavigation() {
+        return (FenceAwareNavigation) this.navigation;
+    }
+
     /** Returns the state of the order of this animal: its walk to one goal, with its tries. The server's only. */
     public OrderProgress orderProgress() {
-        return ((FenceAwareNavigation) this.navigation).orderProgress();
+        return this.ownNavigation().orderProgress();
     }
 
     /**
