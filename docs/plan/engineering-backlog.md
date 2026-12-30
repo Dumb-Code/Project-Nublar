@@ -5207,7 +5207,7 @@ Each set is complete with every layer for both genders. A layer shared by both g
   - Brachiosaurus: Nublar model (JP1) and Sorna model (JP3).
   - Velociraptor: Nublar model (JP/TLW) and Sorna model (JP3).
   - Tyrannosaurus: none. Its models are versions of one animal.
-- Parasaurolophus: F2.27. Stegosaurus: Unassigned backlog.
+- Parasaurolophus: F2.28. Stegosaurus: Unassigned backlog.
 
 ##### Mixed looks of two skin sets (D810)
 
@@ -8914,18 +8914,36 @@ The swim clip moves the legs and tail. Code tips the whole body on top of it. It
 - The water acceptance lines of F2.1 still pass.
 - In-game playtest: watch each species cross a lake, turn and climb out.
 
-### F2.27: Parasaurolophus
+### F2.28: Brachiosaurus V2 and Parasaurolophus
 
-F2.27 brings the seventh species into the Beta (D1236).
+F2.28 brings in two animals whose art is ready: the new model of the Nublar Brachiosaurus (D1237), and the Parasaurolophus as the seventh Beta species (D1236). The Sorna Brachiosaurus keeps its model until its own V2 has clips.
 
-- **Size:** XL
-- **Depends on:** nothing that is open. It goes in now, like the other species (D1236). It does not wait for the new F2.2 (walking and pathfinding), and F2.2 then takes it along as the seventh species.
-- **Takes from them:** the species core (F2.1), appearance (F2.4) and paces (F2.2).
-- **Moved here from:** R02. R02 keeps the Compsognathus and the Microceratus.
+- **Size:** L
+- **Depends on:** nothing that is open. The new F2.2 (walking and pathfinding) then takes the Parasaurolophus along as the seventh species.
+- **Takes from them:** the species core (F2.1), appearance (F2.4), and the step table and paces, which are measured on the model.
+- **Moved here from:** R02 (Parasaurolophus). R02 keeps the Compsognathus and the Microceratus.
 
-**In game:** you find a Parasaurolophus skull, clone the animal and hatch it. It grazes on four legs, stands up on two to look around or to reach leaves, and runs from hunters on two. Its crest and its skin follow the biome of its fossils.
+**In game, Brachiosaurus:** the Nublar Brachiosaurus is as tall as before, holds its neck farther forward and has a new head. It walks, runs, swims, calls, stomps, rests and falls with new clips.
 
-#### Art in ProjectNublar-Assets (checked 2026-12-29, `d0593bc`)
+**In game, Parasaurolophus:** you find a Parasaurolophus skull, clone the animal and hatch it. It grazes on four legs, stands up on two to look around or to reach leaves, and runs from hunters on two. Its crest and its skin follow the biome of its fossils.
+
+#### Brachiosaurus: art in ProjectNublar-Assets (checked 2026-12-29, `2d2e383`)
+
+- `models/brachiosaurus_JP1_V2.bbmodel`: 75 bones, 74 cubes with its teeth, 31 clips. The four approved skins are in `textures/_skins/v2/JP1_V2/`.
+- **No drinking clip.** The sniff at the ground stands in (`drink` is a copy of `sniff_ground`). The snout stays about 2 blocks over the ground.
+- **No get-up clip.** `rest` played backwards stands in (`getup`).
+- **No resting clip.** `rest` holds its last pose, so nothing is missed.
+
+#### Brachiosaurus: scope
+
+- [x] Export the model and clips. The names follow `AnimationChoice`. `eat_tall` (it rears up), `call_1` and the turn poses are in the file, and nothing plays them yet.
+- [x] The four V2 skins, with the Sorna skins on this model, and its eyelids, pigment tables and palettes.
+- [x] The body box, spine, waterline, strides, step table and preview size, measured again. The adult keeps its height of 12.43 blocks. The box by which it walks is 5.96 blocks high (was 5.74).
+- [x] The Sorna model has a step table and a waterline of its own: the old values.
+- [ ] The real drink and get-up clips take the place of the two stand-ins when the artist pushes them.
+- [x] The cheek skin (D1235) has the points that the lead set on the V2 head.
+
+#### Parasaurolophus: art in ProjectNublar-Assets (checked 2026-12-29, `d0593bc`)
 
 - Model `models/parasaurolophus_adult.bbmodel`: 81 bones, 80 cubes, three crest shapes (Walkeri, Tubicen, Cyrtocristatus) as bones of their own. Height 2.5 blocks and length 5.8 blocks at scale 1.
 - 34 clips. Walk on four legs, walk on two legs, run, two idles, the change from four legs to two and back, eat low, eat high, drink, lie down, sleep, get up, two attacks, death, two calls, flinch, sneeze, yawn, looks, sniffs, head and body shake, swim. The snout reaches the ground in `eat` and `drink`.
@@ -8935,7 +8953,7 @@ F2.27 brings the seventh species into the Beta (D1236).
 - The JP male showcase picture for the Walkeri crest lacks its crest. The skin comes from the layer files, which are whole.
 - A second model, `models/parasaurolophus_adult_jwd.bbmodel`, has 20 clips and other head bones.
 
-#### Scope
+#### Parasaurolophus: scope
 
 - [ ] Export the model and the clips with the GeckoLib plugin. Clip names follow `AnimationChoice`. Measure the strides, the step table, the body box, the spine, the waterline and the preview size on the model.
 - [ ] Species file, diet, fossil set, digsite entries, spawn eggs, meat, loot, tags, recipes, advancement and language lines, as for each Beta species.
@@ -8944,7 +8962,7 @@ F2.27 brings the seventh species into the Beta (D1236).
 - [ ] The cheek skin (D1235) fits its head. Its cheeks are boxes (`cheek1`, `cheek2`), not `cheekLeft` and `cheekRight`. The cheek skin package adds support for that, for `parasaurolophus_adult` only.
 - [ ] Every place that says six species says seven: the tests, the spawn and group limits, the fossil weights per period and the pages of the plan.
 
-#### Its values (D1239)
+#### Parasaurolophus: its values (D1239)
 
 | What | Value |
 | --- | --- |
@@ -8957,7 +8975,7 @@ F2.27 brings the seventh species into the Beta (D1236).
 | Fossils | Late Cretaceous, about y 50 to 73. Desert 75 %, badlands 75 %, plains 35 %, forest 60 %, taiga 60 %, hills 15 %, swamp 30 %, river 15 %, caves 15 % (tune) |
 | Skins by fossil biome | TLW: plains, desert. JP3: forest, swamp, taiga. JW: badlands, caves. JP: hills, river and a tie (tune) |
 
-#### Its behaviour (D1238)
+#### Parasaurolophus: its behaviour (D1238)
 
 - **Four legs:** it stands, grazes and walks on four.
 - **Two legs:** it goes up on two to run or flee, to look around, to reach high leaves, and on some of its calm walks.
@@ -8970,42 +8988,12 @@ F2.27 brings the seventh species into the Beta (D1236).
 - Which fossil biome gives which crest.
 - Whether the second model (JWD) is in the Beta. The cheek skin leaves it out.
 
-#### Art and acceptance
-
-- **Art:** its rows move from "Release 1" to a section of their own in the Art list with the build. The Art list counts change then.
-- **Acceptance (both loaders):** the acceptance lists of the M2 packages that are done pass for the seventh species. A test runs one animal from fossil to adult.
-
-### F2.28: Brachiosaurus V2, Nublar
-
-F2.28 gives the Nublar Brachiosaurus its new model (D1237). The Sorna Brachiosaurus keeps its model until its own V2 has clips.
-
-- **Size:** L
-- **Depends on:** F2.2
-- **Takes from them:** the step table and the paces of F2.2, which are measured on the model.
-
-**In game:** the Nublar Brachiosaurus is as tall as before, holds its neck farther forward and has a new head. It walks, runs, swims, calls, stomps, rests and falls with new clips.
-
-#### Art in ProjectNublar-Assets (checked 2026-12-29, `2d2e383`)
-
-- `models/brachiosaurus_JP1_V2.bbmodel`: 75 bones, 74 cubes with its teeth, 31 clips. The four approved skins are in `textures/_skins/v2/JP1_V2/`.
-- **No drinking clip.** The sniff at the ground stands in (`drink` is a copy of `sniff_ground`). The snout stays about 2 blocks over the ground.
-- **No get-up clip.** `rest` played backwards stands in (`getup`).
-- **No resting clip.** `rest` holds its last pose, so nothing is missed.
-
-#### Scope
-
-- [x] Export the model and clips. The names follow `AnimationChoice`. `eat_tall` (it rears up), `call_1` and the turn poses are in the file, and nothing plays them yet.
-- [x] The four V2 skins, with the Sorna skins on this model, and its eyelids, pigment tables and palettes.
-- [x] The body box, spine, waterline, strides, step table and preview size, measured again. The adult keeps its height of 12.43 blocks. The box by which it walks is 5.96 blocks high (was 5.74).
-- [x] The Sorna model has a step table and a waterline of its own: the old values.
-- [ ] The real drink and get-up clips take the place of the two stand-ins when the artist pushes them.
-- [x] The cheek skin (D1235) has the points that the lead set on the V2 head.
-
 #### Acceptance (both loaders)
 
 - The unit tests of the clips, the standing feet, the pigment tables and the preview pass for the new model.
 - Pictures of both sexes and all four skins beside the showcase pictures of the artist.
 - In-game playtest: watch it walk, stop, swim, eat, drink, lie down and get up. A thirsty adult puts its snout into the water when the real drink clip is in.
+- The acceptance lists of the M2 packages that are done pass for the Parasaurolophus. A test runs one animal from fossil to adult. Its rows in the Art list move from "Release 1" to a section of their own with the build.
 
 ## M3. Park
 
@@ -11395,7 +11383,7 @@ R02 adds two land species and the fossils to find them.
 
 #### Scope
 
-- Species: Compsognathus, Microceratus. The Parasaurolophus is in the Beta (F2.27).
+- Species: Compsognathus, Microceratus. The Parasaurolophus is in the Beta (F2.28).
 - Each species needs:
   - A stat card from the lead, or interim values with a basis.
   - A species JSON. Its fossil set and digsite entries are in this package.
@@ -13753,10 +13741,10 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1233 | F1.15 | What does a truck say that stalls in deep water? It has no winch. | Answered 2026-12-29 (lead): "Engine stalled: too deep. Tow it out with a Jeep." | Answered |
 | D1234 | F1.15 | F1 hides the ghosts of machine parts and not those of vehicle parts. Change it? | Answered 2026-12-29 (lead): leave it | Answered |
 | D1235 | All species | How are the cheeks of the dinosaurs made? | Answered 2026-12-29 (lead): code stretches a skin from the upper lip to the lower lip, as with the wing skin (D1218), in place of the flat cheek panels. The shape follows the film animals. The lead set the points of each of the nine models. "I want this applied across all the entities, current and future" | Answered |
-| D1236 | F2.27, R02 | When does the Parasaurolophus come? | Answered 2026-12-29 (lead): in the Beta. "pull up parasaurolophus into beta, all its anims are done and it's ready to go in", and on its place in the build order "just throw it in like the other dinos" | Answered |
+| D1236 | F2.28, R02 | When does the Parasaurolophus come? | Answered 2026-12-29 (lead): in the Beta. "pull up parasaurolophus into beta, all its anims are done and it's ready to go in", and on its place in the build order "just throw it in like the other dinos". It is not a package of its own | Answered |
 | D1237 | F2.28 | The Nublar Brachiosaurus gets the V2 model (lead, 2026-12-29: "ready to replace the one in-game"). V2 has no drinking clip and no get-up clip. Swap now or wait for the two clips? | Answered 2026-12-29 (lead): swap now, with the ground sniff as the drink and `rest` played backwards as the get-up, until the artist pushes the two clips | Answered |
-| D1238 | F2.27 | How does the Parasaurolophus walk, which crest does it have, and what does it do in danger? | Answered 2026-12-29 (lead): on two legs when it runs or flees, to look around, to reach high leaves and on some calm walks, else on four. The crest is set by the fossil biome, picked by the player at 100 % DNA, and inherited by laid eggs. In danger it calls a warning, then the herd runs; a cornered one fights, adults stand up for young, and the call warns other species | Answered |
-| D1239 | F2.27 | The numbers of the Parasaurolophus | Answered 2026-12-29 (lead): 4.0 blocks high, 100 health and 30 minutes to heal, walk 1.8 and run 6.0, herds of 5 to 10 at 7 to 10 blocks, 6 damage, 46 days to grow, fossils in all nine biome groups, the normal egg model. Height, health, speeds, fossils and skins by biome are start values for the playtest | Answered |
+| D1238 | F2.28 | How does the Parasaurolophus walk, which crest does it have, and what does it do in danger? | Answered 2026-12-29 (lead): on two legs when it runs or flees, to look around, to reach high leaves and on some calm walks, else on four. The crest is set by the fossil biome, picked by the player at 100 % DNA, and inherited by laid eggs. In danger it calls a warning, then the herd runs; a cornered one fights, adults stand up for young, and the call warns other species | Answered |
+| D1239 | F2.28 | The numbers of the Parasaurolophus | Answered 2026-12-29 (lead): 4.0 blocks high, 100 health and 30 minutes to heal, walk 1.8 and run 6.0, herds of 5 to 10 at 7 to 10 blocks, 6 damage, 46 days to grow, fossils in all nine biome groups, the normal egg model. Height, health, speeds, fossils and skins by biome are start values for the playtest | Answered |
 
 ## Change log
 
