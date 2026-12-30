@@ -57,6 +57,7 @@ Every work package follows these rules.
 - **Stats.** The Tyrannosaurus card values are approved. The interim values of section 11.16 are the working values for the other five species. Do not invent stats. State the basis of every number.
 - **Numbers.** Do not invent a number that no source gives. Write "not set" and add a register row.
 - **Spawning.** Dinosaurs never spawn naturally. Cloning is the only source.
+- **Cheeks (D1235).** Every dinosaur has a cheek skin that code draws, also each one that is added later. Its model needs the bones `cheekLeft` and `cheekRight` below a bone with `jaw` in its name, each with one thin box whose two sides are fully painted. It can have cheek boxes across the whole mouth instead, with the names `cheek1`, `cheek2` and so on, as the Parasaurolophus has. The skin then has the front edge and the paint of those boxes. The skin fits the size of the mouth by itself. The lead can set its points per model (`CheekPoints`).
 - **Not decided.** Do not open again, unprompted, the decisions that the lead marked "not decided" (guns, licence). Do not change `LICENSE` or the `license` value until the lead decides.
 
 ### Assets and parity
@@ -11781,7 +11782,7 @@ R08 adds the Pteranodon, the first animal that flies.
   - It is a choice gene in the Sequencer, like the Triceratops horn set. It changes the look only.
   - It follows the horn set rules. The list opens at 75 % Pteranodon DNA, a pick uses one edit slot, a clone with no pick gets either one with equal chance, and a bred young takes it from a random parent.
   - Folding comes first. A ripple with speed and wind is a later addition.
-  - This is the only exception to the rule that all models are cuboids. The rest of the Pteranodon stays cuboid.
+  - The wing skin and the cheek skins (D1235) are the only exceptions to the rule that all models are cuboids. The rest of the Pteranodon stays cuboid.
   - Reference: the Book of Dragons panels between four bones. Nublar writes its own code and adds no library.
 - Flight references, once the clips exist: JurassiCraft 3.1.0 Ludodactylus flight for take-off checks, the landing-spot scan and banking (D392). Ice and Fire CE flight stamina: a climb costs more, a descent gives some back, and a tired animal flies again only when fully rested. The values are in `research_notes/Ice and Fire CE and Jupiter review/iaf_ce_changes_and_skipped_systems.md` (D434).
 - Dive splash (Dino VFX, D484): it uses the F2.14 water splash system. Its trigger is set in the flight design, once the dive clip exists (D392). No splash art exists yet.
@@ -13659,6 +13660,7 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1232 | F1.15 | Do riders see the song on the gauge and also the game's "Now Playing" line? | Answered 2026-12-29 (lead): both | Answered |
 | D1233 | F1.15 | What does a truck say that stalls in deep water? It has no winch. | Answered 2026-12-29 (lead): "Engine stalled: too deep. Tow it out with a Jeep." | Answered |
 | D1234 | F1.15 | F1 hides the ghosts of machine parts and not those of vehicle parts. Change it? | Answered 2026-12-29 (lead): leave it | Answered |
+| D1235 | All species | How are the cheeks of the dinosaurs made? | Answered 2026-12-29 (lead): code stretches a skin from the upper lip to the lower lip, as with the wing skin (D1218), in place of the flat cheek panels. The shape follows the film animals. The lead set the points of each of the nine models. "I want this applied across all the entities, current and future" | Answered |
 
 ## Change log
 
