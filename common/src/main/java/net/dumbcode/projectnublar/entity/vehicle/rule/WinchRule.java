@@ -456,9 +456,13 @@ public final class WinchRule {
     }
 
     /**
-     * Holds a vehicle to the tow speed while its cable to another one is tight. While the cable
-     * gets longer, whichever of the two makes it longer, it gets slower over the last blocks before
-     * that, so there is no jerk.
+     * Holds a vehicle to the tow speed from a block before the end of its cable to another one.
+     * While the cable gets longer, whichever of the two makes it longer, it gets slower over the
+     * last blocks before that. While the cable does not get longer, nothing slows it there.
+     *
+     * <p>Up to the end of the cable it never loses more than {@link #TOW_BRAKE}, so there is no
+     * jerk. A car as fast as the one ahead of it can fall back right before the end; then the last
+     * block is its room to get slow. At the end it has the tow speed at once.
      *
      * @param car the car that drags, after its own step; it is changed
      * @param length the length of the cable, in blocks; NaN = nothing holds the hook
@@ -473,9 +477,15 @@ public final class WinchRule {
         if (Double.isNaN(left)) {
             return;
         }
+        double before = car.speed;
+        if (left >= 0.0 && hookSpeed + away * Math.abs(before) <= 0.0) {
+            return;
+        }
         double tow = towSpeed(puller);
         double most = left < 0.0 ? tow : tow + aboveTheTowSpeed(left, away, hookSpeed, tow);
-        double before = car.speed;
+        if (left > -SLOWS_BEFORE) {
+            most = Math.max(most, Math.abs(car.oldSpeed) - TOW_BRAKE * DT);
+        }
         car.speed = Math.clamp(before, -most, most);
         rollWheels(car, before);
     }

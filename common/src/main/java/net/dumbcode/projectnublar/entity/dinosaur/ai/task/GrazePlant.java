@@ -45,7 +45,7 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
 
     /**
      * The looks since the last bite of a first choice that gave the animal nothing. A walk to a
-     * plant that it could not get to counts as the looks for which it had the time.
+     * plant with no way counts as up to three ({@link GrazeScan#looksInAWalk}).
      */
     private int emptyScans;
 

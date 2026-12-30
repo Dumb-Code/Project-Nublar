@@ -34,6 +34,12 @@ final class WalkPlan {
     /** So much deeper than in its look the trunk may touch a corner, in blocks (a guess). */
     static final double HAIR_BLOCKS = 0.02;
 
+    /**
+     * A place so far beside the line of a pass point lies behind a turn of the path, in blocks: a
+     * step across a corner goes so far.
+     */
+    private static final double TURN_BLOCKS = 1;
+
     private final WalkPlanner.Body body;
     private final List<Leg> legs = new ArrayList<>();
     private final CurveStep.Player player = new CurveStep.Player();
@@ -509,8 +515,9 @@ final class WalkPlan {
                 return true;
             }
             if (isAtEnd) {
-                return way <= PAST_END_BLOCKS
-                        || (this.last().endsTheWalk && this.isWayThroughFree(to, way));
+                return this.last().endsTheWalk
+                        ? this.isWayThroughFree(to, way)
+                        : way <= PAST_END_BLOCKS;
             }
             to = next;
         }
@@ -518,31 +525,68 @@ final class WalkPlan {
 
     /**
      * Whether a body that comes fast to a pass point can still brake behind it. It goes straight on
-     * there, so that way is tested as far as the braking takes it. Where the point lets go of the
-     * body the test ends: from there on another curve can lead round what is in the way. At a
-     * take-off it jumps and does not brake. A goal has no way on.
+     * there until the point lets go of it. Behind that the test follows the path for as long as it
+     * goes straight on too: where it turns, a curve can lead round what is in the way. At a
+     * take-off the body jumps and does not brake, and onto a ledge it climbs. A goal has no way on.
      *
      * @param end the pose at the end of the plan
      * @param braking the way that the body still needs from there to its stand, in blocks
      */
     private boolean isWayThroughFree(Pose end, double braking) {
-        Leg last = this.last();
-        // NaN with no way through: then nothing is left to test.
-        double blocks = Math.min(braking, last.places.wayThrough(last.place, end));
-        double step = Math.max(this.body.interval(), Math.abs(end.speed()));
-        Pose at = end;
-        double done = 0;
-        while (done < blocks) {
-            done = Math.min(done + step, blocks);
-            double x = end.x() - done * Math.sin(end.yaw());
-            double z = end.z() + done * Math.cos(end.yaw());
-            Pose next = new Pose(x, z, end.yaw(), end.speed(), 0);
+        CurveLook.Places places = this.last().places;
+        int point = this.last().place;
+        double through = places.wayThrough(point, end);
+        if (Double.isNaN(through)) {
+            return true;
+        }
+        double sin = Math.sin(end.yaw());
+        double cos = Math.cos(end.yaw());
+        double blocks = Math.min(braking, through);
+        Pose at = this.goStraight(end, -blocks * sin, blocks * cos);
+        double left = braking - through;
+        for (int i = point + 1; at != null && left > 0 && i < places.count(); i++) {
+            double aside = (places.x(i) - end.x()) * cos + (places.z(i) - end.z()) * sin;
+            boolean isOnto = places.isBeforeLedge(i - 1) && !places.isBeforeLedge(i);
+            if (isOnto || Math.abs(aside) >= TURN_BLOCKS) {
+                return true;
+            }
+            double x = places.x(i) - at.x();
+            double z = places.z(i) - at.z();
+            boolean isAhead = z * cos - x * sin > 0;
+            if (isAhead) {
+                double way = Math.hypot(x, z);
+                double share = Math.min(1, left / way);
+                at = this.goStraight(at, share * x, share * z);
+                left -= way;
+            }
+        }
+        return at != null;
+    }
+
+    /**
+     * Tests a way with no turn, interval by interval.
+     *
+     * @return the pose at its end, or null when it is not free
+     */
+    private @Nullable Pose goStraight(Pose from, double x, double z) {
+        double step = Math.max(this.body.interval(), Math.abs(from.speed()));
+        int parts = (int) Math.ceil(Math.hypot(x, z) / step);
+        Pose at = from;
+        for (int part = 1; part <= parts; part++) {
+            double share = part / (double) parts;
+            Pose next =
+                    new Pose(
+                            from.x() + share * x,
+                            from.z() + share * z,
+                            from.yaw(),
+                            from.speed(),
+                            0);
             if (!this.body.isFree(at, next, -HAIR_BLOCKS)) {
-                return false;
+                return null;
             }
             at = next;
         }
-        return true;
+        return at;
     }
 
     /**
@@ -597,14 +641,15 @@ final class WalkPlan {
 
     /**
      * Returns the ticks of the rest of a curve from another pose, or infinity when it has none. It
-     * is the curve of {@link #again(Curve, Pose, Walk)}, which plays it for its answer already.
+     * is the curve of {@link #again(Curve, Pose, Walk)}. That plays a curve for its answer and does
+     * not tell the ticks, so here each curve is played once for both.
      */
     static double ticksLeft(Curve curve, Pose pose, Walk walk) {
         Curve same = toTheSameSide(curve, pose, curve.arriveSpeed());
         int ticks = CurveStep.arrivalTicks(same, walk.limits());
         if (ticks == Integer.MAX_VALUE) {
-            Curve other = toTheNearerSide(curve, pose, curve.arriveSpeed(), walk);
-            ticks = other == null ? ticks : CurveStep.arrivalTicks(other, walk.limits());
+            Curve nearer = CurveStep.onItsSide(same, walk.limits());
+            ticks = nearer == same ? ticks : CurveStep.arrivalTicks(nearer, walk.limits());
         }
         return ticks == Integer.MAX_VALUE ? Double.POSITIVE_INFINITY : ticks;
     }

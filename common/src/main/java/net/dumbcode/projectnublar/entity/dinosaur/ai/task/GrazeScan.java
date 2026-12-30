@@ -33,6 +33,13 @@ public final class GrazeScan {
     /** The most blocks that a look round the animal reads. */
     static final int MOST_READS = 200;
 
+    /**
+     * A walk to a plant with no way counts as at most so many looks. It is below the {@code
+     * after_empty_scans} of the low plants of a Brachiosaurus (5), so one such walk alone does not
+     * make it eat them.
+     */
+    private static final int MOST_LOOKS_IN_A_WALK = 3;
+
     /** How far from an eaten plant the next one is, in blocks along each axis. */
     static final int NEXT_RANGE_BLOCKS = 2;
 
@@ -125,6 +132,16 @@ public final class GrazeScan {
                             middle.getZ() + Mth.nextInt(random, -RANGE_BLOCKS, RANGE_BLOCKS));
         }
         return columns;
+    }
+
+    /**
+     * Returns as how many looks for nothing a walk to a plant with no way counts: as those that it
+     * took the time of, 1 to {@value #MOST_LOOKS_IN_A_WALK}.
+     *
+     * @param walkTicks how long the walk took
+     */
+    static int looksInAWalk(long walkTicks) {
+        return Math.clamp(walkTicks / WalkToPlant.SCAN_TICKS, 1, MOST_LOOKS_IN_A_WALK);
     }
 
     /** Sorts the columns of one look by their distance from a place, the nearest one first. */

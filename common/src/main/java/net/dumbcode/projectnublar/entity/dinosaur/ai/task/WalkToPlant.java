@@ -45,7 +45,7 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
                     .noMemory(MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
 
     /** The ticks from one look for a plant to the next. */
-    private static final int SCAN_TICKS = 40;
+    static final int SCAN_TICKS = 40;
 
     /**
      * The walks to one plant before the animal gives it up (start value). Vanilla ends a walk by
@@ -236,8 +236,7 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
             if (now == null && this.meal.isFoodThere(animal) && this.hasTriedEnough(animal)) {
                 long time = animal.level().getGameTime();
                 animal.failedGoals().addPlant(this.plant, time);
-                int looks = (int) (time - this.startedAt) / SCAN_TICKS;
-                this.meal.countEmptyScans(Math.max(1, looks));
+                this.meal.countEmptyScans(GrazeScan.looksInAWalk(time - this.startedAt));
             }
             this.meal.forgetPlant(animal);
         }

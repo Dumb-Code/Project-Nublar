@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -14,7 +15,7 @@ import org.jetbrains.annotations.Nullable;
  * were settled in it, and both animals hold the same meeting: so they never disagree, however their
  * needs change on the way and wherever in the passage they touch again. A new order of either one
  * settles anew, and so do the same two after the passage was clear ({@link Meeting#noteClear}). Two
- * that got past each other settle anew at each other passage ({@link Meeting#notePassed}).
+ * that got past each other settle anew at each other passage ({@link Meeting#notePlaces}).
  *
  * <p>Plain logic, for the game thread only.
  */
@@ -47,8 +48,10 @@ final class Passage {
      * @param isInside whether its trunk is inside the passage
      * @param leastShare the lowest share of its hunger, thirst and stamina bars, from 0 to 1
      * @param kilograms its mass
+     * @param place where it stands
      */
-    record Side(int id, int order, boolean isInside, double leastShare, double kilograms) {
+    record Side(
+            int id, int order, boolean isInside, double leastShare, double kilograms, Vec3 place) {
         /** The one that goes first comes first. */
         private static final Comparator<Side> FIRST =
                 Comparator.comparing((Side side) -> !side.isInside)
@@ -58,7 +61,8 @@ final class Passage {
 
         /** Returns the same body, inside the passage or not. */
         Side at(boolean isInside) {
-            return new Side(this.id, this.order, isInside, this.leastShare, this.kilograms);
+            return new Side(
+                    this.id, this.order, isInside, this.leastShare, this.kilograms, this.place);
         }
 
         private boolean goesBefore(Side other) {
@@ -99,7 +103,7 @@ final class Passage {
         this.forgetOld(self);
         Meeting known = this.find(place, other, now);
         if (known != null && !known.isOver(now)) {
-            known.goOnAt(place, now);
+            known.goOnAt(place, self, other, now);
         }
         return known;
     }
@@ -142,6 +146,14 @@ final class Passage {
         private final Side first;
         private final Side second;
 
+        /** The way from the first one to the second one when they met, in blocks. */
+        private double wayX;
+
+        private double wayZ;
+
+        /** Where they were between each other when they had changed sides; null before that. */
+        private @Nullable Vec3 crossing;
+
         /** The last tick in which one of the two got on. */
         private long lastWayTime;
 
@@ -154,6 +166,13 @@ final class Passage {
             this.first = isOneFirst ? one : other;
             this.second = isOneFirst ? other : one;
             this.lastWayTime = now;
+            this.noteWayBetween(this.first.place, this.second.place);
+        }
+
+        private void noteWayBetween(Vec3 firstPlace, Vec3 secondPlace) {
+            this.wayX = secondPlace.x - firstPlace.x;
+            this.wayZ = secondPlace.z - firstPlace.z;
+            this.crossing = null;
         }
 
         /**
@@ -201,21 +220,49 @@ final class Passage {
         }
 
         /**
-         * Tells that the two are past each other and apart, with or without a way back: what they
-         * settled counts at this place only. A meeting that is over stays over.
+         * Tells where the two are now. They are past each other as soon as they have changed sides
+         * and both have left the place where they did, whichever way they look by then. What they
+         * settled counts at that place only from now on. A meeting that is over stays over.
          *
+         * @param id the entity id of one of the two
+         * @param at where that one is
+         * @param room so far from the place it has left it, in blocks
+         * @param otherAt where the other one is
+         * @param otherRoom so far from the place the other one has left it, in blocks
          * @param now the game time
          */
-        void notePassed(long now) {
-            this.isPassed |= !this.isOver(now);
+        void notePlaces(int id, Vec3 at, double room, Vec3 otherAt, double otherRoom, long now) {
+            if (this.isPassed || this.isOver(now)) {
+                return;
+            }
+            double along = (otherAt.x - at.x) * this.wayX + (otherAt.z - at.z) * this.wayZ;
+            if (this.sideOf(id) == this.first ? along >= 0 : along <= 0) {
+                this.crossing = null;
+                return;
+            }
+            if (this.crossing == null) {
+                this.crossing = at.lerp(otherAt, 0.5);
+            }
+            if (this.hasLeft(at, room) && this.hasLeft(otherAt, otherRoom)) {
+                this.isPassed = true;
+                this.place = BlockPos.containing(this.crossing);
+            }
         }
 
-        /** The two meet here, maybe once more: then their time begins again. */
-        private void goOnAt(BlockPos cell, long now) {
+        private boolean hasLeft(Vec3 at, double room) {
+            return at.subtract(this.crossing).horizontalDistance() >= room;
+        }
+
+        /** The two meet here. When they were past each other before, their time begins again. */
+        private void goOnAt(BlockPos cell, Side self, Side other, long now) {
             this.place = cell.immutable();
             if (this.isPassed) {
                 this.isPassed = false;
                 this.lastWayTime = now;
+                boolean isSelfFirst = this.first.id == self.id;
+                this.noteWayBetween(
+                        isSelfFirst ? self.place : other.place,
+                        isSelfFirst ? other.place : self.place);
             }
         }
 

@@ -152,7 +152,7 @@ public final class PassageGameTests {
     /**
      * A mate walks at it in a closed lane. Each 3 seconds the test puts both back to the same two
      * places, one step apart, and they step up again, so the mate gets on for ever. The animal
-     * waits for it for longer than 5 seconds, but not for ever.
+     * waits for it for longer than 5 seconds, but not for ever: a minute at one place.
      */
     public static void aWaitAtOnePlaceEndsAlthoughTheOtherOneStepsOn(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
@@ -289,6 +289,114 @@ public final class PassageGameTests {
                         WAIT_TICKS - 2 * LOOK_TICKS,
                         () -> helper.assertFalse(walker.hasUsedATry(), walker.text("used a try")))
                 .thenWaitUntil(() -> helper.assertTrue(walker.hasUsedATry(), "it used no try yet"))
+                .thenSucceed();
+    }
+
+    /**
+     * The player goes in the last ticks of the 5 seconds. The way is free then, so the wait was not
+     * in vain: the animal goes on and uses no try.
+     */
+    public static void aWaitWhoseEndFindsTheWayFreeUsesNoTry(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        layClosedLane(helper, 11, 2);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(helper.absoluteVec(new Vec3(12.5, FLOOR_Y, 12)));
+        helper.getLevel().addFreshEntity(player);
+        helper.runBeforeTestEnd(player::discard);
+        Walker walker = gallimimusTo(helper, 5, new BlockPos(18, FLOOR_Y, 11));
+        Meeting meeting = new Meeting(helper, walker);
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, meeting::begin)
+                .thenWaitUntil(walker::assertWaitsNow)
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                meeting.stood >= WAIT_TICKS - 2, "it stood " + meeting.stood))
+                .thenExecute(player::discard)
+                .thenWaitUntil(meeting::assertAllArrivedWithAllTries)
+                .thenSucceed();
+    }
+
+    /**
+     * Two walk along a lane one behind the other, and a player stands before the first one. That
+     * one gives its way up after 5 seconds. The one behind it is not blocked by the player but
+     * stands in a queue, so it uses no try with it.
+     */
+    public static void whoStandsBehindOneThatWaitsUsesNoTryWithIt(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        layClosedLane(helper, 11, 1);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(helper.absoluteVec(new Vec3(16.5, FLOOR_Y, 11.5)));
+        helper.getLevel().addFreshEntity(player);
+        helper.runBeforeTestEnd(player::discard);
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        BlockPos goal = new BlockPos(20, FLOOR_Y, 11);
+        Walker first = new Walker(helper, type, 9.5, 11.5, goal);
+        Walker behind = new Walker(helper, type, 5.5, 11.5, goal);
+        Meeting meeting = new Meeting(helper, first, behind);
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, meeting::begin)
+                .thenWaitUntil(() -> helper.assertTrue(first.hasUsedATry(), "it used no try yet"))
+                .thenExecuteFor(
+                        WAIT_TICKS / 2,
+                        () -> helper.assertFalse(behind.hasUsedATry(), behind.text("used a try")))
+                .thenSucceed();
+    }
+
+    /**
+     * Six want through a gap for one, each to a place of its own. After each one that goes through
+     * another player steps into the gap and stands there for 3 seconds. The queue gets on all the
+     * time, so everybody comes through, however long the last one waits.
+     */
+    public static void aQueueOfSixComesThroughAGapForOne(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        int wallX = 12;
+        int gapRow = 11;
+        layClosedLane(helper, 2, 20);
+        layWall(helper, wallX, wallX, 2, gapRow - 1);
+        layWall(helper, wallX, wallX, gapRow + 1, 21);
+        Walker[] six = new Walker[6];
+        for (int i = 0; i < six.length; i++) {
+            double x = i % 2 == 0 ? 8.5 : 4.5;
+            double z = 8.5 + 3 * (i / 2);
+            BlockPos goal = new BlockPos(19, FLOOR_Y, 4 + 3 * i);
+            six[i] = new Walker(helper, EntityInit.VELOCIRAPTOR.get(), x, z, goal);
+        }
+        Vec3 gap = helper.absoluteVec(new Vec3(wallX + 0.5, FLOOR_Y, gapRow + 0.5));
+        Player[] player = new Player[1];
+        int[] ticks = new int[1];
+        int[] through = {-1};
+        helper.runBeforeTestEnd(() -> {
+            if (player[0] != null) {
+                player[0].discard();
+            }
+        });
+        helper.onEachTick(() -> {
+            if (player[0] != null) {
+                if (++ticks[0] == 60) {
+                    player[0].discard();
+                    player[0] = null;
+                }
+                return;
+            }
+            int now = 0;
+            boolean isFree = true;
+            AABB room = AABB.ofSize(gap.add(0, 1, 0), 1, 2, 1);
+            for (Walker walker : six) {
+                now += helper.relativeVec(walker.animal.position()).x > wallX + 1 ? 1 : 0;
+                isFree &= boxesOf(walker.animal).stream().noneMatch(room::intersects);
+            }
+            if (isFree && now > through[0] && now < six.length) {
+                through[0] = now;
+                ticks[0] = 0;
+                player[0] = helper.makeMockPlayer(GameType.SURVIVAL);
+                player[0].setPos(gap);
+                helper.getLevel().addFreshEntity(player[0]);
+            }
+        });
+        Meeting meeting = new Meeting(helper, six);
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, meeting::begin)
+                .thenWaitUntil(meeting::assertAllArrived)
                 .thenSucceed();
     }
 

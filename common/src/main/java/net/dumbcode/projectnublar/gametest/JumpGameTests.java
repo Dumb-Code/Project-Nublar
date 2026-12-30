@@ -972,8 +972,8 @@ public final class JumpGameTests {
     }
 
     /**
-     * A mate stands right behind the one place to jump over. The animal waits before the fence, and
-     * jumps as soon as the mate is gone.
+     * A mate stands right behind the one place to jump over. The animal waits before the fence for
+     * 3 seconds, and jumps as soon as the mate is gone.
      */
     public static void aJumpWaitsUntilItsLandingIsFree(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
@@ -993,8 +993,9 @@ public final class JumpGameTests {
                     double x = place(helper, raptor).x;
                     helper.assertTrue(x > LINE_X - 1, "it is only at x " + x);
                 })
-                .thenExecuteFor(8, () -> jumps.assertCount(0))
+                .thenExecuteFor(60, () -> jumps.assertCount(0))
                 .thenExecute(mate::discard)
+                .thenExecuteAfter(10, () -> jumps.assertCount(1))
                 .thenWaitUntil(() -> assertAt(helper, raptor, BEHIND))
                 .thenExecute(() -> jumps.assertCount(1))
                 .thenSucceed();

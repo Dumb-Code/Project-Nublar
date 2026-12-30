@@ -201,7 +201,7 @@ public final class VehiclePathGameTests {
             walkers.add(new Walker(helper, type, start, LANE, false));
         }
         helper.startSequence()
-                .thenExecuteAfter(STAND_TICKS, () -> walkers.forEach(Walker::send))
+                .thenExecuteAfter(STAND_TICKS, () -> walkers.forEach(Walker::sendRound))
                 .thenWaitUntil(() -> walkers.forEach(Walker::assertArrived))
                 .thenSucceed();
     }
@@ -317,11 +317,21 @@ public final class VehiclePathGameTests {
             this.isInLane = isInLane;
         }
 
-        /** Its walk target keeps the order alive through its tries, as that of a behaviour does. */
         void send() {
             BlockPos place = BlockPos.containing(this.goal);
             Path path = pathTo(this.helper, this.animal, place);
             this.helper.assertTrue(path.canReach(), this.animal + " has no way to go");
+            this.go(place, path);
+        }
+
+        /** Sends it along a path of which no place lies in a vehicle. */
+        void sendRound() {
+            BlockPos place = BlockPos.containing(this.goal);
+            this.go(place, findWayRound(this.helper, this.animal, place));
+        }
+
+        /** Its walk target keeps the order alive through its tries, as that of a behaviour does. */
+        private void go(BlockPos place, Path path) {
             BrainUtil.setMemory(
                     this.animal, MemoryModuleType.WALK_TARGET, new WalkTarget(place, 1.0F, 0));
             this.animal.getNavigation().moveTo(path, 1.0);

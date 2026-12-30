@@ -9,6 +9,7 @@ import java.util.function.Consumer;
 import net.dumbcode.projectnublar.api.dinosaur.BodySpine;
 import net.dumbcode.projectnublar.api.dinosaur.BodySpine.TrunkBox;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.FenceAwareNavigation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress.Answer;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -495,10 +496,7 @@ public final class BackOutGameTests {
         Field field = new Field(helper, 4);
         for (Adult adult : List.of(Adult.TRICERATOPS, Adult.TYRANNOSAURUS)) {
             Lane lane = field.addAtWall(adult);
-            Dinosaur calf = LandPathGameTests.walker(helper, adult.type(), lane.goal, 0);
-            calf.setNoAi(true);
-            Vec3 at = helper.absoluteVec(new Vec3(lane.behind() + 0.5, FLOOR_Y, lane.at().z));
-            calf.snapTo(at.x, at.y, at.z, Direction.WEST.toYRot(), 0);
+            Dinosaur calf = calfBehind(lane);
             int[] waited = new int[1];
             helper.onEachTick(() -> {
                 waited[0] += lane.answer() == Answer.WAITING ? 1 : 0;
@@ -508,6 +506,49 @@ public final class BackOutGameTests {
             });
         }
         field.comeOut(lane -> helper.assertValueEqual(lane.changes, 1, lane + ": its changes"));
+    }
+
+    /** Sets a calf that does not move behind an adult in the open. */
+    private static Dinosaur calfBehind(Lane lane) {
+        GameTestHelper helper = lane.field.helper;
+        Dinosaur calf = LandPathGameTests.walker(helper, lane.adult.type(), lane.goal, 0);
+        calf.setNoAi(true);
+        Vec3 at = helper.absoluteVec(new Vec3(lane.behind() + 0.5, FLOOR_Y, lane.at().z));
+        calf.snapTo(at.x, at.y, at.z, Direction.WEST.toYRot(), 0);
+        return calf;
+    }
+
+    /**
+     * The calf stays there, and meanwhile the adult gets another order. After a while it gives its
+     * way back up. That is no fault of the new order: it keeps all its tries.
+     */
+    public static void aWayBackAtAWallThatIsHeldUsesNoTryOfTheNextOrder(GameTestHelper helper) {
+        Field field = new Field(helper, 4);
+        Lane lane = field.addAtWall(Adult.TRICERATOPS);
+        calfBehind(lane);
+        FenceAwareNavigation navigation = (FenceAwareNavigation) lane.animal.getNavigation();
+        int[] waited = new int[1];
+        int[] oldOrder = {-1};
+        int[] ticksAfter = new int[1];
+        helper.onEachTick(() -> {
+            OrderProgress order = lane.animal.orderProgress();
+            waited[0] += order.answer() == Answer.WAITING ? 1 : 0;
+            if (oldOrder[0] < 0 && waited[0] == WAIT_TICKS) {
+                helper.assertTrue(navigation.isBackingOut(), "it is on no way back");
+                oldOrder[0] = order.order();
+                lane.goal = lane.goal.offset(-4, 0, 6);
+                lane.walkOn();
+            } else if (oldOrder[0] >= 0 && !navigation.isBackingOut()) {
+                ticksAfter[0]++;
+                helper.assertTrue(order.order() != oldOrder[0], "it has no new order");
+                helper.assertValueEqual(order.triesLeft(), OrderProgress.TRIES, "its tries");
+            }
+        });
+        field.run(
+                one ->
+                        helper.assertTrue(
+                                ticksAfter[0] >= STAND_TICKS, one + " is still on its way back"),
+                one -> {});
     }
 
     /** A boat is no body that goes away. A wall holds it, so nothing pushes it out of the lane. */

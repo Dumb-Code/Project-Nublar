@@ -19,7 +19,7 @@ import net.minecraft.world.level.block.Block;
  * @param afterEmptyScans {@code after_empty_scans}: the animal also looks for these blocks after so
  *     many searches since the last bite of its first choice gave it nothing: they found none, or
  *     one that it could not get to, and such a walk counts as the searches for which it had the
- *     time; 0 for the first choice
+ *     time, but as three at most; 0 for the first choice
  */
 public record PlantFood(
         TagKey<Block> blocks,

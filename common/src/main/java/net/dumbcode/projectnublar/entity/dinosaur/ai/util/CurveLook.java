@@ -804,6 +804,14 @@ final class CurveLook {
         return this.tested != null;
     }
 
+    /**
+     * Whether the work of a tick ended on the way behind a pass point: the curve to the point is
+     * free, and only the rest of the way through it is not tested yet.
+     */
+    boolean isOnTheWayThrough() {
+        return this.isRunning && this.tested != null && this.wayOn != null;
+    }
+
     /** Returns the free curve of a finished look: the one behind the run-up, if it has one. */
     Curve found() {
         return this.tested.curve;

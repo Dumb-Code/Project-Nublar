@@ -167,6 +167,11 @@ final class WalkPlanner {
     /** The tick whose work began before it, when a path was taken up ({@link #isConnected}). */
     private int startedTick;
 
+    /** The path whose shortcut the look still tests ({@link #connectingPlace}); null for none. */
+    private @Nullable Path connecting;
+
+    private int connectingIndex;
+
     /** The ticks until the next look for a sooner way. */
     private int lookAgainTicks;
 
@@ -554,7 +559,8 @@ final class WalkPlanner {
      *
      * @param path the path
      * @param proposedIndex the place from which it would be walked
-     * @return false when the path may not be used from there: the caller searches anew
+     * @return false when the path may not be used from there: the caller searches anew, but not
+     *     while {@link #connectingPlace} gives a place
      * @throws IndexOutOfBoundsException if the path has no such place
      */
     boolean adopt(Path path, int proposedIndex) {
@@ -567,11 +573,15 @@ final class WalkPlanner {
         int index = Math.min(proposedIndex, places.passPointFrom(first));
         Pose pose = this.body.pose();
         this.progress.noteHeading(OrderProgress.headingOf(pose.yaw()));
-        if (!this.progress.allows(path, index)
-                || (index > first && !this.isConnected(places, index, pose))) {
+        if (!this.progress.allows(path, index)) {
+            this.connecting = null;
             return false;
         }
-        if (path != this.path || index != first) {
+        if (index > first && !this.isConnected(places, index, pose)) {
+            return false;
+        }
+        // A look for the shortcut of another path took the place of the look for this one.
+        if (path != this.path || index != first || this.connecting != null) {
             path.setNextNodeIndex(index);
             this.path = path;
             this.pathPlaces = places;
@@ -583,19 +593,43 @@ final class WalkPlanner {
     /**
      * Whether the body can go to a place now: it is there already, or a look finds a free curve in
      * one tick. A way that needs more is not proven, and the path is searched anew: no way is lost.
-     * The look of the tick that follows has only the work that this one left.
+     * Only a look that is on its way through the pass point already goes on in the next tick. The
+     * look of the tick that follows has only the work that this one left.
      */
     private boolean isConnected(PathPlaces places, int index, Pose pose) {
+        boolean goesOn = this.connectingPlace(places.path) == index && this.look.isRunning();
+        this.connecting = null;
         if (this.isThere(places.path, index, pose)) {
             return true;
         }
-        this.look.begin(places, index, index, pose, this.walkOnPath(), null, false);
+        if (!goesOn) {
+            this.look.begin(places, index, index, pose, this.walkOnPath(), null, false);
+        }
         this.look.startTick();
         this.startedTick = this.ticks + 1;
         this.look.goOn();
+        if (this.look.isOnTheWayThrough()) {
+            this.connecting = places.path;
+            this.connectingIndex = index;
+            return false;
+        }
         boolean isFree = !this.look.isRunning() && this.look.hasFound();
         this.look.stop();
         return isFree;
+    }
+
+    /**
+     * Returns the place of a path to which a shortcut is not refused yet, or -1 for none: the way
+     * through its pass point took more than the work of a tick. The caller adopts the path from
+     * that place again in the next tick, and does not tick this planner before that.
+     */
+    int connectingPlace(Path path) {
+        return path == this.connecting ? this.connectingIndex : -1;
+    }
+
+    /** Returns whether a path is the one in use: it was adopted, and not only proposed. */
+    boolean isInUse(Path path) {
+        return path == this.path;
     }
 
     /**
@@ -909,6 +943,7 @@ final class WalkPlanner {
         this.bestWayBack = null;
         this.isComingOut = false;
         this.tried = 0;
+        this.connecting = null;
         this.look.stop();
     }
 

@@ -123,6 +123,28 @@ class WalkPlanTest {
         assertFalse(CurveStep.isAtEnd(this.plan.first().curve(), pose), "it is at the end");
     }
 
+    /** The body looks any way, so for some of them the curve goes on to its other side. */
+    @Test
+    void theTicksThatAreLeftAreThoseOfTheRestOfTheCurve() {
+        for (double line : new double[] {Double.NaN, 0}) {
+            for (int side = -1; side <= 1; side += 2) {
+                Curve curve = new Curve(this.start, 1, 14, line, SPEED, SPEED, side, false);
+                for (int degrees = -180; degrees < 180; degrees += 5) {
+                    Pose pose = new Pose(0, 0, Math.toRadians(degrees), SPEED, 0);
+                    Curve rest = WalkPlan.again(curve, pose, WALK);
+                    double ticks =
+                            rest == null
+                                    ? Double.POSITIVE_INFINITY
+                                    : CurveStep.arrivalTicks(rest, LIMITS);
+                    assertEquals(
+                            ticks,
+                            WalkPlan.ticksLeft(curve, pose, WALK),
+                            "to side " + side + " from " + pose);
+                }
+            }
+        }
+    }
+
     /** Four places in a lane along +z, 4 blocks apart. The first one has a line. */
     private record Lane() implements CurveLook.Places {
         @Override

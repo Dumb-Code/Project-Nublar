@@ -1279,30 +1279,53 @@ class WalkPlannerTest {
     }
 
     /**
-     * It runs to a gap whose way through was free, and then something comes to stand behind it. The
-     * body cannot turn there, so it has to begin its braking before the gap.
+     * It runs to a gap whose way through was free, and then something comes to stand behind it: in
+     * the way through, or farther on along the straight path. The body cannot turn there, so it has
+     * to begin its braking before the gap.
      */
     @Test
     void itBrakesForWhatStandsBehindAPassPoint() {
         Species species = Species.TYRANNOSAURUS;
+        for (boolean isFartherOn : new boolean[] {false, true}) {
+            Scene scene = new Scene(species, species.run);
+            scene.route.passPoint = new BlockPos(0, 0, 20);
+            scene.route.lineYaw = 0;
+            scene.route.blocksThrough = isFartherOn ? 3 : 5;
+            scene.planner.adopt(straight(40), 0);
+            for (int tick = 0; scene.body.pose.z() < 17; tick++) {
+                assertTrue(tick < TOO_LONG, () -> "stuck at " + scene.body.pose);
+                scene.planner.tick();
+            }
+            assertEquals(species.run, scene.body.pose.speed(), TINY);
+
+            // It reaches the first one 2.5 blocks behind the gap, and the other one 3.5 blocks.
+            scene.body.posts.add(new BlockPos(0, 0, isFartherOn ? 25 : 24));
+            for (int tick = 0; scene.body.pose.speed() > 0; tick++) {
+                assertTrue(tick < TOO_LONG, () -> "it walks on at " + scene.body.pose);
+                scene.planner.tick();
+                assertFalse(scene.body.overlaps(scene.body.pose, 0), () -> "in " + scene.body.pose);
+            }
+            assertEquals(0, scene.body.halts, "it stopped in one tick");
+        }
+    }
+
+    /** The wall is nearer than the way that the body needs to its stand, but its path turns off. */
+    @Test
+    void itDoesNotBrakeForAWallBehindTheTurnThatFollowsAPassPoint() {
+        Species species = Species.TYRANNOSAURUS;
         Scene scene = new Scene(species, species.run);
         scene.route.passPoint = new BlockPos(0, 0, 20);
         scene.route.lineYaw = 0;
-        scene.route.blocksThrough = 5;
-        scene.planner.adopt(straight(40), 0);
-        for (int tick = 0; scene.body.pose.z() < 17; tick++) {
+        scene.route.blocksThrough = 3;
+        for (int x = -3; x <= 3; x++) {
+            scene.body.posts.add(new BlockPos(x, 0, 26));
+        }
+        scene.planner.adopt(path(0, 0, 0, 20, 0, 24, 10, 24), 0);
+        for (int tick = 0; scene.body.pose.z() < 20; tick++) {
             assertTrue(tick < TOO_LONG, () -> "stuck at " + scene.body.pose);
             scene.planner.tick();
         }
         assertEquals(species.run, scene.body.pose.speed(), TINY);
-
-        scene.body.posts.add(new BlockPos(0, 0, 24));
-        for (int tick = 0; scene.body.pose.speed() > 0; tick++) {
-            assertTrue(tick < TOO_LONG, () -> "it walks on at " + scene.body.pose);
-            scene.planner.tick();
-            assertFalse(scene.body.overlaps(scene.body.pose, 0), () -> "in " + scene.body.pose);
-        }
-        assertEquals(0, scene.body.halts, "it stopped in one tick");
     }
 
     @Test

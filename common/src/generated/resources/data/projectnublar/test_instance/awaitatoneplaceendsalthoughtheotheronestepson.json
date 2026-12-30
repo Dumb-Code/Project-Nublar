@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:awaitatoneplaceendsalthoughtheotheronestepson",
   "function": "projectnublar:awaitatoneplaceendsalthoughtheotheronestepson",
-  "max_ticks": 1200,
+  "max_ticks": 3000,
   "sky_access": true,
   "structure": "projectnublar:herd_arena"
 }

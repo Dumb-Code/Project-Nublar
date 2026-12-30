@@ -421,6 +421,8 @@ public final class GameTestInit {
                 () -> DinosaurNeedGameTests::aStarvingAnimalDrinksAndEatsUntilItIsFull);
         TEST_FUNCTIONS.register("latedinosaurgetsnoearlierneedticks",
                 () -> DinosaurNeedGameTests::lateDinosaurGetsNoEarlierNeedTicks);
+        TEST_FUNCTIONS.register("anewanimaltakesnostepinitsfirsttick",
+                () -> DinosaurNeedGameTests::aNewAnimalTakesNoStepInItsFirstTick);
         TEST_FUNCTIONS.register("dinosauraliveatdawngetseveryneedtick",
                 () -> DinosaurNeedGameTests::dinosaurAliveAtDawnGetsEveryNeedTick);
         TEST_FUNCTIONS.register("severaldueneedtimesgiveonestep",
@@ -2420,6 +2422,8 @@ public final class GameTestInit {
                 () -> LabHatchlingGameTests::aLabHatchlingBehindAWallWalksRoundItToItsHome);
         TEST_FUNCTIONS.register("alabhatchlingwithnowayhometriesagainlater",
                 () -> LabHatchlingGameTests::aLabHatchlingWithNoWayHomeTriesAgainLater);
+        TEST_FUNCTIONS.register("alabhatchlingremembersnowayhomethroughanotherwalk",
+                () -> LabHatchlingGameTests::aLabHatchlingRemembersNoWayHomeThroughAnotherWalk);
         TEST_FUNCTIONS.register("athirstylabhatchlingbehindawallwalksroundittothewater",
                 () -> LabHatchlingGameTests::aThirstyLabHatchlingBehindAWallWalksRoundItToTheWater);
         TEST_FUNCTIONS.register("thefirstpassofalabhatchlingkeepsitsadult",
@@ -3316,6 +3320,8 @@ public final class GameTestInit {
                 () -> BackOutGameTests::theYawTurnsWhileATrunkBoxIsStillInside);
         TEST_FUNCTIONS.register("ananimalbehinditatawallmakesitwaitandsayso",
                 () -> BackOutGameTests::anAnimalBehindItAtAWallMakesItWaitAndSaySo);
+        TEST_FUNCTIONS.register("awaybackatawallthatisheldusesnotryofthenextorder",
+                () -> BackOutGameTests::aWayBackAtAWallThatIsHeldUsesNoTryOfTheNextOrder);
         TEST_FUNCTIONS.register("aneworderonitswaybackstartsnosecondone",
                 () -> BackOutGameTests::aNewOrderOnItsWayBackStartsNoSecondOne);
         TEST_FUNCTIONS.register("adeadendwithabend",
@@ -3364,6 +3370,8 @@ public final class GameTestInit {
                 () -> SwimEffortGameTests::aHatchlingReachesOnePointFiveInTwoTicks);
         TEST_FUNCTIONS.register("ahunterbelowathirdofitsstaminakeepsonepointzero",
                 () -> SwimEffortGameTests::aHunterBelowAThirdOfItsStaminaKeepsOnePointZero);
+        TEST_FUNCTIONS.register("ahunterthatswimsbackwarddoesnotsprint",
+                () -> SwimEffortGameTests::aHunterThatSwimsBackwardDoesNotSprint);
         TEST_FUNCTIONS.register("acalmgallimimushashalfitsstaminaafter1200ticksandacalmvelociraptortoo",
                 () -> SwimEffortGameTests::aCalmGallimimusHasHalfItsStaminaAfter1200TicksAndACalmVelociraptorToo);
         TEST_FUNCTIONS.register("asprintingswimmerhashalfafter600ticks",
@@ -3904,6 +3912,8 @@ public final class GameTestInit {
         // F2.2: how an animal walks along its path: the straight way, the first tick, open gates.
         TEST_FUNCTIONS.register("adinosaurofwholenumberwidthadvancesthrougheverynode",
                 () -> PathWalkGameTests::aDinosaurOfWholeNumberWidthAdvancesThroughEveryNode);
+        TEST_FUNCTIONS.register("abodydoesnotslidepasttheendofawallintoaberrybush",
+                () -> PathWalkGameTests::aBodyDoesNotSlidePastTheEndOfAWallIntoABerryBush);
         TEST_FUNCTIONS.register("withitsfirstpointbehinditananimalmakesnomoveawayfromthegoalinthefirsttenticks",
                 () -> PathWalkGameTests::withItsFirstPointBehindItAnAnimalMakesNoMoveAwayFromTheGoalInTheFirstTenTicks);
         TEST_FUNCTIONS.register("onopengroundatriceratopswalksastraightlinetoalaternode",
@@ -4323,6 +4333,8 @@ public final class GameTestInit {
                 () -> DuckGameTests::aCalmOneLooksForAnUprightWayBehindEachRoof);
         TEST_FUNCTIONS.register("acalmonefindsitswaylowandthroughajeep",
                 () -> DuckGameTests::aCalmOneFindsItsWayLowAndThroughAJeep);
+        TEST_FUNCTIONS.register("acalmonefindsthatwaywithonesearchinaticktoo",
+                () -> DuckGameTests::aCalmOneFindsThatWayWithOneSearchInATickToo);
         TEST_FUNCTIONS.register("acalmonegivesitslowpathupbehindtheroof",
                 () -> DuckGameTests::aCalmOneGivesItsLowPathUpBehindTheRoof);
         TEST_FUNCTIONS.register("ahunterdoesnotduckbesideawall",
@@ -4479,6 +4491,12 @@ public final class GameTestInit {
                 () -> PassageGameTests::itWaitsAsLongAsTheOneBeforeItGoesOutBackward);
         TEST_FUNCTIONS.register("awaitforanotheronehasitsowntime",
                 () -> PassageGameTests::aWaitForAnotherOneHasItsOwnTime);
+        TEST_FUNCTIONS.register("awaitwhoseendfindsthewayfreeusesnotry",
+                () -> PassageGameTests::aWaitWhoseEndFindsTheWayFreeUsesNoTry);
+        TEST_FUNCTIONS.register("whostandsbehindonethatwaitsusesnotrywithit",
+                () -> PassageGameTests::whoStandsBehindOneThatWaitsUsesNoTryWithIt);
+        TEST_FUNCTIONS.register("aqueueofsixcomesthroughagapforone",
+                () -> PassageGameTests::aQueueOfSixComesThroughAGapForOne);
         TEST_FUNCTIONS.register("awaybackthatfailsusesnotryofthenextorder",
                 () -> PassageGameTests::aWayBackThatFailsUsesNoTryOfTheNextOrder);
         TEST_FUNCTIONS.register("aplayerwhostandsinthelaneendsthewaitintimetoo",

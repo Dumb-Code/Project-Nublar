@@ -783,6 +783,8 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
         enum Answer {
             /** The animal is not there yet, or waits there: it walks on to the middle. */
             NOT_YET,
+            /** Another body is on the landing now ({@link #onLanding}). */
+            LANDING_TAKEN,
             /** The jump runs now. */
             JUMPS,
             /** The animal cannot jump from there. */
@@ -794,8 +796,8 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
         private final FenceAwareNodeEvaluator evaluator;
         private final Surroundings around;
 
-        /** Whether another body was where the last jump would have landed. */
-        private boolean isLandingTaken;
+        /** What was where the last jump would have landed; null for nothing. */
+        private @Nullable Obstacle onLanding;
 
         /** For how many ticks in a row the animal has been at a take-off and could not jump. */
         private int ticks;
@@ -820,14 +822,21 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
         /** Begins with another place of the path. */
         void begin() {
             this.ticks = 0;
+            this.onLanding = null;
+        }
+
+        /** Returns the body that kept the animal from its jump in this tick; null for none. */
+        @Nullable
+        Obstacle onLanding() {
+            return this.onLanding;
         }
 
         /**
          * Starts the jump as soon as the flight from where the body stands is free, and not before
          * {@code movement.jump_gap_ticks} after the last start. The body must be lined up. A flight
          * that is still not free in the middle of the place, or after {@value #TAKE_OFF_TICKS}
-         * ticks, is refused. Another body on the landing can go on at any time, so for that one the
-         * animal waits all those ticks.
+         * ticks, is refused. Another body on the landing can go on at any time, so that refuses no
+         * jump: how long the animal waits for it is for {@link Meetings} to say.
          *
          * @param path the path; its next place is the take-off
          * @param line the way from the line-up to the take-off
@@ -845,13 +854,14 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
                 this.ticks = 0;
                 return Answer.JUMPS;
             }
+            if (this.onLanding != null) {
+                return Answer.LANDING_TAKEN;
+            }
             this.ticks++;
             boolean isInTheMiddle =
                     line.along(this.animal.getX(), this.animal.getZ())
                             > line.blocks() - MIDDLE_BLOCKS;
-            return this.ticks >= TAKE_OFF_TICKS || (isInTheMiddle && !this.isLandingTaken)
-                    ? Answer.REFUSED
-                    : Answer.NOT_YET;
+            return this.ticks >= TAKE_OFF_TICKS || isInTheMiddle ? Answer.REFUSED : Answer.NOT_YET;
         }
 
         /** Whether the last jump was so short a time ago that the next one may not start yet. */
@@ -878,9 +888,9 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
         private boolean jump(Path path) {
             List<AABB> plan =
                     this.planFlight(path, path.getNextNodeIndex(), this.animal.getBoundingBox());
-            this.isLandingTaken = plan != null && this.isTaken(plan.getLast());
+            this.onLanding = plan == null ? null : this.bodyIn(plan.getLast());
             if (plan == null
-                    || this.isLandingTaken
+                    || this.onLanding != null
                     || !this.animal
                             .ownMoveControl()
                             .request(MoveOperation.JUMP, new JumpFlight(plan))) {
@@ -891,18 +901,18 @@ record JumpEdge(Kind kind, BlockPos landing, double top, double floor) {
         }
 
         /**
-         * Whether a body lies in the box of a landing now: one round which the animal walks, or one
-         * at which the game stops it. Like a walk, a jump may push the prey of a hunter and a small
-         * animal away.
+         * Returns the body in the box of a landing now, or null for none: one round which the
+         * animal walks, or one at which the game stops it. Like a walk, a jump may push the prey of
+         * a hunter and a small animal away.
          */
-        private boolean isTaken(AABB landing) {
+        private @Nullable Obstacle bodyIn(AABB landing) {
             for (Obstacle other : this.around.in(landing)) {
                 if (other.kind() != Obstacle.Kind.PUSHED
                         && other.depthOf(landing, 0) > TOUCH_BLOCKS) {
-                    return true;
+                    return other;
                 }
             }
-            return false;
+            return null;
         }
 
         /**

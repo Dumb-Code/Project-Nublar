@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.gametest.vehicle;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
@@ -13,6 +14,7 @@ import net.dumbcode.projectnublar.entity.vehicle.rule.CarInput;
 import net.dumbcode.projectnublar.entity.vehicle.rule.HookAim;
 import net.dumbcode.projectnublar.entity.vehicle.rule.WinchRule;
 import net.dumbcode.projectnublar.network.c2s.VehicleActionPayload;
+import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -697,7 +699,10 @@ public final class VehicleHookGameTests {
 
     // ---- It comes loose ----
 
-    /** Another block in its place holds it as well. Whoever is far away reads and hears nothing. */
+    /**
+     * Another block in its place holds it as well. Whoever is far away reads and hears nothing.
+     * NeoForge lets no player of a test hear a sound, so there the test checks the texts only.
+     */
     public static void aBrokenBlockLetsTheHookComeLoose(GameTestHelper helper) {
         VehicleEntity jeep = jeep(helper, PLACE);
         helper.setBlock(AHEAD, Blocks.OAK_LOG);
@@ -706,15 +711,25 @@ public final class VehicleHookGameTests {
         VehicleTestRig.Connected far = VehicleTestRig.connectedPlayer(helper, BESIDE_TOO);
         far.player().setPos(far.player().position().add(0.0, 30.0, 0.0));
         Component loose = Component.translatable(TEXT + "came_loose");
+        Vec3 hook = VehicleWinch.hook(jeep);
+        boolean isHeard = "Fabric".equals(Services.PLATFORM.getPlatformName());
+        List<Vec3> heard = isHeard ? List.of(asSent(hook)) : List.of();
         helper.startSequence()
-                .thenExecuteAfter(SOME_TICKS, () -> helper.setBlock(AHEAD, Blocks.STONE))
+                .thenExecuteAfter(
+                        SOME_TICKS,
+                        () -> {
+                            helper.setBlock(AHEAD, Blocks.STONE);
+                            tickHeardBy(helper, jeep, isHeard, near, far);
+                        })
                 .thenExecuteAfter(
                         SOME_TICKS,
                         () -> {
                             assertHookedOn(helper, jeep, AHEAD);
                             helper.assertValueEqual(texts(near, loose), 0, "texts too early");
-                            helper.assertValueEqual(looseSounds(near), 0, "sounds too early");
+                            helper.assertValueEqual(
+                                    looseSounds(near).size(), 0, "sounds too early");
                             helper.setBlock(AHEAD, Blocks.AIR);
+                            tickHeardBy(helper, jeep, isHeard, near, far);
                         })
                 .thenExecuteAfter(
                         SOME_TICKS,
@@ -722,8 +737,9 @@ public final class VehicleHookGameTests {
                             assertOnBumper(helper, jeep, "after the block has gone");
                             helper.assertValueEqual(texts(near, loose), 1, "texts");
                             helper.assertValueEqual(texts(far, loose), 0, "texts far away");
-                            helper.assertValueEqual(looseSounds(near), 1, "sounds");
-                            helper.assertValueEqual(looseSounds(far), 0, "sounds far away");
+                            helper.assertValueEqual(
+                                    looseSounds(near), heard, "the places of the sounds");
+                            helper.assertValueEqual(looseSounds(far).size(), 0, "sounds far away");
                         })
                 .thenSucceed();
     }
@@ -1077,16 +1093,52 @@ public final class VehicleHookGameTests {
         }
     }
 
-    /** Returns how often a player has heard that a hook came loose. */
-    private static int looseSounds(VehicleTestRig.Connected player) {
-        int count = 0;
+    /**
+     * Makes one more tick of a vehicle, in which some players hear its sounds. The game sends a
+     * sound to the player list of the server, in which the players of a test are not. NeoForge
+     * makes that list read-only.
+     *
+     * @param isHeard whether the list can be changed; else nobody hears anything
+     */
+    private static void tickHeardBy(
+            GameTestHelper helper,
+            VehicleEntity jeep,
+            boolean isHeard,
+            VehicleTestRig.Connected near,
+            VehicleTestRig.Connected far) {
+        List<ServerPlayer> online = helper.getLevel().getServer().getPlayerList().getPlayers();
+        try {
+            if (isHeard) {
+                online.add(near.player());
+                online.add(far.player());
+            }
+            jeep.tick();
+        } finally {
+            if (isHeard) {
+                online.remove(near.player());
+                online.remove(far.player());
+            }
+        }
+    }
+
+    /** Returns from where a player has heard that a hook came loose, once for each time. */
+    private static List<Vec3> looseSounds(VehicleTestRig.Connected player) {
+        List<Vec3> places = new ArrayList<>();
         for (Packet<?> packet : player.sent()) {
             if (packet instanceof ClientboundSoundPacket sound
                     && sound.getSound().value() == VehicleInit.WINCH_HOOK_LOOSE.get()) {
-                count++;
+                places.add(new Vec3(sound.getX(), sound.getY(), sound.getZ()));
             }
         }
-        return count;
+        return places;
+    }
+
+    /** The sound packet holds eighths of a block and gives them back as a float. */
+    private static Vec3 asSent(Vec3 place) {
+        return new Vec3(
+                (int) (place.x * 8.0) / 8.0F,
+                (int) (place.y * 8.0) / 8.0F,
+                (int) (place.z * 8.0) / 8.0F);
     }
 
     /** Returns how often a player has read a text above his hotbar. */

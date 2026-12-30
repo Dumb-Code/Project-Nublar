@@ -3012,6 +3012,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         boolean selfPropelled = this.ownMoveControl().isSelfPropelled();
         this.entityData.set(SHOULD_TICK_STAMINA, selfPropelled || SwimEffort.swims(this));
         this.youngGuard.tickAlone(level, this);
+        LabHatchling.noteWayHome(level, this);
         // Last, because the activity reads the flags above. A value is sent only when it changes.
         this.entityData.set(URGENT_NEED, DinoStatus.needOf(this).id());
         this.entityData.set(ACTIVITY, DinoStatus.activityOf(this).id());
@@ -3332,13 +3333,14 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     }
 
     /**
-     * The first day of a new animal: its bars start full, so the day that runs takes no step. Only
-     * the times that are left of that day take one. World day 0 has no times.
+     * The first day of a new animal: its bars start full, so the day that runs takes no step, and
+     * neither does this tick. Only the later times of that day take one. World day 0 has no times.
      */
     private void startFirstDay() {
-        this.cachedDayTime = dayOf(this.level().getOverworldClockTime());
+        long clock = this.level().getOverworldClockTime();
+        this.cachedDayTime = dayOf(clock);
         if (this.cachedDayTime != 0) {
-            this.rollNeedTimes();
+            this.rollNeedTimes(clock % DAY_LENGTH + 1);
         }
     }
 
@@ -3365,17 +3367,19 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         BrainUtil.setMemory(this,MemoryModuleTypeInit.MEAL_COUNTER.get(), 0);
         DinoNeedsUtils.tickThirst(this);
         DinoNeedsUtils.tickHunger(this);
-        this.rollNeedTimes();
+        this.rollNeedTimes(this.level().getOverworldClockTime() % DAY_LENGTH);
     }
 
     /**
      * Rolls the hunger and thirst times of the day inside the species' active hours. They replace
      * any times left from an earlier day, such as those saved before dawn or those a nocturnal
-     * animal misses when sleep skips the night. Missed times give no step. Only new times at or
-     * after the current time of day are kept, so an animal whose day starts late (the first tick
-     * after a summon or a hatch, or a load on a later day) gets only the day's remaining steps.
+     * animal misses when sleep skips the night. Missed times give no step. An animal whose day
+     * starts late (the first tick after a summon or a hatch, or a load on a later day) gets only
+     * the day's remaining steps.
+     *
+     * @param earliest the earliest time of day that is kept, in ticks
      */
-    private void rollNeedTimes() {
+    private void rollNeedTimes(long earliest) {
         SpeciesData species = this.getSpeciesData();
         SpeciesData.CarriedOver needs = species.carriedOver();
         long activeStart;
@@ -3393,19 +3397,17 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         // A time already past is drawn but not kept: an animal whose new day runs late (it
         // appeared or loaded then) gets no burst of the day's earlier ticks. At dawn the time of
         // day is 0, so an animal that lives through the day keeps every time.
-        long timeOfDay = this.level().getOverworldClockTime() % DAY_LENGTH;
-
         hungerSchedule.clear();
         thirstSchedule.clear();
         for (int i = 0; i < needs.eatRatePerDay() - 1; i++) {
             long hungerTime = random.nextInt((int)activeStart,(int) activeEnd);
-            if (hungerTime >= timeOfDay) {
+            if (hungerTime >= earliest) {
                 hungerSchedule.add(hungerTime);
             }
         }
         for (int i = 0; i < needs.drinkRatePerDay() - 1; i++) {
             long thirstTime = random.nextInt((int)activeStart,(int) activeEnd);
-            if (thirstTime >= timeOfDay) {
+            if (thirstTime >= earliest) {
                 thirstSchedule.add(thirstTime);
             }
         }

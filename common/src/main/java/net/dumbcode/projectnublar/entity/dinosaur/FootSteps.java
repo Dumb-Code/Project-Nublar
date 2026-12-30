@@ -56,6 +56,12 @@ final class FootSteps {
      */
     private static final double RUN_MARGIN = 1.05;
 
+    /**
+     * The most that this limit is, as a share of the run speed (a guess): a species file can have a
+     * walk that is almost as fast as the run, and the animal still runs on two legs.
+     */
+    private static final double MOST_RUN_SHARE = 0.97;
+
     /** The models with {@link #warnOfMissingShifts}, one line in the log for each. */
     private static final Set<String> WARNED_MODELS = ConcurrentHashMap.newKeySet();
 
@@ -140,17 +146,33 @@ final class FootSteps {
         }
         if (way < 0) {
             this.isOnTwoLegs = false;
-        } else if (way > this.runBlocksPerTick()) {
+        } else if (way > this.leastRunBlocksPerTick()) {
             this.isOnTwoLegs = true;
         } else if (!walked) {
             this.isOnTwoLegs = this.isNextOnTwoLegs && this.hasRoomOnTwoLegs();
         }
     }
 
-    private double runBlocksPerTick() {
-        double modifier = RUN_MARGIN * this.animal.fastestStrollModifier();
-        double attribute = this.animal.getAttributeValue(Attributes.MOVEMENT_SPEED);
-        return GroundSpeed.groundSpeed(modifier, attribute);
+    private double leastRunBlocksPerTick() {
+        return leastRunBlocksPerTick(
+                this.animal.fastestStrollModifier(),
+                this.animal.runModifier(),
+                this.animal.getAttributeValue(Attributes.MOVEMENT_SPEED));
+    }
+
+    /**
+     * Returns the speed above which an animal with two gaits runs, in blocks per tick. It is always
+     * below the speed of its run.
+     *
+     * @param strollModifier the speed modifier of its fastest stroll
+     * @param runModifier the speed modifier of its run
+     * @param attribute its movement speed attribute
+     */
+    static double leastRunBlocksPerTick(
+            double strollModifier, double runModifier, double attribute) {
+        return Math.min(
+                GroundSpeed.groundSpeed(RUN_MARGIN * strollModifier, attribute),
+                MOST_RUN_SHARE * GroundSpeed.groundSpeed(runModifier, attribute));
     }
 
     /** Whether nothing is over the animal that its head would go into on two legs. */

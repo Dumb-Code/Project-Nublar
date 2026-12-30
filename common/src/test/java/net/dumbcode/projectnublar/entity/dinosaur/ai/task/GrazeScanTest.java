@@ -139,6 +139,16 @@ class GrazeScanTest {
         assertEquals(near, this.lookBeside(FEET, LOW, ANYWHERE));
     }
 
+    /** A look has 40 ticks. The low plants of a Brachiosaurus count after five looks. */
+    @Test
+    void aWalkForNothingCountsAsOneToThreeLooks() {
+        assertEquals(1, GrazeScan.looksInAWalk(0));
+        assertEquals(1, GrazeScan.looksInAWalk(79));
+        assertEquals(2, GrazeScan.looksInAWalk(80));
+        assertEquals(3, GrazeScan.looksInAWalk(120));
+        assertEquals(3, GrazeScan.looksInAWalk(10_000));
+    }
+
     /** After a look for nothing, the plant at the feet comes before the one behind a fence. */
     @Test
     void theNearestColumnComesFirstAfterALookForNothing() {

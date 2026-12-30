@@ -84,28 +84,40 @@ public final class SwimEffort {
                 BodyMass.brakingTicks(animal));
     }
 
-    /** Whether a swimmer wants to sprint: it follows its prey and has the stamina for it. */
+    /**
+     * Whether a swimmer wants to sprint: it follows its prey, has the stamina for it and does not
+     * have to go backward on its way.
+     */
     private static boolean sprints(Dinosaur animal) {
         return BrainUtil.hasMemory(animal, MemoryModuleTypeInit.HUNTING.get())
                 && BrainUtil.hasMemory(animal, MemoryModuleType.ATTACK_TARGET)
                 && animal.getNavigation().isInProgress()
+                && !goesBackward(animal)
                 && hasShare(animal, LOW_SHARE);
+    }
+
+    /** Whether the last step of an animal went backward, or another body behind it stopped that. */
+    private static boolean goesBackward(Dinosaur animal) {
+        DinoMoveControl control = animal.ownMoveControl();
+        return control.ownMove() < 0 || control.isHeldBackward();
     }
 
     /**
      * Returns the stamina that a swimmer loses per second. A sprint costs the same whatever its
-     * factor is, and it costs that until the animal is back at its calm pace.
+     * factor is, and it costs that until the animal is back at its calm pace. A way backward is
+     * never a sprint, so it costs what a calm swim does.
      *
      * @param animal a swimmer
      * @return the stamina points per second
      */
     public static double drainPerSecond(Dinosaur animal) {
         SpeciesCoreConfig config = NublarConfig.species();
+        boolean isSprint = !goesBackward(animal) && (animal.swimFactor() > 1 || sprints(animal));
         return WaterMotion.swimDrainPerSecond(
                 DinoNeedsUtils.getMaxStamina(animal),
                 config.staminaRunSeconds(),
                 config.calmSwimDrainShare(),
-                animal.swimFactor() > 1 || sprints(animal));
+                isSprint);
     }
 
     private static boolean hasShare(Dinosaur animal, double share) {

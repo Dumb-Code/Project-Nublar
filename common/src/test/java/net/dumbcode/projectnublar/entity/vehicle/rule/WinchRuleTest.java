@@ -377,12 +377,64 @@ class WinchRuleTest {
         assertTrue(ticks >= 4, "it gets slow in " + ticks + " ticks");
     }
 
-    /** The other one is slower than the tow speed, so the cable gets shorter all the time. */
+    /** Right before the end of the cable, behind one that is slower or faster than a tow. */
     @Test
     void aSlowerVehicleAheadDoesNotSlowTheJeep() {
-        car.speed = 16.0;
-        WinchRule.slowThePuller(car, 22.9, -1.0, 8.0, JEEP);
-        assertEquals(16.0, car.speed, EXACT);
+        for (double other : new double[] {8.0, 14.0, 15.9}) {
+            assertEquals(16.0, slowed(16.0, 16.0, 22.9, other), EXACT, "behind one at " + other);
+        }
+    }
+
+    @Test
+    void aJeepAsFastAsTheOtherIsNotSlowed() {
+        assertEquals(14.0, slowed(14.0, 14.0, 22.9, 14.0), EXACT);
+        // Ahead of the other one, which comes after it as fast.
+        car.speed = 14.0;
+        car.oldSpeed = 14.0;
+        WinchRule.slowThePuller(car, 22.9, 1.0, -14.0, JEEP);
+        assertEquals(14.0, car.speed, EXACT);
+    }
+
+    /** It falls from just above the speed of the other one to just below it, on full gas. */
+    @Test
+    void aJeepThatFallsBackALittleGetsSlowWithNoJump() {
+        double other = 14.0;
+        double length = 22.9;
+        double before = slowed(14.1, 14.1, length, other);
+        assertEquals(14.1, before, EXACT);
+        double wanted = 13.9;
+        int ticks = 0;
+        while (before > 8.4) {
+            double now = slowed(before, wanted, length, other);
+            assertTrue(before - now < 2.0 + EXACT, "it loses " + (before - now) + " at once");
+            before = now;
+            wanted = now + 0.4;
+            length += (other - now) * 0.05;
+            assertTrue(length < 24.0, "it is still at " + now + " at the end of the cable");
+            ticks++;
+        }
+        assertTrue(ticks >= 3, "it gets slow in " + ticks + " ticks");
+    }
+
+    /** At the end of the cable it has the tow speed at once, also on its way to the other one. */
+    @Test
+    void atTheEndOfTheCableTheLimitIsHard() {
+        assertEquals(8.4, slowed(16.0, 16.0, 24.0, 14.0), EXACT);
+        assertEquals(14.0, slowed(16.0, 16.0, 23.9, 14.0), EXACT, "in the last block before it");
+    }
+
+    /**
+     * Returns the speed of a Jeep after one tick in which it follows the other one.
+     *
+     * @param before its speed one tick before
+     * @param wanted its speed after its own step
+     * @param other the speed of the one ahead
+     */
+    private double slowed(double before, double wanted, double length, double other) {
+        car.oldSpeed = before;
+        car.speed = wanted;
+        WinchRule.slowThePuller(car, length, -1.0, other, JEEP);
+        return car.speed;
     }
 
     /** The cable is tight at once, with a Jeep at the tow speed at its other end. */

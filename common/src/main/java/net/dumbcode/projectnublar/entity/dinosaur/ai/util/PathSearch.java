@@ -246,15 +246,12 @@ final class PathSearch {
      * A second search that was refused.
      *
      * @param goal where the walk goes to
-     * @param first what the search before it gave
-     * @param again what it allows, or null for the one for the low pose
+     * @param first what the last search of the upright body gave
+     * @param again what it allows
+     * @param isLow whether it is one for the low pose
      * @param askTime the game time of the last request for it
      */
-    private record KeptRetry(Goal goal, Path first, @Nullable Again again, long askTime) {
-        private boolean isLow() {
-            return this.again == null;
-        }
-    }
+    private record KeptRetry(Goal goal, Path first, Again again, boolean isLow, long askTime) {}
 
     /**
      * What the second search of a walk allows that the first one did not.
@@ -263,7 +260,10 @@ final class PathSearch {
      * @param shoves whether the way may lead through the vehicles that the animal pushes away
      *     (D1161)
      */
-    private record Again(boolean swims, boolean shoves) {}
+    private record Again(boolean swims, boolean shoves) {
+        private static final Again NOTHING = new Again(false, false);
+        private static final Again TO_SHOVE = new Again(false, true);
+    }
 
     /**
      * The limits of the way to one goal.
@@ -854,7 +854,7 @@ final class PathSearch {
             int reachRange,
             float visitedShare) {
         if (!this.admit(now)) {
-            this.keptRetry = new KeptRetry(now.goal, first, again, this.level.getGameTime());
+            this.keptRetry = new KeptRetry(now.goal, first, again, false, this.level.getGameTime());
             return null;
         }
         this.keptRetry = null;
@@ -1017,7 +1017,9 @@ final class PathSearch {
     }
 
     /**
-     * The search for the low pose of a calm order.
+     * The search for the low pose of a calm order. Low too, the animal pushes a vehicle away only
+     * where no way leads round that: then one more search follows. Each of the two can be refused.
+     * The next request goes on with that one, and does not run the one before it again.
      *
      * @param upright the best path of the upright body, which ends before the goal
      * @return a low path to the goal, else the upright one; null when the search is refused, and
@@ -1031,17 +1033,17 @@ final class PathSearch {
             float maxPathLength,
             int reachRange,
             float visitedShare) {
-        if (!this.admit(now)) {
-            this.keptRetry = new KeptRetry(now.goal, upright, null, this.level.getGameTime());
-            return null;
+        boolean shoves = now.kept != null && now.kept.isLow() && now.kept.again().shoves();
+        Path low = null;
+        if (!shoves) {
+            if (!this.beginLow(now, upright, Again.NOTHING)) {
+                return null;
+            }
+            low = this.run(now.goal, region, targets, maxPathLength, reachRange, visitedShare);
+            shoves = (low == null || !low.canReach()) && this.evaluator.metOneThatGivesWay();
         }
-        this.keptRetry = null;
-        this.evaluator.setDucked(true);
-        Path low = this.run(now.goal, region, targets, maxPathLength, reachRange, visitedShare);
-        if ((low == null || !low.canReach()) && this.evaluator.metOneThatGivesWay()) {
-            // Low too, it pushes a vehicle away only where no way leads round that.
-            if (!this.admit(now)) {
-                this.keptRetry = new KeptRetry(now.goal, upright, null, this.level.getGameTime());
+        if (shoves) {
+            if (!this.beginLow(now, upright, Again.TO_SHOVE)) {
                 return null;
             }
             this.evaluator.setShoving(true);
@@ -1067,6 +1069,18 @@ final class PathSearch {
             this.markPlaces(low);
         }
         return low;
+    }
+
+    /** Whether the search that comes now may run, for the low pose. One that may not is kept. */
+    private boolean beginLow(Request now, Path upright, Again again) {
+        if (!this.admit(now)) {
+            this.keptRetry =
+                    new KeptRetry(now.goal, upright, again, true, this.level.getGameTime());
+            return false;
+        }
+        this.keptRetry = null;
+        this.evaluator.setDucked(true);
+        return true;
     }
 
     /**

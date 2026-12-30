@@ -188,6 +188,40 @@ class CurveLookTest {
         assertTrue(tests <= WalkPlanner.TESTS_PER_TICK, "it made " + tests);
     }
 
+    /**
+     * The way through the gap at which it takes its path up is 40 blocks long. The look for it goes
+     * on until that is tested. With a post in the last part of it the shortcut is refused then.
+     */
+    @Test
+    void aShortcutThroughALongGapIsTakenWhenAllOfItIsTested() {
+        WalkPlannerTest.Species species = WalkPlannerTest.Species.VELOCIRAPTOR;
+        for (boolean isClosed : new boolean[] {false, true}) {
+            WalkPlannerTest.Scene scene = new WalkPlannerTest.Scene(species, species.stroll);
+            scene.planner.recordLooks(true);
+            scene.body.interval = 0.5;
+            scene.route.passPoint = new BlockPos(0, 0, 10);
+            scene.route.lineYaw = 0;
+            scene.route.blocksThrough = 40;
+            if (isClosed) {
+                scene.body.posts.add(new BlockPos(0, 0, 49));
+            }
+            Path path = WalkPlannerTest.straight(12);
+            int ticks = 0;
+            boolean isTaken;
+            do {
+                WalkCount.begin(null);
+                isTaken = scene.planner.adopt(path, 10);
+                WalkCount.end(0);
+                int tests = WalkCount.takeWork().intervals();
+                assertTrue(tests <= WalkPlanner.TESTS_PER_TICK, "it made " + tests);
+                assertTrue(++ticks < 10, "it does not end");
+            } while (scene.planner.connectingPlace(path) == 10);
+            assertTrue(ticks > 1, "it did not go on with its look");
+            assertEquals(!isClosed, isTaken);
+            assertEquals(isTaken ? 10 : 0, path.getNextNodeIndex());
+        }
+    }
+
     /** The end of the free way back before a wall is searched in half steps, in a lane. */
     @Test
     void aWayBackTakesNoMoreThanTheTestsOfATick() {

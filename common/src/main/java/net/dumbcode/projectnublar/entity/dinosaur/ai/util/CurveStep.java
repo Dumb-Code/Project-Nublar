@@ -484,13 +484,13 @@ public final class CurveStep {
         return onItsSide(curve, limits).toOtherSide();
     }
 
-    /** Returns a curve of side 1, or the one of side -1 when its way lies there. */
+    /** Returns the same curve, or that to the other side when its way lies there. */
     static Curve onItsSide(Curve curve, Limits limits) {
         Pose from = curve.from;
-        // The course to take does not depend on the side of the curve, so side 1 may ask for it.
+        // The course to take does not depend on the side of the curve, so either side may ask.
         double way = wayCourse(curve, LineTurn.of(curve, limits), from.x, from.z);
-        double turn = wrap(way - curve.course(from.yaw));
-        return turn >= 0 ? curve : curve.toOtherSide();
+        int side = wrap(way - curve.course(from.yaw)) >= 0 ? 1 : -1;
+        return side == curve.side ? curve : curve.toOtherSide();
     }
 
     /**

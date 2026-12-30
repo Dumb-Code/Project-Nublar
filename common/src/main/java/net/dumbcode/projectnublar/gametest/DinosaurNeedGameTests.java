@@ -220,6 +220,77 @@ public final class DinosaurNeedGameTests {
     }
 
     /**
+     * A new animal takes no step in its first tick, also when a hunger or thirst time falls on it.
+     * The species record of the test has so many times that each tick of the day has some: the bars
+     * are full after the first tick, and the next one takes a step of both.
+     */
+    public static void aNewAnimalTakesNoStepInItsFirstTick(GameTestHelper helper) {
+        WalkScenes.requireClockChangeAllowed(helper);
+        SpeciesRecordSwap.require(helper);
+        helper.setTime(DAY_THREE_AFTERNOON);
+        EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
+        Map<EntityType<?>, SpeciesData> loaded = SpeciesRegistry.records();
+        TestCleanup.atEnd(helper, () -> SpeciesRegistry.replace(loaded));
+        SpeciesRegistry.replace(
+                SpeciesRecordSwap.withRecord(
+                        loaded, type, withTimesInEachTick(SpeciesRegistry.get(type))));
+        Dinosaur animal = WalkScenes.summon(helper, type, AT_ITS_NEEDS_POS);
+        helper.startSequence()
+                .thenWaitUntil(
+                        () -> helper.assertTrue(animal.tickCount > 0, "it had no tick yet"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(animal.tickCount, 1, "the ticks that it lived");
+                    checkTicksTaken(helper, animal, new NeedTicks(0, 0), "a new animal");
+                })
+                .thenExecuteAfter(
+                        1,
+                        () ->
+                                checkTicksTaken(
+                                        helper, animal, new NeedTicks(1, 1), "one a tick older"))
+                .thenSucceed();
+    }
+
+    /** {@code record} with 200,000 times a day for each need. Each step takes a tenth of a bar. */
+    private static SpeciesData withTimesInEachTick(SpeciesData record) {
+        double times = 200_000;
+        double days = 10 / times;
+        SpeciesData.CarriedOver old = record.carriedOver();
+        SpeciesData.CarriedOver dense =
+                new SpeciesData.CarriedOver(
+                        times,
+                        times,
+                        days,
+                        days,
+                        old.staminaDrainPerSecond(),
+                        old.uncomfortableThreshold(),
+                        old.rageThreshold(),
+                        old.canFormGroup(),
+                        old.maxSocialNeed(),
+                        old.tamingTrustThreshold(),
+                        old.visionQuality(),
+                        old.aggressionLevel(),
+                        old.intelligence(),
+                        old.fertilityChance(),
+                        old.immunity());
+        return new SpeciesData(
+                record.entityType(),
+                record.clade(),
+                record.stats(),
+                record.group(),
+                record.breeding(),
+                record.growth(),
+                record.behaviour(),
+                record.diet(),
+                record.fossil(),
+                record.movement(),
+                record.look(),
+                dense,
+                record.body(),
+                record.mouth(),
+                record.bodyProfile());
+    }
+
+    /**
      * A dinosaur that lives through a dawn gets every hunger and thirst tick of the new day: the
      * new day drops only the times already past, and at dawn the time of day is 0. A Velociraptor
      * is summoned {@link #SUMMON_BEFORE_DAWN_TICKS} ticks before the dawn of day 3; its first

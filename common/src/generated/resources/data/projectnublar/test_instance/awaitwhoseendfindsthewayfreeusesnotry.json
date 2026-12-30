@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:awaitwhoseendfindsthewayfreeusesnotry",
+  "function": "projectnublar:awaitwhoseendfindsthewayfreeusesnotry",
+  "max_ticks": 1200,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

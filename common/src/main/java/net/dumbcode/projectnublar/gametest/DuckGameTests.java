@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.FenceAwareNavigation;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleEntity;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleKind;
+import net.dumbcode.projectnublar.gametest.machine.ServerConfigTestEnvironment;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -389,6 +390,35 @@ public final class DuckGameTests {
      * push the Jeep away: only a path for both leads out.
      */
     public static void aCalmOneFindsItsWayLowAndThroughAJeep(GameTestHelper helper) {
+        Scene scene = behindAnOpeningWithAJeep(helper);
+        helper.startSequence()
+                .thenIdle(WAIT_TICKS)
+                .thenWaitUntil(() -> scene.assertWay(scene.walk(GOAL)))
+                .thenExecute(scene::assertShovesVehicles)
+                .thenSucceed();
+    }
+
+    /**
+     * As {@link #aCalmOneFindsItsWayLowAndThroughAJeep}, with one search of the whole level in each
+     * tick. The animal needs three of them one after the other: upright, low, and low through the
+     * Jeep.
+     */
+    public static void aCalmOneFindsThatWayWithOneSearchInATickToo(GameTestHelper helper) {
+        Scene scene = behindAnOpeningWithAJeep(helper);
+        var oneSearch = new ServerConfigTestEnvironment("ai.path_budget_per_tick", "1");
+        Object before = oneSearch.setup(helper.getLevel());
+        TestCleanup budget =
+                TestCleanup.atEnd(helper, () -> oneSearch.teardown(helper.getLevel(), before));
+        helper.startSequence()
+                .thenIdle(WAIT_TICKS)
+                .thenWaitUntil(() -> scene.assertWay(scene.walk(GOAL)))
+                .thenExecute(scene::assertShovesVehicles)
+                // Now: the next test can have a budget of its own, and would keep this one.
+                .thenExecute(budget::close)
+                .thenSucceed();
+    }
+
+    private static Scene behindAnOpeningWithAJeep(GameTestHelper helper) {
         Scene scene = new Scene(helper);
         scene.wall(LOW);
         int laneEnd = 19;
@@ -397,14 +427,7 @@ public final class DuckGameTests {
         VehicleEntity jeep = parkJeep(helper, new Vec3(16.5, FLOOR_Y, 12.5));
         helper.runBeforeTestEnd(jeep::discard);
         scene.spawn(rex());
-        FenceAwareNavigation navigation = (FenceAwareNavigation) scene.animal.getNavigation();
-        helper.startSequence()
-                .thenIdle(WAIT_TICKS)
-                .thenWaitUntil(() -> scene.assertWay(scene.walk(GOAL)))
-                .thenExecute(() ->
-                        helper.assertFalse(
-                                navigation.goesRoundVehicles(), "its path leads round the Jeep"))
-                .thenSucceed();
+        return scene;
     }
 
     /** Puts a finished Jeep somewhere that looks to the east. */
@@ -679,6 +702,12 @@ public final class DuckGameTests {
 
         void assertWay(@Nullable Path way) {
             this.helper.assertTrue(way != null && way.canReach(), "there is no way");
+        }
+
+        void assertShovesVehicles() {
+            var navigation = (FenceAwareNavigation) this.animal.getNavigation();
+            this.helper.assertFalse(
+                    navigation.goesRoundVehicles(), "its path leads round the vehicles");
         }
 
         void assertNoWay(@Nullable Path way) {

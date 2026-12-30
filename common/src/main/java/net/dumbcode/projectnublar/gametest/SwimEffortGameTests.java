@@ -12,6 +12,7 @@ import java.util.function.Consumer;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.RuleReloads;
+import net.dumbcode.projectnublar.entity.dinosaur.DinoMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.SwimEffort;
 import net.dumbcode.projectnublar.registry.EntityInit;
@@ -57,6 +58,7 @@ public final class SwimEffortGameTests {
 
     private static final int POND_MIDDLE = 11;
     private static final int DEEP = 4;
+    private static final float EAST = -90;
 
     private static final double SPRINT = 1.5;
     private static final double EXACT = 1.0E-6;
@@ -200,6 +202,42 @@ public final class SwimEffortGameTests {
                             lake.assertFactor(hunter, SPRINT);
                             lake.end(hunter, prey);
                         })
+                .thenSucceed();
+    }
+
+    /**
+     * It goes backward when its hunt begins, so it neither speeds up nor pays for a sprint yet.
+     * Then its path leads it forward, and it does both.
+     */
+    public static void aHunterThatSwimsBackwardDoesNotSprint(GameTestHelper helper) {
+        SwimLake lake = SwimLake.pit(helper, FIRST, LAST, FIRST, LAST, DEEP);
+        Dinosaur hunter = lake.swimmer(EntityInit.VELOCIRAPTOR.get(), 1, MIDDLE, MIDDLE);
+        WalkScenes.face(hunter, EAST);
+        Pig prey = lake.prey(LAST, MIDDLE);
+        DinoMoveControl control = hunter.ownMoveControl();
+        double[] calm = new double[1];
+        helper.startSequence()
+                .thenIdle(SETTLE_TICKS)
+                .thenExecuteFor(DRAIN_TICKS, () -> control.drive(-control.backPace(), 0, true))
+                .thenExecute(() -> {
+                    helper.assertTrue(control.ownMove() < 0, "it does not go backward");
+                    calm[0] = SwimEffort.drainPerSecond(hunter);
+                    lake.swimTo(hunter, LAST - 2, MIDDLE);
+                    TestSwimmer.hunt(hunter, prey);
+                    helper.assertValueEqual(
+                            SwimEffort.drainPerSecond(hunter), calm[0], "the drain backward");
+                })
+                .thenExecuteAfter(1, () -> lake.assertFactor(hunter, 1))
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(control.ownMove() > 0, "it does not go forward");
+                    lake.assertFactor(hunter, SPRINT);
+                })
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            SwimEffort.drainPerSecond(hunter) > calm[0],
+                            "its sprint costs no more");
+                    lake.end(hunter, prey);
+                })
                 .thenSucceed();
     }
 

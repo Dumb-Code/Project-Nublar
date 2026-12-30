@@ -27,7 +27,7 @@ import net.tslat.smartbrainlib.util.BrainUtil;
  * entity query per {@value #CHECK_TICKS} ticks, so 100 of them have 2.5 per tick on average; all
  * 100 fall in one tick only when their ids are equal modulo {@value #CHECK_TICKS}. An alone one has
  * two compares of distances per tick in which it walks, and one for each feeder, water block or
- * food that its searches find.
+ * food that its searches find. Each tick of any animal has one map look-up ({@link #noteWayHome}).
  *
  * <p>Game-thread only.
  */
@@ -117,12 +117,22 @@ public final class LabHatchling {
             // It keeps its adult until a check finds no adult.
             animal.setAlone(true);
         }
+        // This pass runs before the AI step, and the last way home can have ended after that of the
+        // tick before.
+        noteWayHome(level, animal);
+        if ((animal.tickCount + animal.getId()) % CHECK_TICKS == 0) {
+            lookForAdult(level, animal, home);
+        }
+    }
+
+    /**
+     * Server: reads whether the last way home of a lab hatchling ended with "no way". Call it in
+     * each tick before the brain, which can begin another walk: that one takes the answer away.
+     */
+    static void noteWayHome(ServerLevel level, Dinosaur animal) {
         WayBack wayHome = WAYS_HOME.get(animal);
         if (wayHome != null) {
             wayHome.note(animal, level.getGameTime());
-        }
-        if ((animal.tickCount + animal.getId()) % CHECK_TICKS == 0) {
-            lookForAdult(level, animal, home);
         }
     }
 

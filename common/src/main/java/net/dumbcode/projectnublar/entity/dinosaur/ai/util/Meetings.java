@@ -35,8 +35,9 @@ import org.jetbrains.annotations.Nullable;
  *       over: 5 seconds in which nobody got on. The clock of the order stands meanwhile, so it uses
  *       no try. Then the way failed, and the next try of the order is due. A body with no order, as
  *       a player or an animal that rests, gets the same time. It waits only for one that is on its
- *       path, and in one order at one place for {@value #MOST_WAIT_TICKS} ticks at most, whoever
- *       comes by there.
+ *       path, or on the landing of its jump.
+ *   <li><b>In a queue it waits as long as that gets on</b> ({@link QueueWait}). The 5 seconds are
+ *       for two that block each other: they do not run while the one in its way waits for a third.
  *   <li><b>In a lane for one the one that does not go first backs out</b> when its whole way back
  *       is free, up to a place where it can turn aside ({@link BackOut}). The other one stops
  *       meanwhile and goes on when it is out. It stands there until that one is past. With no such
@@ -69,12 +70,6 @@ final class Meetings {
     /** So much room a way round a body leaves beside it, in blocks: more than a curve keeps. */
     private static final double ROOM_BLOCKS = 0.75;
 
-    /** All waits of one order at one place together last no longer, in ticks (a guess). */
-    private static final int MOST_WAIT_TICKS = 200;
-
-    /** An animal that is nearer than this to where it waited is at that place, in blocks. */
-    private static final double SAME_PLACE_BLOCKS = 2;
-
     private final FenceAwareNavigation navigation;
     private final Dinosaur animal;
     private final OrderProgress progress;
@@ -102,12 +97,8 @@ final class Meetings {
     /** The game time of the next look for a way on. */
     private long nextLook;
 
-    /** Where and in which order the animal waited last, for how many ticks, and until when. */
-    private Vec3 waitPlace = Vec3.ZERO;
-
-    private int waitOrder;
-    private int waitTicks;
-    private long waitTime;
+    /** How long it waited at its present place. */
+    private final QueueWait queue = new QueueWait();
 
     Meetings(FenceAwareNavigation navigation, Dinosaur animal, OrderProgress progress) {
         this.navigation = navigation;
@@ -202,23 +193,20 @@ final class Meetings {
         return false;
     }
 
-    /** Tells each meeting with one that is past this animal and apart from it. */
+    /** Tells each meeting where the two are, so that it hears when they are past each other. */
     private void noteWhoPassed() {
         for (Meeting meeting : this.passage.meetings()) {
             int otherId = meeting.otherThan(this.animal.getId());
-            if (this.animal.level().getEntity(otherId) instanceof Dinosaur other
-                    && this.isPast(other)) {
-                meeting.notePassed(this.now());
+            if (this.animal.level().getEntity(otherId) instanceof Dinosaur other) {
+                meeting.notePlaces(
+                        this.animal.getId(),
+                        this.animal.position(),
+                        this.turnBlocks(),
+                        other.position(),
+                        navigationOf(other).meetings().turnBlocks(),
+                        this.now());
             }
         }
-    }
-
-    /** Whether the two look away from each other, with room between them for a turn. */
-    private boolean isPast(Dinosaur other) {
-        double apart = this.turnBlocks() + Trunk.reach(other);
-        return !other.position().closerThan(this.animal.position(), apart)
-                && cosTo(this.animal, other) < 0
-                && cosTo(other, this.animal) < 0;
     }
 
     /** Whether so long went by since the last such curve that the animal got on on this one. */
@@ -457,7 +445,7 @@ final class Meetings {
                 && orderOf(other) != Passage.NO_ORDER
                 && !isAhead(this.animal, other)
                 && this.settle(other).turnOf(this.animal.getId(), false, this.now()) == Turn.GO
-                && !this.hasWaitedLong();
+                && !this.hasWaitedLong(other);
     }
 
     /** Begins the wait for a body, or goes on with it. */
@@ -466,7 +454,7 @@ final class Meetings {
             return false;
         }
         Meeting meeting = this.settle(other);
-        if (meeting.isOver(this.now()) || this.hasWaitedLong()) {
+        if (meeting.isOver(this.now()) || this.hasWaitedLong(other)) {
             return false;
         }
         this.waited = meeting;
@@ -477,25 +465,38 @@ final class Meetings {
 
     /** Lets the clock of the order stand for this tick, and counts it for the present place. */
     private void pause() {
-        if (!this.isAtWaitPlace()) {
-            this.waitOrder = this.progress.order();
-            this.waitPlace = this.animal.position();
-            this.waitTicks = 0;
+        Entity other = bodyOf(this.waitedFor);
+        boolean gotOn =
+                this.queue.look(
+                        this.progress.order(),
+                        this.animal.position(),
+                        other.getId(),
+                        other.position());
+        if (gotOn || this.waitsForAThird(other)) {
+            // The two do not block each other.
+            this.waited.noteWay(this.now());
         }
-        // While the other one goes back for it, it waits as long as that takes.
-        this.waitTicks += this.waitTime == this.now() || isBackingOut(this.waitedFor) ? 0 : 1;
-        this.waitTime = this.now();
+        if (!isBackingOut(other)) {
+            // While the other one goes back for it, it waits as long as that takes.
+            this.queue.count(this.now());
+        }
         this.progress.pause(this.now());
     }
 
-    private boolean isAtWaitPlace() {
-        return this.waitOrder == this.progress.order()
-                && this.animal.position().closerThan(this.waitPlace, SAME_PLACE_BLOCKS);
+    /** Whether a body stands in the queue itself: another one than this animal is in its way. */
+    private boolean waitsForAThird(Entity other) {
+        if (!(other instanceof Dinosaur dinosaur)) {
+            return false;
+        }
+        Entity next = navigationOf(dinosaur).meetings().waitedFor;
+        return next != null && next != this.animal;
     }
 
-    /** Whether the order has used up its time to wait at this place. */
-    private boolean hasWaitedLong() {
-        return this.waitTicks >= MOST_WAIT_TICKS && this.isAtWaitPlace();
+    /** Whether the order has used up its time to wait at this place, with this one in the way. */
+    private boolean hasWaitedLong(Entity met) {
+        Entity other = bodyOf(met);
+        return this.queue.isOver(
+                this.progress.order(), this.animal.position(), other.getId(), other.position());
     }
 
     private static boolean isMovingVehicle(@Nullable Entity other) {
@@ -567,7 +568,8 @@ final class Meetings {
      * Returns whether the animal still waits, and nobody got on for so long that its way failed.
      */
     boolean hasWaitedInVain() {
-        return this.waited != null && (this.waited.isOver(this.now()) || this.hasWaitedLong());
+        return this.waited != null
+                && (this.waited.isOver(this.now()) || this.hasWaitedLong(this.waitedFor));
     }
 
     /** Ends the wait. What was settled stands. */
@@ -726,11 +728,15 @@ final class Meetings {
         return isBetween;
     }
 
+    /** Returns the vehicle of a part, and any other body itself. */
+    private static Entity bodyOf(Entity met) {
+        return met instanceof VehiclePart part && part.vehicle() instanceof Entity vehicle
+                ? vehicle
+                : met;
+    }
+
     private Meeting settle(Entity met) {
-        Entity body =
-                met instanceof VehiclePart part && part.vehicle() instanceof Entity vehicle
-                        ? vehicle
-                        : met;
+        Entity body = bodyOf(met);
         BlockPos place =
                 BlockPos.containing(this.animal.position().add(body.position()).scale(0.5));
         Side self = sideOf(this.animal);
@@ -759,8 +765,9 @@ final class Meetings {
                         orderOf(body),
                         false,
                         dinosaur.leastNeedShare(),
-                        BodyMass.currentKg(dinosaur))
-                : new Side(body.getId(), Passage.NO_ORDER, false, 1, 0);
+                        BodyMass.currentKg(dinosaur),
+                        body.position())
+                : new Side(body.getId(), Passage.NO_ORDER, false, 1, 0, body.position());
     }
 
     private static int orderOf(Entity body) {

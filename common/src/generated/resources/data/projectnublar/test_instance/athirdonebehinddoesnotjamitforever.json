@@ -2,7 +2,7 @@
   "type": "minecraft:function",
   "environment": "projectnublar:athirdonebehinddoesnotjamitforever",
   "function": "projectnublar:athirdonebehinddoesnotjamitforever",
-  "max_ticks": 1200,
+  "max_ticks": 2400,
   "sky_access": true,
   "structure": "projectnublar:herd_arena"
 }

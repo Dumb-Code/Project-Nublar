@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.gametest;
 
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
+import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.HerdYoung;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
@@ -342,6 +343,53 @@ public final class LabHatchlingGameTests {
                                         walksTo(hatchling, home), "it tries the way again"))
                 .thenWaitUntil(
                         () -> helper.assertTrue(walksTo(hatchling, home), "it does not try again"))
+                .thenSucceed();
+    }
+
+    /**
+     * Its way home ends with "no way", and one tick later another walk begins in its pen. It still
+     * knows that it has no way home. The test ends the order itself, in a tick with no growth pass
+     * in the next one: such a pass reads the answer too.
+     */
+    public static void aLabHatchlingRemembersNoWayHomeThroughAnotherWalk(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        PlacedBlocks pen = new PlacedBlocks(helper).fencePen(PEN_MIDDLE, 3);
+        Dinosaur hatchling =
+                labHatchling(helper, EntityInit.VELOCIRAPTOR.get(), 0, BabyGameTests.at(4.5, 12.5));
+        BabyGameTests.stopStrolls(hatchling);
+        BlockPos home = hatchling.blockPosition();
+        pen.startSequence()
+                .thenExecuteAfter(
+                        BabyGameTests.SETTLE_TICKS,
+                        () ->
+                                hatchling.setPos(
+                                        helper.absoluteVec(Vec3.atBottomCenterOf(PEN_MIDDLE))))
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(walksTo(hatchling, home), "it does not go home");
+                    helper.assertValueEqual(
+                            hatchling.orderProgress().answer(),
+                            OrderProgress.Answer.WALKING,
+                            "the answer to its way home");
+                    int nextTick = hatchling.tickCount + 1 + hatchling.getId();
+                    helper.assertFalse(
+                            nextTick % GrowthCurve.PASS_TICKS == 0, "a growth pass comes next");
+                })
+                .thenExecute(() -> {
+                    hatchling.ownMoveControl().endOrderWithNoWay();
+                    BrainUtil.clearMemory(hatchling, MemoryModuleType.WALK_TARGET);
+                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            WalkTarget other = new WalkTarget(helper.absolutePos(PEN_MIDDLE), 1, 0);
+                            hatchling.ownMoveControl().beginOrder(other);
+                            BrainUtil.setMemory(hatchling, MemoryModuleType.WALK_TARGET, other);
+                        })
+                .thenExecuteFor(
+                        4 * CHECK_TICKS,
+                        () ->
+                                helper.assertFalse(
+                                        walksTo(hatchling, home), "it tries the way again"))
                 .thenSucceed();
     }
 

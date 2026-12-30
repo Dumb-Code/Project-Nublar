@@ -292,6 +292,73 @@ public final class PathWalkGameTests {
                 .thenSucceed();
     }
 
+    // The slide past the end of a wall.
+
+    /**
+     * A body of one block stands before a gap of two blocks. On one side it laps over the end of
+     * the wall by 2 thousandths of a block, and that stopped it. So it slides a hair to the other
+     * side. With a berry bush there, 2 thousandths of a block beside it, it does not: a bush has no
+     * shape that stops a body, but it hurts.
+     */
+    public static void aBodyDoesNotSlidePastTheEndOfAWallIntoABerryBush(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        placeWall(helper, ROW, 2);
+        GameTestSequence sequence = helper.startSequence();
+        addSlidePastEdge(helper, sequence, -0.0051);
+        sequence.thenExecute(() ->
+                // With no look at its neighbours: a bush stays only on soil.
+                helper.getLevel()
+                        .setBlock(
+                                helper.absolutePos(new BlockPos(WALL_X - 1, FLOOR_Y, ROW)),
+                                Blocks.SWEET_BERRY_BUSH.defaultBlockState(),
+                                Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+        addSlidePastEdge(helper, sequence, 0);
+        ChunkLoadWatch.guard(helper);
+        sequence.thenSucceed();
+    }
+
+    /**
+     * The path begins behind the wall, so the body has no lane yet to which it could slide.
+     *
+     * @param aside how far to the south the body slides in the first tick of its path
+     */
+    private static void addSlidePastEdge(
+            GameTestHelper helper, GameTestSequence sequence, double aside) {
+        double width = widthsRound(1)[0];
+        double wallEnd = ROW + 2;
+        Vec3 start = new Vec3(WALL_X - 0.001 - width / 2, FLOOR_Y, wallEnd + 0.002 - width / 2);
+        Walk[] walk = new Walk[1];
+        sequence.thenExecute(
+                        () -> {
+                            walk[0] = new Walk(helper, EntityInit.DILOPHOSAURUS.get(), List.of());
+                            walk[0].place(start, EAST);
+                            walk[0].setWidth(width);
+                        })
+                .thenExecuteAfter(
+                        STAND_TICKS,
+                        () -> {
+                            walk[0].assertWidth(width);
+                            assertAside(helper, walk[0], start, 0);
+                            List<Node> nodes = new ArrayList<>();
+                            for (int x = WALL_X + 3; x <= WALL_X + 6; x++) {
+                                BlockPos place =
+                                        helper.absolutePos(new BlockPos(x, FLOOR_Y, ROW + 1));
+                                nodes.add(new Node(place.getX(), place.getY(), place.getZ()));
+                            }
+                            BlockPos end = nodes.getLast().asBlockPos();
+                            walk[0].animal.getNavigation().moveTo(new Path(nodes, end, true), 1);
+                            // As after a step that the end of the wall stopped.
+                            walk[0].animal.horizontalCollision = true;
+                        })
+                .thenExecuteAfter(1, () -> assertAside(helper, walk[0], start, aside))
+                .thenExecute(() -> walk[0].end());
+    }
+
+    private static void assertAside(GameTestHelper helper, Walk walk, Vec3 start, double aside) {
+        double way = walk.relative().z - start.z;
+        GrowthGameTests.assertNear(helper, way, aside, 0.0005, "its way to the side");
+    }
+
     // The first tick of a new path.
 
     /**
