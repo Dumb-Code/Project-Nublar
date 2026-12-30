@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:awaybackofmorethan100ticksisnottimedoutwhileitgetson",
+  "function": "projectnublar:awaybackofmorethan100ticksisnottimedoutwhileitgetson",
+  "max_ticks": 2400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

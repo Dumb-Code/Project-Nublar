@@ -192,6 +192,9 @@ final class WalkPlanner {
     /** The last place of the bend before which it looked for the outer side; -1 for none. */
     private int wideBend = -1;
 
+    /** Whether it found a way to that side and took it. */
+    private boolean isOutside;
+
     /** Whether a standing body moves to the middle of its lane, tick by tick. */
     private boolean isSliding;
 
@@ -302,6 +305,15 @@ final class WalkPlanner {
 
         /** Returns the ground speed of a speed modifier for this animal; 0 while it must stand. */
         double groundSpeed(double speedModifier);
+
+        /** Returns the ground speed of the fastest calm walk. */
+        double fastestStroll();
+
+        /**
+         * Returns whether a pose is in a lane: on both sides of it blocks leave the body less room
+         * than the radius of its smallest circle. Other animals are no walls.
+         */
+        boolean isInALane(Pose pose);
 
         /** Returns whether the body falls, with nothing under it and no water round it. */
         boolean isInAir();
@@ -526,7 +538,6 @@ final class WalkPlanner {
             return false;
         }
         if (path != this.path || index != first) {
-            this.wideBend = path == this.path ? this.wideBend : -1;
             path.setNextNodeIndex(index);
             this.path = path;
             this.pathPlaces = places;
@@ -564,6 +575,16 @@ final class WalkPlanner {
     /** Drops the curve and the look: the path ends elsewhere now. */
     void lookAnew() {
         this.dropCurve();
+    }
+
+    /**
+     * Drops the curve and the look as {@link #lookAnew}, and brakes for one tick with no new look.
+     */
+    void brakeAnew() {
+        this.dropCurve();
+        if (!this.body.isInAir()) {
+            this.brake(this.body.pose());
+        }
     }
 
     /**
@@ -844,6 +865,8 @@ final class WalkPlanner {
 
     private void dropCurve() {
         this.plan.clear();
+        this.wideBend = -1;
+        this.isOutside = false;
         this.firstStretch = null;
         this.shortWay = null;
         this.wayBack = null;
@@ -1270,8 +1293,8 @@ final class WalkPlanner {
         WalkPlan.Leg end = this.plan.last();
         boolean isFromItsEnd = !end.goesOnFromTurn();
         // On the outer side of the lane it goes on only through the turn that it swings wide for.
-        boolean isOutside = this.isOnTheOuterSide(end);
-        int behind = (isOutside ? this.wideBend : end.place()) + 1;
+        boolean isOnOuterLine = this.isOnTheOuterSide(end);
+        int behind = (isOnOuterLine ? this.wideBend : end.place()) + 1;
         // The bend can last up to the goal.
         int first = Math.max(Math.min(behind, this.places.count() - 1), this.nextPlace());
         int last = this.places.passPointFrom(first);
@@ -1283,7 +1306,7 @@ final class WalkPlanner {
         this.look.begin(this.places, first, last, from, this.walk, kept, true);
         this.avoidFailedCorner();
         this.look.leaveOut(end.tried(), end.place() + 1, false);
-        if (!isOutside && this.maySwingWide()) {
+        if (!isOnOuterLine && this.maySwingWide()) {
             this.look.onlyWithRoom();
         }
         // Near a short end no way back will come, so straight on is as good now as after a stop.
@@ -1429,6 +1452,7 @@ final class WalkPlanner {
         if (!this.plan.replace(runUp, found, pose, this.walk)) {
             return this.purpose != Purpose.ANY || pose.speed() != 0;
         }
+        this.isOutside = this.purpose == Purpose.OUTSIDE;
         this.isComingOut = this.look.goesBack();
         if (this.isComingOut) {
             this.noteWayBack();
@@ -1718,27 +1742,31 @@ final class WalkPlanner {
         }
         int bend = this.look.nextBend();
         this.wideBend = this.look.endOfBend(bend);
+        this.isOutside = false;
         this.purpose = Purpose.OUTSIDE;
         this.look.beginOutside(this.places, this.nextPlace(), bend, pose, this.walk);
         return true;
     }
 
     /**
-     * Whether it runs to a bend of a level lane. A calm walk is no faster than its smallest circle
-     * allows, and on wide ground there is no side to keep to.
+     * Whether it runs to a bend of a level lane: a calm walk stays in the middle, also one that is
+     * faster than its smallest circle allows. On wide ground there is no side to keep to.
      */
     private boolean maySwingWide() {
-        boolean runs = this.walk.isSprint() || this.walk.speed() > this.walk.paceOnCircle();
+        boolean runs = this.walk.speed() > this.body.fastestStroll();
         if (!runs || !this.look.isLevel()) {
             return false;
         }
         int bend = this.look.nextBend();
-        return bend > this.wideBend && this.look.isInALane(bend);
+        // The plan can lead round a bend already: from before that no line leads to the next one.
+        return bend > this.wideBend
+                && this.look.headsTo(bend, this.body.pose())
+                && this.look.isInALane(bend);
     }
 
     /** Whether a way ends on a line before the bend for which the body goes to the outer side. */
     private boolean isOnTheOuterSide(WalkPlan.Leg way) {
-        return !way.goesOnFromTurn() && this.wideBend > way.place();
+        return this.isOutside && !way.goesOnFromTurn() && this.wideBend > way.place();
     }
 
     /** Looks for no way on from the last curve for a short time: a look found none. */

@@ -349,9 +349,7 @@ public final class GrowthClientGameTest implements FabricClientGameTest {
 
         private DrawnAnimal adult(Body body) {
             return this.scene.eggs.context.computeOnClient(client -> {
-                Dinosaur display =
-                        StillAnimalScene.display(
-                                client, body, body.cleanGenome());
+                Dinosaur display = StillAnimalScene.display(client, body, body.cleanGenome());
                 DrawnAnimal drawn = DrawnAnimal.of(client, display, 0);
                 double top = drawn.top();
                 Constants.LOG.info("Playtest: an adult {} is drawn {} high", body, top);

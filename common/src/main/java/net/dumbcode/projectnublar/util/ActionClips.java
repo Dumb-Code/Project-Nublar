@@ -44,8 +44,7 @@ public final class ActionClips {
         Set<String> clips = DinoAnimationLengths.clipNames(animal.drawnModel());
         int[] available = AnimationChoice.EAT.availableIndices(clips::contains);
         boolean standsUp = isHigh && clips.contains(AnimationChoice.WALK_UPRIGHT.name(0));
-        int meal =
-                AnimationChoice.pickMeal(available, standsUp, animal.getRandom().nextDouble());
+        int meal = AnimationChoice.pickMeal(available, standsUp, animal.getRandom().nextDouble());
         return start(animal, AnimationChoice.EAT, meal, ticksWithNoClip);
     }
 

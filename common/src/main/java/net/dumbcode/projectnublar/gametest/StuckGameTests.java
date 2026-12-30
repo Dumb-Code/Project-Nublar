@@ -284,7 +284,11 @@ public final class StuckGameTests {
                     held.wantToEast(10);
                 })
                 .thenWaitUntil(() -> held.assertRung(StuckRung.NEW_PATH, "it has no lead now"))
-                .thenExecute(held::assertStuckInTime)
+                .thenExecute(() ->
+                        // Its holder stands behind it and closes its way back: it can know at once.
+                        helper.assertTrue(
+                                held.ticksSinceWish() <= WINDOW_TICKS + LATE_TICKS,
+                                "it was stuck after " + held.ticksSinceWish() + " ticks"))
                 .thenSucceed();
     }
 
@@ -654,11 +658,12 @@ public final class StuckGameTests {
             GameTestHelper helper, GameTestSequence sequence, double z, float yaw, double shove) {
         Held[] held = new Held[1];
         double[] outside = {Double.NEGATIVE_INFINITY};
-        sequence.thenExecute(() -> {
-                    Vec3 place = new Vec3(MIDDLE + 0.5, FLOOR_Y, z);
-                    held[0] = new Held(helper, EntityInit.VELOCIRAPTOR.get(), place);
-                    WalkScenes.face(held[0].animal, yaw);
-                })
+        sequence.thenExecute(
+                        () -> {
+                            Vec3 place = new Vec3(MIDDLE + 0.5, FLOOR_Y, z);
+                            held[0] = new Held(helper, EntityInit.VELOCIRAPTOR.get(), place);
+                            WalkScenes.face(held[0].animal, yaw);
+                        })
                 .thenIdle(STAND_TICKS)
                 .thenExecute(() -> held[0].wantTo(new Vec3(MIDDLE + 0.5, FLOOR_Y, MIDDLE - 7)))
                 .thenWaitUntil(() ->
@@ -713,8 +718,8 @@ public final class StuckGameTests {
                     held.wantTo(new Vec3(2.5, FLOOR_Y, MIDDLE + 1));
                     held.walksByPaths();
                 })
-                .thenWaitUntil(() ->
-                        helper.assertTrue(held.relative().x < 19.5, "it does not go back"))
+                .thenWaitUntil(
+                        () -> helper.assertTrue(held.relative().x < 19.5, "it does not go back"))
                 .thenExecute(() -> pig.setPos(held.animal.position().subtract(1, 0, 0)))
                 .thenExecuteAfter(20, () -> stoppedAtX[0] = held.relative().x)
                 .thenWaitUntil(() ->
@@ -745,8 +750,7 @@ public final class StuckGameTests {
         helper.startSequence()
                 .thenIdle(STAND_TICKS)
                 .thenExecute(() -> held.wantTo(new Vec3(MIDDLE + 0.5, FLOOR_Y, MIDDLE - 6.5)))
-                .thenWaitUntil(() ->
-                        helper.assertTrue(held.order().isRunning(), "it has no order"))
+                .thenWaitUntil(() -> helper.assertTrue(held.order().isRunning(), "it has no order"))
                 .thenExecute(() -> {
                     helper.assertTrue(held.order().beginBackOut(corner), "no way out begins");
                     helper.assertFalse(held.order().hasGoneBack(), "it moved before its run");
@@ -777,8 +781,8 @@ public final class StuckGameTests {
         helper.startSequence()
                 .thenIdle(STAND_TICKS)
                 .thenExecute(() -> held.wantTo(new Vec3(MIDDLE + 0.5, FLOOR_Y, 2.5)))
-                .thenWaitUntil(() ->
-                        helper.assertTrue(held.relative().x < 10, "it does not run back"))
+                .thenWaitUntil(
+                        () -> helper.assertTrue(held.relative().x < 10, "it does not run back"))
                 .thenExecute(() -> {
                     held.assertRungSeen(StuckRung.FREE_WAY);
                     helper.assertTrue(held.animal.isCrouching(), "it is not low");
@@ -1020,8 +1024,14 @@ public final class StuckGameTests {
                         })
                         .thenExecute(() -> {
                             // A snap goes to the middle of a block, mostly 0.5 to 1 block away.
+                            // Its own longest step can be one backward: the Brachiosaurus walks
+                            // 0.065 blocks in a tick, and goes backward 0.105.
+                            double ownStep =
+                                    Math.max(
+                                            held[0].animal.walkBlocksPerTick(),
+                                            held[0].animal.ownMoveControl().backPace());
                             helper.assertTrue(
-                                    longest[0] < 1.5 * held[0].animal.walkBlocksPerTick(),
+                                    longest[0] < 1.5 * ownStep,
                                     type.toShortString()
                                             + " at yaw "
                                             + yaw

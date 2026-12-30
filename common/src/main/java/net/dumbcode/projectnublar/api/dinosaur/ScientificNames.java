@@ -40,8 +40,8 @@ public final class ScientificNames {
      *
      * @param type the entity type of the animal
      * @param genome its genome
-     * @param animal its UUID, which gives the horns or the crest that the genome does not name; null
-     *     for none
+     * @param animal its UUID, which gives the horns or the crest that the genome does not name;
+     *     null for none
      */
     public static Component of(EntityType<?> type, DinoData genome, @Nullable UUID animal) {
         String look = lookOf(EntityType.getKey(type), genome, animal);

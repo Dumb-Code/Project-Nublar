@@ -148,8 +148,8 @@ public class LookRowsTest {
     }
 
     /**
-     * Only two of the seven species have a {@code base} row, but each set has a base file for its own
-     * model. On the model of another set it needs a fitted one.
+     * Only two of the seven species have a {@code base} row, but each set has a base file for its
+     * own model. On the model of another set it needs a fitted one.
      */
     @Test
     void everySetHasABaseOnItsOwnModelOnly() {

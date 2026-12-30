@@ -59,11 +59,11 @@ public final class SpeciesSpeedGameTests {
                 List.of(
                         new Walk(helper, EntityInit.TYRANNOSAURUS_REX.get(), 3, 0.11),
                         new Walk(helper, EntityInit.VELOCIRAPTOR.get(), 6, 0.11),
-                        new Walk(helper, EntityInit.DILOPHOSAURUS.get(), 9, 0.115),
-                        new Walk(helper, EntityInit.GALLIMIMUS.get(), 12, 0.14),
-                        new Walk(helper, EntityInit.TRICERATOPS.get(), 15, 0.07),
-                        new Walk(helper, EntityInit.BRACHIOSAURUS.get(), 19, 0.065),
-                        new Walk(helper, EntityInit.PARASAUROLOPHUS.get(), 22, 0.09));
+                        new Walk(helper, EntityInit.DILOPHOSAURUS.get(), 8, 0.115),
+                        new Walk(helper, EntityInit.GALLIMIMUS.get(), 10, 0.14),
+                        new Walk(helper, EntityInit.TRICERATOPS.get(), 16, 0.07),
+                        new Walk(helper, EntityInit.BRACHIOSAURUS.get(), 20, 0.065),
+                        new Walk(helper, EntityInit.PARASAUROLOPHUS.get(), 13, 0.09));
         helper.onEachTick(() -> walks.forEach(Walk::measure));
         helper.startSequence()
                 .thenExecuteAfter(
@@ -115,15 +115,15 @@ public final class SpeciesSpeedGameTests {
                         new StrollLane(
                                 helper, EntityInit.VELOCIRAPTOR.get(), 6, 0.35, 1.15, 7.5, 2.2),
                         new StrollLane(
-                                helper, EntityInit.DILOPHOSAURUS.get(), 9, 0.35, 1.96, 6.3, 2.3),
+                                helper, EntityInit.DILOPHOSAURUS.get(), 8, 0.35, 1.96, 6.3, 2.3),
                         new StrollLane(
-                                helper, EntityInit.GALLIMIMUS.get(), 12, 0.44, 1.15, 8.6, 2.8),
+                                helper, EntityInit.GALLIMIMUS.get(), 10, 0.44, 1.15, 8.6, 2.8),
                         new StrollLane(
-                                helper, EntityInit.TRICERATOPS.get(), 15, 0.41, 0.67, 4.0, 1.4),
+                                helper, EntityInit.TRICERATOPS.get(), 16, 0.41, 0.67, 4.0, 1.4),
                         new StrollLane(
-                                helper, EntityInit.BRACHIOSAURUS.get(), 19, 0.42, 0.73, 2.9, 1.3),
+                                helper, EntityInit.BRACHIOSAURUS.get(), 20, 0.42, 0.73, 2.9, 1.3),
                         new StrollLane(
-                                helper, EntityInit.PARASAUROLOPHUS.get(), 22, 0.35, 2.0, 6.0, 1.8));
+                                helper, EntityInit.PARASAUROLOPHUS.get(), 13, 0.35, 2.0, 6.0, 1.8));
         helper.onEachTick(() -> lanes.forEach(StrollLane::measure));
         GameTestSequence sequence = helper.startSequence();
         strollAll(sequence, lanes, lane -> lane.start(lane.lowestWish));
@@ -283,11 +283,11 @@ public final class SpeciesSpeedGameTests {
         return List.of(
                 new Pace(EntityInit.TYRANNOSAURUS_REX.get(), 3, 2.195, 3.823, 6.500),
                 new Pace(EntityInit.VELOCIRAPTOR.get(), 6, 2.199, 2.936, 7.497),
-                new Pace(EntityInit.DILOPHOSAURUS.get(), 9, 2.296, 3.511, 6.297),
-                new Pace(EntityInit.GALLIMIMUS.get(), 12, 2.797, 3.141, 8.593),
-                new Pace(EntityInit.TRICERATOPS.get(), 15, 1.400, 1.637, 4.000),
-                new Pace(EntityInit.BRACHIOSAURUS.get(), 19, 1.299, 1.454, 2.898),
-                new Pace(EntityInit.PARASAUROLOPHUS.get(), 22, 1.800, 3.464, 6.000));
+                new Pace(EntityInit.DILOPHOSAURUS.get(), 8, 2.296, 3.511, 6.297),
+                new Pace(EntityInit.GALLIMIMUS.get(), 10, 2.797, 3.141, 8.593),
+                new Pace(EntityInit.TRICERATOPS.get(), 16, 1.400, 1.637, 4.000),
+                new Pace(EntityInit.BRACHIOSAURUS.get(), 20, 1.299, 1.454, 2.898),
+                new Pace(EntityInit.PARASAUROLOPHUS.get(), 13, 1.800, 3.464, 6.000));
     }
 
     /** The walks of one species, one after the other: at the modifier 1, a stroll and a run. */

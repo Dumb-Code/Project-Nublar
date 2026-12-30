@@ -188,8 +188,7 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
         void theLayersComeWithTheJoin(int lookupsBefore) {
             List<Crowd.Animal> animals = new ArrayList<>();
             for (Body body : Body.values()) {
-                Vec3 place =
-                        Crowd.MIDDLE.add((body.ordinal() - 3) * 10, 0, body.ordinal() % 2 * 8);
+                Vec3 place = Crowd.MIDDLE.add((body.ordinal() - 3) * 10, 0, body.ordinal() % 2 * 8);
                 animals.add(
                         new Crowd.Animal(
                                 body, HerdCostCases.genome(body, Gender.FEMALE, Map.of()), place));
@@ -214,7 +213,9 @@ public final class BakeCacheClientGameTest implements FabricClientGameTest {
             this.scene.check(
                     lookups > lookupsBefore,
                     "The join looked for no layer file, so this count shows nothing");
-            requireStill("One animal of each species in view", seen -> seen.own().size() == Body.values().length);
+            requireStill(
+                    "One animal of each species in view",
+                    seen -> seen.own().size() == Body.values().length);
             this.scene.eggs.clear();
         }
 

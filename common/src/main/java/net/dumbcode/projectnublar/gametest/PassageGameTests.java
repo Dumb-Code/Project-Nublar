@@ -58,6 +58,14 @@ public final class PassageGameTests {
     /** Well inside the braking distance of a Tyrannosaurus at a walk, in blocks. */
     private static final double NEAR_BLOCKS = 0.6;
 
+    /**
+     * So near to its goal the test tells an order on its way back that the animal is, in blocks.
+     */
+    private static final double AWARDED_BLOCKS = 20;
+
+    /** The first row of a lane in the middle of the field. */
+    private static final int LANE_ROW = 55;
+
     /** The rear rank of a herd can only set off when the front one has. */
     private static final int SET_OFF_TICKS = 20;
 
@@ -141,9 +149,9 @@ public final class PassageGameTests {
     }
 
     /**
-     * A mate walks at it in a closed lane. Each 3 seconds the test puts both back by one step, and
-     * they step up again, so the mate gets on for ever. The animal waits for it for longer than 5
-     * seconds, but not for ever.
+     * A mate walks at it in a closed lane. Each 3 seconds the test puts both back to the same two
+     * places, one step apart, and they step up again, so the mate gets on for ever. The animal
+     * waits for it for longer than 5 seconds, but not for ever.
      */
     public static void aWaitAtOnePlaceEndsAlthoughTheOtherOneStepsOn(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
@@ -154,13 +162,18 @@ public final class PassageGameTests {
         Walker walker = new Walker(helper, type, 5.5, 11.5, new BlockPos(20, FLOOR_Y, 11));
         Meeting meeting = new Meeting(helper, walker, mate);
         int[] ticks = new int[1];
+        List<Vec3> places = new ArrayList<>();
         helper.startSequence()
                 .thenExecuteAfter(STAND_TICKS, meeting::begin)
                 .thenWaitUntil(() -> {
                     ticks[0]++;
                     if (ticks[0] % 60 == 0 && walker.waited > 0) {
-                        mate.animal.setPos(mate.animal.position().add(1, 0, 0));
-                        walker.animal.setPos(walker.animal.position().subtract(1, 0, 0));
+                        if (places.isEmpty()) {
+                            places.add(mate.animal.position().add(1, 0, 0));
+                            places.add(walker.animal.position().subtract(1, 0, 0));
+                        }
+                        mate.animal.setPos(places.getFirst());
+                        walker.animal.setPos(places.getLast());
                     }
                     walker.assertEnded();
                 })
@@ -377,8 +390,9 @@ public final class PassageGameTests {
     }
 
     /**
-     * The one wants to the closed end of a lane, and the other one comes from there. Before one can
-     * back out for the other, both stand for 5 seconds, and then each does what it can.
+     * The one wants to the closed end of a lane, and the other one comes from there. The one that
+     * wants in goes first by its id, and the other one has no way back. Both stand for 5 seconds,
+     * and then each does what it can.
      */
     public static void whenNeitherGetsOnFor100TicksBothSeekAnotherWayOrEnd(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
@@ -392,6 +406,182 @@ public final class PassageGameTests {
                 .thenExecuteAfter(STAND_TICKS, meeting::begin)
                 .thenWaitUntil(meeting::assertAllEnded)
                 .thenSucceed();
+    }
+
+    /**
+     * A pair of each species walks at each other through a lane as wide as one of them. They meet
+     * in its middle. One of them goes on and arrives. The other one goes back once, out of the
+     * lane, and arrives after it or says that there is no way. Walls across the field leave no
+     * other way than the lane.
+     */
+    public static void twoHeadOnInALaneForOne(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        List<EntityType<? extends Dinosaur>> species =
+                List.of(
+                        EntityInit.VELOCIRAPTOR.get(),
+                        EntityInit.TYRANNOSAURUS_REX.get(),
+                        EntityInit.GALLIMIMUS.get(),
+                        EntityInit.TRICERATOPS.get(),
+                        EntityInit.DILOPHOSAURUS.get(),
+                        EntityInit.PARASAUROLOPHUS.get(),
+                        EntityInit.BRACHIOSAURUS.get());
+        List<HeadOn> pairs = new ArrayList<>();
+        for (int i = 0; i < species.size(); i++) {
+            // Two columns of strips, 28 rows each. The last one has the rest of its column.
+            int x = i / 4 * 56;
+            int firstRow = i % 4 * 28;
+            boolean isLast = i == species.size() - 1;
+            int lastRow = isLast ? WalkScenes.FIELD_BLOCKS - 1 : firstRow + 27;
+            int row = lastRow - 13;
+            layOnlyLane(helper, x + 18, x + 37, row, rowsOf(species.get(i)), firstRow, lastRow);
+            pairs.add(
+                    new HeadOn(
+                            walkerInLane(helper, species.get(i), x + 12, row, x + 50),
+                            walkerInLane(helper, species.get(i), x + 44, row, x + 6)));
+        }
+        Meeting[] meetings =
+                pairs.stream()
+                        .map(pair -> new Meeting(helper, pair.first, pair.second))
+                        .toArray(Meeting[]::new);
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, () -> List.of(meetings).forEach(Meeting::begin))
+                .thenWaitUntil(() -> List.of(meetings).forEach(Meeting::assertAllEnded))
+                .thenExecute(() -> pairs.forEach(HeadOn::assertOneWentBackOnce))
+                .thenSucceed();
+    }
+
+    /** Both weigh the same. The hungry one goes on, although its id is the higher one. */
+    public static void bothInsideOneBacksOut(GameTestHelper helper) {
+        EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        layOnlyLane(helper, 40, 63, LANE_ROW, rowsOf(type), 0, WalkScenes.FIELD_BLOCKS - 1);
+        Walker full = walkerInLane(helper, type, 46, LANE_ROW, 75);
+        Walker hungry = walkerInLane(helper, type, 58, LANE_ROW, 28);
+        PreyGameTests.setHunger(hungry.animal, 0.5F);
+        Meeting meeting = new Meeting(helper, hungry, full);
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, meeting::begin)
+                .thenWaitUntil(meeting::assertAllEnded)
+                .thenExecute(new HeadOn(hungry, full)::assertSecondWentBackOnce)
+                .thenSucceed();
+    }
+
+    /**
+     * It has to go back 15 blocks, which takes it more than 5 seconds. It uses no try on the way,
+     * and the other one, which waits as long, uses none at all.
+     */
+    public static void aWayBackOfMoreThan100TicksIsNotTimedOutWhileItGetsOn(GameTestHelper helper) {
+        HeadOn pair = farInALane(helper);
+        Meeting meeting = new Meeting(helper, pair.first, pair.second);
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, meeting::begin)
+                .thenWaitUntil(
+                        () -> helper.assertTrue(pair.second.back.ends == 1, "it is not out yet"))
+                .thenExecute(() -> {
+                    int ticks = pair.second.back.ticks;
+                    helper.assertTrue(ticks > WAIT_TICKS, "it went back only " + ticks + " ticks");
+                    helper.assertFalse(pair.second.hasUsedATry(), pair.second.text("used a try"));
+                })
+                .thenWaitUntil(meeting::assertAllEnded)
+                .thenExecute(pair.first::assertArrivedWithAllTries)
+                .thenExecute(pair::assertSecondWentBackOnce)
+                .thenSucceed();
+    }
+
+    /**
+     * On its way back it comes nearer to its goal than before, as after a push. That gives the
+     * order all its tries and its next way back, but not one for this meeting.
+     */
+    public static void anAwardInsideTheWayBackPermitsNoSecondOne(GameTestHelper helper) {
+        HeadOn pair = farInALane(helper);
+        Meeting meeting = new Meeting(helper, pair.first, pair.second);
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, meeting::begin)
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                pair.second.back.isOn && pair.second.back.ticks > STAND_TICKS,
+                                "it is not on its way back"))
+                .thenExecute(() -> {
+                    OrderProgress order = pair.second.animal.orderProgress();
+                    long now = helper.getLevel().getGameTime();
+                    order.useTry(now);
+                    order.noteWayLeft(AWARDED_BLOCKS, 2, now);
+                    helper.assertValueEqual(order.triesLeft(), ALL_TRIES, "its tries");
+                })
+                .thenWaitUntil(meeting::assertAllEnded)
+                .thenExecute(pair::assertSecondWentBackOnce)
+                .thenSucceed();
+    }
+
+    /**
+     * A pair walks at each other through a corridor in which one can pass beside the other, and
+     * neither can turn round. Nobody goes backward: the second one walks round the first.
+     */
+    public static void twoHeadOnWhereBothFitPassWithNoStepBack(GameTestHelper helper) {
+        EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        int rows = 8;
+        layOnlyLane(helper, 30, 73, LANE_ROW, rows, 0, WalkScenes.FIELD_BLOCKS - 1);
+        double z = LANE_ROW + rows / 2.0;
+        int goalRow = LANE_ROW + rows / 2 - 1;
+        Walker first = new Walker(helper, type, 40, z, new BlockPos(80, FLOOR_Y, goalRow));
+        Walker second = new Walker(helper, type, 63, z, new BlockPos(23, FLOOR_Y, goalRow));
+        Meeting meeting = new Meeting(helper, first, second);
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, meeting::begin)
+                .thenWaitUntil(meeting::assertAllArrivedWithAllTries)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(first.back.starts, 0, first.text("went back"));
+                    helper.assertValueEqual(second.back.starts, 0, second.text("went back"));
+                })
+                .thenSucceed();
+    }
+
+    /** Two adults in a long lane. The second one stands 15 blocks before the end behind it. */
+    private static HeadOn farInALane(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();
+        layOnlyLane(helper, 34, 69, LANE_ROW, rowsOf(type), 0, WalkScenes.FIELD_BLOCKS - 1);
+        Walker first = walkerInLane(helper, type, 58, LANE_ROW, 23);
+        return new HeadOn(first, walkerInLane(helper, type, 49, LANE_ROW, 78));
+    }
+
+    private static Walker walkerInLane(
+            GameTestHelper helper,
+            EntityType<? extends Dinosaur> type,
+            double x,
+            int firstRow,
+            int goalX) {
+        double z = firstRow + rowsOf(type) / 2.0;
+        return new Walker(helper, type, x, z, new BlockPos(goalX, FLOOR_Y, firstRow));
+    }
+
+    /** Returns how wide a lane for one adult is, in rows of blocks. */
+    private static int rowsOf(EntityType<? extends Dinosaur> type) {
+        return Mth.ceil(type.getWidth());
+    }
+
+    /** Two that meet in a lane for one. */
+    private record HeadOn(Walker first, Walker second) {
+        /** The one goes back once, out of the lane. The other one never does, and arrives first. */
+        void assertOneWentBackOnce() {
+            if (this.first.back.starts > 0) {
+                new HeadOn(this.second, this.first).assertSecondWentBackOnce();
+            } else {
+                this.assertSecondWentBackOnce();
+            }
+        }
+
+        void assertSecondWentBackOnce() {
+            GameTestHelper helper = this.first.helper;
+            this.first.assertArrived();
+            helper.assertValueEqual(this.first.back.starts, 0, this.first.text("went back"));
+            helper.assertValueEqual(this.second.back.starts, 1, this.second.text("went back"));
+            helper.assertTrue(
+                    this.second.animal.orderProgress().answer() == Answer.NO_WAY
+                            || this.first.endedAt < this.second.endedAt,
+                    this.second.text("came at " + this.second.endedAt + ", before the first one"));
+        }
     }
 
     private static Walker gallimimusTo(GameTestHelper helper, double x, BlockPos goal) {
@@ -670,6 +860,29 @@ public final class PassageGameTests {
         layWall(helper, 22, 22, firstRow, firstRow + rows - 1);
     }
 
+    /**
+     * Lays such a lane with both ends open. At each end a wall goes from one row to another, across
+     * the field: no way leads round the lane.
+     *
+     * @param rows how wide it is
+     */
+    private static void layOnlyLane(
+            GameTestHelper helper,
+            int firstX,
+            int lastX,
+            int firstRow,
+            int rows,
+            int firstWallRow,
+            int lastWallRow) {
+        int lastRow = firstRow + rows - 1;
+        layWall(helper, firstX, lastX, firstRow - 1, firstRow - 1);
+        layWall(helper, firstX, lastX, lastRow + 1, lastRow + 1);
+        for (int x : new int[] {firstX, lastX}) {
+            layWall(helper, x, x, firstWallRow, firstRow - 1);
+            layWall(helper, x, x, lastRow + 1, lastWallRow);
+        }
+    }
+
     /** Lays a wall from north to south with a gap 2 wide in its middle and one to the north. */
     private static void layWallWithTwoGaps(GameTestHelper helper) {
         layWall(helper, 12, 12, 0, 2);
@@ -706,6 +919,10 @@ public final class PassageGameTests {
         private final GameTestHelper helper;
         private final Dinosaur animal;
         private final BlockPos goal;
+        private final BackWatch back;
+
+        /** The tick in which its order was over for the first time; 0 before that. */
+        private long endedAt;
 
         /** The ticks in which nobody of its meeting had moved when it used its first try. */
         private int stoodBeforeTry;
@@ -723,6 +940,7 @@ public final class PassageGameTests {
             this.goal = goal;
             Direction facing = goal.getX() > x ? Direction.EAST : Direction.WEST;
             this.animal = stander(helper, type, x, z, facing);
+            this.back = new BackWatch(this.animal);
             MoveMetrics.noStandingTurn(helper, this.animal);
         }
 
@@ -745,6 +963,11 @@ public final class PassageGameTests {
                 this.fewestTries = Math.min(this.fewestTries, order.triesLeft());
             }
             this.waited += order.answer() == Answer.WAITING ? 1 : 0;
+            boolean isOver = order.answer() == Answer.ARRIVED || order.answer() == Answer.NO_WAY;
+            if (isOver && this.endedAt == 0) {
+                this.endedAt = this.helper.getTick();
+            }
+            this.back.tick();
         }
 
         boolean hasUsedATry() {

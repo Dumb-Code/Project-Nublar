@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLook.Walk;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress.Answer;
@@ -26,6 +28,9 @@ class LookChoiceTest {
 
     /** The corners of the path that winds round in the hall, as x and z. */
     private static final int[][] HALL_CORNERS = {{0, 5}, {5, 5}, {5, -5}, {-5, -5}, {-5, 10}};
+
+    /** A square corner after 20 blocks. */
+    private static final int[][] CORNER = {{0, 20}, {16, 20}};
 
     /** Longer than a walk through the gap takes, in ticks. */
     private static final int WALK_TICKS = 900;
@@ -222,27 +227,93 @@ class LookChoiceTest {
     }
 
     /**
+     * Three times something is near while it sets off. Each time it takes another way forward, and
+     * it does not go backward for that.
+     */
+    @Test
+    void afterRefusedFirstStepsItStillGoesForward() {
+        Scene scene = beforeAGap(Species.GALLIMIMUS, 180, 2, 4, 8);
+        scene.body.closedFirstSteps = 3;
+        Walked walked = walk(scene, pathThrough(2, 4));
+        assertTrue(walked.isThere(), walked.toString());
+        assertEquals(0, walked.waysBack());
+        assertEquals(0, scene.body.closedFirstSteps);
+    }
+
+    /**
      * A lane 2 blocks wide turns by a square corner, and the path leads along its inner side. From
-     * there no circle of the animal gets round. It swings out to the other side and cuts through.
+     * there no circle of the animal gets round. It swings out to the other side and cuts through,
+     * and it keeps its pace on the way there.
      */
     @Test
     void aRunningBodySwingsWideBeforeATightCorner() {
-        Species species = Species.GALLIMIMUS;
-        Scene scene = new Scene(species, species.run);
-        scene.body.setBody(0.4, 0);
-        scene.body.interval = 0.2;
-        scene.body.pose = new Pose(0.5, 0.5, 0, 0, 0);
-        for (int along = -4; along <= 34; along++) {
-            scene.body.posts.add(new BlockPos(-2, 0, Math.min(along, 22)));
-            scene.body.posts.add(new BlockPos(1, 0, Math.min(along, 19)));
-            scene.body.posts.add(new BlockPos(Math.max(along - 12, -2), 0, 22));
-            scene.body.posts.add(new BlockPos(Math.max(along - 12, 1), 0, 19));
-        }
-        int[][] corners = {{0, 20}, {16, 20}};
-        Walked walked = walk(scene, pathAlong(corners));
+        Path path = pathAlong(CORNER);
+        Scene scene = inALane(path, 1, Species.GALLIMIMUS.run);
+        Approach approach = walkToTheCorner(scene, path);
+        assertTrue(approach.isWide(), approach.toString());
+        assertTrue(approach.leastSpeed() > 0.99 * Species.GALLIMIMUS.run, approach.toString());
+        Walked walked = walkOn(scene, path);
         assertTrue(walked.isThere(), walked + " at " + scene.body.pose);
         assertEquals(0, walked.waysBack());
-        assertTrue(walked.longestStand() <= walked.firstStand(), walked.toString());
+        assertEquals(0, walked.longestStand());
+    }
+
+    /** With open ground on the other side of its path it has room for a turn of its own. */
+    @Test
+    void onOpenGroundItDoesNotSwing() {
+        Path path = pathAlong(CORNER);
+        Scene scene = inALane(path, 1, Species.GALLIMIMUS.run);
+        scene.body.posts.removeIf(post -> post.getX() < 0 || post.getZ() > 20);
+        Approach approach = walkToTheCorner(scene, path);
+        assertFalse(approach.isWide(), approach.toString());
+        assertTrue(walkOn(scene, path).isThere(), "at " + scene.body.pose);
+    }
+
+    /** Only a running animal swings wide (the lead, for W10). */
+    @Test
+    void atAStrollItDoesNotSwing() {
+        Path path = pathAlong(CORNER);
+        Scene scene = inALane(path, 1, Species.GALLIMIMUS.stroll);
+        Approach approach = walkToTheCorner(scene, path);
+        assertFalse(approach.isWide(), approach.toString());
+    }
+
+    /** Beside a path that climbs the body can come to a step. */
+    @Test
+    void onASlopeItDoesNotSwing() {
+        Path path = pathAlong(CORNER);
+        Scene scene = inALane(path, 1, Species.GALLIMIMUS.run);
+        scene.route.isLevel = false;
+        Approach approach = walkToTheCorner(scene, path);
+        assertFalse(approach.isWide(), approach.toString());
+    }
+
+    /** The corner of a new path is another one, also when it is as many places away. */
+    @Test
+    void onANewPathItSwingsAgain() {
+        Path path = pathAlong(CORNER);
+        Scene scene = inALane(path, 1, Species.GALLIMIMUS.run);
+        Pose start = scene.body.pose;
+        Walked first = walk(scene, path);
+        assertTrue(first.isThere(), first.toString());
+        scene.body.pose = start;
+        assertEquals(first, walk(scene, pathAlong(CORNER)));
+    }
+
+    /**
+     * The lane turns back by two corners. It swings for the second one only when it is round the
+     * first, whether the path leads along the inner side of the lane or along the outer one.
+     */
+    @Test
+    void ofTwoTightCornersItSwingsForOneAfterTheOther() {
+        for (int side = -1; side <= 1; side += 2) {
+            Path path = pathAlong(new int[][] {{0, 12}, {12, 12}, {12, 2}});
+            Scene scene = inALane(path, side, Species.GALLIMIMUS.run);
+            Walked walked = walk(scene, path);
+            assertTrue(walked.isThere(), walked + " at " + scene.body.pose);
+            assertEquals(0, walked.waysBack());
+            assertTrue(walked.longestStand() <= walked.firstStand(), walked.toString());
+        }
     }
 
     private static Walked walkThroughAGap(Species species, int yaw, int gap, int wall, int behind) {
@@ -313,8 +384,66 @@ class LookChoiceTest {
         return WalkPlannerTest.path(places.stream().mapToInt(place -> place).toArray());
     }
 
+    /**
+     * Returns an animal at the start of a lane 2 blocks wide.
+     *
+     * @param path the path that leads through the lane
+     * @param side on which side of the lane the path begins: 1 or -1, for greater or smaller x
+     * @param pace how fast the animal goes, in blocks per tick
+     */
+    private static Scene inALane(Path path, int side, double pace) {
+        Scene scene = new Scene(Species.GALLIMIMUS, pace);
+        scene.body.setBody(HALF_WIDTH / 2, BACK_PACE);
+        scene.body.interval = HALF_WIDTH / 4;
+        Set<BlockPos> lane = new HashSet<>();
+        for (int i = 0; i < path.getNodeCount(); i++) {
+            BlockPos place = path.getNodePos(i);
+            lane.addAll(List.of(place, place.west(side), place.south(), place.south().west(side)));
+        }
+        Set<BlockPos> walls = new LinkedHashSet<>();
+        for (BlockPos place : lane) {
+            for (int beside = 0; beside < 9; beside++) {
+                walls.add(place.offset(beside / 3 - 1, 0, beside % 3 - 1));
+            }
+        }
+        walls.removeAll(lane);
+        scene.body.posts.addAll(walls);
+        return scene;
+    }
+
+    /**
+     * How a body came to the tight corner.
+     *
+     * @param leastX its place farthest to the outer side of the lane; the path is at 0.5
+     * @param leastSpeed its lowest speed behind the first half of the way, in blocks per tick
+     */
+    private record Approach(double leastX, double leastSpeed) {
+        private boolean isWide() {
+            return this.leastX < 0;
+        }
+    }
+
+    /** Lets an animal walk to where one that does not swing begins its turn. */
+    private static Approach walkToTheCorner(Scene scene, Path path) {
+        scene.planner.adopt(path, 0);
+        double leastX = scene.body.pose.x();
+        double leastSpeed = Double.POSITIVE_INFINITY;
+        for (int tick = 0; tick < WALK_TICKS && scene.body.pose.z() < 16; tick++) {
+            scene.planner.tick();
+            Pose pose = scene.body.pose;
+            leastX = Math.min(leastX, pose.x());
+            leastSpeed = pose.z() < 8 ? leastSpeed : Math.min(leastSpeed, pose.speed());
+        }
+        return new Approach(leastX, leastSpeed);
+    }
+
     private static Walked walk(Scene scene, Path path) {
         scene.planner.adopt(path, 0);
+        return walkOn(scene, path);
+    }
+
+    /** Lets an animal walk to the end of the path that it has. */
+    private static Walked walkOn(Scene scene, Path path) {
         int ticks = 0;
         int stand = 0;
         int firstStand = -1;

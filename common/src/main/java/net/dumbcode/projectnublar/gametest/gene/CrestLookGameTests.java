@@ -20,8 +20,8 @@ import net.dumbcode.projectnublar.api.dinosaur.Phenotype;
 import net.dumbcode.projectnublar.api.dinosaur.SequencerEditState;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.fossil.BiomeGroup;
-import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -29,8 +29,8 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 
 /**
- * GameTest of the crest and the size of the Parasaurolophus (D1238), from the DNA of its
- * fossils to the adult. Run it with {@code /test run
+ * GameTest of the crest and the size of the Parasaurolophus (D1238), from the DNA of its fossils to
+ * the adult. Run it with {@code /test run
  * projectnublar:aparasaurolophusgrowsupwiththecrestofitsfossils}.
  */
 public final class CrestLookGameTests {
@@ -60,10 +60,7 @@ public final class CrestLookGameTests {
 
         LookChoices pick =
                 new LookChoices(
-                        Phenotype.NONE,
-                        Optional.of("cyrtocristatus"),
-                        Optional.empty(),
-                        List.of());
+                        Phenotype.NONE, Optional.of("cyrtocristatus"), Optional.empty(), List.of());
         DinoData wish = clean.withLookChoices(pick);
         helper.assertValueEqual(
                 EditRules.check(wish, context, clean), EditVerdict.OK, "the pick of a crest");

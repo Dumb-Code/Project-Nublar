@@ -13,7 +13,6 @@ import net.dumbcode.projectnublar.entity.dinosaur.LastChunk;
 import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
 import net.dumbcode.projectnublar.entity.dinosaur.Trunk;
 import net.dumbcode.projectnublar.entity.dinosaur.WaterNodes;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.WalkCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.Obstacle.Kind;
 import net.minecraft.core.BlockPos;
@@ -255,6 +254,9 @@ public final class SweptBody {
             return List.of();
         }
 
+        /** Lets the next test search the bodies and the vehicles again, also in this tick. */
+        default void forgetObstacles() {}
+
         /** Returns the ticks after which the body comes to a pose. */
         default double ticksTo(Pose pose) {
             return 0;
@@ -491,12 +493,7 @@ public final class SweptBody {
 
     private AABB boxAt(double x, double feet, double z, double half) {
         return new AABB(
-                x - half,
-                feet + TOUCH,
-                z - half,
-                x + half,
-                feet + this.height - TOUCH,
-                z + half);
+                x - half, feet + TOUCH, z - half, x + half, feet + this.height - TOUCH, z + half);
     }
 
     // The floor.
@@ -625,7 +622,7 @@ public final class SweptBody {
     private boolean isNoDeeper(AABB before, AABB after) {
         AABB swept = before.minmax(after);
         Entity entity = this.body.entity();
-        return this.isNoDeeper(before, after, null, false)
+        return this.isNoDeeper(before, after, null, null)
                 && !this.isInSolid(swept)
                 && this.body.level().noBorderCollision(entity, swept);
     }
@@ -904,7 +901,7 @@ public final class SweptBody {
      * Whether the body goes into another one at the end of a part of an interval: with its movement
      * box, or with its trunk, also on a straight way. No part is longer than a quarter of the body,
      * so the way between two ends needs no test. A step backward asks for the bodies on its own
-     * ({@link #meetsBody(Dinosaur, Pose)}), for an animal waits until nobody is behind it.
+     * ({@link #meetsBody(Dinosaur, Pose, Pose)}), for an animal waits until nobody is behind it.
      *
      * @param share the way to that end as a share of the interval
      * @param feet the height of the feet on the level part of the move
@@ -930,6 +927,14 @@ public final class SweptBody {
                 .filter(one -> one.kind() == Kind.ROUND && one.isCreature())
                 .filter(one -> one.boxes().getFirst().intersects(space))
                 .toList();
+    }
+
+    /**
+     * Lets the next test search again who is around. Another animal that asked a test of this body
+     * calls it: it can move before this one has its turn in the same tick.
+     */
+    void forgetObstacles() {
+        this.body.forgetObstacles();
     }
 
     /** Returns what closed the last way that was not free; null when a block did. */
@@ -986,17 +991,26 @@ public final class SweptBody {
      * touch, or deeper into one that it is in: on its way backward nothing pushes it back. One at
      * its side, which often touches it at a feeder, does not hold it, also when its trunk turns. A
      * small animal at the foot of a step does: the body goes down there, by one block at most. A
-     * step away from the middle of the other one does not count: two bodies that lie in each other
-     * could not part, and one that is followed could not leave.
+     * step away from the middle of the other one does not count, or two bodies that lie in each
+     * other could not part, and one that is followed could not leave. But it takes nobody into a
+     * body in which it does not lie yet.
      */
-    public static boolean meetsBody(Dinosaur animal, Pose to) {
-        for (AABB box : animal.sweptBody().boxesAt(to.x(), animal.getY(), to.z(), to.yaw())) {
-            AABB way = box.setMinY(box.minY - BodyFit.STEP_HEIGHT);
-            for (Obstacle other : animal.sweptBody().body.obstaclesIn(way)) {
+    public static boolean meetsBody(Dinosaur animal, Pose from, Pose to) {
+        return animal.sweptBody().meetsBody(from, to);
+    }
+
+    /** Returns the answer of {@link #meetsBody(Dinosaur, Pose, Pose)}. */
+    boolean meetsBody(Pose from, Pose to) {
+        List<AABB> before = this.boxesAt(from.x(), this.body.y(), from.z(), from.yaw());
+        List<AABB> after = this.boxesAt(to.x(), this.body.y(), to.z(), to.yaw());
+        for (int i = 0; i < after.size(); i++) {
+            AABB way = withStepDown(after.get(i));
+            for (Obstacle other : this.body.obstaclesIn(way)) {
                 double most = Math.max(SWING_ROOM, other.depth());
                 if (other.isCreature()
                         && other.depthOf(way, 1) > most + ROUNDING
-                        && isNearer(animal, to, other)) {
+                        && (isNearer(from, to, other)
+                                || entersAside(withStepDown(before.get(i)), way, other))) {
                     return true;
                 }
             }
@@ -1004,10 +1018,23 @@ public final class SweptBody {
         return false;
     }
 
-    private static boolean isNearer(Dinosaur animal, Pose to, Obstacle other) {
+    /**
+     * Whether a step takes a box into another body in which the animal does not lie yet: also a
+     * step away from its middle can lead into its trunk.
+     */
+    private static boolean entersAside(AABB before, AABB after, Obstacle other) {
+        return other.depth() <= SWING_ROOM + ROUNDING
+                && other.depthOf(after, 0) > other.depthOf(before, 0) + ROUNDING;
+    }
+
+    private static AABB withStepDown(AABB box) {
+        return box.setMinY(box.minY - BodyFit.STEP_HEIGHT);
+    }
+
+    private static boolean isNearer(Pose from, Pose to, Obstacle other) {
         Vec3 middle = other.boxes().getFirst().getCenter();
         return Math.hypot(to.x() - middle.x, to.z() - middle.z)
-                < Math.hypot(animal.getX() - middle.x, animal.getZ() - middle.z);
+                < Math.hypot(from.x() - middle.x, from.z() - middle.z);
     }
 
     /** Whether another animal or a player is in a box now, with its movement box or its trunk. */
@@ -1096,13 +1123,14 @@ public final class SweptBody {
         AABB after = this.trunkAt(isFront, from, to, end, feet, margin);
         this.boxTests++;
         this.note(before.minmax(after));
+        double x = Mth.lerp(end, from.x(), to.x());
+        double z = Mth.lerp(end, from.z(), to.z());
         AABB noSwing = null;
         if (margin <= 0) {
-            double x = Mth.lerp(end, from.x(), to.x());
-            double z = Mth.lerp(end, from.z(), to.z());
             noSwing = after.move(x - after.getCenter().x, 0, z - after.getCenter().z);
         }
-        return this.isNoDeeper(before, after, noSwing, true) && !this.goesInto(after, Kind.SOLID);
+        return this.isNoDeeper(before, after, noSwing, new Vec3(x, 0, z))
+                && !this.goesInto(after, Kind.SOLID);
     }
 
     /**
@@ -1111,24 +1139,26 @@ public final class SweptBody {
      *
      * @param noSwing the box where the turn does not move it, for one that may swing a little into
      *     a block ({@link #SWING_ROOM}); else null
-     * @param isTrunk whether the blocks beside such a block are the same wall. The trunk goes along
-     *     a wall that it touches and comes to the next block of it in each step. The game stops the
-     *     movement box there
+     * @param middle the middle of the body for a box of its trunk, else null. For the trunk the
+     *     blocks beside such a block are the same wall: it goes along a wall that it touches and
+     *     comes to the next block of it in each step. The game stops the movement box there
      */
-    private boolean isNoDeeper(AABB before, AABB after, @Nullable AABB noSwing, boolean isTrunk) {
+    private boolean isNoDeeper(
+            AABB before, AABB after, @Nullable AABB noSwing, @Nullable Vec3 middle) {
         AABB swept = before.minmax(after);
         for (int y = Mth.floor(swept.minY) - 1; y <= Mth.floor(swept.maxY); y++) {
             for (int x = Mth.floor(swept.minX); x <= Mth.floor(swept.maxX); x++) {
                 for (int z = Mth.floor(swept.minZ); z <= Mth.floor(swept.maxZ); z++) {
-                    if (this.depthIn(swept, x, y, z) <= ROUNDING
+                    if (this.depthIn(swept, x, y, z, null) <= ROUNDING
                             || (noSwing != null && this.isSmallSwing(swept, noSwing, x, y, z))) {
                         continue;
                     }
                     double known =
-                            isTrunk
-                                    ? this.depthInWall(before, x, y, z)
-                                    : this.depthIn(before, x, y, z);
-                    if (known <= ROUNDING || this.depthIn(after, x, y, z) > known + ROUNDING) {
+                            middle == null
+                                    ? this.depthIn(before, x, y, z, null)
+                                    : this.depthInWall(before, x, y, z, middle);
+                    if (known <= ROUNDING
+                            || this.depthIn(after, x, y, z, middle) > known + ROUNDING) {
                         return false;
                     }
                 }
@@ -1188,17 +1218,26 @@ public final class SweptBody {
     }
 
     /** How deep a box lies in the block of a cell, or in one of the four beside it. */
-    private double depthInWall(AABB box, int x, int y, int z) {
-        double alongX = Math.max(this.depthIn(box, x - 1, y, z), this.depthIn(box, x + 1, y, z));
-        double alongZ = Math.max(this.depthIn(box, x, y, z - 1), this.depthIn(box, x, y, z + 1));
-        return Math.max(this.depthIn(box, x, y, z), Math.max(alongX, alongZ));
+    private double depthInWall(AABB box, int x, int y, int z, Vec3 middle) {
+        double alongX =
+                Math.max(
+                        this.depthIn(box, x - 1, y, z, middle),
+                        this.depthIn(box, x + 1, y, z, middle));
+        double alongZ =
+                Math.max(
+                        this.depthIn(box, x, y, z - 1, middle),
+                        this.depthIn(box, x, y, z + 1, middle));
+        return Math.max(this.depthIn(box, x, y, z, middle), Math.max(alongX, alongZ));
     }
 
     /**
      * How far a box must go to the side to be out of the block of a cell, in blocks; 0 for a box
      * that is not in it.
+     *
+     * @param middle the middle of the body for a box of its trunk: that comes out only on the side
+     *     on which the body is, also when it lies past the middle of a wall. Null for any side
      */
-    private double depthIn(AABB box, int x, int y, int z) {
+    private double depthIn(AABB box, int x, int y, int z, @Nullable Vec3 middle) {
         VoxelShape shape = this.shapeAt(x, y, z);
         if (shape.isEmpty() || y + shape.max(Direction.Axis.Y) <= box.minY + ROUNDING) {
             return 0;
@@ -1206,12 +1245,29 @@ public final class SweptBody {
         double depth = 0;
         for (AABB part : shape.toAabbs()) {
             if (isBesideInHeight(box, y, part)) {
-                double inX = Math.min(x + part.maxX - box.minX, box.maxX - x - part.minX);
-                double inZ = Math.min(z + part.maxZ - box.minZ, box.maxZ - z - part.minZ);
-                depth = Math.max(depth, Math.min(inX, inZ));
+                depth = Math.max(depth, depthIn(box, x, z, part, middle));
             }
         }
         return depth;
+    }
+
+    /** As above, for one part of the block in the column of a cell. */
+    private static double depthIn(AABB box, int x, int z, AABB part, @Nullable Vec3 middle) {
+        double east = x + part.maxX - box.minX;
+        double west = box.maxX - x - part.minX;
+        double south = z + part.maxZ - box.minZ;
+        double north = box.maxZ - z - part.minZ;
+        double nearest = Math.min(Math.min(east, west), Math.min(south, north));
+        if (middle == null || nearest <= 0) {
+            return Math.max(0, nearest);
+        }
+        double own = Double.POSITIVE_INFINITY;
+        own = middle.x >= x + part.maxX ? east : own;
+        own = middle.x <= x + part.minX ? west : own;
+        own = middle.z >= z + part.maxZ ? Math.min(own, south) : own;
+        own = middle.z <= z + part.minZ ? Math.min(own, north) : own;
+        // The middle is in the block: then each side is as good.
+        return own == Double.POSITIVE_INFINITY ? nearest : own;
     }
 
     /** Whether a part of the block in a row is as high as a part of a box. */
@@ -1375,6 +1431,11 @@ public final class SweptBody {
         @Override
         public List<Obstacle> obstaclesIn(AABB space) {
             return this.surroundings.in(space);
+        }
+
+        @Override
+        public void forgetObstacles() {
+            this.surroundings.forget();
         }
 
         @Override

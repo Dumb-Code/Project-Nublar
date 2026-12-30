@@ -239,9 +239,7 @@ public final class BareDinosaur extends TyrannosaurusRexEntity {
 
     @Override
     public WalkLegs walkLegs() {
-        return this.species == null
-                ? null
-                : WalkLegs.of(this.model.getPath(), this.species);
+        return this.species == null ? null : WalkLegs.of(this.model.getPath(), this.species);
     }
 
     @Override

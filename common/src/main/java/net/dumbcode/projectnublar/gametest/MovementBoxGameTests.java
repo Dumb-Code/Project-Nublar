@@ -135,7 +135,13 @@ public final class MovementBoxGameTests {
                         new Adult(EntityInit.GALLIMIMUS.get(), 0.8, 2.39, 2.21, 1.2, 2.6, 1),
                         new Adult(EntityInit.TRICERATOPS.get(), 1.45, 2.81, 2.55, 1.45, 3.0, 1),
                         new Adult(
-                                EntityInit.PARASAUROLOPHUS.get(), 1.63, 3.77, 3.6125, 1.63, 4.25, 1),
+                                EntityInit.PARASAUROLOPHUS.get(),
+                                1.63,
+                                3.77,
+                                3.6125,
+                                1.63,
+                                4.25,
+                                1),
                         new Adult(
                                 EntityInit.BRACHIOSAURUS.get(),
                                 2.37,

@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -102,6 +103,19 @@ class PassageTest {
         Meeting anew = high.settle(PLACE, withNewOrder, winner, low, 10);
         assertNotSame(settled, anew);
         assertEquals(Turn.GO, anew.turnOf(HIGH_ID, NO_WAY_BACK, 10));
+    }
+
+    @Test
+    void whatIsSettledIsKnownToBothAndNothingElse() {
+        Side first = side(LOW_ID);
+        Side second = side(HIGH_ID);
+        assertNull(low.known(PLACE, first, second, 0));
+        Meeting settled = low.settle(PLACE, first, second.at(true), high, 0);
+
+        assertEquals(Turn.GO, settled.turnOf(HIGH_ID, WAY_BACK, 0), "the one inside goes");
+        assertSame(settled, low.known(PLACE, first, second, 10));
+        assertSame(settled, high.known(PLACE, second, first, 10));
+        assertNull(low.known(PLACE, first, side(THIRD_ID), 10));
     }
 
     @Test

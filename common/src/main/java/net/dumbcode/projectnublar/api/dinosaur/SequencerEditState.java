@@ -83,7 +83,8 @@ public final class SequencerEditState {
                         biome -> PigmentBiomes.classOfId(registries, biome));
         if (chosen == stored) {
             return new RunStart(
-                    CrestLook.withBiomeCrest(stored.withPigmentPull(pull), context.drive()), hidden);
+                    CrestLook.withBiomeCrest(stored.withPigmentPull(pull), context.drive()),
+                    hidden);
         }
         // With no pick a clean genome has the skin set of the drive's biome too.
         DinoData clean = DefaultBase.cleanGenome(edits.getBaseDino());

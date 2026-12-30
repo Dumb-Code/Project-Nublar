@@ -16,9 +16,9 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 
 /**
- * GameTests of the seven dinosaur entity types (F2.1): their category, that vanilla never removes an
- * animal by itself, and how far the server sends each species to a player. Run a test with {@code
- * /test run projectnublar:<name>}, where the name is the method name in lower case:
+ * GameTests of the seven dinosaur entity types (F2.1): their category, that vanilla never removes
+ * an animal by itself, and how far the server sends each species to a player. Run a test with
+ * {@code /test run projectnublar:<name>}, where the name is the method name in lower case:
  *
  * <ul>
  *   <li>{@code everydinosaurtypeisacreatureandisallowedonpeaceful}

@@ -360,6 +360,46 @@ public final class SpeedGameTests {
                 .thenSucceed();
     }
 
+    /** The rows and the columns at which the path through the lane that turns back begins. */
+    private static final BlockPos BACK_START = new BlockPos(4, FLOOR_Y, 2);
+
+    private static final BlockPos BACK_FIRST_CORNER = BACK_START.south(12);
+    private static final BlockPos BACK_SECOND_CORNER = BACK_FIRST_CORNER.east(12);
+    private static final BlockPos BACK_GOAL = BACK_SECOND_CORNER.north(10);
+
+    /**
+     * The lane is 2 blocks wide and turns back by two square corners. For the second one the animal
+     * swings wide only when it is round the first: a line beside the path that begins before the
+     * first corner leads into the wall behind it.
+     */
+    public static void aRunningGallimimusTurnsBackThroughANarrowLane(GameTestHelper helper) {
+        int firstX = BACK_START.getX() - 1;
+        int lastX = BACK_GOAL.getX() + 2;
+        int lastZ = BACK_FIRST_CORNER.getZ() + 2;
+        List<AABB> walls =
+                List.of(
+                        placeWall(helper, firstX, 1, firstX, lastZ),
+                        placeWall(helper, firstX, lastZ, lastX, lastZ),
+                        placeWall(helper, lastX, 1, lastX, lastZ),
+                        placeWall(helper, firstX + 3, 1, lastX - 3, lastZ - 3));
+        Walk run = new Walk(helper, EntityInit.GALLIMIMUS.get(), BACK_START);
+        run.animal.setYRot(0);
+        run.restart();
+        helper.onEachTick(() -> assertTouchesNoWall(helper, run.animal, walls));
+        List<BlockPos> corners =
+                List.of(BACK_START, BACK_FIRST_CORNER, BACK_SECOND_CORNER, BACK_GOAL);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> run.sendAlong(corners, run.animal.runModifier()))
+                .thenWaitUntil(run::assertRestsAtGoal)
+                .thenExecute(() -> {
+                    double least = run.leastStep(place -> place.z > BACK_FIRST_CORNER.getZ() - 6);
+                    helper.assertTrue(least > STILL, "it stops in the lane");
+                })
+                .thenSucceed();
+    }
+
     /**
      * Two walls of 4 blocks on each side of a lane that goes to higher x and then to higher z.
      *

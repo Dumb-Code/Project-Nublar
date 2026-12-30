@@ -104,7 +104,8 @@ public final class BackOutGameTests {
         BRACHIOSAURUS(4, 5),
         VELOCIRAPTOR(2, 2),
         TRICERATOPS(3, 3),
-        DILOPHOSAURUS(2, 2);
+        DILOPHOSAURUS(2, 2),
+        PARASAUROLOPHUS(3, 4);
 
         /** The rows of its narrow lane, and of the narrowest lane round whose corner it gets. */
         private final int rows;
@@ -133,6 +134,7 @@ public final class BackOutGameTests {
                 case VELOCIRAPTOR -> EntityInit.VELOCIRAPTOR.get();
                 case TRICERATOPS -> EntityInit.TRICERATOPS.get();
                 case DILOPHOSAURUS -> EntityInit.DILOPHOSAURUS.get();
+                case PARASAUROLOPHUS -> EntityInit.PARASAUROLOPHUS.get();
             };
         }
     }
@@ -193,7 +195,7 @@ public final class BackOutGameTests {
 
     /** The lane is 40 blocks long: there is no limit of blocks or ticks. */
     public static void aDeadEndFortyBlocksLong(GameTestHelper helper) {
-        Field field = new Field(helper, 6);
+        Field field = deadEnds(helper);
         for (Adult adult : Adult.values()) {
             field.add(adult, adult.rows, 40);
         }
@@ -219,7 +221,7 @@ public final class BackOutGameTests {
 
     /** The end of its lane lies a block higher, and before the mouth it wades through a ford. */
     public static void aDeadEndWithAStepAndAFord(GameTestHelper helper) {
-        Field field = new Field(helper, 6);
+        Field field = deadEnds(helper);
         for (Adult adult : Adult.values()) {
             Lane lane = field.add(adult, adult.rows, LONG_LANE_BLOCKS);
             field.lay(END_X + 1, lane.behind() - 1, lane, FLOOR_Y, Blocks.STONE);
@@ -615,14 +617,19 @@ public final class BackOutGameTests {
     /**
      * It walked in round the corner of its lane, and it backs out round that by the same way. The
      * lanes are the narrowest one round whose corner the body gets, and one a block wider. It comes
-     * in as in the measured walks.
+     * in as in the measured walks. Such a lane needs 18 rows, so there is room for six at once.
      */
     public static void aDeadEndWithABend(GameTestHelper helper) {
-        Field field = deadEnds(helper);
+        Field field = new Field(helper, 6);
+        List<Adult> six = List.of(Adult.values()).subList(0, 6);
         field.comeOut(
                 List.of(
-                        () -> addAll(adult -> addWithABend(field, adult, 0)),
-                        () -> addAll(adult -> addWithABend(field, adult, 1))),
+                        () -> six.forEach(adult -> addWithABend(field, adult, 0)),
+                        () -> six.forEach(adult -> addWithABend(field, adult, 1)),
+                        () -> {
+                            addWithABend(field, Adult.PARASAUROLOPHUS, 0);
+                            addWithABend(field, Adult.PARASAUROLOPHUS, 1);
+                        }),
                 Lane::assertWentOutOnce);
     }
 
@@ -713,7 +720,7 @@ public final class BackOutGameTests {
 
     /** The lane is open at both ends, and its goal lies ahead. */
     public static void throughALaneTooNarrowToTurnInItWalksOn(GameTestHelper helper) {
-        Field field = new Field(helper, 6);
+        Field field = deadEnds(helper);
         for (Adult adult : Adult.values()) {
             Lane lane = field.addOpen(adult, adult.rows, LONG_LANE_BLOCKS);
             lane.goal = new BlockPos(END_X - GOAL_BLOCKS, FLOOR_Y, lane.goal.getZ());
@@ -1119,7 +1126,7 @@ public final class BackOutGameTests {
          */
         Lane addAtWall(Adult adult) {
             int row = this.nextMiddleRow();
-            this.fill(END_X, END_X, row - 8, row + 8);
+            this.fill(END_X, END_X, row - 8, row + 7);
             Vec3 at = new Vec3(END_X + 3, FLOOR_Y, row + 0.5);
             BlockPos goal = new BlockPos(END_X + 25, FLOOR_Y, row);
             Lane lane = this.addAt(adult, at, Direction.WEST, goal);

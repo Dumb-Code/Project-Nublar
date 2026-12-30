@@ -37,8 +37,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Forward the prey of a hunter is in no way of his, and neither is who sits on something or any
  * other animal of the game. Backward each of them is: nothing pushes the body back there. A swimmer
- * goes round nobody: who waits before the only ledge, or lies on it, would keep it in the water. The
- * push moves him on.
+ * goes round nobody: who waits before the only ledge, or lies on it, would keep it in the water.
+ * The push moves him on.
  *
  * <p>Cost: one entity search in a tick for the first steps, and mostly one more for a look ahead.
  * Nothing stays for the next tick. One per animal, for the server thread only.
@@ -79,6 +79,11 @@ final class Surroundings {
             this.found = this.search(this.searched);
         }
         return this.found;
+    }
+
+    /** Lets the next test search again, also in this tick. */
+    void forget() {
+        this.searched = null;
     }
 
     private static boolean contains(AABB outer, AABB inner) {

@@ -104,9 +104,7 @@ public final class CrestLook {
      */
     public static String shape(DinoData genome, UUID animal) {
         String named = named(genome);
-        return named != null
-                ? named
-                : SHAPES.get(Math.floorMod(animal.hashCode(), SHAPES.size()));
+        return named != null ? named : SHAPES.get(Math.floorMod(animal.hashCode(), SHAPES.size()));
     }
 
     /**

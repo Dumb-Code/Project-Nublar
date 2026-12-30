@@ -96,7 +96,6 @@ Package net.dumbcode.projectnublar.entity.dinosaur.ai.task -> net.dumbcode.proje
 Package net.dumbcode.projectnublar.entity.dinosaur.ai.task -> net.dumbcode.projectnublar.util is on a cycle
 Package net.dumbcode.projectnublar.entity.dinosaur.ai.util -> net.dumbcode.projectnublar.entity.dinosaur is on a cycle
 Package net.dumbcode.projectnublar.entity.dinosaur.ai.util -> net.dumbcode.projectnublar.registry is on a cycle
-Package net.dumbcode.projectnublar.entity.dinosaur.ai.util -> net.dumbcode.projectnublar.util is on a cycle
 Package net.dumbcode.projectnublar.entity.dinosaur.animation -> net.dumbcode.projectnublar.entity.dinosaur is on a cycle
 Package net.dumbcode.projectnublar.entity.dinosaur.animation -> net.dumbcode.projectnublar.registry is on a cycle
 Package net.dumbcode.projectnublar.entity.dinosaur.animation -> net.dumbcode.projectnublar.util is on a cycle

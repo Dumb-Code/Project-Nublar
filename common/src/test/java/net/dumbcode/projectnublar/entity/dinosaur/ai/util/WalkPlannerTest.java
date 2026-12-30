@@ -74,6 +74,7 @@ class WalkPlannerTest {
         Limits limits;
         double pace;
         Pose pose = new Pose(0.5, 0.5, 0, 0, 0);
+        private final double fastestStroll;
         private double homeBlocks = Double.POSITIVE_INFINITY;
         private boolean hasOperation;
         private boolean isInAir;
@@ -92,11 +93,15 @@ class WalkPlannerTest {
         /** No longer interval than this is free. */
         private double longestFree = Double.POSITIVE_INFINITY;
 
+        /** So many first steps from a stand are not free: something is near for that long. */
+        int closedFirstSteps;
+
         private double drivenSpeed;
         private double drivenBend;
 
         private FakeBody(Species species, double pace) {
             this.limits = species.limits;
+            this.fastestStroll = species.stroll;
             this.pace = pace;
         }
 
@@ -132,10 +137,16 @@ class WalkPlannerTest {
             this.tests++;
             double x = to.x() - from.x();
             double z = to.z() - from.z();
-            if (Math.hypot(x, z) > this.longestFree) {
+            double way = Math.hypot(x, z);
+            if (way > this.longestFree) {
                 return false;
             }
-            int parts = 1 + (int) Math.hypot(x, z);
+            boolean isFirstStep = from.speed() == 0 && way < 1.5 * this.limits.speedUp();
+            if (isFirstStep && this.closedFirstSteps > 0) {
+                this.closedFirstSteps--;
+                return false;
+            }
+            int parts = 1 + (int) way;
             for (int part = 1; part <= parts; part++) {
                 double share = part / (double) parts;
                 if (this.overlaps(
@@ -178,6 +189,23 @@ class WalkPlannerTest {
         @Override
         public double groundSpeed(double speedModifier) {
             return this.pace * speedModifier;
+        }
+
+        @Override
+        public double fastestStroll() {
+            return this.fastestStroll;
+        }
+
+        @Override
+        public boolean isInALane(Pose pose) {
+            return this.isClosedBeside(pose, 1) && this.isClosedBeside(pose, -1);
+        }
+
+        private boolean isClosedBeside(Pose pose, int side) {
+            double left = side * this.limits.radius();
+            double x = pose.x() + left * Math.cos(pose.yaw());
+            double z = pose.z() + left * Math.sin(pose.yaw());
+            return !this.isFree(pose, new Pose(x, z, pose.yaw(), 0, 0), 0);
         }
 
         @Override
@@ -241,6 +269,8 @@ class WalkPlannerTest {
         final List<BlockPos> bridge = new ArrayList<>();
         @Nullable BlockPos takeOff;
         double lineYaw;
+
+        boolean isLevel = true;
 
         /** Whether the pass point is a gap: its line can be given up. */
         boolean isGap;
@@ -347,7 +377,7 @@ class WalkPlannerTest {
 
         @Override
         public boolean isLevel(Path path, int from, int to) {
-            return true;
+            return this.isLevel;
         }
 
         @Override
@@ -1417,6 +1447,24 @@ class WalkPlannerTest {
         lane.tickToCurve();
         assertEquals(0, lane.planner.room());
         assertTrue(lane.route.failed.isEmpty());
+    }
+
+    /** While another one goes back for it, a body that walks stops, and walks on after that. */
+    @Test
+    void aBodyThatStopsForAnotherOneTakesNoNewWay() {
+        Scene scene = new Scene(Species.TRICERATOPS, Species.TRICERATOPS.stroll);
+        scene.planner.adopt(straight(40), 0);
+        while (scene.body.pose.speed() < Species.TRICERATOPS.stroll) {
+            scene.planner.tick();
+        }
+        while (scene.body.pose.speed() > 0) {
+            double speed = scene.body.pose.speed();
+            scene.planner.brakeAnew();
+            assertTrue(scene.body.pose.speed() < speed, "it walks on");
+            assertNull(scene.planner.curve());
+        }
+        assertEquals(0, scene.body.halts, "it stopped in one tick");
+        scene.tickToCurve();
     }
 
     @Test

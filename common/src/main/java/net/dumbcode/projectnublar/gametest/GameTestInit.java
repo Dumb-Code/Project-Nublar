@@ -4233,6 +4233,8 @@ public final class GameTestInit {
                 () -> SpeedGameTests::aRunningTyrannosaurusSlowsBeforeACornerNeverTouchesTheWallAndIsAtItsRunAgainAfterIt);
         TEST_FUNCTIONS.register("atyrannosaurusrunsroundthecornerofalaneandnevertouchesthewall",
                 () -> SpeedGameTests::aTyrannosaurusRunsRoundTheCornerOfALaneAndNeverTouchesTheWall);
+        TEST_FUNCTIONS.register("arunninggallimimusturnsbackthroughanarrowlane",
+                () -> SpeedGameTests::aRunningGallimimusTurnsBackThroughANarrowLane);
         TEST_FUNCTIONS.register("ahunterturnsatapencorneranddoesnottouchthefence",
                 () -> SpeedGameTests::aHunterTurnsAtAPenCornerAndDoesNotTouchTheFence);
         TEST_FUNCTIONS.register("ahunterturnsatacornerofstoneanddoesnottouchthewall",
@@ -4443,6 +4445,16 @@ public final class GameTestInit {
                 () -> PassageGameTests::sameNeedAndWeightIsSettledByTheId);
         TEST_FUNCTIONS.register("whenneithergetsonfor100ticksbothseekanotherwayorend",
                 () -> PassageGameTests::whenNeitherGetsOnFor100TicksBothSeekAnotherWayOrEnd);
+        TEST_FUNCTIONS.register("twoheadoninalaneforone",
+                () -> PassageGameTests::twoHeadOnInALaneForOne);
+        TEST_FUNCTIONS.register("bothinsideonebacksout",
+                () -> PassageGameTests::bothInsideOneBacksOut);
+        TEST_FUNCTIONS.register("awaybackofmorethan100ticksisnottimedoutwhileitgetson",
+                () -> PassageGameTests::aWayBackOfMoreThan100TicksIsNotTimedOutWhileItGetsOn);
+        TEST_FUNCTIONS.register("anawardinsidethewaybackpermitsnosecondone",
+                () -> PassageGameTests::anAwardInsideTheWayBackPermitsNoSecondOne);
+        TEST_FUNCTIONS.register("twoheadonwherebothfitpasswithnostepback",
+                () -> PassageGameTests::twoHeadOnWhereBothFitPassWithNoStepBack);
         TEST_FUNCTIONS.register("twoinopengroundstandsidebysidewithnotrunkintheother",
                 () -> PassageGameTests::twoInOpenGroundStandSideBySideWithNoTrunkInTheOther);
         TEST_FUNCTIONS.register("arowofthreethatrestisgoneround",

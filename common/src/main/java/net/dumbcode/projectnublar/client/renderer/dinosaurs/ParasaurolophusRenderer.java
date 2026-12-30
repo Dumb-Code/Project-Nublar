@@ -11,7 +11,8 @@ public class ParasaurolophusRenderer extends DinosaurRenderer {
     private static final float SHADOW_RADIUS = 0.98F;
 
     /** The Parasaurolophus renderer, drawing {@code model}. */
-    public ParasaurolophusRenderer(EntityRendererProvider.Context renderManager, GeoModel<Dinosaur> model) {
+    public ParasaurolophusRenderer(
+            EntityRendererProvider.Context renderManager, GeoModel<Dinosaur> model) {
         super(renderManager, model, SHADOW_RADIUS);
     }
 }

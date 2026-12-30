@@ -14,6 +14,7 @@ import java.util.function.Predicate;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.BodySpine;
 import net.dumbcode.projectnublar.api.dinosaur.BodySpine.TrunkBox;
+import net.dumbcode.projectnublar.entity.dinosaur.BareDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.Trunk;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Curve;
@@ -224,6 +225,22 @@ class SweptBodyTest {
             assertTrue(body.isFree(at, to, 0), "width " + animal.width + " at yaw " + yaw);
             at = to;
         }
+    }
+
+    /**
+     * It walked straight up to a wall, and the front of its trunk is past the middle of it. That
+     * gets out on the side of the body only: a step away from the wall goes no deeper, and one
+     * nearer to it does.
+     */
+    @Test
+    void aTrunkPastTheMiddleOfAWallGetsOutOnItsOwnSide() {
+        this.world.fill(-4, 0, 2, 4, 3, 2, Blocks.STONE);
+        Animal animal = new Animal(this.world, 0.5, 1.5, 0.94F, 2.43F);
+        animal.spine = spine(1.18, 0.12, 1.07, 1.22, 2.43);
+        SweptBody body = new SweptBody(animal);
+        assertTrue(body.isFree(animal.pose(0), new Pose(0.5, 1.3, 0, -0.1, TINY), 0));
+        assertTrue(body.isFree(animal.pose(0), new Pose(0.45, 1.3, 0, -0.1, TINY), 0));
+        assertFalse(body.isFree(animal.pose(0), new Pose(0.5, 1.52, 0, 0.1, TINY), 0));
     }
 
     /** The movement box has 0.075 blocks to the block, and the trunk goes 0.035 into it. */
@@ -1256,6 +1273,31 @@ class SweptBodyTest {
         assertTrue(this.goesTo(body, 0.4));
     }
 
+    /**
+     * The other one stands beside it, with the rear of its trunk behind the animal. Each step back
+     * leads away from its middle, and still no step goes into that rear.
+     */
+    @Test
+    void aStepBackFromTheMiddleOfABodyDoesNotGoIntoItsTrunk() {
+        Animal animal = Animal.triceratops(this.world, 0.5, 0.5);
+        SweptBody body = new SweptBody(animal);
+        AABB middle = boxAt(-1.5, 1);
+        double rear = -0.51 - 1.67 / 2;
+
+        animal.obstacles = List.of(standing(List.of(middle, boxAt(0, 0.5 + rear - 0.5)), 0));
+        assertFalse(stepsBack(body, 0.09), "a light touch");
+        assertTrue(stepsBack(body, 0.11));
+
+        animal.obstacles = List.of(standing(List.of(middle, boxAt(0, 2.5)), 0.5));
+        assertFalse(stepsBack(body, 0.11), "it gets out of it");
+        animal.obstacles = List.of(standing(List.of(middle, boxAt(0, 0.5 + rear - 0.5)), 0.5));
+        assertFalse(stepsBack(body, 0.11), "two that lie in each other part");
+    }
+
+    private static boolean stepsBack(SweptBody body, double blocks) {
+        return body.meetsBody(new Pose(0.5, 0.5, 0, 0, 0), new Pose(0.5, 0.5 - blocks, 0, 0, 0));
+    }
+
     /** After 20 ticks another one that comes is 2 blocks nearer. */
     @Test
     void aBodyThatWalksIsWhereItWillBe() {
@@ -1313,6 +1355,11 @@ class SweptBodyTest {
 
     private static Obstacle standing(AABB box, double depth) {
         return new Obstacle(null, List.of(box), Kind.ROUND, Onward.NOWHERE, depth);
+    }
+
+    /** Another animal with a movement box and one more. */
+    private static Obstacle standing(List<AABB> boxes, double depth) {
+        return new Obstacle(BareDinosaur.make(), boxes, Kind.ROUND, Onward.NOWHERE, depth);
     }
 
     private static Obstacle walking(AABB box, double speedZ) {

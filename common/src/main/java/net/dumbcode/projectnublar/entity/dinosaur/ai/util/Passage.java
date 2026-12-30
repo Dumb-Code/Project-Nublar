@@ -55,6 +55,11 @@ final class Passage {
                         .thenComparing(Comparator.comparingDouble(Side::kilograms).reversed())
                         .thenComparingInt(Side::id);
 
+        /** Returns the same body, inside the passage or not. */
+        Side at(boolean isInside) {
+            return new Side(this.id, this.order, isInside, this.leastShare, this.kilograms);
+        }
+
         private boolean goesBefore(Side other) {
             return FIRST.compare(this, other) < 0;
         }
@@ -72,12 +77,8 @@ final class Passage {
      * @param now the game time
      */
     Meeting settle(BlockPos place, Side self, Side other, @Nullable Passage ofOther, long now) {
-        this.forgetOld(self);
-        Meeting known = this.find(place, other, now);
+        Meeting known = this.known(place, self, other, now);
         if (known != null) {
-            if (!known.isOver(now)) {
-                known.place = place.immutable();
-            }
             return known;
         }
         Meeting settled = new Meeting(place.immutable(), self, other, now);
@@ -86,6 +87,20 @@ final class Passage {
             ofOther.meetings.add(settled);
         }
         return settled;
+    }
+
+    /**
+     * Returns what was settled before, as {@link #settle} would; null for nothing. It does not read
+     * which of the two is inside.
+     */
+    @Nullable
+    Meeting known(BlockPos place, Side self, Side other, long now) {
+        this.forgetOld(self);
+        Meeting known = this.find(place, other, now);
+        if (known != null && !known.isOver(now)) {
+            known.place = place.immutable();
+        }
+        return known;
     }
 
     /**

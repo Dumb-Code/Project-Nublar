@@ -76,7 +76,8 @@ class CrestLookTest {
     void animalsWithNoCrestInTheirGenomeShowAllThree() {
         Set<String> shapes = new HashSet<>();
         for (int i = 0; i < 100; i++) {
-            shapes.add(CrestLook.shape(new DinoData(), UUID.nameUUIDFromBytes(new byte[] {(byte) i})));
+            shapes.add(
+                    CrestLook.shape(new DinoData(), UUID.nameUUIDFromBytes(new byte[] {(byte) i})));
         }
         assertEquals(Set.copyOf(CrestLook.SHAPES), shapes);
     }

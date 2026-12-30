@@ -213,7 +213,8 @@ final class PathReplan {
         this.pathIntoOthers = this.navigation.isDone() ? null : this.navigation.getPath();
     }
 
-    private boolean leadsIntoOthers() {
+    /** Returns whether the path in use leads into others and the search round them has not run. */
+    boolean leadsIntoOthers() {
         return this.pathIntoOthers != null
                 && this.pathIntoOthers == this.navigation.getPath()
                 && !this.navigation.isDone();

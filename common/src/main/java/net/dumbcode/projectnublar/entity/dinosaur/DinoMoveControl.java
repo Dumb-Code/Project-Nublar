@@ -276,20 +276,27 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
         if (this.lyingDown() || speedModifier <= 0) {
             return 0;
         }
-        double attribute = this.speedAttribute();
-        double modifier = GroundSpeed.pathModifier(speedModifier, attribute);
-        // In water the swim factor has the ramp and the stamina rule of a sprint (SwimEffort).
-        double speed =
-                this.swims()
-                        ? SwimTravel.calmSpeed(this.mob, modifier) * this.plannedSwimFactor
-                        : GroundSpeed.groundSpeed(
-                                        this.allowedModifier(modifier, attribute), attribute)
-                                * GroundSpeed.soilShare(this.mob.soilFactor());
+        double speed = this.speedOf(speedModifier);
         if (speedModifier != this.paceModifier || !isSame(speed, this.pace)) {
             this.paceModifier = speedModifier;
             this.pace = speed;
         }
         return this.pace;
+    }
+
+    /** Returns the ground speed of the fastest stroll now, in blocks per tick. */
+    public double fastestStroll() {
+        return this.speedOf(this.mob.fastestStrollModifier());
+    }
+
+    private double speedOf(double speedModifier) {
+        double attribute = this.speedAttribute();
+        double modifier = GroundSpeed.pathModifier(speedModifier, attribute);
+        // In water the swim factor has the ramp and the stamina rule of a sprint (SwimEffort).
+        return this.swims()
+                ? SwimTravel.calmSpeed(this.mob, modifier) * this.plannedSwimFactor
+                : GroundSpeed.groundSpeed(this.allowedModifier(modifier, attribute), attribute)
+                        * GroundSpeed.soilShare(this.mob.soilFactor());
     }
 
     private double allowedModifier(double modifier, double attribute) {
@@ -762,7 +769,7 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
         Pose planned = CurveStep.next(pose, speed, bend, this.limits(), this.isSprint);
         if (planned.speed() < 0 && !this.swims()) {
             boolean mayGo = this.mayGoBackward();
-            this.isHeldBackward = mayGo && SweptBody.meetsBody(this.mob, planned);
+            this.isHeldBackward = mayGo && SweptBody.meetsBody(this.mob, pose, planned);
             if (!mayGo || this.isHeldBackward) {
                 this.stand();
                 return;

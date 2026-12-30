@@ -183,7 +183,10 @@ final class LookSets {
                 "The skin of " + name + " has the layers " + drawn + ", not " + expected);
     }
 
-    /** The base and each row of the set but the closed eyes; one horn row and maybe its tips, or one crest row. */
+    /**
+     * The base and each row of the set but the closed eyes; one horn row and maybe its tips, or one
+     * crest row.
+     */
     private static Set<Identifier> expectedFiles(
             UUID id, Body body, SkinSet set, Gender sex, DinoData genome) {
         Identifier species = EntityType.getKey(body.type());

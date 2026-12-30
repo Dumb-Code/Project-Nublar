@@ -4,5 +4,5 @@
   "function": "projectnublar:eachspeciesuptotwowidewalksthroughacorridortwowideandthebrachiosaurusstaysout",
   "max_ticks": 2850,
   "sky_access": true,
-  "structure": "projectnublar:herd_arena"
+  "structure": "projectnublar:herd_track"
 }

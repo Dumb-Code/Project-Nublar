@@ -236,6 +236,16 @@ class BackOutTest {
         }
 
         @Override
+        public double fastestStroll() {
+            return this.pace;
+        }
+
+        @Override
+        public boolean isInALane(Pose pose) {
+            return false;
+        }
+
+        @Override
         public double groundSpeed(double speedModifier) {
             return this.pace * speedModifier;
         }
@@ -334,6 +344,19 @@ class BackOutTest {
                         hitsAWall(adult, world, earlier, side),
                         adult + " could turn at z " + before + " to side " + side);
             }
+        }
+    }
+
+    /**
+     * The look goes in longer steps than the body, and the trunk of a Brachiosaurus is as wide as
+     * its lane. Wherever it stood before, no step of its curve goes into the wall.
+     */
+    @Test
+    void theCurveOutIsFreeInEachStepOfTheBody() {
+        for (int i = 0; i < 50; i++) {
+            double z = 12 - i * 0.013;
+            Walker walker = new Walker(Adult.BRACHIOSAURUS, lane(3), 1.5, z, 0);
+            assertEquals(Answer.IS_OUT, walker.run(begin(walker, new Trail())), "from z " + z);
         }
     }
 
@@ -603,6 +626,32 @@ class BackOutTest {
         return new Walker(adult, tunnel(adult, way), 0.5 + blocks, 6, yaw);
     }
 
+    /**
+     * It walked up to a wall at a slant, as far as its movement box goes. The front of its trunk is
+     * past the middle of the blocks of that wall, and it still gets out of them backward.
+     */
+    @Test
+    void fromAWallBeforeItsNoseItGoesBack() {
+        for (Adult adult : Adult.values()) {
+            for (double yaw : new double[] {-0.4, -0.25, 0, 0.25, 0.4}) {
+                SweptBodyTest.World world = new SweptBodyTest.World();
+                world.fill(-24, -1, -40, 24, -1, END_Z + 8, Blocks.STONE);
+                world.fill(-24, 0, END_Z, 24, WALL_HEIGHT, END_Z, Blocks.STONE);
+                double z = END_Z - Math.ceil(adult.width) / 2;
+                Trail trail = new Trail();
+                for (double back = 8; back > 0; back -= 0.1) {
+                    double x = 0.5 + back * Math.sin(yaw);
+                    trail.note(new Pose(x, z - back * Math.cos(yaw), yaw, 0.1, 0));
+                }
+                Walker walker = new Walker(adult, world, 0.5, z, yaw);
+
+                Answer answer = walker.run(begin(walker, trail));
+
+                assertEquals(Answer.IS_OUT, answer, adult + " with the yaw " + yaw);
+            }
+        }
+    }
+
     /** It sees that no way leads out, so it does not even begin. */
     @Test
     void inAPenOfOneBodyLengthItStands() {
@@ -615,6 +664,52 @@ class BackOutTest {
 
             assertEquals(Answer.NO_WAY, walker.run(begin(walker, new Trail())), adult.name());
             assertEquals(start, walker.pose, adult + " moved");
+        }
+    }
+
+    /**
+     * For another one it does not set off when a block, or a body, closes its way far behind it.
+     * With nothing there it goes out as always.
+     */
+    @Test
+    void forAnotherOneItSetsOffOnlyWhenItsWholeWayBackIsFree() {
+        SweptBodyTest.World closed = lane(3);
+        closed.fill(0, 0, 1, 3, 1, 1, Blocks.STONE);
+        Walker beforeABlock = atTheEnd(Adult.TRICERATOPS, closed);
+        Walker beforeABody = atTheEnd(Adult.TRICERATOPS, lane(3));
+        beforeABody.bodyAtZ = 2;
+        for (Walker walker : List.of(beforeABlock, beforeABody)) {
+            Pose start = walker.pose;
+            BackOut backOut = new BackOut(walker);
+            backOut.beginForOther(new Trail());
+            assertTrue(backOut.looksToEnd());
+            assertEquals(Answer.NO_WAY, walker.run(backOut));
+            assertEquals(start, walker.pose, "it set off");
+        }
+
+        Walker free = atTheEnd(Adult.TRICERATOPS, lane(3));
+        BackOut backOut = new BackOut(free);
+        backOut.beginForOther(new Trail());
+        assertEquals(Answer.IS_OUT, free.run(backOut));
+        assertTrue(free.onlyChange() > 0, "it did not go out backward");
+    }
+
+    /**
+     * Its way leads on elsewhere while it goes back, and it looks anew from there. The step that it
+     * made just before that counts, or it would turn a step beside the room that it found.
+     */
+    @Test
+    void withANewWayOnItsWayBackItTurnsWhereTheRoomIs() {
+        for (Adult adult : Adult.values()) {
+            Walker walker = atTheEnd(adult, lane(adult.lane()));
+            double start = walker.pose.z();
+            BackOut backOut = begin(walker, new Trail());
+            while (walker.pose.z() > start - 1) {
+                assertEquals(Answer.GOES_ON, backOut.tick(), adult + " goes back");
+            }
+            backOut.noteNewWay();
+
+            assertEquals(Answer.IS_OUT, walker.run(backOut), adult + " turns");
         }
     }
 

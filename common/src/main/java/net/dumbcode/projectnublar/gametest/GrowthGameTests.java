@@ -151,8 +151,8 @@ public final class GrowthGameTests {
     // Size and stats.
 
     /**
-     * Seven adults made as {@code /summon} makes them have the stats of their species files, and each
-     * species has its own pace.
+     * Seven adults made as {@code /summon} makes them have the stats of their species files, and
+     * each species has its own pace.
      */
     public static void eachSummonedSpeciesHasTheStatsOfItsFile(GameTestHelper helper) {
         List<AdultStats> species =

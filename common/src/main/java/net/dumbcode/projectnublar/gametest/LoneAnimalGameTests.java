@@ -110,6 +110,9 @@ public final class LoneAnimalGameTests {
      * A whole day of each species, from one morning to the next. It begins hungry and thirsty, 9
      * blocks from its food and its water, and later its sleep comes. Walls of stone, higher than
      * the eyes of a Brachiosaurus, stand between the seven, so none of them sees another animal.
+     *
+     * <p>The lids of the feeders are open. A hungry meat eater whose feeder is shut looks for prey
+     * instead, and with none in its pen it would eat only when it comes by the feeder by chance.
      */
     public static void eachSpeciesLivesADayAlone(GameTestHelper helper) {
         WalkScenes.requireClockChangeAllowed(helper);
@@ -122,7 +125,7 @@ public final class LoneAnimalGameTests {
             BlockPos corner = species.corner();
             int x = corner.getX() + 1;
             int middleZ = corner.getZ() + species.length / 2 + 1;
-            blocks.feeder(new BlockPos(x + 18, FLOOR_Y, middleZ - 5), species.food);
+            blocks.openFeeder(new BlockPos(x + 18, FLOOR_Y, middleZ - 5), species.food);
             blocks.water(x + 18, middleZ + 5);
             CompoundTag needs = DrinkGameTests.savedNeeds(HALF_PERCENT);
             needs.putFloat(MealGameTests.HUNGER_BAR_KEY, HALF_PERCENT);

@@ -42,7 +42,14 @@ public final class YoungFollowGameTests {
     private static final int FENCE_X = 12;
 
     /** The first column of the ridge over which a parent steps. */
-    private static final int RIDGE_X = 14;
+    private static final int RIDGE_X = 22;
+
+    /** The rows of the lane with the ridge: from its middle a whole circle fits to each side. */
+    private static final int FIRST_ROW = 42;
+
+    private static final int LAST_ROW = 70;
+
+    private static final int RIDGE_ROW = (FIRST_ROW + LAST_ROW) / 2;
 
     /** The height of the walls of a lane: nobody steps up there, also not from a ridge. */
     private static final int LANE_WALL = 6;
@@ -341,23 +348,24 @@ public final class YoungFollowGameTests {
      * A ridge of 2 blocks lies across a closed lane, with the water behind it. The adult steps over
      * it, and its young cannot. The young stands at the foot of the ridge, so there is no room for
      * the wide adult over its block: its parent comes to a place beside it, and does not stop on
-     * top of the ridge. In open ground a search would end before it finds the way over the ridge.
+     * top of the ridge. On both sides of the ridge the lane has room for its half circle. In open
+     * ground a search would end before it finds the way over the ridge.
      */
     public static void aLoneBrachiosaurusThatSteppedOverABankToDrinkComesBackToItsYoungBelowIt(
             GameTestHelper helper) {
         LandPathGameTests.setMorning(helper);
-        SwimLake pool = SwimLake.pit(helper, 28, 28, MIDDLE_ROW, MIDDLE_ROW, 1);
+        SwimLake pool = SwimLake.pit(helper, 36, 36, RIDGE_ROW, RIDGE_ROW, 1);
         placeLane(pool);
         pool.fill(
-                new BlockPos(RIDGE_X, FLOOR_Y, 8),
-                new BlockPos(RIDGE_X + 2, FLOOR_Y + 1, 14),
+                new BlockPos(RIDGE_X, FLOOR_Y, FIRST_ROW),
+                new BlockPos(RIDGE_X + 2, FLOOR_Y + 1, LAST_ROW),
                 Blocks.STONE);
         Family family =
                 new Family(
                         helper,
                         EntityInit.BRACHIOSAURUS.get(),
-                        BabyGameTests.at(9.5, 12.5),
-                        BabyGameTests.at(6.5, 12.5));
+                        BabyGameTests.at(17.5, RIDGE_ROW + 0.5),
+                        BabyGameTests.at(14.5, RIDGE_ROW + 0.5));
         ChunkLoadWatch.guard(helper);
         helper.startSequence()
                 .thenWaitUntil(family::assertTogether)
@@ -366,7 +374,7 @@ public final class YoungFollowGameTests {
                 .thenExecute(() -> {
                     double x = LandPathGameTests.relative(helper, family.adult).x;
                     helper.assertTrue(x > RIDGE_X + 3, "it drinks at x " + x);
-                    hold(helper, family.young, RIDGE_X - 0.7, 12.5);
+                    hold(helper, family.young, RIDGE_X - 0.7, RIDGE_ROW + 0.5);
                 })
                 .thenWaitUntil(() -> helper.assertFalse(family.drinks(), "it still drinks"))
                 .thenWaitUntil(() -> family.assertIsWestOf(RIDGE_X, 6))
@@ -388,13 +396,15 @@ public final class YoungFollowGameTests {
         }
     }
 
-    /** Builds a lane 7 blocks wide on the track, closed at both ends. */
+    /** Builds the lane with the ridge on the field, closed at both ends. */
     private static void placeLane(SwimLake blocks) {
         int top = FLOOR_Y + LANE_WALL - 1;
-        blocks.fill(new BlockPos(4, FLOOR_Y, 7), new BlockPos(33, top, 7), Blocks.STONE);
-        blocks.fill(new BlockPos(4, FLOOR_Y, 15), new BlockPos(33, top, 15), Blocks.STONE);
-        blocks.fill(new BlockPos(4, FLOOR_Y, 8), new BlockPos(4, top, 14), Blocks.STONE);
-        blocks.fill(new BlockPos(33, FLOOR_Y, 8), new BlockPos(33, top, 14), Blocks.STONE);
+        int before = FIRST_ROW - 1;
+        int behind = LAST_ROW + 1;
+        blocks.fill(new BlockPos(4, FLOOR_Y, before), new BlockPos(49, top, before), Blocks.STONE);
+        blocks.fill(new BlockPos(4, FLOOR_Y, behind), new BlockPos(49, top, behind), Blocks.STONE);
+        blocks.fill(new BlockPos(4, FLOOR_Y, before), new BlockPos(4, top, behind), Blocks.STONE);
+        blocks.fill(new BlockPos(49, FLOOR_Y, before), new BlockPos(49, top, behind), Blocks.STONE);
     }
 
     /** Puts a young at a place on the floor and keeps it there. */

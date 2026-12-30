@@ -895,8 +895,8 @@ final class ChoiceList extends SelectableRows<ChoiceList.Choice> {
         }
 
         /**
-         * Adds a row for each detail layer that the shown animal draws. The horns and
-         * the crest of a Parasaurolophus have lists of their own.
+         * Adds a row for each detail layer that the shown animal draws. The horns and the crest of
+         * a Parasaurolophus have lists of their own.
          */
         private void addDetails(
                 List<Line> lines, DinoData genome, Map<String, String> fixed, String variant) {

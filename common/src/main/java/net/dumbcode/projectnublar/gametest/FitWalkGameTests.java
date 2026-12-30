@@ -60,8 +60,8 @@ public final class FitWalkGameTests {
     /** A path ends up to a block before its goal, and a body stands in the middle of a block. */
     private static final double ARRIVAL_BLOCKS = 1.5;
 
-    /** The path of a wide body may end beside its goal: the farthest rests 2.22 blocks from it. */
-    private static final double WIDE_GOAL_BLOCKS = 2.25;
+    /** The path of the Brachiosaurus may end beside its goal: it rests 2.06 blocks from it. */
+    private static final double WIDEST_GOAL_BLOCKS = 2.1;
 
     /** The path of a wide body may end so far from the goal. */
     private static final double MOST_BLOCKS_TO_GOAL = 2;
@@ -205,19 +205,25 @@ public final class FitWalkGameTests {
      * shifts by 3.3 blocks, which takes 7.4 on its circle. From as far back as the arena lets it,
      * it has 6.1 until its trunk is at the corridor. From row 10.5 the shift takes 6.3, and it ends
      * its turn in the entrance.
+     *
+     * <p>The trunk of the Parasaurolophus leaves 0.1 blocks on each side, so it has to be in line
+     * before it comes in. From 5.5 blocks before the corridor, as the others start, no curve does
+     * that. It gets 12.5 blocks.
      */
     public static void
             eachSpeciesUpToTwoWideWalksThroughACorridorTwoWideAndTheBrachiosaurusStaysOut(
                     GameTestHelper helper) {
         int firstX = 10;
-        int lastX = 15;
+        int fartherX = 7;
         Scene scene = new Scene(helper);
-        BlockState stone = Blocks.STONE.defaultBlockState();
-        scene.fill(firstX, FLOOR_Y, FIRST, lastX, TOP_Y, 11, stone);
-        scene.fill(firstX, FLOOR_Y, 14, lastX, TOP_Y, LAST, stone);
+        fillCorridor(scene, firstX);
         Vec3 start = new Vec3(4.5, FLOOR_Y, 9.5);
         for (Adult adult : adults()) {
-            if (adult.type == EntityInit.TYRANNOSAURUS_REX.get()) {
+            if (adult.type == EntityInit.PARASAUROLOPHUS.get()) {
+                scene.change(() -> fillCorridor(scene, firstX + fartherX));
+                scene.walk(adult, start, GOAL.east(fartherX));
+                scene.change(() -> fillCorridor(scene, firstX));
+            } else if (adult.type == EntityInit.TYRANNOSAURUS_REX.get()) {
                 scene.walk(adult, start.add(0, 0, 1), GOAL);
             } else if (adult.width < 2) {
                 scene.walk(adult, start, GOAL);
@@ -226,6 +232,14 @@ public final class FitWalkGameTests {
             }
         }
         scene.end();
+    }
+
+    /** Sets a corridor 2 wide and 6 long between two walls. */
+    private static void fillCorridor(Scene scene, int firstX) {
+        int lastX = firstX + 5;
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        scene.fill(firstX, FLOOR_Y, FIRST, lastX, TOP_Y, 11, stone);
+        scene.fill(firstX, FLOOR_Y, 14, lastX, TOP_Y, LAST, stone);
     }
 
     /**
@@ -774,9 +788,10 @@ public final class FitWalkGameTests {
             Vec3 place = this.place();
             Vec3 left = place.subtract(this.end);
             double toGoal = place.subtract(this.goal).horizontalDistance();
+            boolean isWidest = this.adult.type == EntityInit.BRACHIOSAURUS.get();
             this.helper.assertTrue(
                     left.horizontalDistance() < ARRIVAL_BLOCKS
-                            && toGoal < (this.adult.width < 1 ? ARRIVAL_BLOCKS : WIDE_GOAL_BLOCKS)
+                            && toGoal < (isWidest ? WIDEST_GOAL_BLOCKS : ARRIVAL_BLOCKS)
                             && Math.abs(left.y) < TOLERANCE,
                     this.name() + " is on its way");
             this.helper.assertTrue(

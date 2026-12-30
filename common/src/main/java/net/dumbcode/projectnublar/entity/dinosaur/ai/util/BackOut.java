@@ -14,7 +14,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>A {@link Look} plays the way back ahead of the body, some blocks at a time, and at each pose
  * of it the curve out to both sides. An animal whose way back ends with no free curve does not
- * begin. Each step is tested once more in its own tick.
+ * begin. Each step is tested once more in its own tick. For another animal that goes first ({@link
+ * Passage}) it begins only when the whole way back is free up to a curve out.
  *
  * <p>It has the body from its start to the end of the curve out, on land and in deep water. From
  * land it goes into water in which it would swim only where it came through it. A body that
@@ -151,13 +152,27 @@ final class BackOut {
         this.blockedAt = Double.NaN;
         this.waitedTicks = 0;
         this.planned = null;
+        this.look.isWhole = false;
         this.lookAnew();
+    }
+
+    /**
+     * Begins a way out for another animal that wants to come past: the body turns round there. It
+     * sets off only when its whole way back is free, up to a curve out.
+     *
+     * @param trail the way by which it came, as in {@link #begin}
+     */
+    void beginForOther(Trail trail) {
+        this.begin(trail, from -> from.yaw() + Math.PI);
+        this.look.isWhole = true;
     }
 
     /** Hears that its way leads on elsewhere. A body on its way back goes on meanwhile. */
     void noteNewWay() {
         if (this.state == State.LOOKS || this.state == State.BACK) {
-            this.beginLook(this.poseOnWay());
+            Pose pose = this.poseOnWay();
+            this.countWayBack(pose);
+            this.beginLook(pose);
         }
     }
 
@@ -198,15 +213,24 @@ final class BackOut {
         return this.state != State.NONE;
     }
 
+    /** Returns whether it still looks if its whole way back is free, and has not set off. */
+    boolean looksToEnd() {
+        return this.isRunning() && this.look.isWhole;
+    }
+
     /** Returns whether the body stands now because an animal or a player is in its way. */
     boolean isWaiting() {
         return this.isRunning() && this.waitedTicks > 0;
     }
 
-    /** Returns the ticks for the whole trail and the curve out: it takes no more than these. */
+    /**
+     * Returns the ticks for the whole trail, or for the way that it has looked at, and the curve
+     * out: it takes no more than these.
+     */
     int workedOutTicks() {
         double curve = WHOLE_TURN * this.body.limits().radius();
-        double blocks = LOOK_BLOCKS + this.way.trail.blocks() + curve;
+        double back = Math.max(LOOK_BLOCKS + this.way.trail.blocks(), this.look.blocks);
+        double blocks = back + curve;
         return (int) Math.ceil(blocks / Paces.of(this.body).back());
     }
 
@@ -260,9 +284,7 @@ final class BackOut {
         if (this.state == State.OUT) {
             return this.goOut(pose);
         }
-        // Also what pushes the body counts: only its place tells where its curve is free.
-        this.backedBlocks += blocksBack(this.last, pose);
-        this.last = pose;
+        this.countWayBack(pose);
         if (this.planned != null && isApart(pose, this.planned)) {
             this.lookAnew();
         }
@@ -278,12 +300,24 @@ final class BackOut {
 
     /** Returns how far the look goes from where it began: past the last bend of the trail. */
     private double lookBlocks() {
+        if (this.look.isWhole) {
+            return Double.POSITIVE_INFINITY;
+        }
         return Math.max(this.backedBlocks + LOOK_BLOCKS, this.bentBlocks) - this.lookedFrom;
     }
 
     /** Whether only the way forward of its curve is left. */
     private boolean goesForward() {
         return this.state == State.OUT && this.curveOut.goesForward;
+    }
+
+    /**
+     * Counts how far the body got since the last count: before each look, or its curve out would
+     * begin a step beside where that found it. What pushes the body counts too.
+     */
+    private void countWayBack(Pose pose) {
+        this.backedBlocks += blocksBack(this.last, pose);
+        this.last = pose;
     }
 
     private static double blocksBack(Pose from, Pose to) {
@@ -295,6 +329,7 @@ final class BackOut {
     private Answer goBack(Pose pose) {
         double free = this.look.blocks - (this.backedBlocks - this.lookedFrom);
         if (this.look.hasFound() && free <= Math.abs(pose.speed()) / 2) {
+            this.look.isWhole = false;
             this.state = State.OUT;
             this.curveOut.begin(pose, this.look.turn, BACK_TURN);
             return this.goOut(pose);
@@ -311,6 +346,7 @@ final class BackOut {
             }
         }
 
+        this.look.isWhole = false;
         this.state = State.BACK;
         Pose next = this.way.step(pose, this.paces.back(), this.body.limits());
         if (this.makesStep(pose, next)) {
@@ -666,6 +702,12 @@ final class BackOut {
         private final CurveOut curveOut = new CurveOut();
         private Paces paces = Paces.NONE;
 
+        /**
+         * Whether the body has not set off, and does so only when the whole way is free: then an
+         * animal or a player behind it closes that too.
+         */
+        private boolean isWhole;
+
         /** Whether the body only has to turn round where it stands on the first curves. */
         private boolean turnsRoundFirst;
 
@@ -680,6 +722,12 @@ final class BackOut {
         private int refused;
 
         private @Nullable Pose onCurve;
+
+        /**
+         * Whether that test goes on in the steps of the body. A long trunk can come past a corner
+         * in the longer steps of the first test, and not in its own.
+         */
+        private boolean isStepByStep;
 
         /** The turn of the free curve out, in radians, above 0 where the yaw grows; 0 for none. */
         private double turn;
@@ -725,6 +773,7 @@ final class BackOut {
             this.blocks = 0;
             this.refused = 0;
             this.onCurve = null;
+            this.isStepByStep = false;
             this.turn = 0;
             this.isClosed = false;
             this.isThrough = false;
@@ -799,12 +848,16 @@ final class BackOut {
                 }
                 to = next;
                 way += Math.abs(next.speed());
-            } while (way < this.body.interval() && !this.curveOut.isOver(to));
+            } while (!this.isStepByStep && way < this.body.interval() && !this.curveOut.isOver(to));
             if (!isFree(this.body, from, to)
                     || !this.body.hasNoseRoom(to)
                     || this.body.leadsIntoWater(from, to)) {
                 this.refused++;
                 this.onCurve = null;
+                this.isStepByStep = false;
+            } else if (this.curveOut.isOver(to) && !this.isStepByStep) {
+                this.onCurve = null;
+                this.isStepByStep = true;
             } else if (this.curveOut.isOver(to)) {
                 this.turn = this.curveOut.side * this.curveOut.wholeTurn;
             } else {
@@ -820,7 +873,8 @@ final class BackOut {
                 to = this.way.step(to, this.paces.back(), this.body.limits());
                 way += Math.abs(to.speed());
             } while (way < this.body.interval());
-            if (!isFree(this.body, this.at, to, this.way.margin())
+            if ((this.isWhole && this.body.meetsBody(this.at, to))
+                    || !isFree(this.body, this.at, to, this.way.margin())
                     || (!this.way.isOnTrail() && this.body.leadsIntoWater(this.at, to))) {
                 this.isClosed = true;
                 return;

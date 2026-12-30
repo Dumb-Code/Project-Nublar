@@ -514,8 +514,7 @@ final class StuckLadder {
             return;
         }
         Path path = this.navigation().getPath();
-        this.isLastForAny =
-                path != null && path.canReach() && this.navigation().hasPathFailed();
+        this.isLastForAny = path != null && path.canReach() && this.navigation().hasPathFailed();
         this.navigation().stop();
         this.isLastAsk = true;
         this.asksPath = true;
@@ -685,7 +684,7 @@ final class StuckLadder {
         double toZ = from.z() - pace * Math.cos(from.yaw());
         Pose to = new Pose(toX, toZ, from.yaw(), -pace, 0);
         return SweptBody.isFree(this.dinosaur, from, to, 0, LowPose.isOpenTo(this.dinosaur))
-                && !SweptBody.meetsBody(this.dinosaur, to);
+                && !SweptBody.meetsBody(this.dinosaur, from, to);
     }
 
     /**

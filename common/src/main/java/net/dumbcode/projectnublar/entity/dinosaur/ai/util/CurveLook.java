@@ -812,7 +812,7 @@ final class CurveLook {
     /**
      * Begins a look at the ways onto a line along the outer side of the lane before a bend. The
      * line that is farthest out comes first, and on it the fastest pace. The last one is the line
-     * on which the body is: it goes no nearer to the inner side.
+     * on which the body is, for it goes no nearer to the inner side; from there that of the path.
      *
      * @param places the places
      * @param first the first one that counts
@@ -842,8 +842,8 @@ final class CurveLook {
                 this.addLine(aside);
             }
         }
-        if (own > 0) {
-            this.addLine(own);
+        if (!Double.isNaN(own)) {
+            this.addLine(Math.max(own, 0));
         }
         this.sumUpAll();
         for (int i = 0; i < this.startCount; i++) {
@@ -1287,26 +1287,30 @@ final class CurveLook {
         return aim < this.aimCount ? this.aims[aim] : -1;
     }
 
-    /**
-     * Whether the path comes to a bend in a lane: on both sides of it the body has less room than
-     * the radius of its smallest circle.
-     */
+    /** Whether the path comes to a bend in a lane ({@link WalkPlanner.Body#isInALane}). */
     boolean isInALane(int bend) {
+        int place = this.placeBefore(bend);
+        double yaw = this.yawAt(place);
+        return this.body.isInALane(new Pose(this.places.x(place), this.places.z(place), yaw, 0, 0));
+    }
+
+    /** Whether the body heads along the path before a bend, and not into another bend before it. */
+    boolean headsTo(int bend, Pose pose) {
+        double off = pose.yaw() - this.yawAt(this.placeBefore(bend));
+        return Math.abs(Math.IEEEremainder(off, FULL_CIRCLE)) < LEAST_BEND;
+    }
+
+    /** Returns the last place before a bend. */
+    private int placeBefore(int bend) {
         int place = bend;
         while (place > 0 && this.isInBend(place)) {
             place--;
         }
-        double yaw = place == 0 ? this.yawBehind(0) : this.yawBefore(place);
-        double radius = this.walk.limits.radius();
-        return this.isClosedBeside(place, yaw, radius) && this.isClosedBeside(place, yaw, -radius);
+        return place;
     }
 
-    private boolean isClosedBeside(int place, double yaw, double left) {
-        double x = this.places.x(place);
-        double z = this.places.z(place);
-        Pose onPath = new Pose(x, z, yaw, 0, 0);
-        Pose beside = new Pose(x + left * Math.cos(yaw), z + left * Math.sin(yaw), yaw, 0, 0);
-        return !this.body.isFree(onPath, beside, ROOM);
+    private double yawAt(int place) {
+        return place == 0 ? this.yawBehind(0) : this.yawBefore(place);
     }
 
     /** Returns 1 when the outer side of a bend is to the left of the path before it, else -1. */

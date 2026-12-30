@@ -35,6 +35,9 @@ public final class PathTurnGameTests {
     /** The ticks in which the prey at a slant moves 40 blocks. */
     private static final int SLANT_TICKS = (int) (40 / LandPathGameTests.PREY_STEP);
 
+    /** The length of a wall from the middle of the arena to its side. */
+    private static final int ARENA_WALL_BLOCKS = 11;
+
     private PathTurnGameTests() {
         throw new AssertionError("No PathTurnGameTests instances");
     }
@@ -166,7 +169,8 @@ public final class PathTurnGameTests {
         GameTestSequence sequence = helper.startSequence();
         for (Direction way : Direction.Plane.HORIZONTAL) {
             Direction side = way.getClockWise();
-            sequence.thenExecute(() -> fillHalfWall(helper, middle, side, Blocks.STONE));
+            sequence.thenExecute(
+                    () -> fillHalfWall(helper, middle, side, ARENA_WALL_BLOCKS, Blocks.STONE));
             for (EntityType<? extends Dinosaur> type : species) {
                 Turn turn = new Turn(helper, type);
                 sequence.thenExecute(() -> turn.start(startAtHalfWall(type, middle, way)))
@@ -179,7 +183,8 @@ public final class PathTurnGameTests {
                         .thenWaitUntil(turn::assertArrivesInTime)
                         .thenExecute(turn::end);
             }
-            sequence.thenExecute(() -> fillHalfWall(helper, middle, side, Blocks.AIR));
+            sequence.thenExecute(
+                    () -> fillHalfWall(helper, middle, side, ARENA_WALL_BLOCKS, Blocks.AIR));
         }
         sequence.thenSucceed();
     }
@@ -187,15 +192,15 @@ public final class PathTurnGameTests {
     /**
      * As the scene before, at the same speed, but with no prey: the Brachiosaurus then keeps its
      * wide curve. A place 6 blocks behind it takes it more than 100 ticks with no circle, so the
-     * scene counts the degrees that it turns, and not the ticks.
+     * scene counts the degrees that it turns, and not the ticks. It has a field of 112 blocks: it
+     * goes back by up to 19 blocks for one curve to its goal, and in the arena of 24 the barrier
+     * stops it before that. The wall is so long that no curve leads round its other end.
      */
     public static void aBrachiosaurusWithNoPreyCirclesNoPlaceRoundTheEndOfAWall(
             GameTestHelper helper) {
-        BlockPos middle =
-                new BlockPos(
-                        LandPathGameTests.MIDDLE_ROW,
-                        LandPathGameTests.FLOOR_Y,
-                        LandPathGameTests.MIDDLE_ROW);
+        int middleRow = WalkScenes.FIELD_BLOCKS / 2;
+        BlockPos middle = new BlockPos(middleRow, LandPathGameTests.FLOOR_Y, middleRow);
+        int wallBlocks = 24;
         ChunkLoadWatch.guard(helper);
         GameTestSequence sequence = helper.startSequence();
         for (Direction way : Direction.Plane.HORIZONTAL) {
@@ -203,10 +208,8 @@ public final class PathTurnGameTests {
             Turn turn = new Turn(helper, EntityInit.BRACHIOSAURUS.get());
             sequence.thenExecute(
                             () -> {
-                                fillHalfWall(helper, middle, side, Blocks.STONE);
-                                turn.start(
-                                        startAtHalfWall(
-                                                EntityInit.BRACHIOSAURUS.get(), middle, way));
+                                fillHalfWall(helper, middle, side, wallBlocks, Blocks.STONE);
+                                turn.start(middle.relative(way, -4).relative(side, 2));
                             })
                     .thenExecuteAfter(
                             LandPathGameTests.STAND_TICKS,
@@ -214,7 +217,7 @@ public final class PathTurnGameTests {
                     .thenWaitUntil(turn::assertArrivesWithNoCircle)
                     .thenExecute(() -> {
                         turn.end();
-                        fillHalfWall(helper, middle, side, Blocks.AIR);
+                        fillHalfWall(helper, middle, side, wallBlocks, Blocks.AIR);
                     });
         }
         sequence.thenSucceed();
@@ -337,24 +340,23 @@ public final class PathTurnGameTests {
      * and has 12.5 there. Behind it the wall leaves 2.3 blocks: a curve backward turns it by 23
      * degrees, and it still lacks 0.2 blocks. So it starts 2 blocks farther from the end.
      *
-     * <p>Facing the wall it needs 6.0 blocks behind it for the curve round the end, has 6.2, and
-     * would still pass its goal half a block beside: it starts 2 blocks farther back, so that 4 are
-     * enough.
+     * <p>Facing the wall it has too little room behind it for one curve round the end from most
+     * starts: it goes back a second time. From 5 blocks before the wall it goes back once.
      */
     private static BlockPos startAtHalfWall(
             EntityType<? extends Dinosaur> type, BlockPos middle, Direction way) {
         boolean isWide = type == EntityInit.BRACHIOSAURUS.get();
-        int before = isWide && way == Direction.EAST ? 6 : 4;
+        int before = isWide && way == Direction.EAST ? 5 : 4;
         int beside = isWide && way == Direction.WEST ? 4 : 2;
         return middle.relative(way, -before).relative(way.getClockWise(), beside);
     }
 
-    /** A wall 4 blocks high from the middle of the arena to one side of it. */
+    /** A wall 4 blocks high from its end to one side. */
     private static void fillHalfWall(
-            GameTestHelper helper, BlockPos middle, Direction side, Block block) {
-        for (int out = 0; out <= 10; out++) {
+            GameTestHelper helper, BlockPos end, Direction side, int blocks, Block block) {
+        for (int out = 0; out < blocks; out++) {
             for (int up = 0; up < 4; up++) {
-                helper.setBlock(middle.relative(side, out).above(up), block);
+                helper.setBlock(end.relative(side, out).above(up), block);
             }
         }
     }

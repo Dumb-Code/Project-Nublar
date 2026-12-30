@@ -2942,6 +2942,11 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 this.slowestStroll(), STROLL, FASTEST_STROLL, this.random.nextDouble()));
     }
 
+    /** Returns the speed modifier of the fastest stroll: an animal that is faster runs. */
+    public float fastestStrollModifier() {
+        return this.paceModifier(FASTEST_STROLL);
+    }
+
     /** Returns the lowest wish of a stroll of this animal: no stroll is slower than its walk before F2.2. */
     public double slowestStroll() {
         SpeciesData.Movement movement = this.skinProfile().movement();

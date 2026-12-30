@@ -22,7 +22,7 @@ record Obstacle(@Nullable Entity entity, List<AABB> boxes, Kind kind, Onward onw
     private static final double TOUCH = 1.0E-5;
 
     /** One that heads at most so far past another one comes at it (a guess). */
-    private static final double COMES_AT_COS = Math.cos(Math.toRadians(45));
+    static final double COMES_AT_COS = Math.cos(Math.toRadians(45));
 
     /** What something is for a body that walks forward. Backward it waits for each creature. */
     enum Kind {

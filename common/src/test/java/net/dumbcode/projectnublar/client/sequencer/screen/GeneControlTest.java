@@ -320,7 +320,8 @@ class GeneControlTest {
                                     .findFirst()
                                     .orElseThrow();
                     String expected = horn.getValue();
-                    var header = GeneControl.fitHeader(
+                    var header =
+                            GeneControl.fitHeader(
                                     bar, GeneGrid.name(bar), box.width(), 5, editsWidth, font);
                     panel.open(header.title().shown(), -1, 0);
                     assertEquals(expected, panel.title().getString());
@@ -333,7 +334,8 @@ class GeneControlTest {
                     assertFalse(panel.isOnCloseMark(last, box.top() + 6, 1));
                     assertTrue(panel.isOnCloseMark(box.right() - 11, box.top() + 6, 1));
                     // A sixth slot would normally make the strip interactive.
-                    var extra = GeneControl.fitHeader(
+                    var extra =
+                            GeneControl.fitHeader(
                                     bar, GeneGrid.name(bar), box.width(), 6, editsWidth, font);
                     assertEquals(0, extra.scrollLimit());
                 }

@@ -265,9 +265,7 @@ final class PassPoints {
      */
     boolean takeUpGapAgain(Path path, Walker body, double radius, int planned) {
         Edge gap = this.givenUpGap;
-        if (gap == null
-                || gap.place <= planned
-                || body.feet.distanceTo(this.givenUpAt) < radius) {
+        if (gap == null || gap.place <= planned || body.feet.distanceTo(this.givenUpAt) < radius) {
             return false;
         }
         this.givenUpGap = null;

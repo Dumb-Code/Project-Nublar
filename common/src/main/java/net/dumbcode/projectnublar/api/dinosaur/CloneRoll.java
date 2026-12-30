@@ -39,8 +39,8 @@ import org.jetbrains.annotations.Nullable;
  *   <li>the size: a factor inside the species' {@code size_variation_percent}, or else the same
  *       percent, times the species' {@code gender_size_weights} value of the rolled gender
  *       (decision 24) and the weight of its crest, held inside the height range of the animal's
- *       skin set ({@link #heightRange}, D795). Only the hatch holds it: a load, growth and a
- *       reload keep the saved factor, and a size edit multiplies it;
+ *       skin set ({@link #heightRange}, D795). Only the hatch holds it: a load, growth and a reload
+ *       keep the saved factor, and a size edit multiplies it;
  *   <li>the gender, by {@link EditRules#genderOutcome}. Layers that the player picked for the other
  *       sex give way to those of the rolled one ({@link MixedLook#forSex});
  *   <li>the risk behaviour, at the abnormal behaviour chance of {@link GenomeRisk};

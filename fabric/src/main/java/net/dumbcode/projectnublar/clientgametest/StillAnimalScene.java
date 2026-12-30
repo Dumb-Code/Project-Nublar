@@ -293,8 +293,8 @@ final class StillAnimalScene {
     }
 
     /**
-     * The adult bodies of the seven species, in blocks. The numbers are written here, so that a wrong
-     * number of the game does not check itself.
+     * The adult bodies of the seven species, in blocks. The numbers are written here, so that a
+     * wrong number of the game does not check itself.
      */
     enum Body {
         TYRANNOSAURUS(3.81, 4.023, 6.194, 0.03, 0.01, 0.95),
@@ -351,7 +351,9 @@ final class StillAnimalScene {
             };
         }
 
-        /** Returns a clean genome. The one of a Parasaurolophus names a crest, or the UUID picks. */
+        /**
+         * Returns a clean genome. The one of a Parasaurolophus names a crest, or the UUID picks.
+         */
         DinoData cleanGenome() {
             DinoData genome = DefaultBase.cleanGenome(type());
             // The second of the three shapes.

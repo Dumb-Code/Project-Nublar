@@ -321,6 +321,11 @@ public class FenceAwareNavigation extends GroundPathNavigation
         this.replan.askRound();
     }
 
+    /** Returns whether it still waits for the answer to {@link #askPathRound}. */
+    boolean asksPathRound() {
+        return this.replan.leadsIntoOthers();
+    }
+
     /** Marks the path in use. It runs no search: the animal asks one new path at its next tick. */
     @Override
     public void recomputePath() {
@@ -502,6 +507,11 @@ public class FenceAwareNavigation extends GroundPathNavigation
         this.walk.tellRefusals(listener);
     }
 
+    /** Returns {@link AnimalWalk#isBetweenWalls}. */
+    boolean isBetweenWalls(double blocks) {
+        return this.walk.isBetweenWalls(blocks);
+    }
+
     /** Returns {@link AnimalWalk#isOffItsPath}. */
     boolean isOffItsPath() {
         return this.walk.isOffItsPath();
@@ -512,9 +522,9 @@ public class FenceAwareNavigation extends GroundPathNavigation
         return this.walk.comesToOnItsWayOut(blocks, partBlocks, kind);
     }
 
-    /** Returns what the animal settled with the others that it met. */
-    Passage passage() {
-        return this.walk.passage();
+    /** Returns what the animal does when it meets others. */
+    Meetings meetings() {
+        return this.walk.meetings();
     }
 
     /** Returns the ticks of the curves that the planner keeps, from their starts; 0 for none. */

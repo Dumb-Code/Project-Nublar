@@ -37,6 +37,10 @@ import org.jetbrains.annotations.Nullable;
  *       a player or an animal that rests, gets the same time. It waits only for one that is on its
  *       path, and in one order at one place for {@value #MOST_WAIT_TICKS} ticks at most, whoever
  *       comes by there.
+ *   <li><b>In a lane for one the one that does not go first backs out</b> when its whole way back
+ *       is free, up to a place where it can turn aside ({@link BackOut}). The other one stops
+ *       meanwhile and goes on when it is out. It stands there until that one is past. With no such
+ *       way back it waits as above.
  *   <li><b>A stroll ends</b> before a body that stands at its goal.
  * </ul>
  *
@@ -89,6 +93,12 @@ final class Meetings {
 
     private @Nullable Entity waitedFor;
 
+    /** The way back that it goes for another one, or on which it was last; null before one. */
+    private @Nullable Yield yield;
+
+    /** Whether it is out on that way, and stands until the other one is past. */
+    private boolean isOutside;
+
     /** The game time of the next look for a way on. */
     private long nextLook;
 
@@ -120,6 +130,25 @@ final class Meetings {
     /** Returns what the animal settled with the others that it met. */
     Passage passage() {
         return this.passage;
+    }
+
+    /**
+     * A way back for another animal. It outlasts the meeting, so it holds no animal.
+     *
+     * @param otherId the entity id of the other one
+     * @param order the order of the animal itself
+     * @param otherOrder that of the other one
+     * @param place where the animal stood
+     * @param from where the other one stood
+     */
+    private record Yield(
+            Meeting meeting, int otherId, int order, int otherOrder, Vec3 place, Vec3 from) {
+        /** Whether the other one went past that place and is out of the passage. */
+        private boolean isPast(Dinosaur other, double blocks) {
+            Vec3 way = this.place.subtract(this.from);
+            return other.position().subtract(this.place).dot(way) > 0
+                    && !isOtherBetweenWalls(other, blocks);
+        }
     }
 
     // Ahead.
@@ -163,9 +192,11 @@ final class Meetings {
             // The search leads round the vehicles itself.
             return false;
         }
+        // Who goes first can depend on the walls, and that test of the body has its own ticks.
+        double ticks = this.animal.sweptBody().ticks();
         boolean isEndTaken = other.isStanding() && this.isEndIn(other.boxes().getFirst(), path);
         if (!isEndTaken && this.goesRound(other.entity())) {
-            this.goRound(other, this.animal.sweptBody().ticks() + PASS_TICKS, blocks);
+            this.goRound(other, ticks + PASS_TICKS, blocks);
         }
         return false;
     }
@@ -253,10 +284,14 @@ final class Meetings {
     /**
      * Whether the animal goes round another one. Of two that walk the one that goes first walks on:
      * a way round for both could lead them together again. But it goes round one that waits, which
-     * has found no way round itself.
+     * has found no way round itself. In a lane for one it first tries to go back for it.
      */
     private boolean goesRound(Entity other) {
-        Turn turn = this.settle(other).turnOf(this.animal.getId(), false, this.now());
+        Meeting meeting = this.settle(other);
+        if (this.goesBackFor(other, meeting) && this.isInLaneForOne((Dinosaur) other)) {
+            return false;
+        }
+        Turn turn = meeting.turnOf(this.animal.getId(), false, this.now());
         return turn == Turn.WAIT
                 || (other instanceof Dinosaur dinosaur
                         && dinosaur.orderProgress().answer() == Answer.WAITING
@@ -390,6 +425,21 @@ final class Meetings {
         return true;
     }
 
+    /**
+     * Returns whether an animal at its side lets this one go first: for that it does not go
+     * backward, but waits until that one makes room.
+     *
+     * @param met what is on the next stretch of the path ({@link #nextInWay}), or null for nothing
+     */
+    boolean goesFirstPast(@Nullable Obstacle met) {
+        return met != null
+                && met.entity() instanceof Dinosaur other
+                && orderOf(other) != Passage.NO_ORDER
+                && !isAhead(this.animal, other)
+                && this.settle(other).turnOf(this.animal.getId(), false, this.now()) == Turn.GO
+                && !this.hasWaitedLong();
+    }
+
     /** Begins the wait for a body, or goes on with it. */
     private boolean waitsFor(@Nullable Entity other) {
         if (!(other instanceof LivingEntity) && !isMovingVehicle(other)) {
@@ -443,7 +493,8 @@ final class Meetings {
     }
 
     /**
-     * Holds the animal in this tick when it waits.
+     * Holds the animal in this tick when it waits. While the other one goes back for it, it stops
+     * also on its way: right behind that one it would take the room for its curve out.
      *
      * @param isStanding whether it stands and the planner has no way on yet
      * @return true when the animal only stands; false when it walks, or looks for its way on
@@ -452,7 +503,7 @@ final class Meetings {
         if (this.waited == null) {
             return false;
         }
-        if (!isStanding) {
+        if (!isStanding && !this.isRoomBeingMade()) {
             this.end();
             return false;
         }
@@ -461,6 +512,19 @@ final class Meetings {
         }
         this.pause();
         return this.now() < this.nextLook || isBackingOut(this.waitedFor);
+    }
+
+    /** Returns whether the one for which the animal waits goes back for it now. */
+    boolean isRoomBeingMade() {
+        return this.waitedFor instanceof Dinosaur other
+                && navigationOf(other).meetings().isGoingBackFor(this.animal);
+    }
+
+    private boolean isGoingBackFor(Dinosaur other) {
+        return this.yield != null
+                && this.yield.otherId == other.getId()
+                && !this.isOutside
+                && this.navigation.isOffItsPath();
     }
 
     /**
@@ -486,14 +550,157 @@ final class Meetings {
     void end() {
         this.waited = null;
         this.waitedFor = null;
+        this.isOutside = false;
+    }
+
+    private static FenceAwareNavigation navigationOf(Dinosaur animal) {
+        return (FenceAwareNavigation) animal.getNavigation();
     }
 
     private static boolean isBackingOut(@Nullable Entity body) {
-        return body instanceof Dinosaur dinosaur
-                && ((FenceAwareNavigation) dinosaur.getNavigation()).isBackingOut();
+        return body instanceof Dinosaur dinosaur && navigationOf(dinosaur).isBackingOut();
+    }
+
+    // Back for the other one.
+
+    /**
+     * Returns whether the animal goes back now for the one for which it waits, if it can: in a lane
+     * for one at once, and elsewhere when no path led round the other one.
+     */
+    boolean wantsWayBack() {
+        if (this.waited == null || !this.goesBackFor(this.waitedFor, this.waited)) {
+            return false;
+        }
+        Dinosaur other = (Dinosaur) this.waitedFor;
+        return this.isInLaneForOne(other)
+                || (isOtherBetweenWalls(other, other.ownMoveControl().limits().radius())
+                        && !this.navigation.asksPathRound());
+    }
+
+    /**
+     * Whether another one comes at the animal and goes first, and it has not looked for its way
+     * back yet in this meeting.
+     */
+    private boolean goesBackFor(Entity met, Meeting meeting) {
+        return met instanceof Dinosaur other
+                && (this.yield == null || this.yield.meeting != meeting)
+                && this.comesAtIt(other)
+                && meeting.turnOf(this.animal.getId(), true, this.now()) == Turn.BACK_OUT;
+    }
+
+    /** Whether another one goes toward the animal, or would when nobody stood there. */
+    private boolean comesAtIt(Dinosaur other) {
+        return isBackingOut(other) ? isBehind(other, this.animal) : isAhead(other, this.animal);
+    }
+
+    /** Whether the one looks to the other. */
+    private static boolean isAhead(Dinosaur one, Dinosaur other) {
+        return cosTo(one, other) > Obstacle.COMES_AT_COS;
+    }
+
+    private static boolean isBehind(Dinosaur one, Dinosaur other) {
+        return cosTo(one, other) < -Obstacle.COMES_AT_COS;
+    }
+
+    /** The cosine of the angle between the heading of the one and the way to the other. */
+    private static double cosTo(Dinosaur one, Dinosaur other) {
+        Vec3 way = other.position().subtract(one.position()).horizontal().normalize();
+        return way.dot(Vec3.directionFromRotation(0, one.getYRot()));
+    }
+
+    /** The animal looks for its way back now, and goes it when that is free. */
+    void beginWayBack() {
+        Dinosaur other = (Dinosaur) this.waitedFor;
+        this.yield =
+                new Yield(
+                        this.waited,
+                        other.getId(),
+                        this.progress.order(),
+                        orderOf(other),
+                        this.animal.position(),
+                        other.position());
+    }
+
+    /**
+     * The animal sets off: the other one stops until it is out. A hunter does not stop for its
+     * prey, and one that goes backward itself needs its way to the end.
+     */
+    void tellThatItGoesBack() {
+        Dinosaur other = this.otherOnWayBack();
+        if (other == null || other.getTarget() == this.animal || isBackingOut(other)) {
+            return;
+        }
+        Meetings others = navigationOf(other).meetings();
+        others.waited = this.yield.meeting;
+        others.waitedFor = this.animal;
+    }
+
+    /** Returns the one for which it goes back, or null when that is gone. */
+    private @Nullable Dinosaur otherOnWayBack() {
+        return this.animal.level().getEntity(this.yield.otherId) instanceof Dinosaur other
+                ? other
+                : null;
+    }
+
+    /** The animal came out on its way back, and stands there from now on. */
+    void waitOutside() {
+        this.isOutside = true;
+    }
+
+    /**
+     * Holds the animal at the place where it came out until the other one is past, or has another
+     * order, or does not get on. Then it asks its way anew from there.
+     *
+     * @return true when the animal only stands
+     */
+    boolean waitsOutside() {
+        if (!this.isOutside) {
+            return false;
+        }
+        Yield now = this.yield;
+        if (now.order != this.progress.order()) {
+            this.end();
+            return false;
+        }
+        Dinosaur other = this.otherOnWayBack();
+        boolean isPast = other != null && now.isPast(other, this.roomFor(other));
+        if (isPast) {
+            now.meeting.noteClear();
+        }
+        if (isPast
+                || other == null
+                || orderOf(other) != now.otherOrder
+                || now.meeting.isOver(this.now())) {
+            this.end();
+            this.navigation.giveUpPath();
+        } else {
+            this.progress.pause(this.now());
+        }
+        return true;
     }
 
     // Who goes first.
+
+    /** Returns how far beside each other the animal and another one can pass, in blocks. */
+    private double roomFor(Dinosaur other) {
+        return this.animal.sweptBody().halfWidth() + other.sweptBody().halfWidth();
+    }
+
+    /** Whether the animal has no room to pass beside another one where it is. */
+    private boolean isInLaneForOne(Dinosaur other) {
+        return this.navigation.isBetweenWalls(this.roomFor(other));
+    }
+
+    /**
+     * Whether blocks leave another animal less room than this on both sides. The bodies that this
+     * test finds are not kept for it: one of them can move before that animal has its turn in the
+     * same tick.
+     */
+    private static boolean isOtherBetweenWalls(Dinosaur other, double blocks) {
+        boolean isBetween = navigationOf(other).isBetweenWalls(blocks);
+        other.sweptBody().forgetObstacles();
+        return isBetween;
+    }
 
     private Meeting settle(Entity met) {
         Entity body =
@@ -502,18 +709,25 @@ final class Meetings {
                         : met;
         BlockPos place =
                 BlockPos.containing(this.animal.position().add(body.position()).scale(0.5));
-        boolean hasOrder = orderOf(body) != Passage.NO_ORDER;
+        Side self = sideOf(this.animal);
+        Side side = sideOf(body);
+        Meeting known = this.passage.known(place, self, side, this.now());
+        if (known != null) {
+            return known;
+        }
+        if (side.order() == Passage.NO_ORDER) {
+            return this.passage.settle(place, self, side, null, this.now());
+        }
+        Dinosaur other = (Dinosaur) body;
         return this.passage.settle(
                 place,
-                sideOf(this.animal),
-                sideOf(body),
-                hasOrder
-                        ? ((FenceAwareNavigation) ((Dinosaur) body).getNavigation()).passage()
-                        : null,
+                self.at(this.isInLaneForOne(other)),
+                side.at(isOtherBetweenWalls(other, this.roomFor(other))),
+                navigationOf(other).meetings().passage(),
                 this.now());
     }
 
-    /** TODO(W18): whether its trunk is inside the passage. */
+    /** Returns one of the two, as if it was not inside the passage. */
     private static Side sideOf(Entity body) {
         return body instanceof Dinosaur dinosaur
                 ? new Side(

@@ -66,7 +66,8 @@ public final class TesterDriveGameTests {
      * The command's drive opens the edit of each gene, the colours, the Phenotype gene with every
      * pigment condition and the special genes of every dinosaur, and the three horn lists of the
      * Triceratops only, with the crests of the Parasaurolophus in the place of the horn sets. It
-     * has an edit slot for each edit, and the server's check takes a genome with all of them at once.
+     * has an edit slot for each edit, and the server's check takes a genome with all of them at
+     * once.
      */
     public static void theDriveOpensEveryEdit(GameTestHelper helper) {
         Set<EntityType<?>> dinosaurs =

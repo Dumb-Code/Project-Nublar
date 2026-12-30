@@ -167,6 +167,12 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
     /** Whether the way out backward is for the turn to a ledge, out of water. */
     private boolean isForLedge;
 
+    /** Whether the way out backward is for another animal that wants to come past. */
+    private boolean isForOther;
+
+    /** The corner before which it stood when it began to look for that way. */
+    private BlockPos cornerOfOther = BlockPos.ZERO;
+
     /** The path that leads round the closed corner, once the way out has it. */
     private @Nullable Path wayRound;
 
@@ -244,7 +250,7 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         } else if (this.navigation.isDone()) {
             this.leavePath();
             this.planner.tick();
-        } else {
+        } else if (!this.meetings.waitsOutside()) {
             Path path = this.pathFromHere();
             if (path != null) {
                 this.walkPath(path);
@@ -312,7 +318,15 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         Vec3 next = ProbeGrid.nextOnPath(path, this.animal);
         this.control().noteWalk(next.x, next.y, next.z, modifier);
         boolean isStanding = this.keptCurve() == null && this.pose().speed() == 0;
+        if (isStanding && this.meetings.wantsWayBack()) {
+            this.looksForAWayBack(path.getNextNodePos());
+            return;
+        }
         if (this.meetings.holds(isStanding)) {
+            if (this.meetings.isRoomBeingMade()) {
+                // What it found so far leads past a body that is about to be gone.
+                this.planner.brakeAnew();
+            }
             return;
         }
         if (this.meetings.hasWaitedInVain()) {
@@ -476,9 +490,9 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         this.meetings.forgetWhoLeft();
     }
 
-    /** Returns what the animal settled with the others that it met. */
-    Passage passage() {
-        return this.meetings.passage();
+    /** Returns what the animal does when it meets others. */
+    Meetings meetings() {
+        return this.meetings;
     }
 
     /** Returns the ticks of the kept curves from their starts; 0 for none. */
@@ -648,7 +662,11 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
 
     @Override
     public boolean mayGoBackFor(Path path, int index) {
-        return !this.isInADeadEnd(path) && (!this.endsAtAct(path, index) || this.stand.mayGoBack());
+        return !this.isInADeadEnd(path)
+                && (!this.endsAtAct(path, index) || this.stand.mayGoBack())
+                && !this.meetings.goesFirstPast(
+                        this.meetings.nextInWay(
+                                path, this, this.groundSpeed(this.speedModifier())));
     }
 
     /**
@@ -666,16 +684,30 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         boolean leadsBack = x * heading.x + z * heading.z < -TURN_COS * Math.hypot(x, z);
         return leadsBack
                 && this.ledgeOn(path) == path.getNodeCount()
-                && this.isClosedBeside(this.limits().radius())
-                && this.isClosedBeside(-this.limits().radius());
+                && this.isInALane(this.pose());
     }
 
-    /** Whether the body cannot move so far to its left; below 0 to its right. */
-    private boolean isClosedBeside(double left) {
-        Pose now = this.pose();
-        double x = now.x() + left * Math.cos(now.yaw());
-        double z = now.z() + left * Math.sin(now.yaw());
-        return !this.isFree(now, new Pose(x, z, now.yaw(), 0, 0), 0);
+    @Override
+    public boolean isInALane(Pose pose) {
+        return this.isBetweenWalls(pose, this.limits().radius());
+    }
+
+    /** Returns whether blocks leave the body less room than this on both sides, in blocks. */
+    boolean isBetweenWalls(double blocks) {
+        return this.isBetweenWalls(this.pose(), blocks);
+    }
+
+    private boolean isBetweenWalls(Pose pose, double blocks) {
+        return this.isClosedBeside(pose, blocks) && this.isClosedBeside(pose, -blocks);
+    }
+
+    /** Whether a block stops the body on so much way to its left; below 0 to its right. */
+    private boolean isClosedBeside(Pose pose, double left) {
+        double x = pose.x() + left * Math.cos(pose.yaw());
+        double z = pose.z() + left * Math.sin(pose.yaw());
+        Pose beside = new Pose(x, z, pose.yaw(), 0, 0);
+        return !SweptBody.isFree(this.animal, pose, beside, 0, this.isLow)
+                && this.animal.sweptBody().touched() == null;
     }
 
     /**
@@ -922,6 +954,7 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         }
         this.isForAct = false;
         this.isForLedge = false;
+        this.isForOther = false;
         this.closedBehind = closed;
         this.wayRound = null;
         Vec3 far = this.farPlace(this.path);
@@ -936,6 +969,37 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
             this.navigation.recomputePath();
         }
         return true;
+    }
+
+    /**
+     * Looks for the way back out of the passage of another one, once for each meeting. The animal
+     * goes it when it is free: that is its one way back for this turn.
+     */
+    private void looksForAWayBack(BlockPos corner) {
+        this.meetings.beginWayBack();
+        if (this.backPace() == 0 || !this.progress.mayBackOut(corner)) {
+            return;
+        }
+        this.isForAct = false;
+        this.isForLedge = false;
+        this.isForOther = true;
+        this.closedBehind = null;
+        this.wayRound = null;
+        this.cornerOfOther = corner;
+        this.backOut.beginForOther(this.trail);
+    }
+
+    /** Leads the animal for one tick of that look. With no free way back it only waits on. */
+    private void lookForAWayBack() {
+        BackOut.Answer answer = this.backOut.tick();
+        long now = this.level.getGameTime();
+        if (answer != BackOut.Answer.GOES_ON || this.backOut.looksToEnd()) {
+            this.progress.pause(now);
+            return;
+        }
+        this.progress.beginBackOut(this.cornerOfOther);
+        this.progress.grantTime(this.backOut.workedOutTicks(), now);
+        this.meetings.tellThatItGoesBack();
     }
 
     /**
@@ -1004,6 +1068,10 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
             this.backOut.stop();
             return;
         }
+        if (this.backOut.looksToEnd()) {
+            this.lookForAWayBack();
+            return;
+        }
         Path waiting = this.navigation.getPath();
         boolean isNew = waiting != null && waiting != this.path;
         if (this.wayRound == null && this.closedBehind != null && isNew) {
@@ -1020,7 +1088,9 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         if (answer == BackOut.Answer.HELD && this.closedBehind != null) {
             this.progress.open(this.closedBehind);
         }
-        if (answer == BackOut.Answer.IS_OUT) {
+        if (answer == BackOut.Answer.IS_OUT && this.isForOther) {
+            this.meetings.waitOutside();
+        } else if (answer == BackOut.Answer.IS_OUT) {
             this.navigation.giveUpPath();
         } else if (this.isForAct) {
             this.hasNoWayIn();
@@ -1032,11 +1102,17 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         // Else it tries the way round from where it stands.
     }
 
-    /** The planner leads it out along the path for which it went back. */
+    /**
+     * The planner leads it out along the path for which it went back. With another animal behind it
+     * for too long that way failed: the planner would only find the same one again.
+     */
     private void goOutOnPath() {
         this.trail.note(this.pose());
         if (this.headway.isLost(this.pose())) {
             this.planner.lookAnew();
+            if (this.control().isHeldBackward()) {
+                this.giveUp(this.path);
+            }
         }
         this.walkPath(this.path);
         if (this.control().isHeldBackward()) {
@@ -1063,7 +1139,7 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
 
     @Override
     public boolean meetsBody(Pose from, Pose to) {
-        return SweptBody.meetsBody(this.animal, to);
+        return SweptBody.meetsBody(this.animal, from, to);
     }
 
     @Override
@@ -1312,6 +1388,11 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
     }
 
     @Override
+    public double fastestStroll() {
+        return this.control().fastestStroll();
+    }
+
+    @Override
     public double backPace() {
         return this.control().backPace();
     }
@@ -1341,12 +1422,16 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
                 this.animal.blockFilter());
     }
 
-    /** A body that lies in a block may slide too, as long as it goes no deeper. */
+    /**
+     * A body that lies in a block or in another body may slide too, as long as it goes no deeper.
+     */
     @Override
     public boolean slide(double x, double z) {
         Pose now = this.pose();
         Pose aside = new Pose(now.x() + x, now.z() + z, now.yaw(), now.speed(), 0);
-        if (!this.isFreeAt(x, z) && !SweptBody.isFree(this.animal, now, aside, 0, this.isLow)) {
+        boolean isFree =
+                this.isFreeAt(x, z) || SweptBody.isFree(this.animal, now, aside, 0, this.isLow);
+        if (!isFree || this.meetsBody(now, aside)) {
             return false;
         }
         this.animal.setPos(this.animal.getX() + x, this.animal.getY(), this.animal.getZ() + z);

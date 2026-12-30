@@ -29,7 +29,9 @@ final class GeneGrid extends AbstractWidget {
     static final String KEY = "gui." + Constants.MODID + ".sequencer.edit.advanced.";
     static final Identifier HOVER = Constants.modLoc("sequencer/edit/gene_bar_hover");
 
-    /** The DNA percent that opens the Phenotype gene and the crest list ({@link EditRules#isOpen}). */
+    /**
+     * The DNA percent that opens the Phenotype gene and the crest list ({@link EditRules#isOpen}).
+     */
     static final int PHENOTYPE_DNA = 100;
 
     private static final Identifier LOCKED = Constants.modLoc("sequencer/edit/gene_bar");
@@ -177,7 +179,9 @@ final class GeneGrid extends AbstractWidget {
                             || (bar.look() != null && ChoiceList.hasEntries(bar.look(), model));
             this.unlocked[index] = listed && editable(bar, model);
             this.tips[index] =
-                    !listed ? null : this.unlocked[index] ? openTip(bar, model) : reason(bar, model);
+                    !listed
+                            ? null
+                            : this.unlocked[index] ? openTip(bar, model) : reason(bar, model);
         }
         announce();
     }
