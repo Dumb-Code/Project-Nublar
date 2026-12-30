@@ -194,6 +194,7 @@ class ShippedSpeciesFilesTest {
     void aLargeAdultSwimsInAPondThatItCannotWalkOutOf() throws IOException {
         assertSwimsAtLargestSize("tyrannosaurus_rex", 3);
         assertSwimsAtLargestSize("triceratops", 2);
+        assertSwimsAtLargestSize("parasaurolophus", 2);
         assertSwimsAtLargestSize("dilophosaurus", 2);
         assertSwimsAtLargestSize("gallimimus", 2);
     }

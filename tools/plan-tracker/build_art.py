@@ -24,7 +24,8 @@ COUNTED = {DONE, CHECK, IMPORT, EXPORT, MISSING, SHARED}
 
 # Diet per Beta species, from the feature specs (species behaviour and needs). The Gallimimus is an omnivore.
 DIET = {"Tyrannosaurus": "Carnivore", "Velociraptor": "Carnivore", "Dilophosaurus": "Carnivore",
-        "Triceratops": "Herbivore", "Brachiosaurus": "Herbivore", "Gallimimus": "Omnivore"}
+        "Triceratops": "Herbivore", "Brachiosaurus": "Herbivore", "Gallimimus": "Omnivore",
+        "Parasaurolophus": "Herbivore"}
 
 
 def sex_of(asset, used_for):

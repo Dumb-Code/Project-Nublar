@@ -111,16 +111,17 @@ Status words:
 | Triceratops | 37 | 27 | 7 | 6 | 25 | 3 | 0 |
 | Brachiosaurus | 2 | 62 | 7 | 0 | 23 | 7 | 0 |
 | Gallimimus | 29 | 14 | 8 | 4 | 34 | 11 | 0 |
-| Dinosaur effects | 0 | 1 | 0 | 0 | 39 | 0 | 0 |
+| Parasaurolophus | 0 | 149 | 6 | 0 | 16 | 0 | 0 |
+| Dinosaur effects | 0 | 1 | 0 | 0 | 40 | 0 | 0 |
 | Dinosaur hover box | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
-| Eggs and hatching | 1 | 12 | 2 | 0 | 16 | 0 | 0 |
+| Eggs and hatching | 1 | 12 | 2 | 0 | 17 | 0 | 0 |
 | Fossil Processor | 8 | 10 | 0 | 0 | 6 | 2 | 0 |
 | Sequencer | 8 | 25 | 0 | 0 | 6 | 1 | 0 |
 | Egg Printer | 8 | 16 | 0 | 0 | 6 | 0 | 0 |
 | Incubator | 8 | 27 | 0 | 0 | 1 | 2 | 0 |
 | Machine shared parts | 0 | 12 | 0 | 0 | 2 | 0 | 0 |
 | Lab items | 12 | 4 | 1 | 0 | 6 | 0 | 0 |
-| Fossils and amber | 9 | 1 | 8 | 0 | 12 | 0 | 0 |
+| Fossils and amber | 9 | 2 | 8 | 0 | 12 | 0 | 0 |
 | Lab power | 0 | 5 | 0 | 0 | 10 | 0 | 0 |
 | Park power | 0 | 3 | 1 | 1 | 8 | 0 | 0 |
 | Fences | 6 | 0 | 12 | 3 | 14 | 0 | 0 |
@@ -128,13 +129,13 @@ Status words:
 | Digsites and villagers | 0 | 0 | 1 | 0 | 7 | 0 | 0 |
 | Vehicles | 0 | 28 | 1 | 3 | 25 | 0 | 0 |
 | Dinosaur cages | 0 | 0 | 5 | 9 | 4 | 0 | 0 |
-| **Total (without guns)** | **208** | **393** | **74** | **47** | **339** | **26** | **3** |
+| **Total (without guns)** | **208** | **543** | **80** | **47** | **357** | **26** | **3** |
 | Guns (blocked) | 0 | 0 | 2 | 12 | 2 | 0 | 0 |
 
-- **Counted rows:** 1087 (guns not included).
-- **Work left:** 853 rows (339 to make, 47 to export or convert, 74 to import, 393 to check in game), plus 26 shared files for the artist to confirm.
+- **Counted rows:** 1261 (guns not included).
+- **Work left:** 1027 rows (357 to make, 47 to export or convert, 80 to import, 543 to check in game), plus 26 shared files for the artist to confirm.
 - **Done:** 208.
-- **Not counted:** 3 rows that wait on the lead, 65 rows with no art needed, 51 rows not in Beta (20 of them in the Release 1 part: 8 groups and the 12 R04 rows).
+- **Not counted:** 3 rows that wait on the lead, 68 rows with no art needed, 51 rows not in Beta (20 of them in the Release 1 part: 8 groups and the 12 R04 rows).
 - **Guns:** blocked on D08, and the T. rex `tranqed` row with them. They are not in the total.
 - **Per-milestone counts:** the roadmap's milestone table. They come from the Feature column of each row (F1.x is M1, F2.x is M2, F3.x is M3, F4.x is M4), with guns left out.
 
@@ -638,7 +639,7 @@ Milestone: Dinosaurs.
 - Natural egg: Dilophosaurus (Missing, Eggs and hatching)
 - Skull: Dilophosaurus (Ready to import, Fossils and amber)
 - Generic pelvis (Placeholder: T. rex pelvis art, Fossils and amber)
-- Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus (Missing, Guns (blocked, list only))
+- Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus, Parasaurolophus (Missing, Guns (blocked, list only))
 
 ### Models
 
@@ -835,7 +836,7 @@ Milestone: Dinosaurs.
 - Special piece: Triceratops horn (Missing, Fossils and amber)
 - Triceratops horn: fresh drop (Missing, Fossils and amber)
 - Triceratops teeth: fresh drop (Missing, Fossils and amber)
-- Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus (Missing, Guns (blocked, list only))
+- Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus, Parasaurolophus (Missing, Guns (blocked, list only))
 
 ### Models
 
@@ -1035,7 +1036,7 @@ Milestone: Dinosaurs.
 - Natural egg: Brachiosaurus (Missing, Eggs and hatching)
 - Skull: Brachiosaurus (Ready to import, Fossils and amber)
 - Generic pelvis (Placeholder: T. rex pelvis art, Fossils and amber)
-- Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus (Missing, Guns (blocked, list only))
+- Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus, Parasaurolophus (Missing, Guns (blocked, list only))
 
 ### Models
 
@@ -1230,7 +1231,7 @@ Milestone: Dinosaurs.
   - Convert: Flinch.
   - Agent fix (D345): Walk (foot slide and sink), Run (foot sink), Sentry (keys after the end).
 
-Elsewhere for this species: Bloody mouth overlay: Gallimimus (Missing, Dinosaur effects); Body coat mask: Gallimimus (Missing, Dinosaur effects); Printed egg: `normal` model (Placeholder, Eggs and hatching); Natural egg: Gallimimus (Missing, Eggs and hatching); Skull: Gallimimus (Ready to import, Fossils and amber); Generic pelvis (Placeholder: T. rex pelvis art, Fossils and amber); Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus (Missing, Guns (blocked, list only)).
+Elsewhere for this species: Bloody mouth overlay: Gallimimus (Missing, Dinosaur effects); Body coat mask: Gallimimus (Missing, Dinosaur effects); Printed egg: `normal` model (Placeholder, Eggs and hatching); Natural egg: Gallimimus (Missing, Eggs and hatching); Skull: Gallimimus (Ready to import, Fossils and amber); Generic pelvis (Placeholder: T. rex pelvis art, Fossils and amber); Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus, Parasaurolophus (Missing, Guns (blocked, list only)).
 
 ### Models
 
@@ -1377,9 +1378,276 @@ None is in the mod. REPO folder: dinosaurs/gallimimus/sounds/ (30 files).
 
 ---
 
+## Parasaurolophus
+
+The crested herd animal. It walks on four legs, runs on two, and calls the herd over long distances.
+Milestone: Dinosaurs.
+
+**To make (16)**
+
+- Animations (6): Limp; Startled; Guard nest; Hatch; Jump; Scratch (extra).
+- Sounds (9): Eat; Drink; Footsteps; Yawn; Sneeze; Snort; Nest call; Mating call; Hatchling sounds.
+- Sprites (1): DNA species icon (test tube, syringe, egg).
+
+**To import (6)**
+
+- Skins, JW set (1): Bioluminescence glow mask.
+- Sounds (5): Call (5); Roar (3); Growl (5); Attack snarl (2); Bite (3).
+
+**To fix (149)**
+
+- Models (1): Adult model (check in game).
+- Skins, JP set (29):
+  - Check in game: Female: base, green back, purple back, red, yellow, Walkeri crest, Tubicen crest, Cyrtocristatus crest, stripes, feet, belly, mouth, eyes, nostrils, toes, eyelids; Male: base, green back, black back, Walkeri crest, Tubicen crest, Cyrtocristatus crest, stripes, belly, mouth, eyes, nostrils, toes, eyelids.
+- Skins, JP3 set (30):
+  - Check in game: Female: base, belly, spots, stripes, black stripe, tan stripe, red, Walkeri crest, Tubicen crest, Cyrtocristatus crest, mouth, claws, eyes, nostrils, eyelids; Male: base, dark spots, belly, leg stripes, black stripe, tan stripe, red, Walkeri crest, Tubicen crest, Cyrtocristatus crest, mouth, claws, eyes, nostrils, eyelids.
+- Skins, JW set (24):
+  - Check in game: Female: base, back, belly, stripes, Walkeri crest, Tubicen crest, Cyrtocristatus crest, mouth, eyes, nostrils, toes, eyelids; Male: base, back, belly, stripes, Walkeri crest, Tubicen crest, Cyrtocristatus crest, mouth, eyes, nostrils, toes, eyelids.
+- Skins, TLW set (30):
+  - Check in game: Female: base, tan tail, stripe yellow, tan, dark yellow, back striping, brown, claws, Walkeri crest, Tubicen crest, Cyrtocristatus crest, mouth, eyesockets, eyes, nostrils, eyelids; Male: base, tan, feet, yellow, red, brown, claws, Walkeri crest, Tubicen crest, Cyrtocristatus crest, mouth, eyes, nostrils, eyelids.
+- Animations (29):
+  - Check in game: Walk on four legs; Walk on two legs; Run on two legs; Stand up from four legs; Drop to four legs; Idle on four legs; Idle on two legs; Eat low plants; Eat high leaves; Drink; Rest (lie down); Rest idle; Sleep; Get up; Swim; Attack (two clips); Death; Flinch; Call; Call 2; Speak (extra); Yawn; Sneeze; Sniff air; Sniff ground; Look left and right; Turn left and right; Head shake; Shake body (extra).
+- Sounds (4):
+  - Check in game: Breath (3); Broadcast (4); Hurt (3); Death (3).
+- Sprites (2): Raw meat; Cooked meat (check in game).
+
+**Elsewhere for this species:**
+
+- Body coat mask: Parasaurolophus (Missing, Dinosaur effects)
+- Natural egg: Parasaurolophus (Missing, Eggs and hatching)
+- Skull: Parasaurolophus (To check in game, Fossils and amber)
+- Generic pelvis (Placeholder: T. rex pelvis art, Fossils and amber)
+- Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus, Parasaurolophus (Missing, Guns (blocked, list only))
+
+### Models
+
+| Asset | Used for | Status | Feature | Where / reference |
+| --- | --- | --- | --- | --- |
+| Adult model | The animal, with three crest shapes | To check in game | F2.1 | MOD/geckolib/models/entity/parasaurolophus.geo.json, exported from REPO models/parasaurolophus_adult.bbmodel |
+
+### Skins and textures: JP set
+
+Mod folder: MOD/textures/entity/parasaurolophus/.
+
+| Asset | Used for | Status | Feature | Where / reference |
+| --- | --- | --- | --- | --- |
+| Female: base | Body colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/female/base.png |
+| Female: green back | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/shared/greenback.png, one file for both genders |
+| Female: purple back | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/female/purpleback.png |
+| Female: red | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/female/red.png |
+| Female: yellow | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/female/yellow.png |
+| Female: Walkeri crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/female/crest_walkeri.png |
+| Female: Tubicen crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/female/crest_tubicen.png |
+| Female: Cyrtocristatus crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/female/crest_cyrtocristatus.png |
+| Female: stripes | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/female/stripes.png |
+| Female: feet | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/female/feet.png |
+| Female: belly | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/female/belly.png |
+| Female: mouth | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/female/mouth.png |
+| Female: eyes | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/shared/eyes.png, one file for both genders |
+| Female: nostrils | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/shared/nostrils.png, one file for both genders |
+| Female: toes | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/shared/toes.png, one file for both genders |
+| Female: eyelids | Sleep and blinks | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/female/eyelids.png |
+| Male: base | Body colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/male/base.png |
+| Male: green back | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/shared/greenback.png, one file for both genders |
+| Male: black back | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/male/blackback.png |
+| Male: Walkeri crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/male/crest_walkeri.png |
+| Male: Tubicen crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/male/crest_tubicen.png |
+| Male: Cyrtocristatus crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/male/crest_cyrtocristatus.png |
+| Male: stripes | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/male/stripes.png |
+| Male: belly | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/male/belly.png |
+| Male: mouth | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/male/mouth.png |
+| Male: eyes | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/shared/eyes.png, one file for both genders |
+| Male: nostrils | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/shared/nostrils.png, one file for both genders |
+| Male: toes | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/shared/toes.png, one file for both genders |
+| Male: eyelids | Sleep and blinks | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/male/eyelids.png |
+
+### Skins and textures: JP3 set
+
+Mod folder: MOD/textures/entity/parasaurolophus/jp3/.
+
+| Asset | Used for | Status | Feature | Where / reference |
+| --- | --- | --- | --- | --- |
+| Female: base | Body colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/female/base.png |
+| Female: belly | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/female/belly.png |
+| Female: spots | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/female/spots.png |
+| Female: stripes | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/female/stripes.png |
+| Female: black stripe | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/female/black-stripe.png |
+| Female: tan stripe | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/female/tan-stripe.png |
+| Female: red | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/female/red.png |
+| Female: Walkeri crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/female/crest_walkeri.png |
+| Female: Tubicen crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/female/crest_tubicen.png |
+| Female: Cyrtocristatus crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/female/crest_cyrtocristatus.png |
+| Female: mouth | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/female/mouth.png |
+| Female: claws | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/female/claws.png |
+| Female: eyes | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/female/eyes.png |
+| Female: nostrils | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/female/nostrils.png |
+| Female: eyelids | Sleep and blinks | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/female/eyelids.png |
+| Male: base | Body colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/male/base.png |
+| Male: dark spots | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/male/dark-spots.png |
+| Male: belly | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/male/belly.png |
+| Male: leg stripes | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/male/leg-stripes.png |
+| Male: black stripe | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/male/black-stripe.png |
+| Male: tan stripe | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/male/tan-stripe.png |
+| Male: red | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/male/red.png |
+| Male: Walkeri crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/male/crest_walkeri.png |
+| Male: Tubicen crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/male/crest_tubicen.png |
+| Male: Cyrtocristatus crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/male/crest_cyrtocristatus.png |
+| Male: mouth | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/male/mouth.png |
+| Male: claws | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/male/claws.png |
+| Male: eyes | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/male/eyes.png |
+| Male: nostrils | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/male/nostrils.png |
+| Male: eyelids | Sleep and blinks | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jp3/male/eyelids.png |
+
+### Skins and textures: JW set
+
+Mod folder: MOD/textures/entity/parasaurolophus/jw/.
+
+| Asset | Used for | Status | Feature | Where / reference |
+| --- | --- | --- | --- | --- |
+| Bioluminescence glow mask | Glow-in-the-dark patterns from the glow squid gene | Ready to import | F2.20 | REPO textures/_skins/jw/<gender>/biolum/: one mask for each of the three crests, the same bytes for both genders |
+| Female: base | Body colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/female/base.png |
+| Female: back | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/female/back.png |
+| Female: belly | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/female/belly.png |
+| Female: stripes | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/female/stripes.png |
+| Female: Walkeri crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/female/crest_walkeri.png |
+| Female: Tubicen crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/female/crest_tubicen.png |
+| Female: Cyrtocristatus crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/female/crest_cyrtocristatus.png |
+| Female: mouth | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/shared/mouth.png, one file for both genders |
+| Female: eyes | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/shared/eyes.png, one file for both genders |
+| Female: nostrils | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/shared/nostrils.png, one file for both genders |
+| Female: toes | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/shared/toes.png, one file for both genders |
+| Female: eyelids | Sleep and blinks | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/female/eyelids.png |
+| Male: base | Body colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/male/base.png |
+| Male: back | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/male/back.png |
+| Male: belly | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/male/belly.png |
+| Male: stripes | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/male/stripes.png |
+| Male: Walkeri crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/male/crest_walkeri.png |
+| Male: Tubicen crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/male/crest_tubicen.png |
+| Male: Cyrtocristatus crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/male/crest_cyrtocristatus.png |
+| Male: mouth | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/shared/mouth.png, one file for both genders |
+| Male: eyes | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/shared/eyes.png, one file for both genders |
+| Male: nostrils | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/shared/nostrils.png, one file for both genders |
+| Male: toes | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/shared/toes.png, one file for both genders |
+| Male: eyelids | Sleep and blinks | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/jw/male/eyelids.png |
+
+### Skins and textures: TLW set
+
+Mod folder: MOD/textures/entity/parasaurolophus/tlw/.
+
+| Asset | Used for | Status | Feature | Where / reference |
+| --- | --- | --- | --- | --- |
+| Female: base | Body colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/female/base.png |
+| Female: tan tail | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/female/tan-tail.png |
+| Female: stripe yellow | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/female/stripe-yellow.png |
+| Female: tan | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/female/tan.png |
+| Female: dark yellow | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/female/dark-yellow.png |
+| Female: back striping | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/female/back-striping.png |
+| Female: brown | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/female/brown.png |
+| Female: claws | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/female/claws.png |
+| Female: Walkeri crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/female/crest_walkeri.png |
+| Female: Tubicen crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/female/crest_tubicen.png |
+| Female: Cyrtocristatus crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/female/crest_cyrtocristatus.png |
+| Female: mouth | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/female/mouth.png |
+| Female: eyesockets | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/female/eyesockets.png |
+| Female: eyes | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/female/eyes.png |
+| Female: nostrils | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/female/nostrils.png |
+| Female: eyelids | Sleep and blinks | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/female/eyelids.png |
+| Male: base | Body colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/male/base.png |
+| Male: tan | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/male/tan.png |
+| Male: feet | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/male/feet.png |
+| Male: yellow | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/male/yellow.png |
+| Male: red | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/male/red.png |
+| Male: brown | Colour layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/male/brown.png |
+| Male: claws | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/male/claws.png |
+| Male: Walkeri crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/male/crest_walkeri.png |
+| Male: Tubicen crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/male/crest_tubicen.png |
+| Male: Cyrtocristatus crest | Drawn on an animal with this crest | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/male/crest_cyrtocristatus.png |
+| Male: mouth | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/male/mouth.png |
+| Male: eyes | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/male/eyes.png |
+| Male: nostrils | Fixed layer | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/male/nostrils.png |
+| Male: eyelids | Sleep and blinks | To check in game | F2.4 | MOD/textures/entity/parasaurolophus/tlw/male/eyelids.png |
+
+### Animations
+
+Clip file: MOD/geckolib/animations/entity/parasaurolophus.animation.json, 34 clips from the REPO model.
+
+| Asset | Used for | Status | Feature | Where / reference |
+| --- | --- | --- | --- | --- |
+| Limp | Low-health walk. It replaces the walk below 30 % health, a config value | Missing | F2.10 | None. Each species needs a new limp clip |
+| Startled | Reaction before running | Missing | F2.10 | None |
+| Guard nest | Adult guards nest and young | Missing | F2.10 | None |
+| Hatch | Young comes out of the egg | Missing | F2.10 | None |
+| Jump | Jump gene | Missing | F2.10 | None |
+| Scratch (extra) | Idle variety. Wanted for every species | Missing | F2.10 | None |
+| Walk on four legs | Moving | To check in game | F2.10 | `move.walk` |
+| Walk on two legs | 1 in 4 calm walks | To check in game | F2.10 | `move.walk_upright` |
+| Run on two legs | Flee | To check in game | F2.10 | `run` |
+| Stand up from four legs | Change from four legs to two | To check in game | F2.10 | `quadruped_to_stand` |
+| Drop to four legs | Change from two legs to four | To check in game | F2.10 | `drop_to_quadruped` |
+| Idle on four legs | Standing idle | To check in game | F2.10 | `misc.idle` |
+| Idle on two legs | It looks around on two legs | To check in game | F2.10 | `stood_idle` |
+| Eat low plants | Hunger | To check in game | F2.10 | `eat1`, `eat_loop` |
+| Eat high leaves | It stands up on two legs to reach them | To check in game | F2.10 | `eat_tall` |
+| Drink | Thirst | To check in game | F2.10 | `drink` |
+| Rest (lie down) | Rest need | To check in game | F2.10 | `rest` |
+| Rest idle | Lying idle | To check in game | F2.10 | `restidle` |
+| Sleep | Sleep need | To check in game | F2.10 | `sleep_down` |
+| Get up | Stand after rest | To check in game | F2.10 | `getup` |
+| Swim | Water | To check in game | F2.10 | `swim` |
+| Attack (two clips) | Cornered defence | To check in game | F2.10 | `attack1`, `attack2` |
+| Death | Death | To check in game | F2.10 | `dead` |
+| Flinch | Hit reaction | To check in game | F2.10 | `flinch` |
+| Call | Herd call | To check in game | F2.10 | `call` |
+| Call 2 | Second call | To check in game | F2.10 | `call_2`. No use yet |
+| Speak (extra) | Short vocal | To check in game | F2.10 | `speak` |
+| Yawn | Yawn effect needs the motion | To check in game | F2.10 | `yawn` |
+| Sneeze | Sneeze effect needs the motion | To check in game | F2.10 | `sneeze` |
+| Sniff air | Detection | To check in game | F2.10 | `sniffair` |
+| Sniff ground | Detection and idle | To check in game | F2.10 | `sniffground`. The file also has an old one, `sniffground_old` |
+| Look left and right | Detection | To check in game | F2.10 | `lookleft`, `lookright` |
+| Turn left and right | Head and body in a turn | To check in game | F2.10 | `turn_left`, `turn_right` (one pose each) |
+| Head shake | Idle | To check in game | F2.10 | `shakehead` |
+| Shake body (extra) | Idle variety | To check in game | F2.10 | `shakebody` |
+| Lay eggs (nesting) | Female builds a nest and lays eggs. This species plays an idle clip | No art needed | F2.10 | Uses an idle clip |
+
+### Sounds
+
+Mod folder: MOD/sounds/entity/parasaurolophus/. REPO folder: dinosaurs/parasaurolophus/sounds/ (31 files).
+
+| Asset | Used for | Status | Feature | Where / reference |
+| --- | --- | --- | --- | --- |
+| Eat | Hunger | Missing | F2.15 | None |
+| Drink | Thirst | Missing | F2.15 | None |
+| Footsteps | Walking and running | Missing | F2.15 | None |
+| Yawn | Yawn effect, own sound per species | Missing | F2.15 | None |
+| Sneeze | Sneeze effect, own sound per species | Missing | F2.15 | None |
+| Snort | Snort effect, own sound per species | Missing | F2.15 | None |
+| Nest call | Adults at the nest | Missing | F2.15 | None |
+| Mating call | Pair before mating | Missing | F2.15 | None |
+| Hatchling sounds | Young have their own voice, not a higher-pitched adult voice | Missing | F2.15 | None |
+| Call (5) | Contact calls and the warning call | Ready to import | F2.15 | call_1..5.ogg |
+| Roar (3) | Threat | Ready to import | F2.15 | roar_1..3.ogg |
+| Growl (5) | Warning | Ready to import | F2.15 | growl_1..5.ogg |
+| Attack snarl (2) | Attack | Ready to import | F2.15 | attack_snarl_1, 2.ogg |
+| Bite (3) | Attack | Ready to import | F2.15 | bite_1..3.ogg |
+| Breath (3) | Calm animal | To check in game | F2.15 | ambient/breath_1..3.ogg |
+| Broadcast (4) | Herd call, heard 96 blocks away | To check in game | F2.15 | vocals/broadcast/broadcast_1..4.ogg |
+| Hurt (3) | Hit reaction | To check in game | F2.15 | hurt/hurt_1..3.ogg |
+| Death (3) | Death | To check in game | F2.15 | death/death_1..3.ogg |
+
+### Sprites
+
+| Asset | Used for | Status | Feature | Where / reference |
+| --- | --- | --- | --- | --- |
+| DNA species icon (test tube, syringe, egg) | A small head of the animal on its DNA test tube, dinosaur embryo syringe and egg | Missing | F1.3 | None in the mod or REPO dna_icons. Same style as the T. rex, Triceratops and Brachiosaurus icons in REPO sprites/dna_icons: 16 × 16, the head in the lower right corner |
+| Raw meat | Drop | To check in game | F2.1 | MOD/textures/item/meat/parasaurolophus_raw.png, from REPO sprites/meat/parasaurolophus/ |
+| Cooked meat | Cooked drop | To check in game | F2.1 | MOD/textures/item/meat/parasaurolophus_cooked.png, from REPO sprites/meat/parasaurolophus/ |
+
+---
+
 ## Dinosaur effects
 
-Shared visual effects for all six species. All of them are in Beta.
+Shared visual effects for all seven species. All of them are in Beta.
 Milestone: Dinosaurs.
 
 - **Omnivore meat effects:** the Gallimimus eats meat, so it gets blood drips and a bloody mouth.
@@ -1390,11 +1658,11 @@ Milestone: Dinosaurs.
 - **Where effects start:** mouth effects at the jaw or snout, splashes and ripples where a body part crosses the water (D339). The sprites stay the same.
 - **Today in the code:** the mod has no custom particle type.
 
-**To make (39)**
+**To make (40)**
 
 - Effects: mouth and body (22): Roar spit particle; Roar breath rings and mist; Drinking water drips; Blood drip particle; Bloody mouth overlay: Tyrannosaurus, Velociraptor (two models), Dilophosaurus, Gallimimus; Bloody claw overlay: Tyrannosaurus, Velociraptor (two models), Dilophosaurus; Plant bits particle; Foggy breath; Yawn effect; Sneeze effect; Snort effect; Camouflage look; Wound decals; Wound decal: puncture; Scar decals.
 - Effects: movement (5): Footprint: small biped, large biped, quadruped, sauropod; Air trails.
-- Effects: environment and sleep (12): Body coat mask: Tyrannosaurus, Velociraptor (two models), Dilophosaurus, Triceratops, Brachiosaurus (two models), Gallimimus; Splash ring; Water ripples; Sleep Zzz; Sleep bubbles.
+- Effects: environment and sleep (13): Body coat mask: Tyrannosaurus, Velociraptor (two models), Dilophosaurus, Triceratops, Brachiosaurus (two models), Gallimimus, Parasaurolophus; Splash ring; Water ripples; Sleep Zzz; Sleep bubbles.
 
 **To import (0)**
 
@@ -1455,6 +1723,7 @@ Milestone: Dinosaurs.
 | Body coat mask: Brachiosaurus | Same | Missing | F2.16 | One grey fill-order mask on the species UV map: dark pixels fill first, and code makes the 4 steps (D367). Agent makes it (D330). |
 | Body coat mask: Brachiosaurus, JW model | Same, for the second model | Missing | F2.16 | One grey fill-order mask on the UV map of this model: dark pixels fill first, and code makes the 4 steps (D367, audit 753). Agent makes it (D330). |
 | Body coat mask: Gallimimus | Same | Missing | F2.16 | One grey fill-order mask on the species UV map: dark pixels fill first, and code makes the 4 steps (D367). Agent makes it (D330). |
+| Body coat mask: Parasaurolophus | Same | Missing | F2.16 | One grey fill-order mask on the species UV map: dark pixels fill first, and code makes the 4 steps (D367). Agent makes it (D330). |
 | Splash ring | Large animal enters or moves in water | Missing | F2.14 | None. Agent makes it (D330). |
 | Water ripples | Ripples when a large dinosaur is near water | Missing | F2.14 | None. Agent makes it (D330). |
 | Sleep Zzz | Sleeping animal | Missing | F2.12 | None. Agent makes it (D330). |
@@ -1507,7 +1776,7 @@ Egg model per species, from the REPO egg folders:
 | Brachiosaurus | `round` |
 | Tyrannosaurus | `tyrannosaurus` |
 | Triceratops | `tall_3` |
-| Gallimimus | `normal` |
+| Gallimimus and Parasaurolophus | `normal` |
 | Velociraptor and Dilophosaurus | `velociraptor` |
 
 - **Natural (bred) eggs:** they get the colours of their species on these models.
@@ -1516,10 +1785,10 @@ Egg model per species, from the REPO egg folders:
 - **Nest:** a female builds it from vanilla blocks, so it needs no art.
 - **Placed egg:** it is an entity.
 
-**To make (16)**
+**To make (17)**
 
 - Models (2): Broken placed egg (failed hatch) (placeholder); Play ball model.
-- Skins (7): Printed egg: `tall_3` model (placeholder), `normal` model (placeholder); Base egg texture for `tall_3` (Triceratops) (placeholder); Natural egg: Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus.
+- Skins (8): Printed egg: `tall_3` model (placeholder), `normal` model (placeholder); Base egg texture for `tall_3` (Triceratops) (placeholder); Natural egg: Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus, Parasaurolophus.
 - Sounds (4, all placeholders): Egg wobble (rock tap); Egg crack; Hatch; Egg breaks.
 - Sprites (3): Unincubated egg item (placeholder); Incubated egg item (placeholder); Play ball sprite.
 
@@ -1561,6 +1830,7 @@ Egg model per species, from the REPO egg folders:
 | Natural egg: Triceratops | Laid egg: Triceratops colours on the `tall_3` model | Missing | F2.22 | None |
 | Natural egg: Brachiosaurus | Laid egg: Brachiosaurus colours on the `round` model | Missing | F2.22 | None |
 | Natural egg: Gallimimus | Laid egg: Gallimimus colours on the `normal` model | Missing | F2.22 | None |
+| Natural egg: Parasaurolophus | Laid egg: Parasaurolophus colours on the `normal` model | Missing | F2.22 | None |
 | Printed egg: `tyrannosaurus` model | Egg from the printer (QR code look) | To check in game | F1.9 | MOD/textures/item/egg/tyrannosaurus_shell.png and tyrannosaurus_stamp.png |
 | Printed egg: `velociraptor` model | Egg from the printer (Velociraptor and Dilophosaurus, tinted per species in code) | To check in game | F1.9 | MOD/textures/item/egg/velociraptor_shell.png and velociraptor_stamp.png |
 | Natural egg: Tyrannosaurus | Laid egg | Ready to import | F2.22 | REPO eggs/tyrannosaurus/ TyrannosaurusEgg-texturemap.png |
@@ -2247,9 +2517,9 @@ Milestone: Fossil to egg (fresh drops and soft tissue: Dinosaurs, F2.1).
 - Skins, ore overlays (5): Skull: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus.
 - Sprites: items (3): Skull items, 6 species; Amber; Fresh bone items.
 
-**To fix (1)**
+**To fix (2)**
 
-- Skins, ore overlays (1): Amber ore (check in game).
+- Skins, ore overlays (2): Skull: Parasaurolophus; Amber ore (check in game).
 
 ### Skins and textures: ore overlays
 
@@ -2270,6 +2540,7 @@ Mod folder: MOD/textures/block/fossil_overlay/. The overlay sits on the vanilla 
 | Skull: Triceratops | Species skull piece | Ready to import | F1.1 | REPO sprites/fossils_bones/triceratops/. The mod triceratops/ files are T. rex copies |
 | Skull: Brachiosaurus | Species skull piece | Ready to import | F1.1 | REPO sprites/fossils_bones/brachiosaurus/ |
 | Skull: Gallimimus | Species skull piece | Ready to import | F1.1 | REPO sprites/fossils_bones/gallimimus/ |
+| Skull: Parasaurolophus | Species skull piece | To check in game | F1.1 | MOD/textures/block/fossil_overlay/parasaurolophus/ (fresh, fragmented, fossilized), from REPO sprites/fossils_bones/parasaurolophus/ |
 | Skull: Tyrannosaurus | Special piece with species art | Done | F1.1 | tyrannosaurus_rex/ (fresh, fragmented, rex_skull) |
 | Generic arm | Other bones use generic art | Done | F1.1 | `MOD/textures/block/fossil_overlay/common/biped/` (bipedal arm), byte-equal to REPO sprites/fossils_bones/_common |
 | Generic leg | Other bones use generic art | Done | F1.1 | `MOD/textures/block/fossil_overlay/common/biped/` (bipedal leg, sickle-claw leg) and `common/quadruped/`, byte-equal to REPO _common |
@@ -2942,10 +3213,10 @@ The things that Release 1 adds (backlog R01 to R08). Each row of the first table
 | Five plants: Cycad, Serenna Veriformans, West Indian Lilac, Heliconia, Horsetail (block models, textures, item sprites) | Plants grow in the world and on farms | Not in Beta | R01 | REPO plants/: block textures for all five; models for the cycad and serenna only; item sprites for the cycad and the lilac berries |
 | Four wood sets and the petrified tree (logs, planks, stairs, slabs, fences, doors, trapdoors, signs) | Building blocks | Not in Beta | R01 | Names not set |
 | Paleobotanist villager skin | Trades plants | Not in Beta | R01 | Missing |
-| Compsognathus, Microceratus, Parasaurolophus, Mosasaurus, Pteranodon (D484): model, full clip list, complete skin sets per gender, own sounds, hatchling sounds, egg model and textures (no egg for the Mosasaurus, D538) | Five new species | Not in Beta | R02, R07, R08 | REPO (check per species) |
+| Compsognathus, Microceratus, Mosasaurus, Pteranodon (D484): model, full clip list, complete skin sets per gender, own sounds, hatchling sounds, egg model and textures (no egg for the Mosasaurus, D538) | Four new species | Not in Beta | R02, R07, R08 | REPO (check per species) |
 | Gestation tank (D538): empty tank and tank with a Mosasaurus embryo: models, clips, textures, glow, sounds, GUI | Grows the Mosasaurus, which has no egg | Not in Beta | R07 | REPO machines/gestation_tank/: both models, their textures and glow, and the clips exist. Missing: sounds, GUI. Look on all 16 dyes: docs/mockups/2026-12-08-dyes-gestation-tank.png and docs/mockups/2026-12-08-dyes-gestation-tank-glass.png (D539) |
-| Raw and cooked meat of the five species: 10 item sprites | Drops from a dead animal | Not in Beta | R02, R07, R08 | REPO sprites/meat/: all 10 exist, 16 × 16, ready to import (folders `compsagnathus`, `microceratus`, `mosasaurus`, `parasaurolophus`, `pteranadon`). Not the older files in `_old/` |
-| Fossil item sprites and ore overlays for the five species (the Pteranodon's with R08) | Fossils to find | Not in Beta | R02, R07, R08 | Missing |
+| Raw and cooked meat of the four species: 8 item sprites | Drops from a dead animal | Not in Beta | R02, R07, R08 | REPO sprites/meat/: all 8 exist, 16 × 16, ready to import (folders `compsagnathus`, `microceratus`, `mosasaurus`, `pteranadon`). Not the older files in `_old/` |
+| Fossil item sprites and ore overlays for the four species (the Pteranodon's with R08) | Fossils to find | Not in Beta | R02, R07, R08 | Missing |
 | Fish Feeder: model, hatch clip, textures, sounds, GUI | Feeds the Mosasaurus | Not in Beta | R06 | REPO machines/feeders/Fish Feeder/: model, 2 textures and the clips `Idle` and `Idle(Without fishes)` exist. Missing: hatch clip, sounds, GUI |
 
 ### Taming: mark overlays (R04)
@@ -2983,7 +3254,7 @@ Milestone: World and vehicles.
 
 **To make (2)**
 
-- Animations (1): Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus.
+- Animations (1): Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus, Parasaurolophus.
 - Sounds (1): Shot, reload, taser.
 
 **To import (2)**
@@ -3022,7 +3293,7 @@ Milestone: World and vehicles.
 
 | Asset | Used for | Status | Feature | Where / reference |
 | --- | --- | --- | --- | --- |
-| Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus | An own clip for a tranquilised animal. F4.5 uses the sleep and rest clips | Missing | F4.7 | Only the T. rex has one (REPO rex file `tranqed`, listed under Tyrannosaurus) |
+| Tranquilised clip: Velociraptor, Dilophosaurus, Triceratops, Brachiosaurus, Gallimimus, Parasaurolophus | An own clip for a tranquilised animal. F4.5 uses the sleep and rest clips | Missing | F4.7 | Only the T. rex has one (REPO rex file `tranqed`, listed under Tyrannosaurus) |
 
 ### Sounds
 

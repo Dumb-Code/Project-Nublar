@@ -4,7 +4,7 @@ Mirror of the shared page sub-tab "Engineering backlog" under "Beta and Release 
 
 This page is the master backlog for the Beta and Release 1 of Project Nublar. It sets the milestones, the work packages, their scope and their order.
 
-- **In game:** a playable Beta of Project Nublar runs on Fabric and NeoForge for Minecraft 26.2. Release 1 follows and adds plants and five species.
+- **In game:** a playable Beta of Project Nublar runs on Fabric and NeoForge for Minecraft 26.2. Release 1 follows and adds plants and four species.
 - **Page status:** draft for the lead's review, rebuilt by milestone.
 - **Master copy:** the "Engineering backlog" tab of the shared Codebase Analysis page. This file mirrors it. The overview tab holds Beta at a glance, the gameplay loop, the player journey and the species roster. The Art list tab tracks every art asset.
 
@@ -267,11 +267,11 @@ A reviewer (a human, or a fresh agent that did not write the code) checks:
 | --- | --- | --- | --- |
 | M0. Port and foundation | One codebase on 26.2, both loaders, config and species data. No new gameplay | M0.P0, M0.P1, M0.P2, M0.B00 | All 1.20.1 features work on 26.2 on both loaders |
 | M1. Fossil to egg | Survival path from fossil to hatched baby. All four machines complete | F1.1 to F1.15, with F1.4b, F1.4c, F1.4d and F1.5b | A fresh survival world reaches a hatched baby on each loader |
-| M2. Dinosaurs | Six species live, grow, eat, drink, rest, socialise and breed | F2.1 to F2.25 | A paddock of each species runs a full growth cycle |
+| M2. Dinosaurs | Seven species live, grow, eat, drink, rest, socialise and breed | F2.1 to F2.25 | A paddock of each species runs a full growth cycle |
 | M3. Park | Fences, power grid, feeders and their recipes, hidden power cables | F3.1 to F3.8 | A powered park of fenced paddocks with feeders holds its animals |
 | M4. World and vehicles | Digsites, villagers, illager sites, maps, vehicles, cages | F4.1 to F4.6 | A map leads to a digsite. A Ford Explorer runs a tour |
 | Beta hardening | Performance, cleanup, other-mod compatibility, balance, release | BH.1 performance, BH.2 other-mod compatibility, BH.3 balance and release | Outside testers play the full loop. The Beta jars ship |
-| Release 1 | Plants and wood, five species (with the Pteranodon), their fossils, taming | R01 to R08 | Each R package passes its acceptance |
+| Release 1 | Plants and wood, four species (with the Pteranodon), their fossils, taming | R01 to R08 | Each R package passes its acceptance |
 
 - **Package numbers are the build order.** A package never waits for a later number. Each package lists every package that it waits for in "Depends on", and the plan tracker build stops on a wait for a later number.
 - F4.7 (guns) is parked outside this order until the lead decides D08.
@@ -858,7 +858,7 @@ F1.1 puts fossil and amber ore in the world and turns it into fossil items, ambe
 - Depth per species comes from `SpeciesData` (table below). The Dilophosaurus is the only Beta fossil in deepslate.
 - Species share: an equal share for each species valid at the place.
 - Period rarity: Cretaceous 2.95, Jurassic 2.8. The Dilophosaurus uses the Jurassic rarity, 2.8.
-- Every species has a pelvis piece, with weight 35 and maximum 1. The T. rex pelvis has its own sprite. The other five species share one pelvis sprite, which uses the T. rex pelvis art as a placeholder until the artist draws a generic pelvis (D446). Hand and foot stay T. rex only.
+- Every species has a pelvis piece, with weight 35 and maximum 1. The T. rex pelvis has its own sprite. The other six species share one pelvis sprite, which uses the T. rex pelvis art as a placeholder until the artist draws a generic pelvis (D446). Hand and foot stay T. rex only.
 - Every species has a tail piece. The shared tail overlay is `MOD/textures/block/fossil_overlay/common/generic/{fresh,fragmented,fossilized}/tail.png`.
 - Fossil blocks for all six Beta species, made in code: the host stone with the fossil overlay.
   - A species has a block only for each piece whose sprite exists, in this repo or in the assets repo `Dumb-Code/ProjectNublar-Assets`. The species-to-piece table is in spec F1.1.
@@ -4163,7 +4163,7 @@ The time away needs none. The spawn egg sprites, the doors and the vehicle HUD a
 
 ## M2. Dinosaurs
 
-**Goal:** six species live, grow, eat, drink, rest, socialise and breed. Each has its own models, skins, animations, sounds and effects.
+**Goal:** seven species live, grow, eat, drink, rest, socialise and breed. Each has its own models, skins, animations, sounds and effects.
 
 **Exit gate (playtest):**
 
@@ -4283,7 +4283,7 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death and bab
   - Water that the animal can wade costs less than other water, so animals cross shallow rivers (D383).
   - Path prices are checked once (BD-34, row B51b). At config load, a price that is not finite or not above 0 takes its default and logs one warning. Each animal caches its water and heat prices, with the gene factors, capped at 32. It rebuilds them only on a config reload, a growth step, a genome change or a profile change. A gene never turns a closed cell (lava, a closed swim cell) into a price.
 - Wading and swimming: water no deeper than a share of the body height (the wade depth) is wadeable, and deeper water is swim water. The path search uses this one test (D382). In movement, an animal starts to swim above the wade depth and wades again only by the exit rule below (BD-15, row I6). After a spawn or a load, the first update sets the mode from the depth and from whether the animal stands on the ground (BD-15).
-  - Start share: the weight class's `wade_share` (0.55), which a species may override (D758). The Gallimimus has 0.52, so a large one is not caught in a pond 2 blocks deep. For the same reason `body.wade_max_blocks` makes a tall Triceratops swim from 1.85 blocks on and a tall Tyrannosaurus from 2.85, in ponds of 2 and 3 blocks (D1240). Tuned in game.
+  - Start share: the weight class's `wade_share` (0.55), which a species may override (D758). The Gallimimus has 0.52, so a large one is not caught in a pond 2 blocks deep. For the same reason `body.wade_max_blocks` makes a tall Triceratops and a Parasaurolophus swim from 1.85 blocks on and a tall Tyrannosaurus from 2.85, in ponds of 2 and 3 blocks (D1240). Tuned in game.
   - A long-necked species (Brachiosaurus) wades while most of its neck stays above the water, also when its body is under. The bake gives the neck point.
   - Depth is the water surface minus the top of the solid block shape below it.
   - Wadeable water is walkable ground for that animal's path. A shore cell is walkable only when its 27 neighbours are dry or wadeable.
@@ -4385,6 +4385,40 @@ F2.1 gives each species its own stats, smooth growth, a carcass at death and bab
 ##### Species page
 
 - A species page template with a stat box: health, attack, hitbox, speed, groups, the fence height that body and jump need, and which unpowered fences it breaks: none, Low Security only, or both (D536).
+
+#### Scope: Parasaurolophus and the V2 Brachiosaurus
+
+- [x] The Parasaurolophus is the seventh species (D1236): model, clips, species file, diet, fossil set, digsite entries, spawn eggs, meat, loot, tags, recipes, advancement and language lines, as for each species. Its strides, step table, body box, spine, waterline and preview size are measured on the model.
+- [x] It has two gaits: it walks on four legs or on two (D1238). No other species does this.
+- [x] The tests, the spawn and group limits and the fossil weights per period count seven species.
+- [x] The Nublar Brachiosaurus has the V2 model and its clips (D1237). The adult keeps its height of 12.43 blocks. Its body box, spine, waterline, strides, step table and preview size are measured again. The Sorna model keeps the old step table and waterline.
+
+##### Parasaurolophus: values (D1239, D1243)
+
+| What | Value |
+| --- | --- |
+| Height of an adult on four legs, crest included | 4 to 4.5 blocks. With the Cyrtocristatus crest 4.5 to 5 blocks. Some animals fall outside these ranges (tune) |
+| Health, and the time from almost dead to full | 100, 30 minutes (tune) |
+| Walk and run | 1.8 and 6.0 blocks per second (tune) |
+| Damage of a hit | 6 |
+| Defense, hunger, thirst | 7, 70, 61 |
+| Eggs | 15 to 25 in a nest, and 20 % of them hatch. In the lab 85 % hatch. Pale olive shell |
+| Smallest turning circle | 3.5 blocks at a run, 2 blocks at a walk (tune) |
+| Wild herd | 5 to 10 animals, 7 to 10 blocks apart when they graze |
+| Growth | 46 Minecraft days |
+| Eyes in the dark | Pale lemon (228, 240, 106) |
+| Fossils | Late Cretaceous, about y 50 to 73. Desert 75 %, badlands 75 %, plains 35 %, forest 60 %, taiga 60 %, hills 15 %, swamp 30 %, river 15 %, caves 15 % (tune) |
+| Skins by fossil biome | TLW: plains, desert. JP3: forest, swamp, taiga. JW: badlands, caves. JP: hills, river and a tie (tune) |
+| Crest by fossil biome | Walkeri: forest, taiga, hills, river, caves. Tubicen: desert, badlands. Cyrtocristatus: plains, swamp (tune) |
+
+##### Parasaurolophus: behaviour (D1238)
+
+- **Four legs:** it stands, grazes and walks on four.
+- **Two legs:** it goes up on two to run or flee, to look around, to reach high leaves, and on 1 in 4 of its calm walks (tune).
+- **Crest:** the fossil biome that gave most of the DNA decides it. At 100 % DNA the player picks it in the Sequencer. An egg laid by an animal takes the crest of a parent. With the option for full species names, the animal has the name of its crest: Walkeri, Tubicen or Cyrtocristatus.
+- **Herd call:** the leader calls when the herd sets off. The call is heard 96 blocks away. F2.15 looks at it again.
+- **Fences:** it breaks any unpowered fence, as the Triceratops does (D536). F3.2 builds this for all species.
+- **Danger:** it flees, and one with no way out hits back. F2.21 adds the warning call.
 
 #### Scope: from the audit of 2026-12-22
 
@@ -5098,7 +5132,7 @@ F2.4 makes each animal render its own genome, with complete Beta skin sets and a
   - Name glow files without the `_e` suffix, for ETF.
 - Eyeshine (D812): the eyes of every species glow through the same glow layer (all six since F1.15, PT27), at full opacity, as vanilla's `SpiderEyesLayer` does with `RenderTypes.eyes`.
   - At species load, code builds the eyeshine mask per species and gender from the existing `eyes` layer: iris texels take the species' eyeshine colour, dark pupil texels (highest channel 44 or less) that colour × 0.55, and light highlight texels (lowest channel 220 or more) stay white. Only the eye's own faces draw. No new texture.
-  - The species file holds `eyeshine.colour` and `eyeshine.pupil` (0.55). Green-yellow (200, 240, 60) for the Tyrannosaurus and the Dilophosaurus, amber gold (255, 185, 60) for the Velociraptor, orange-red (255, 90, 30) for the Triceratops, light green (150, 255, 170) for the Brachiosaurus and light blue (150, 215, 255) for the Gallimimus. A species without the key has no eyeshine.
+  - The species file holds `eyeshine.colour` and `eyeshine.pupil` (0.55). No two species share a colour (D1243): green-yellow (200, 240, 60) for the Tyrannosaurus, mustard (217, 217, 58) for the Dilophosaurus, amber gold (255, 185, 60) for the Velociraptor, orange-red (255, 90, 30) for the Triceratops, light green (150, 255, 170) for the Brachiosaurus, light blue (150, 215, 255) for the Gallimimus and pale lemon (228, 240, 106) for the Parasaurolophus. A species without the key has no eyeshine.
   - The mask is skipped while the eyelids are closed (blink, sleep, death).
 - Closed eyes: every species has an eyelid layer. An animal that shows a pigment condition gets lids in its own colours.
 - Render scale: the base height of the animal's skin set (its override, else the species' `base_height_blocks`) ÷ the measured height of the model that the set draws, computed once per model at each species load. The saved size roll (`CloneVariation.sizeFactor`) multiplies it (D795, BD-30).
@@ -5207,7 +5241,7 @@ Each set is complete with every layer for both genders. A layer shared by both g
   - Brachiosaurus: Nublar model (JP1) and Sorna model (JP3).
   - Velociraptor: Nublar model (JP/TLW) and Sorna model (JP3).
   - Tyrannosaurus: none. Its models are versions of one animal.
-- Parasaurolophus: F2.28. Stegosaurus: Unassigned backlog.
+- Parasaurolophus: one model in the mod. Stegosaurus: Unassigned backlog.
 
 ##### Mixed looks of two skin sets (D810)
 
@@ -5219,6 +5253,13 @@ Each set is complete with every layer for both genders. A layer shared by both g
 - The young's own sex picks the sets: a female young mixes the female sets of both parents' types, a male young the male sets.
 - A Sequencer look (D811) draws as its `DinoData` says: the model of its Variant pick, each body layer from its variant, only the pattern layers that are on, in the saved order (Base first, detail layers last). Each layer keeps its own colour, saved under its variant and layer name.
 - Mock-ups: `docs/mockups/2026-12-10-brachiosaurus-mixed-variants-female.png`, `docs/mockups/2026-12-10-brachiosaurus-mixed-variants-male.png` and `docs/mockups/2026-12-10-brachiosaurus-mixed-variants-heads.png`.
+
+##### Parasaurolophus and the V2 Brachiosaurus
+
+- [x] The Parasaurolophus has four skin sets with layers for both sexes (JP, JP3, JW and TLW), eyelids, pigment tables and palettes. One of three crest shapes shows at a time (D1238). Each pigment condition keeps the belly, the stripes and the bright marks apart. The red and yellow patch on the neck of the JP female is two layers, so a player can pick both colours (D1243).
+- [x] The cheek skin (D1235) fits the cheek boxes of the Parasaurolophus and has the points that the lead set on the V2 head of the Brachiosaurus.
+- [x] The V2 Brachiosaurus has its four skins, with the Sorna skins on this model, and its eyelids, pigment tables and palettes (D1237).
+- A second Parasaurolophus model, `models/parasaurolophus_adult_jwd.bbmodel` in the asset repo, is not in the mod. Whether it comes in the Beta is open.
 
 #### Scope: render cost
 
@@ -5891,7 +5932,9 @@ What needs each added clip:
 - The Velociraptor Sorna model plays its own 21-clip Sorna list, with head shake. F2.4 put its clips and those of the Sorna Brachiosaurus in the mod. The artist still makes the missing ones (Art list → Velociraptor, Brachiosaurus).
 - A clip from another species, a clip with 0 bones, or a byte copy counts as missing. The Art list names each such placeholder. Each one gets its own clip before this package is done.
 - In development, a get-up with no clip plays plain idle. Beta ships each species' get-up clip.
-- Nesting: only the T. rex and the Velociraptor play a nesting clip. The other four species play an idle clip while the female builds her nest.
+- Nesting: only the T. rex and the Velociraptor play a nesting clip. The other five species play an idle clip while the female builds her nest.
+
+- [ ] The real drink and get-up clips of the V2 Brachiosaurus take the place of the two stand-ins when the artist pushes them (D1237). Until then `drink` is a copy of `sniff_ground`, with the snout about 2 blocks over the ground, and `getup` is `rest` played backwards.
 
 ##### Clip wiring
 
@@ -6047,6 +6090,7 @@ See Art list → each species (every clip and sound row), and Dinosaur effects. 
 - A loaded Velociraptor clip with a missing bone logs one line that lists the model's bones.
 - The clip-file unit test passes for all six species. No new or changed clip, and no code layer, bends a joint past its bend budget.
 - A Gallimimus that speeds up from a walk to a run changes gait smoothly, with its feet in step and no jump in one frame (a clip in the PR, both loaders) (D411).
+- In the game, the Parasaurolophus and the V2 Brachiosaurus walk, stop, swim, eat, drink, lie down and get up with their own clips. The snout of a thirsty adult reaches the water.
 - The clip check passes for all six species. A walking Gallimimus's planted feet do not slide forward when they land.
 - Unit test over every clip of every species: two drawn boxes that touch at rest still touch in every pose, and no corner has a bad value. At rest, each drawn box is the artist's box. (D1242)
 - A Tyrannosaurus roars, drinks and lies down with no gap between throat, chest and belly. With the marker `drawn_off: throat` in `roar`, the artist's boxes show in that clip only, and nothing jumps at its start and end. (D1242)
@@ -7933,7 +7977,7 @@ Special genes are a choice gene. Slots: 1 at 50 %, 2 at 75 % and 3 at 100 % DNA.
 | --- | --- | --- |
 | Poison | Every Dilophosaurus carries it from hatch | Cave spider, bee |
 | Gender swapping (and the lone female, D872) | n/a | Vanilla frog |
-| Bioluminescence | All six | Glow squid |
+| Bioluminescence | All seven | Glow squid |
 | Lysine contingency | All six | Chicken. Soy does not exist in Beta |
 | Hyper intelligence | Every Velociraptor carries it from hatch | Camel, parrot, wolf, fox, mule |
 | Thermal detection | T. rex, Velociraptor, Dilophosaurus | Bat (D870), salmon, squid, glow squid, frog |
@@ -8201,7 +8245,8 @@ Connect `ThreatDisplay`:
   - With no current result it asks one fill (coalesced) and waits while the fill runs. An open or unknown result, or an animal outside the measured area, gives no far-point walk (BD-2).
 - **Cornered Gallimimus (D711):** an adult Gallimimus counts failed escape attempts against one threat in its flight, after its far-point run. After 3 failures in a row it attacks that threat with `attack1` or `attack2`, with no warning, while the threat is inside its reaction distance (D702). An escape, a new threat or the end of that flight resets the count; the count has no time window.
   - It reads the D488 switch `targeting.wild_target_players`. A threat that leaves the reaction distance ends the defence, and the flight goes on.
-  - Young of every species never do this. Species key `behaviour.cornered_defence`: true only in the Gallimimus file; true in any other file fails that file (BD-2).
+  - Young of every species never do this. Species key `behaviour.cornered_defence`: true only in the files of the Gallimimus and the Parasaurolophus; true in any other file fails that file (BD-2).
+- **Parasaurolophus (D1238):** the first one that sees a hunter calls. The others look up, then the herd runs. With young in danger the nearest adult stands up and hits the hunter, then runs after the herd. The call also puts Gallimimus and Triceratops nearby on alert.
 - **Display at a remembered attacker (D706):** a standing species that is awake and in no fight, hunt or flight faces a remembered attacker (F2.21 "Attacker memory") that it sees inside that reaction distance. It plays its Done display clip once per warning cooldown, one cooldown shared with the player warning. No attack target, fight record, bluff, herd alarm or stress step comes from it. Only a played display is aimed at the attacker, and the attacker gives way (F2.18, D765). A species with no Done display clip faces only, and that asks nothing of the attacker (BD-1 part M).
 - **Startle by size (D706):** a player startles an animal at 6 blocks, only by the F2.21 surprise and familiarity checks (D704). A non-player predator startles it only when it is a danger (F2.18, audit 593), once per predator: when a predator it saw walks inside the startle distance, or when a predator is first seen inside it. Startle distance = `ai.startle.predator_base_blocks` (6) × (predator height ÷ the animal's own height), held to `ai.startle.predator_min_blocks` (3) to `ai.startle.predator_max_blocks` (12) blocks. Heights come from F2.1 `BodyMass.heightBlocks`; a vanilla mob uses its box height. One 400-tick cooldown. The first meeting counts, so no memory is read (D706, BD-1).
 
@@ -8223,6 +8268,7 @@ Connect `ThreatDisplay`:
 | Dilophosaurus | 6 blocks |
 | Velociraptor | 6 blocks |
 | Gallimimus | 5 blocks |
+| Parasaurolophus | 7 blocks |
 
 - Playtests tune the radii.
 - A standing animal warns a noticed player inside its reaction distance, then attacks.
@@ -8933,87 +8979,6 @@ The swim clip moves the legs and tail. Code tips the whole body on top of it. It
 - The water acceptance lines of F2.1 still pass.
 - In-game playtest: watch each species cross a lake, turn and climb out.
 
-### F2.28: Brachiosaurus V2 and Parasaurolophus
-
-F2.28 brings in two animals whose art is ready: the new model of the Nublar Brachiosaurus (D1237), and the Parasaurolophus as the seventh Beta species (D1236). The Sorna Brachiosaurus keeps its model until its own V2 has clips.
-
-- **Size:** L
-- **Depends on:** nothing that is open. The new F2.2 (walking and pathfinding) then takes the Parasaurolophus along as the seventh species.
-- **Takes from them:** the species core (F2.1), appearance (F2.4), and the step table and paces, which are measured on the model.
-- **Moved here from:** R02 (Parasaurolophus). R02 keeps the Compsognathus and the Microceratus.
-
-**In game, Brachiosaurus:** the Nublar Brachiosaurus is as tall as before, holds its neck farther forward and has a new head. It walks, runs, swims, calls, stomps, rests and falls with new clips.
-
-**In game, Parasaurolophus:** you find a Parasaurolophus skull, clone the animal and hatch it. It grazes on four legs, stands up on two to look around or to reach leaves, and runs from hunters on two. Its crest and its skin follow the biome of its fossils.
-
-#### Brachiosaurus: art in ProjectNublar-Assets (checked 2026-12-29, `2d2e383`)
-
-- `models/brachiosaurus_JP1_V2.bbmodel`: 75 bones, 74 cubes with its teeth, 31 clips. The four approved skins are in `textures/_skins/v2/JP1_V2/`.
-- **No drinking clip.** The sniff at the ground stands in (`drink` is a copy of `sniff_ground`). The snout stays about 2 blocks over the ground.
-- **No get-up clip.** `rest` played backwards stands in (`getup`).
-- **No resting clip.** `rest` holds its last pose, so nothing is missed.
-
-#### Brachiosaurus: scope
-
-- [x] Export the model and clips. The names follow `AnimationChoice`. `eat_tall` (it rears up), `call_1` and the turn poses are in the file, and nothing plays them yet.
-- [x] The four V2 skins, with the Sorna skins on this model, and its eyelids, pigment tables and palettes.
-- [x] The body box, spine, waterline, strides, step table and preview size, measured again. The adult keeps its height of 12.43 blocks. The box by which it walks is 5.96 blocks high (was 5.74).
-- [x] The Sorna model has a step table and a waterline of its own: the old values.
-- [ ] The real drink and get-up clips take the place of the two stand-ins when the artist pushes them.
-- [x] The cheek skin (D1235) has the points that the lead set on the V2 head.
-
-#### Parasaurolophus: art in ProjectNublar-Assets (checked 2026-12-29, `d0593bc`)
-
-- Model `models/parasaurolophus_adult.bbmodel`: 81 bones, 80 cubes, three crest shapes (Walkeri, Tubicen, Cyrtocristatus) as bones of their own. Height 2.5 blocks and length 5.8 blocks at scale 1.
-- 34 clips. Walk on four legs, walk on two legs, run, two idles, the change from four legs to two and back, eat low, eat high, drink, lie down, sleep, get up, two attacks, death, two calls, flinch, sneeze, yawn, looks, sniffs, head and body shake, swim. The snout reaches the ground in `eat` and `drink`.
-- Four skin sets with layers for both sexes: JP, JP3, JW and TLW. The JW set has glow masks for each crest.
-- 31 sounds, raw and cooked meat, a skull in four qualities, a paddock sign.
-- Missing: hatchling sounds, a DNA species icon, a ground nest clip, a limp clip, a startled clip. The egg is the normal egg model with its own tint (D1239).
-- The JP male showcase picture for the Walkeri crest lacks its crest. The skin comes from the layer files, which are whole.
-- A second model, `models/parasaurolophus_adult_jwd.bbmodel`, has 20 clips and other head bones.
-
-#### Parasaurolophus: scope
-
-- [ ] Export the model and the clips with the GeckoLib plugin. Clip names follow `AnimationChoice`. Measure the strides, the step table, the body box, the spine, the waterline and the preview size on the model.
-- [ ] Species file, diet, fossil set, digsite entries, spawn eggs, meat, loot, tags, recipes, advancement and language lines, as for each Beta species.
-- [ ] Two gaits: it walks on four legs or on two. No other species does this. The rule is D1238.
-- [ ] The four skin sets, with eyelids, pigment tables and palettes (F2.4 tools). Mixed looks and Sequencer picks follow D809 to D811. One crest shape shows at a time (D1238).
-- [ ] The cheek skin (D1235) fits its head. Its cheeks are boxes (`cheek1`, `cheek2`), not `cheekLeft` and `cheekRight`. The cheek skin package adds support for that, for `parasaurolophus_adult` only.
-- [ ] Every place that says six species says seven: the tests, the spawn and group limits, the fossil weights per period and the pages of the plan.
-
-#### Parasaurolophus: its values (D1239)
-
-| What | Value |
-| --- | --- |
-| Height of an adult on four legs, crest included | 4 to 4.5 blocks. With the Cyrtocristatus crest 4.5 to 5 blocks. Some animals fall outside these ranges (tune) |
-| Health, and the time from almost dead to full | 100, 30 minutes (tune) |
-| Walk and run | 1.8 and 6.0 blocks per second (tune) |
-| Damage of a hit | 6 |
-| Wild herd | 5 to 10 animals, 7 to 10 blocks apart when they graze |
-| Growth | 46 Minecraft days |
-| Fossils | Late Cretaceous, about y 50 to 73. Desert 75 %, badlands 75 %, plains 35 %, forest 60 %, taiga 60 %, hills 15 %, swamp 30 %, river 15 %, caves 15 % (tune) |
-| Skins by fossil biome | TLW: plains, desert. JP3: forest, swamp, taiga. JW: badlands, caves. JP: hills, river and a tie (tune) |
-| Crest by fossil biome | Walkeri: forest, taiga, hills, river, caves. Tubicen: desert, badlands. Cyrtocristatus: plains, swamp (tune) |
-
-#### Parasaurolophus: its behaviour (D1238)
-
-- **Four legs:** it stands, grazes and walks on four.
-- **Two legs:** it goes up on two to run or flee, to look around, to reach high leaves, and on some of its calm walks.
-- **Crest:** the fossil biome that gave most of the DNA decides it. At 100 % DNA the player picks it in the Sequencer. An egg laid by an animal takes the crest of a parent.
-- **Danger:** the first one that sees a hunter calls. The others look up, then the herd runs. One with no way out hits back. With young in danger the nearest adult stands up and hits the hunter, then runs after the herd. The call also puts Gallimimus and Triceratops nearby on alert.
-- The warning call, the adults that stand up for young and the alert of other species are built with the herds and packs of all species, not here. Until then it flees and fights when cornered, as the Gallimimus does.
-
-#### Open
-
-- Whether the second model (JWD) is in the Beta. The cheek skin leaves it out.
-
-#### Acceptance (both loaders)
-
-- The unit tests of the clips, the standing feet, the pigment tables and the preview pass for the new model.
-- Pictures of both sexes and all four skins beside the showcase pictures of the artist.
-- In-game playtest: watch it walk, stop, swim, eat, drink, lie down and get up. A thirsty adult puts its snout into the water when the real drink clip is in.
-- The acceptance lists of the M2 packages that are done pass for the Parasaurolophus. A test runs one animal from fossil to adult. Its rows in the Art list move from "Release 1" to a section of their own with the build.
-
 ## M3. Park
 
 M3 lets the player keep animals behind powered fences that play like the original 1.12.2 fence, run a power grid with pylons, and feed animals from outside the paddock.
@@ -9431,7 +9396,7 @@ F3.2 makes the electric fence play like the original 1.12.2 fence on both loader
   - It ignores live wires.
   - Today ai runs `BreakFenceBehaviour` for a starving carnivore that wants prey outside the enclosure. Remove the starvation trigger.
   - **Who breaks (D536):** the species data field `fence_break` is `all`, `low` or `none`. The original rule had the Tyrannosaurus only.
-    - `all`: Tyrannosaurus, Triceratops, Brachiosaurus. They break the wires of both posts.
+    - `all`: Tyrannosaurus, Triceratops, Brachiosaurus, Parasaurolophus. They break the wires of both posts.
     - `low`: Velociraptor, Dilophosaurus. They break only the wires of Low Security posts. They never walk to a High Security fence to break it.
     - `none`: Gallimimus.
     - A later species gets `all` when it is about the size of a Triceratops or larger, and `low` when it is smaller. Its species data sets the value.
@@ -11390,7 +11355,7 @@ BH.3 tunes the balance with outside players and publishes the Beta.
 
 ## Release 1
 
-**Goal:** plants and wood sets, the petrified tree, and five species not in Beta (the four Release Plan species and the Pteranodon, D484), with their fossils and digsites. R03 to R05 add taming, the owner tools and riding.
+**Goal:** plants and wood sets, the petrified tree, and four species not in Beta (three Release Plan species and the Pteranodon, D484), with their fossils and digsites. R03 to R05 add taming, the owner tools and riding.
 
 **Exit gate (playtest):** each R package passes its acceptance on both loaders.
 
@@ -11444,7 +11409,7 @@ R02 adds two land species and the fossils to find them.
 
 #### Scope
 
-- Species: Compsognathus, Microceratus. The Parasaurolophus is in the Beta (F2.28).
+- Species: Compsognathus, Microceratus. The Parasaurolophus is in the Beta (F2.1).
 - Each species needs:
   - A stat card from the lead, or interim values with a basis.
   - A species JSON. Its fossil set and digsite entries are in this package.
@@ -13803,13 +13768,14 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1233 | F1.15 | What does a truck say that stalls in deep water? It has no winch. | Answered 2026-12-29 (lead): "Engine stalled: too deep. Tow it out with a Jeep." | Answered |
 | D1234 | F1.15 | F1 hides the ghosts of machine parts and not those of vehicle parts. Change it? | Answered 2026-12-29 (lead): leave it | Answered |
 | D1235 | All species | How are the cheeks of the dinosaurs made? | Answered 2026-12-29 (lead): code stretches a skin from the upper lip to the lower lip, as with the wing skin (D1218), in place of the flat cheek panels. The shape follows the film animals. The lead set the points of each of the nine models. "I want this applied across all the entities, current and future" | Answered |
-| D1236 | F2.28, R02 | When does the Parasaurolophus come? | Answered 2026-12-29 (lead): in the Beta. "pull up parasaurolophus into beta, all its anims are done and it's ready to go in", and on its place in the build order "just throw it in like the other dinos". It is not a package of its own | Answered |
-| D1237 | F2.28 | The Nublar Brachiosaurus gets the V2 model (lead, 2026-12-29: "ready to replace the one in-game"). V2 has no drinking clip and no get-up clip. Swap now or wait for the two clips? | Answered 2026-12-29 (lead): swap now, with the ground sniff as the drink and `rest` played backwards as the get-up, until the artist pushes the two clips | Answered |
-| D1238 | F2.28 | How does the Parasaurolophus walk, which crest does it have, and what does it do in danger? | Answered 2026-12-29 (lead): on two legs when it runs or flees, to look around, to reach high leaves and on some calm walks, else on four. The crest is set by the fossil biome, picked by the player at 100 % DNA, and inherited by laid eggs. By biome like the real finds, a start value: Walkeri from forest, taiga, hills, river and caves, Tubicen from desert and badlands, Cyrtocristatus from plains and swamp. In danger it calls a warning, then the herd runs; a cornered one fights, adults stand up for young, and the call warns other species | Answered |
-| D1239 | F2.28 | The numbers of the Parasaurolophus | Answered 2026-12-29 (lead): 4 to 4.5 blocks high, with the Cyrtocristatus crest 4.5 to 5, and some animals outside these ranges, 100 health and 30 minutes to heal, walk 1.8 and run 6.0, herds of 5 to 10 at 7 to 10 blocks, 6 damage, 46 days to grow, fossils in all nine biome groups, the normal egg model. Height, health, speeds, fossils and skins by biome are start values for the playtest | Answered |
+| D1236 | F2.1, R02 | When does the Parasaurolophus come? | Answered 2026-12-29 (lead): in the Beta. "pull up parasaurolophus into beta, all its anims are done and it's ready to go in", and on its place in the build order "just throw it in like the other dinos". It is not a package of its own | Answered |
+| D1237 | F2.1, F2.4, F2.10 | The Nublar Brachiosaurus gets the V2 model (lead, 2026-12-29: "ready to replace the one in-game"). V2 has no drinking clip and no get-up clip. Swap now or wait for the two clips? | Answered 2026-12-29 (lead): swap now, with the ground sniff as the drink and `rest` played backwards as the get-up, until the artist pushes the two clips | Answered |
+| D1238 | F2.1, F2.21 | How does the Parasaurolophus walk, which crest does it have, and what does it do in danger? | Answered 2026-12-29 (lead): on two legs when it runs or flees, to look around, to reach high leaves and on some calm walks, else on four. The crest is set by the fossil biome, picked by the player at 100 % DNA, and inherited by laid eggs. By biome like the real finds, a start value: Walkeri from forest, taiga, hills, river and caves, Tubicen from desert and badlands, Cyrtocristatus from plains and swamp. In danger it calls a warning, then the herd runs; a cornered one fights, adults stand up for young, and the call warns other species | Answered |
+| D1239 | F2.1 | The numbers of the Parasaurolophus | Answered 2026-12-29 (lead): 4 to 4.5 blocks high, with the Cyrtocristatus crest 4.5 to 5, and some animals outside these ranges, 100 health and 30 minutes to heal, walk 1.8 and run 6.0, herds of 5 to 10 at 7 to 10 blocks, 6 damage, 46 days to grow, fossils in all nine biome groups, the normal egg model. Height, health, speeds, fossils and skins by biome are start values for the playtest | Answered |
 | D1240 | F2.1, F2.4 | How tall are the Triceratops and the Tyrannosaurus? | Answered 2026-12-29 (lead): Triceratops 3 to 4 blocks at the top of the frill, Tyrannosaurus 4 to 6 as in the films, "with allowance for some individuals to fall below or above those ranges". Start values: the size roll gives 2.9 to 4.1 and 3.8 to 6.2 blocks, so about one in six is outside | Answered |
 | D1241 | F2.4, F1.5 | What are the looks of a species called? | Answered 2026-12-29 (lead): by species names where one fits, "to have a bit of scientific grounding". Brachiosaurus: Nublar is Altithorax, Sorna is Brancai. Velociraptor: Nublar is Mongoliensis, Sorna is Galtuul (named in PNAS, December 2026). Triceratops: straight and upturned horns (`horn4`, `horn2`) are Horridus, curved horns (`horn1`, `horn3`) Prorsus. Every other look keeps the name of its set, because too few valid species names fit: Nublar and Sorna for the skins of the Triceratops, JP and JPTG for the Dilophosaurus, JP and JW for the Gallimimus. They stay looks of one animal, and no saved id changes | Answered |
 | D1242 | F2.10 | How do the throat, chest and belly boxes stay joined when a dinosaur moves? | Answered 2026-12-29 (lead): code draws them on every dinosaur in the mod, as with the wing skin (D1218). The lines between the boxes stay. Parts can be switched off one by one and per clip, and the clip itself keeps that choice ("Save it in the clip"). The look of the Tyrannosaurus throat is not final | Answered |
+| D1243 | F2.1, F2.4, F2.15, F2.20, F3.2 | What did the build of the Parasaurolophus leave open? | Answered 2026-12-29 (lead): defense 7, hunger 70, thirst 61, 20 % of the nest eggs hatch and 85 % in the lab, a pale olive egg. Each species has an eyeshine of its own: pale lemon for the Parasaurolophus, and mustard for the Dilophosaurus, which had the colour of the Tyrannosaurus. It breaks any unpowered fence. Its herd call is heard 96 blocks away. Its other calls and its attack sounds wait for the sounds package. The full name follows the crest. The neck patch of the JP female can be recoloured. The glow marks of the JW set belong to the bioluminescence gene | Answered |
 
 ## Change log
 
@@ -14006,3 +13972,4 @@ An entry before 2026-12-22 that says "old" before a package number means the old
 - **2026-12-24 (F2.2 done):** What the build leaves open stands under "Carried from F2.2" in F2.6, F2.10, F2.12, F2.13, F2.18, BH.1 and BH.2.
 - **2026-12-24 (lead: answers during the build of F2.4):** D1120 to D1143. Piebald has four patterns and vitiligo two, a second condition adds its colour on top of the first, the Dilophosaurus has two skin sets, every male Sorna clone has head quills, and herds draw at more than 100 fps at 1440p on Fancy. F2.4 is in `m1/fossil-to-egg`.
 - **2026-12-29 (lead: Pteranodon wings):** D1218, D1219. Code draws the wing skin of the JP3 Pteranodon between its bones, so the wing folds as one sheet. The skin has straight edges and packs in when the wing folds. A gene picks whether it attaches at the ankle or at the body, with the rules of the Triceratops horn set.
+- **2026-12-29 (lead: Parasaurolophus):** D1236, D1238, D1239 and D1243. It is the seventh Beta species and is in `m1/fossil-to-egg`. It is no package of its own: its lines stand in F2.1, F2.4, F2.10 and F2.21. Release 1 keeps four new species.
