@@ -8966,7 +8966,7 @@ F2.28 brings in two animals whose art is ready: the new model of the Nublar Brac
 
 | What | Value |
 | --- | --- |
-| Height of an adult on four legs, crest included | 4.0 blocks (tune) |
+| Height of an adult on four legs, crest included | 4 to 4.5 blocks. With the Cyrtocristatus crest 4.5 to 5 blocks. Some animals fall outside these ranges (tune) |
 | Health, and the time from almost dead to full | 100, 30 minutes (tune) |
 | Walk and run | 1.8 and 6.0 blocks per second (tune) |
 | Damage of a hit | 6 |
@@ -13744,7 +13744,7 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1236 | F2.28, R02 | When does the Parasaurolophus come? | Answered 2026-12-29 (lead): in the Beta. "pull up parasaurolophus into beta, all its anims are done and it's ready to go in", and on its place in the build order "just throw it in like the other dinos". It is not a package of its own | Answered |
 | D1237 | F2.28 | The Nublar Brachiosaurus gets the V2 model (lead, 2026-12-29: "ready to replace the one in-game"). V2 has no drinking clip and no get-up clip. Swap now or wait for the two clips? | Answered 2026-12-29 (lead): swap now, with the ground sniff as the drink and `rest` played backwards as the get-up, until the artist pushes the two clips | Answered |
 | D1238 | F2.28 | How does the Parasaurolophus walk, which crest does it have, and what does it do in danger? | Answered 2026-12-29 (lead): on two legs when it runs or flees, to look around, to reach high leaves and on some calm walks, else on four. The crest is set by the fossil biome, picked by the player at 100 % DNA, and inherited by laid eggs. By biome like the real finds, a start value: Walkeri from forest, taiga, hills, river and caves, Tubicen from desert and badlands, Cyrtocristatus from plains and swamp. In danger it calls a warning, then the herd runs; a cornered one fights, adults stand up for young, and the call warns other species | Answered |
-| D1239 | F2.28 | The numbers of the Parasaurolophus | Answered 2026-12-29 (lead): 4.0 blocks high, 100 health and 30 minutes to heal, walk 1.8 and run 6.0, herds of 5 to 10 at 7 to 10 blocks, 6 damage, 46 days to grow, fossils in all nine biome groups, the normal egg model. Height, health, speeds, fossils and skins by biome are start values for the playtest | Answered |
+| D1239 | F2.28 | The numbers of the Parasaurolophus | Answered 2026-12-29 (lead): 4 to 4.5 blocks high, with the Cyrtocristatus crest 4.5 to 5, and some animals outside these ranges, 100 health and 30 minutes to heal, walk 1.8 and run 6.0, herds of 5 to 10 at 7 to 10 blocks, 6 damage, 46 days to grow, fossils in all nine biome groups, the normal egg model. Height, health, speeds, fossils and skins by biome are start values for the playtest | Answered |
 
 ## Change log
 
