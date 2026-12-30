@@ -503,8 +503,7 @@ final class WalkPlan {
                             && tested + Math.abs(next.speed()) <= this.body.interval()
                             && CurveLook.isSameKind(to, next);
             if (!goesOn) {
-                if (!this.isFree(at, to, leg)
-                        && (steps == 1 || !this.isEachStepFree(at, steps, leg, walk))) {
+                if (!this.isFree(at, to, leg) && !this.isEachStepFree(at, steps, leg, walk)) {
                     return false;
                 }
                 at = to;
@@ -592,15 +591,28 @@ final class WalkPlan {
     /**
      * Tests a part of a curve step by step. The look cut the curve at other places, and a corner of
      * a long body reaches some hundredths of a block deeper between two far cuts than on its way.
+     * So the end of a step can be deeper than the look saw, right before the body comes out again:
+     * a step that is not free goes on for as long as an interval of the look.
      */
     private boolean isEachStepFree(Pose from, int steps, Leg leg, Walk walk) {
         Pose at = from;
-        for (int i = 0; i < steps; i++) {
-            Pose to = this.player.along(leg.curve, at, walk.limits());
-            if (!this.isFree(at, to, leg)) {
+        Pose to = from;
+        double left = this.body.interval();
+        for (int i = 0; i < steps || at != to; i++) {
+            Pose next = this.player.along(leg.curve, to, walk.limits());
+            left -= Math.abs(next.speed());
+            boolean isFirst = at == to;
+            if (!isFirst
+                    && (left < 0
+                            || !CurveLook.isSameKind(to, next)
+                            || this.player.isAtEnd(leg.curve, to, walk.limits()))) {
                 return false;
             }
-            at = to;
+            to = next;
+            if (this.isFree(at, to, leg)) {
+                at = to;
+                left = this.body.interval();
+            }
         }
         return true;
     }

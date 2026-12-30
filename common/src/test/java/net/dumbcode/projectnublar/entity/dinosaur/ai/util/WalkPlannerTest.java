@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.DoublePredicate;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Curve;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Limits;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
@@ -97,6 +98,9 @@ class WalkPlannerTest {
         /** No longer interval than this is free. */
         private double longestFree = Double.POSITIVE_INFINITY;
 
+        /** No interval that ends here is free: the trunk goes past a corner. Null for no such z. */
+        @Nullable DoublePredicate closedEnds;
+
         /** So many first steps from a stand are not free: something is near for that long. */
         int closedFirstSteps;
 
@@ -143,6 +147,9 @@ class WalkPlannerTest {
             double z = to.z() - from.z();
             double way = Math.hypot(x, z);
             if (way > this.longestFree) {
+                return false;
+            }
+            if (this.closedEnds != null && this.closedEnds.test(to.z())) {
                 return false;
             }
             boolean isFirstStep = from.speed() == 0 && way < 1.5 * this.limits.speedUp();
