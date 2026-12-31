@@ -11,6 +11,7 @@ import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.NearestVisibleLivingEntities;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
 import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
@@ -120,7 +121,8 @@ public class SoloHuntingBehaviour<E extends Dinosaur> extends ExtendedBehaviour<
      */
     private static boolean foodOnTheGround(ServerLevel level, Dinosaur hunter) {
         AABB range = hunter.bodyBoxInWorld().inflate(Dinosaur.FOOD_ITEM_RANGE);
-        return !level.getEntitiesOfClass(ItemEntity.class, range, hunter::canTargetFoodItem).isEmpty();
+        return level.hasEntities(
+                EntityTypeTest.forClass(ItemEntity.class), range, hunter::canTargetFoodItem);
     }
 
     /** Starts the hunt. No hunt gives the wish to break a fence. */

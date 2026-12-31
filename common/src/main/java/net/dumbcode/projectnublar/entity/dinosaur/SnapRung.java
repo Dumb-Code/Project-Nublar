@@ -13,6 +13,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.CollisionGetter;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -109,9 +110,10 @@ final class SnapRung {
         AABB room = box.setMaxY(Math.max(box.maxY, top));
         if (LabHatchling.blocksMove(animal, middle.x, middle.z)
                 || !BlockReads.isFreeFor(level, animal, room, ThinCover.readAsAir(animal), filter)
-                || !level.getEntitiesOfClass(
-                                Dinosaur.class, box, other -> other != animal && other.isAlive())
-                        .isEmpty()
+                || level.hasEntities(
+                        EntityTypeTest.forClass(Dinosaur.class),
+                        box,
+                        other -> other != animal && other.isAlive())
                 || !SweptBody.isApartAt(animal, new Vec3(middle.x, box.minY, middle.z))) {
             return false;
         }

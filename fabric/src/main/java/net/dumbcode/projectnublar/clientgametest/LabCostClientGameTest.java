@@ -394,11 +394,6 @@ public final class LabCostClientGameTest implements FabricClientGameTest {
 
         void log(CostReport report, String name) {
             int count = frames.count();
-            int tail = Math.ceilDiv(count, 100);
-            long total = 0;
-            for (int i = count - tail; i < count; i++) {
-                total += frames.nanos(i);
-            }
             int slow = 0;
             while (slow < count && frames.nanos(count - 1 - slow) > SLOW_FRAME_NANOS) {
                 slow++;
@@ -413,7 +408,7 @@ public final class LabCostClientGameTest implements FabricClientGameTest {
                     frameNanos() / NANOS_PER_MS,
                     fpsText(),
                     frames.p99Nanos() / NANOS_PER_MS,
-                    total / NANOS_PER_MS / tail,
+                    frames.slowestMeanNanos() / NANOS_PER_MS,
                     frames.nanos(count - 1) / NANOS_PER_MS,
                     slow,
                     tickNanos / NANOS_PER_MS,

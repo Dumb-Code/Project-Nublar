@@ -94,6 +94,10 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
     /** So many layers of the clearing stay below the limit of one fill command. */
     private static final int FILL_LAYERS = 4;
 
+    // The wall between the low camera and the crowd: it fills the whole picture.
+    private static final int WALL_NORTH = 12;
+    private static final int WALL_HEIGHT = 30;
+
     /** The ground below the camera of the herds. */
     private static final Vec3 HERD_GROUND = new Vec3(8.5, EggScene.FLOOR_Y, -28);
 
@@ -503,9 +507,17 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
                     try (Restore _ = recorder.start(name + "_settled")) {
                         still(frames, UNEDITED + " " + name + " settled, recorded", UNEDITED);
                     }
+                    try (Restore _ = wall()) {
+                        still(frames, UNEDITED + " " + name + " settled, behind a wall", UNEDITED);
+                        ClientGameTestScreenshots.capture(
+                                this.context, "profile_" + name + "_behind_a_wall");
+                    }
                     walking(frames, body, UNEDITED, recorder);
                     clearDinosaurs();
                     still(frames, "empty floor, after " + name, 0);
+                }
+                try (Restore _ = wall()) {
+                    still(frames, "empty floor, behind a wall", 0);
                 }
                 try (Restore _ = this.scene.eggs.processor.window(Crowd.WINDOW)) {
                     still(frames, "empty floor, 720p", 0);
@@ -514,6 +526,31 @@ public final class CrowdCostClientGameTest implements FabricClientGameTest {
                     still(frames, "empty floor, recorded", 0);
                 }
             }
+        }
+
+        /**
+         * Builds a wall that hides the crowd from the low camera. A view of the crowd behind it,
+         * less the one of the empty floor behind it, is what animals cost that nobody can see.
+         *
+         * @return takes the wall away
+         */
+        private Restore wall() {
+            fillWall("stone");
+            return () -> fillWall("air");
+        }
+
+        private void fillWall(String block) {
+            BlockPos middle = BlockPos.containing(Crowd.MIDDLE.add(this.shift));
+            int west = middle.getX() - CLEARING_SIDE;
+            int east = middle.getX() + CLEARING_SIDE;
+            int north = middle.getZ() - WALL_NORTH;
+            fill(this.scene, west, middle.getY(), north, east, WALL_HEIGHT, north, block);
+            this.context.waitTicks(SKIN_TICKS);
+            BlockPos corner = new BlockPos(east, middle.getY() + WALL_HEIGHT - 1, north);
+            boolean isAir = this.scene.eggs.onServer(level -> level.getBlockState(corner).isAir());
+            require(isAir == block.equals("air"), "The wall is not of " + block + " at " + corner);
+            // The sections of the wall are drawn anew.
+            lookAtCrowd();
         }
 
         void crowds() {

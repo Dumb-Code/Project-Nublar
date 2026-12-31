@@ -57,7 +57,8 @@ import org.jetbrains.annotations.Nullable;
  * runs on it. It names nothing of the baked skins, and the mod has no timing code for it.
  *
  * <p>Each time has four values over the frames of the stage: the median, the value that 95 % and
- * the one that 99 % of the frames do not pass, and the longest.
+ * the one that 99 % of the frames do not pass, and the longest. The frame has a fifth, the mean of
+ * the slowest 1 % of the frames: it shows how bad the stutters are, not only where they start.
  *
  * <ul>
  *   <li><b>frame</b>: from one picture to the next one. It is the whole loop of the client thread:
@@ -530,6 +531,10 @@ final class FramePerformance implements AutoCloseable {
             return nanos(Stage.place(99, count()));
         }
 
+        double slowestMeanNanos() {
+            return Stage.slowestMean(this.nanos);
+        }
+
         boolean hasFrameLimit() {
             return this.lowestLimit < UNLIMITED;
         }
@@ -785,6 +790,11 @@ final class FramePerformance implements AutoCloseable {
             line.append(": ").append(this.frames).append(" frames; ms as median / 95 % / 99 % /");
             line.append(" longest: frame ").append(times(this.whole, this.frames));
             line.append(String.format(Locale.ROOT, " (%.1f fps)", framesPerSecond()));
+            line.append(
+                    String.format(
+                            Locale.ROOT,
+                            ", slowest 1 %% mean %.3f",
+                            slowestMean(sorted(this.whole, this.frames)) / 1e6));
             line.append(", with no wait of ").append(times(this.waits, this.frames));
             line.append("; a client tick in ").append(this.ticked).append(" frames");
             if (this.ticked > 0) {
@@ -855,6 +865,14 @@ final class FramePerformance implements AutoCloseable {
         /** The place of the value that a percent of the values do not pass. */
         private static int place(int percent, int count) {
             return Math.max(0, (int) Math.ceil(count * percent / 100.0) - 1);
+        }
+
+        /** The mean of the slowest 1 % of the sorted times, of one time at least. */
+        private static double slowestMean(long[] sorted) {
+            int slowest = Math.ceilDiv(sorted.length, 100);
+            return Arrays.stream(sorted, sorted.length - slowest, sorted.length)
+                    .average()
+                    .orElse(0);
         }
 
         private static long[] sorted(long[] values, int count) {

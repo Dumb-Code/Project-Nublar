@@ -32,7 +32,8 @@ SHIPPED = ("common/src/main", "common/src/generated", "nublar-gui/src/main", "fa
            ":(exclude,glob)**/.cache/**")
 
 NUMBER = r"[\d,]+(?:\.\d+)?"
-STAGE = re.compile(r"Performance: (?P<name>.+?): \d+ frames; .*?: frame (?P<frame>[\d./ ]+) \((?P<fps>[\d.]+) fps\)")
+STAGE = re.compile(r"Performance: (?P<name>.+?): \d+ frames; .*?: frame (?P<frame>[\d./ ]+) \((?P<fps>[\d.]+) fps\)"
+                   r"(?:, slowest 1 % mean (?P<slowest>[\d.]+))?")
 SETTINGS = re.compile(r"Performance: settings of (?P<what>.+?): window (?P<window>\d+ x \d+).*?render distance (?P<chunks>\d+)")
 # WalkCostClientGameTest uses ServerPace. Older rounds reported three tick times.
 PACE = re.compile(rf"longest: tick ({NUMBER}) / ({NUMBER}) / {NUMBER} / ({NUMBER}), (\d+) over 50 ms;.*?({NUMBER}) ticks in a second")
@@ -53,6 +54,9 @@ def stages_of(log):
         frame = [float(part) for part in found["frame"].split("/")]
         stage = {"name": found["name"], "settings": settings, "fps": float(found["fps"]),
                  "slowest_1_percent_ms": frame[2]}
+        # The key above is where the slowest 1 % starts. Older rounds have no mean of it.
+        if found["slowest"]:
+            stage["slowest_1_percent_mean_ms"] = float(found["slowest"])
         pace, ticks = PACE.search(line), TICKS.search(line)
         if pace or ticks:
             numbers = [float(part.replace(",", "")) for part in (pace or ticks).groups()]

@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
 /**
@@ -196,11 +197,10 @@ public final class LabHatchling {
 
     private static void lookForAdult(ServerLevel level, Dinosaur animal, GlobalPos home) {
         boolean hasAdult =
-                !level.getEntitiesOfClass(
-                                Dinosaur.class,
-                                animal.bodyBoxInWorld().inflate(ADULT_BLOCKS),
-                                other -> isAdultOfSpecies(other, animal))
-                        .isEmpty();
+                level.hasEntities(
+                        EntityTypeTest.forClass(Dinosaur.class),
+                        animal.bodyBoxInWorld().inflate(ADULT_BLOCKS),
+                        other -> isAdultOfSpecies(other, animal));
         if (hasAdult) {
             animal.setAlone(false);
             return;
