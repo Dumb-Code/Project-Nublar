@@ -515,6 +515,11 @@ public class FenceAwareNavigation extends GroundPathNavigation
         return this.walk.isBetweenWalls(blocks);
     }
 
+    /** Returns {@link AnimalWalk#isInLane}. */
+    public boolean isInLane(double blocks) {
+        return this.walk.isInLane(blocks);
+    }
+
     /** Returns {@link AnimalWalk#isOffItsPath}. */
     boolean isOffItsPath() {
         return this.walk.isOffItsPath();

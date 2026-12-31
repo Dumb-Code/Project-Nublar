@@ -4980,6 +4980,7 @@ net.dumbcode.projectnublar.entity.dinosaur.ai.util.BackOutTest#aBodyInItsCurveOu
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.BackOutTest#aBodyThatGetsNoFartherGivesUp
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.BackOutTest#aBodyThatIsHeldComesToNoPlaceAndGivesUp
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.BackOutTest#aBodyThatStaysInItsCurveOutHoldsIt
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.BackOutTest#aClearedTrailHasNothingToForget
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.BackOutTest#aPushedBodyStartsItsCurveWhereThatIsFree
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.BackOutTest#afterAPushItFindsItsWayFromThere
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.BackOutTest#atItsTurnToForwardASlowBodyHasItsWholeTimeAgain
@@ -5222,6 +5223,10 @@ net.dumbcode.projectnublar.entity.dinosaur.ai.util.PathReplanTest#afterOneThatFo
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.PathReplanTest#bothWaitsCount
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.PathReplanTest#theFirstNewPathIsAskedAtOnce
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.PathReplanTest#theNextOneIsAskedTwentyOneTicksLater
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.PressPastTest#afterAPauseTheCountBeginsAnew
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.PressPastTest#itPressesOnAfterAShortWaitAndOnlyForSoLong
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.PressPastTest#theNextOrderBeginsAnew
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.PressPastTest#twoCallsInATickCountOnce
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.QueueWaitTest#aQueueThatStandsStillEndsTheWaitAfter200Ticks
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.QueueWaitTest#allWaitsAtOnePlaceTogetherEndAfter1200Ticks
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.QueueWaitTest#anotherPlaceAndAnotherOrderHaveTheirOwnTime

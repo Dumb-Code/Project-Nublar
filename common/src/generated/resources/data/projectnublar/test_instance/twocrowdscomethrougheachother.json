@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:twocrowdscomethrougheachother",
+  "function": "projectnublar:twocrowdscomethrougheachother",
+  "max_ticks": 480,
+  "sky_access": true,
+  "structure": "projectnublar:herd_track"
+}

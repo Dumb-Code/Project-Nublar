@@ -3996,8 +3996,8 @@ public final class GameTestInit {
                 () -> StuckGameTests::theSameAnimalBehindABlockItCannotPassStartsItAtAHundredTicks);
         TEST_FUNCTIONS.register("astuckvelociraptorwithtwoequallanesnevertakesthecactuslane",
                 () -> StuckGameTests::aStuckVelociraptorWithTwoEqualLanesNeverTakesTheCactusLane);
-        TEST_FUNCTIONS.register("overtenepisodesitdoesnottakethesamelaneeverytime",
-                () -> StuckGameTests::overTenEpisodesItDoesNotTakeTheSameLaneEveryTime);
+        TEST_FUNCTIONS.register("withalaneaheaditneverrunsback",
+                () -> StuckGameTests::withALaneAheadItNeverRunsBack);
         TEST_FUNCTIONS.register("astuckanimalreachesthesnaprungandcontinues",
                 () -> StuckGameTests::aStuckAnimalReachesTheSnapRungAndContinues);
         TEST_FUNCTIONS.register("asnapsetsnoanimalintoanotherone",
@@ -4533,6 +4533,8 @@ public final class GameTestInit {
                 () -> PassageGameTests::theNextWalkKnowsNothingOfTheOneThatItWentRound);
         TEST_FUNCTIONS.register("thosewhogothesamewaywalksidebysidewithnostop",
                 () -> PassageGameTests::thoseWhoGoTheSameWayWalkSideBySideWithNoStop);
+        TEST_FUNCTIONS.register("twocrowdscomethrougheachother",
+                () -> PassageGameTests::twoCrowdsComeThroughEachOther);
         TEST_FUNCTIONS.register("twovelociraptorsswapplacesthroughoneopening",
                 () -> PassageGameTests::twoVelociraptorsSwapPlacesThroughOneOpening);
         TEST_FUNCTIONS.register("astrolltoaplacethatanotheroneleavesgoesontoit",

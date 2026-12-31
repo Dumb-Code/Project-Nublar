@@ -329,6 +329,9 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         Vec3 next = ProbeGrid.nextOnPath(path, this.animal);
         this.control().noteWalk(next.x, next.y, next.z, modifier);
         boolean isStanding = this.keptCurve() == null && this.pose().speed() == 0;
+        if (this.meetings.looksAtPress() && isStanding) {
+            this.planner.lookAnew();
+        }
         if (this.standsForOthers(path, isStanding, this.groundSpeed(modifier))) {
             return;
         }
@@ -511,6 +514,7 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
     void stop() {
         this.path = null;
         this.meetings.end();
+        this.meetings.stopPressing();
         this.isLow = false;
         this.stand.clear();
         this.passPoints.clear();
@@ -746,7 +750,10 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         return this.isBetweenWalls(pose, this.limits().radius());
     }
 
-    /** Returns whether blocks leave the body less room than this on both sides, in blocks. */
+    /**
+     * Returns whether blocks leave the body less room than this on both sides, in blocks. A side on
+     * which another body stands before the wall counts as open: see {@link #isInLane}.
+     */
     boolean isBetweenWalls(double blocks) {
         return this.isBetweenWalls(this.pose(), blocks);
     }
@@ -755,13 +762,23 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         return this.isClosedBeside(pose, blocks) && this.isClosedBeside(pose, -blocks);
     }
 
+    /** Returns {@link #isBetweenWalls(double)} of the blocks alone, whoever stands beside it. */
+    boolean isInLane(double blocks) {
+        Pose pose = this.pose();
+        return !SweptBody.isFreeOfBlocks(this.animal, pose, beside(pose, blocks), this.isLow)
+                && !SweptBody.isFreeOfBlocks(this.animal, pose, beside(pose, -blocks), this.isLow);
+    }
+
     /** Whether a block stops the body on so much way to its left; below 0 to its right. */
     private boolean isClosedBeside(Pose pose, double left) {
+        return !SweptBody.isFree(this.animal, pose, beside(pose, left), 0, this.isLow)
+                && this.animal.sweptBody().touched() == null;
+    }
+
+    private static Pose beside(Pose pose, double left) {
         double x = pose.x() + left * Math.cos(pose.yaw());
         double z = pose.z() + left * Math.sin(pose.yaw());
-        Pose beside = new Pose(x, z, pose.yaw(), 0, 0);
-        return !SweptBody.isFree(this.animal, pose, beside, 0, this.isLow)
-                && this.animal.sweptBody().touched() == null;
+        return new Pose(x, z, pose.yaw(), 0, 0);
     }
 
     /**

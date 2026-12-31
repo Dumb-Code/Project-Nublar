@@ -613,20 +613,20 @@ public final class StuckGameTests {
 
     /**
      * 3 equal lanes, and in a lane as narrow as these the animal cannot turn into the one to the
-     * south: it goes ahead or straight back. 16 times the same comes up by chance once in 32,000
-     * runs.
+     * south: it could go ahead or straight back. It goes ahead each time.
      */
-    public static void overTenEpisodesItDoesNotTakeTheSameLaneEveryTime(GameTestHelper helper) {
+    public static void withALaneAheadItNeverRunsBack(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
         placeLanes(helper, Direction.WEST, Direction.EAST, Direction.SOUTH);
         Set<Direction> taken = EnumSet.noneOf(Direction.class);
         ChunkLoadWatch.guard(helper);
         GameTestSequence sequence = helper.startSequence();
-        for (int episode = 0; episode < 16; episode++) {
+        for (int episode = 0; episode < 8; episode++) {
             addLaneEpisode(helper, sequence, taken);
         }
         sequence.thenExecute(() ->
-                        helper.assertTrue(taken.size() > 1, "it always took the lane " + taken))
+                        helper.assertValueEqual(
+                                taken, EnumSet.of(Direction.EAST), "the lanes that it took"))
                 .thenSucceed();
     }
 

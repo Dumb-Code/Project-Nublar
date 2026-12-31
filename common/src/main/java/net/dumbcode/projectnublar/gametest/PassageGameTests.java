@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Trunk;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.FenceAwareNavigation;
@@ -395,7 +396,9 @@ public final class PassageGameTests {
                 helper.getLevel().addFreshEntity(player[0]);
             }
         });
-        Meeting meeting = new Meeting(helper, six);
+        // Out of the gap they are a crowd in open ground, and there they may press past each other.
+        Predicate<Walker> isInLane = one -> helper.relativeVec(one.animal.position()).x < gapX + 1;
+        Meeting meeting = new Meeting(helper, isInLane, six);
         helper.startSequence()
                 .thenExecuteAfter(STAND_TICKS, meeting::begin)
                 .thenWaitUntil(meeting::assertAllArrivedWithAllTries)
@@ -922,6 +925,30 @@ public final class PassageGameTests {
     }
 
     /**
+     * Two crowds of eight walk through each other in open ground, as near to each other as they can
+     * walk. Nobody finds a way round all who come, and still they arrive in time; one of them may
+     * give up. When each one waited for the others, four were still on their way after 650 ticks.
+     */
+    public static void twoCrowdsComeThroughEachOther(GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
+        List<Walker> all = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            int back = 4 * (i / 4);
+            int z = 6 + 2 * (i % 4);
+            all.add(new Walker(helper, type, 16 - back, z, new BlockPos(48 - back, FLOOR_Y, z)));
+            all.add(new Walker(helper, type, 36 + back, z, new BlockPos(4 + back, FLOOR_Y, z)));
+        }
+        helper.startSequence()
+                .thenExecuteAfter(STAND_TICKS, () -> all.forEach(Walker::send))
+                .thenWaitUntil(() -> {
+                    long arrived = all.stream().filter(Walker::hasArrived).count();
+                    helper.assertTrue(arrived >= all.size() - 1, "only " + arrived + " arrived");
+                })
+                .thenSucceed();
+    }
+
+    /**
      * Two swap their places over 22 blocks. The wall between them has one opening 4 wide, 6 blocks
      * from one of them: that is a journey of the cost scene ({@link WalkCostGameTests}).
      */
@@ -1205,6 +1232,10 @@ public final class PassageGameTests {
                     this.text("goes on: " + answer));
         }
 
+        boolean hasArrived() {
+            return this.animal.orderProgress().answer() == Answer.ARRIVED;
+        }
+
         void assertArrived() {
             Answer answer = this.animal.orderProgress().answer();
             this.helper.assertTrue(answer == Answer.ARRIVED, this.text("did not come: " + answer));
@@ -1238,7 +1269,7 @@ public final class PassageGameTests {
         }
     }
 
-    /** Animals that come into each other's way. No trunk of one is ever in another one. */
+    /** Animals that come into each other's way. */
     private static final class Meeting {
         private final List<Walker> walkers;
 
@@ -1246,6 +1277,13 @@ public final class PassageGameTests {
         private int stood;
 
         Meeting(GameTestHelper helper, Walker... walkers) {
+            this(helper, walker -> true, walkers);
+        }
+
+        /**
+         * @param staysApart for which walkers no trunk may be in the one of another such walker
+         */
+        Meeting(GameTestHelper helper, Predicate<Walker> staysApart, Walker... walkers) {
             this.walkers = List.of(walkers);
             helper.onEachTick(() -> {
                 boolean moves = false;
@@ -1256,7 +1294,9 @@ public final class PassageGameTests {
                 this.walkers.forEach(walker -> walker.watch(this.stood));
                 for (int i = 0; i < walkers.length; i++) {
                     for (int j = 0; j < i; j++) {
-                        assertApart(helper, walkers[i].animal, walkers[j].animal);
+                        if (staysApart.test(walkers[i]) && staysApart.test(walkers[j])) {
+                            assertApart(helper, walkers[i].animal, walkers[j].animal);
+                        }
                     }
                 }
             });

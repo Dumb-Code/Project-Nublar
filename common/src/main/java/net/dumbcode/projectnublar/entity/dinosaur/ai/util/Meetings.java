@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.BodyMass;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ProbeGrid;
 import net.dumbcode.projectnublar.entity.dinosaur.Trunk;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.WalkCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Curve;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress.Answer;
@@ -16,6 +17,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.util.Passage.Turn;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
@@ -42,6 +44,8 @@ import org.jetbrains.annotations.Nullable;
  *       is free, up to a place where it can turn aside ({@link BackOut}). The other one stops
  *       meanwhile and goes on when it is out. It stands there until that one is past. With no such
  *       way back it waits as above.
+ *   <li><b>In a crowd in open ground it presses on</b> ({@link PressPast}) after a short wait for
+ *       one that walks too. The push by weight moves the bodies apart.
  *   <li><b>A stroll ends</b> before a body that stands at its goal.
  * </ul>
  *
@@ -69,6 +73,11 @@ final class Meetings {
 
     /** So much room a way round a body leaves beside it, in blocks: more than a curve keeps. */
     private static final double ROOM_BLOCKS = 0.75;
+
+    /** With so many others that walk so near round its body it is in a crowd (start values). */
+    private static final int CROWD_OTHERS = 2;
+
+    private static final double CROWD_BLOCKS = 8;
 
     private final FenceAwareNavigation navigation;
     private final Dinosaur animal;
@@ -100,6 +109,13 @@ final class Meetings {
 
     /** How long it waited at its present place. */
     private final QueueWait queue = new QueueWait();
+
+    /** Whether it presses past others, after it waited for one. */
+    private final PressPast press = new PressPast();
+
+    private boolean isPressing;
+
+    private long nextPressLook;
 
     Meetings(
             FenceAwareNavigation navigation,
@@ -522,11 +538,83 @@ final class Meetings {
             // The two do not block each other.
             this.waited.noteWay(this.now());
         }
+        if (isWalker(other)) {
+            this.press.countWait(this.progress.order(), this.now());
+        }
         if (!isBackingOut(other)) {
             // While the other one goes back for it, it waits as long as that takes.
             this.queue.count(this.now());
         }
         this.progress.pause(this.now());
+    }
+
+    /**
+     * Looks every few ticks whether the animal presses on now ({@link PressPast}): for as long as
+     * it is in a crowd in open ground. Two that meet settle it by the rules above, and so do all in
+     * a lane, where pressing on would make no room.
+     *
+     * @return whether that changed: what the animal has seen so far is a way round the others
+     */
+    boolean looksAtPress() {
+        boolean before = this.isPressing;
+        if (!this.press.isOn(this.progress.order(), this.now())) {
+            this.isPressing = false;
+        } else if (this.now() >= this.nextPressLook) {
+            this.nextPressLook = this.now() + LOOK_TICKS;
+            this.isPressing = isWalker(this.animal) && this.isInCrowd() && !this.isPressInLane();
+        }
+        return this.isPressing != before;
+    }
+
+    /**
+     * Ends the press with the path: on a run straight to a place nobody looks whether it goes on.
+     */
+    void stopPressing() {
+        this.isPressing = false;
+    }
+
+    /** Whether the animal, or the one for which it waits, has no room beside it for another one. */
+    private boolean isPressInLane() {
+        return this.navigation.isInLane(2 * this.animal.sweptBody().halfWidth())
+                || (this.waitedFor instanceof Dinosaur other
+                        && other.ownNavigation().isInLane(this.roomFor(other)));
+    }
+
+    /** Whether so many others that walk too are near that there may be no way round them. */
+    private boolean isInCrowd() {
+        WalkCount.addEntitySearch();
+        AABB space = this.animal.getBoundingBox().inflate(CROWD_BLOCKS);
+        List<Dinosaur> others = new ArrayList<>(CROWD_OTHERS);
+        this.animal
+                .level()
+                .getEntities(
+                        EntityTypeTest.forClass(Dinosaur.class),
+                        space,
+                        other -> other != this.animal && isWalker(other),
+                        others,
+                        CROWD_OTHERS);
+        return others.size() == CROWD_OTHERS;
+    }
+
+    /**
+     * Whether a body is an animal that walks on land by an order of its own, or waits on its way.
+     */
+    private static boolean isWalker(@Nullable Entity body) {
+        return body instanceof Dinosaur dinosaur
+                && orderOf(dinosaur) != Passage.NO_ORDER
+                && !dinosaur.isVehicle()
+                && !dinosaur.isPassenger()
+                && !dinosaur.isLeashed()
+                && !dinosaur.isInWater()
+                && !dinosaur.isStandingOnPurpose();
+    }
+
+    /**
+     * Returns whether the animal walks on against another body, for it waited too long in a crowd:
+     * only against an animal that walks too, and that does not go back to make room.
+     */
+    boolean pressesPast(@Nullable Entity met) {
+        return this.isPressing && isWalker(met) && !isBackingOut(met);
     }
 
     /** Whether a body stands in the queue itself: another one than this animal is in its way. */
@@ -577,6 +665,10 @@ final class Meetings {
         if (this.hasWaitedInVain()) {
             return false;
         }
+        if (this.pressesPast(this.waitedFor)) {
+            this.end();
+            return false;
+        }
         this.pause();
         return this.now() < this.nextLook || isBackingOut(this.waitedFor);
     }
@@ -607,7 +699,11 @@ final class Meetings {
         if (isOver) {
             this.end();
         }
-        if (this.waited == null && met != null && met.isStanding() && this.waitsFor(met.entity())) {
+        if (this.waited == null
+                && met != null
+                && met.isStanding()
+                && !this.pressesPast(met.entity())
+                && this.waitsFor(met.entity())) {
             this.nextLook = this.now();
         }
         return isOver;

@@ -1248,6 +1248,8 @@ final class WalkPlanner {
             this.look.startTick();
         }
         if (!this.look.isRunning()) {
+            // Its look was stopped: the body walks that way as any other, step by step.
+            this.firstStretch = null;
             if (this.isNearItsEnd(pose) && this.plan.last().isClosed(this.ticks)) {
                 this.brakeToItsEnd(pose);
                 return;

@@ -178,6 +178,9 @@ public final class SweptBody {
     /** The free height that the body needs over its feet in the test that runs, in blocks. */
     private double headRoom;
 
+    /** Whether the test that runs leaves out the bodies and the vehicles. */
+    private boolean isForBlocksOnly;
+
     /** What is in the way besides the blocks in the test that runs. */
     private List<Obstacle> obstacles = List.of();
 
@@ -249,6 +252,11 @@ public final class SweptBody {
     interface Body {
         /** Returns the blocks. */
         CollisionGetter level();
+
+        /** Returns whether the body walks on against another one ({@link PressPast}). */
+        default boolean pressesPast(Obstacle other) {
+            return false;
+        }
 
         /** Returns the bodies and the vehicles in a space now; there may be more round it. */
         default List<Obstacle> obstaclesIn(AABB space) {
@@ -382,6 +390,18 @@ public final class SweptBody {
         return isFree;
     }
 
+    /**
+     * Returns whether no block is in the way of an animal, whoever stands there. The arguments are
+     * those of {@link #isFree(Dinosaur, Pose, Pose, double, boolean)}, with no margin.
+     */
+    static boolean isFreeOfBlocks(Dinosaur animal, Pose from, Pose to, boolean isDucked) {
+        SweptBody body = animal.sweptBody();
+        body.isForBlocksOnly = true;
+        boolean isFree = isFree(animal, from, to, 0, isDucked);
+        body.isForBlocksOnly = false;
+        return isFree;
+    }
+
     private boolean isWayFree(Pose from, Pose to, double margin) {
         this.hair = Math.max(0, -margin);
         this.filter = this.body.filter();
@@ -403,7 +423,10 @@ public final class SweptBody {
         double wayZ = to.z() - from.z();
         double longest = INTERVAL_WIDTHS * this.body.width();
         int parts = Math.max(1, Mth.ceil(Math.hypot(wayX, wayZ) / longest));
-        this.obstacles = this.body.obstaclesIn(this.spaceOf(before, wayX, wayZ, parts));
+        this.obstacles =
+                this.isForBlocksOnly
+                        ? List.of()
+                        : this.body.obstaclesIn(this.spaceOf(before, wayX, wayZ, parts));
         this.ticks = this.body.ticksTo(to);
         this.room = Math.min(MOST_ROOM, this.ticks * ROOM_PER_TICK);
         double x = from.x();
@@ -1097,7 +1120,8 @@ public final class SweptBody {
             double most = obstacle.isStanding() ? SWING_ROOM : SWING_ROOM - this.room;
             if (obstacle.kind() == kind
                     && obstacle.depthOf(box, this.ticks)
-                            > Math.max(most, obstacle.depth()) - this.beside + ROUNDING) {
+                            > Math.max(most, obstacle.depth()) - this.beside + ROUNDING
+                    && !this.body.pressesPast(obstacle)) {
                 this.touched = obstacle;
                 return true;
             }
@@ -1443,6 +1467,11 @@ public final class SweptBody {
         @Override
         public List<Obstacle> obstaclesIn(AABB space) {
             return this.surroundings.in(space);
+        }
+
+        @Override
+        public boolean pressesPast(Obstacle other) {
+            return this.animal.ownNavigation().meetings().pressesPast(other.entity());
         }
 
         @Override

@@ -944,6 +944,18 @@ class BackOutTest {
         assertEquals(1, trail.count(), "it did not walk there");
     }
 
+    /** A jump on the way back clears the trail, and then the way out forgets what it passed. */
+    @Test
+    void aClearedTrailHasNothingToForget() {
+        Trail trail = new Trail();
+        trail.note(new Pose(0, 0.5, 0, 0, 0));
+        trail.clear();
+        trail.forget(3);
+        assertEquals(0, trail.count());
+        trail.note(new Pose(5, 0.5, 0, 0, 0));
+        assertEquals(1, trail.count());
+    }
+
     /** A slow body needs more than the whole count to come back to where its way back began. */
     @Test
     void atItsTurnToForwardASlowBodyHasItsWholeTimeAgain() {

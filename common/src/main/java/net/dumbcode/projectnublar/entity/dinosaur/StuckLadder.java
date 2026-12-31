@@ -47,7 +47,8 @@ import org.slf4j.LoggerFactory;
  *   <li><b>A new path</b> to the same goal, round the place that it did not get to ({@link
  *       #askPath}).
  *   <li><b>The free way</b>: it walks to the end of the longest free run of the 8 directions to
- *       which it can turn ({@link #longestRun}), and asks its path from there.
+ *       which it can turn ({@link #longestRun}), and asks its path from there. Outside a lane it
+ *       goes straight back only when no other run is free and something holds it.
  *   <li><b>The snap</b>: it is set on a free spot at most a block or so away ({@link SnapRung}),
  *       and asks its path from there. That is for an animal that something holds: it did not get on
  *       along a whole path to its goal, or it has no way out to any side. One that got away on its
@@ -192,6 +193,9 @@ final class StuckLadder {
     /** Whether the run goes straight back. */
     private boolean isRunBack;
 
+    /** How far it walked forward since it last went backward, over all its orders. */
+    private double forwardBlocks = Double.POSITIVE_INFINITY;
+
     /** Whether the animal got away on its last run, and has no new way since. */
     private boolean hasRunFree;
 
@@ -230,6 +234,7 @@ final class StuckLadder {
             return;
         }
         double way = this.wayMade(ownMove);
+        this.forwardBlocks = way < 0 ? 0 : this.forwardBlocks + way;
         BlockPos goal = this.goal(order);
         if (goal == null || this.isThere(goal)) {
             this.rest(order, goal == null ? Answer.NONE : Answer.ARRIVED);
@@ -659,12 +664,18 @@ final class StuckLadder {
     // The free way.
 
     private void startRun(ServerLevel level) {
-        Run run =
-                longestRun(
-                        this.ground(level),
-                        this::canDriveTo,
-                        this.dinosaur.position(),
-                        this.dinosaur.getRandom());
+        double radius = this.control.limits().radius();
+        // After a way back it first has to get on, also with another order: else it would go back
+        // again for each goal that it cannot reach.
+        boolean mayGoBack = this.forwardBlocks >= radius;
+        boolean isInLane = mayGoBack && this.navigation().isInLane(radius);
+        Predicate<Vec3> canGoBackTo = this::mayGoStraightBackTo;
+        Run run = this.freeRun(level, isInLane ? canGoBackTo.or(this::canTurnTo) : this::canTurnTo);
+        boolean isBack = isInLane && this.mayGoStraightBackTo(run.end());
+        if (run.steps() < LEAST_RUN_STEPS && mayGoBack && this.isHeld) {
+            run = this.freeRun(level, canGoBackTo);
+            isBack = true;
+        }
         logEpisode(this.dinosaur, "has a longest free way of " + run.steps());
         if (run.steps() < LEAST_RUN_STEPS) {
             this.hasTryFailed = true;
@@ -674,7 +685,15 @@ final class StuckLadder {
         this.runBlocks = 0;
         this.runEnd = run.end();
         this.runLimit = level.getGameTime() + RUN_TICKS;
-        this.isRunBack = this.mayGoStraightBackTo(run.end());
+        this.isRunBack = isBack;
+    }
+
+    private Run freeRun(ServerLevel level, Predicate<Vec3> canDriveTo) {
+        return longestRun(
+                this.ground(level),
+                canDriveTo,
+                this.dinosaur.position(),
+                this.dinosaur.getRandom());
     }
 
     /** Returns the ground on which the animal stands, for its steps to each side. */
@@ -695,13 +714,10 @@ final class StuckLadder {
     }
 
     /**
-     * Whether the animal can go to the end of a run: straight back, or on a curve of its smallest
-     * circle, on which nothing stands in its way. In a narrow lane it cannot turn into another one.
+     * Whether the animal can go to the end of a run on a curve of its smallest circle, on which
+     * nothing stands in its way. In a narrow lane it cannot turn into another one.
      */
-    private boolean canDriveTo(Vec3 end) {
-        if (this.mayGoStraightBackTo(end)) {
-            return true;
-        }
+    private boolean canTurnTo(Vec3 end) {
         Pose from = this.control.pose();
         Limits limits = this.control.limits();
         double pace = limits.slowestPace();

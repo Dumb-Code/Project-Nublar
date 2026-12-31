@@ -512,7 +512,8 @@ final class BackOut {
 
         /** Returns the pose one tick later. */
         private Pose step(Pose now, double pace, Limits limits) {
-            while (this.isOnTrail() && this.along(now) >= 1) {
+            // Of two places at the same spot the first one is passed too.
+            while (this.isOnTrail() && !(this.along(now) < 1)) {
                 this.last++;
             }
             double bend = this.isOnTrail() ? this.bendAlong(now, limits) : 0;
@@ -579,7 +580,7 @@ final class BackOut {
             double beside =
                     (toX - now.x()) * Math.cos(now.yaw()) + (toZ - now.z()) * Math.sin(now.yaw());
             double far = Math.hypot(toX - now.x(), toZ - now.z());
-            return 2 * beside / (far * far);
+            return far == 0 ? 0 : 2 * beside / (far * far);
         }
     }
 
@@ -1034,8 +1035,10 @@ final class BackOut {
 
         /** Forgets the newest places: the animal went back past them. */
         void forget(int places) {
-            this.newest = Math.floorMod(this.newest - places, PLACES);
-            this.count -= places;
+            // A jump on the way back can have cleared the trail meanwhile.
+            int most = Math.min(places, this.count);
+            this.newest = Math.floorMod(this.newest - most, PLACES);
+            this.count -= most;
         }
 
         void clear() {
