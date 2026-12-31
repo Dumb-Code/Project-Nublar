@@ -13,11 +13,18 @@ import org.jetbrains.annotations.Nullable;
  * @param entity another creature, a part of a vehicle or a boat; null in a test with none
  * @param boxes where it is: for a dinosaur its movement box, then the front and the rear box of its
  *     trunk
+ * @param bounds the box round all of them
  * @param kind what it is for a body that walks forward
  * @param onward where it goes; a solid one counts where it is now
  * @param depth how deep the body lies in it now, in blocks, below 0 beside it: it goes no deeper
  */
-record Obstacle(@Nullable Entity entity, List<AABB> boxes, Kind kind, Onward onward, double depth) {
+record Obstacle(
+        @Nullable Entity entity,
+        List<AABB> boxes,
+        AABB bounds,
+        Kind kind,
+        Onward onward,
+        double depth) {
     /** Two boxes that lie one on the other do not overlap. In blocks. */
     private static final double TOUCH = 1.0E-5;
 
@@ -32,6 +39,18 @@ record Obstacle(@Nullable Entity entity, List<AABB> boxes, Kind kind, Onward onw
         ROUND,
         /** The body walks into it, and the two push each other apart as in vanilla. */
         PUSHED
+    }
+
+    Obstacle(@Nullable Entity entity, List<AABB> boxes, Kind kind, Onward onward, double depth) {
+        this(entity, boxes, boundsOf(boxes), kind, onward, depth);
+    }
+
+    private static AABB boundsOf(List<AABB> boxes) {
+        AABB all = boxes.getFirst();
+        for (int i = 1; i < boxes.size(); i++) {
+            all = all.minmax(boxes.get(i));
+        }
+        return all;
     }
 
     boolean isSolid() {
@@ -52,6 +71,13 @@ record Obstacle(@Nullable Entity entity, List<AABB> boxes, Kind kind, Onward onw
             deepest = Math.max(deepest, depth(box, part, x, z));
         }
         return deepest;
+    }
+
+    /** Returns whether a box lies deeper in it than so many blocks after some ticks. */
+    boolean isDeeper(AABB box, double ticks, double than) {
+        // No part lies deeper than the box round all: most of a crowd is out with one test.
+        return depth(box, this.bounds, this.onward.x(ticks), this.onward.z(ticks)) > than
+                && this.depthOf(box, ticks) > than;
     }
 
     /**

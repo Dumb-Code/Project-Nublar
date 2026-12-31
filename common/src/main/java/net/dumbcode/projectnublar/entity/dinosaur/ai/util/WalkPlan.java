@@ -5,6 +5,7 @@ import java.util.List;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLook.Walk;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Curve;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
+import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -553,7 +554,7 @@ final class WalkPlan {
             double z = places.z(i) - at.z();
             boolean isAhead = z * cos - x * sin > 0;
             if (isAhead) {
-                double way = Math.hypot(x, z);
+                double way = Mth.length(x, z);
                 double share = Math.min(1, left / way);
                 at = this.goStraight(at, share * x, share * z);
                 left -= way;
@@ -569,7 +570,7 @@ final class WalkPlan {
      */
     private @Nullable Pose goStraight(Pose from, double x, double z) {
         double step = Math.max(this.body.interval(), Math.abs(from.speed()));
-        int parts = (int) Math.ceil(Math.hypot(x, z) / step);
+        int parts = (int) Math.ceil(Mth.length(x, z) / step);
         Pose at = from;
         for (int part = 1; part <= parts; part++) {
             double share = part / (double) parts;

@@ -15,6 +15,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.util.Passage.Meeting;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.Passage.Side;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.Passage.Turn;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.entity.EntityTypeTest;
@@ -113,6 +114,8 @@ final class Meetings {
     /** Whether it presses past others, after it waited for one. */
     private final PressPast press = new PressPast();
 
+    private final Sight sight;
+
     private boolean isPressing;
 
     private long nextPressLook;
@@ -126,6 +129,7 @@ final class Meetings {
         this.animal = animal;
         this.progress = progress;
         this.takeOffs = takeOffs;
+        this.sight = new Sight(animal);
     }
 
     /**
@@ -279,7 +283,7 @@ final class Meetings {
         }
         int next = path.getNextNodeIndex();
         while (next < path.getNodeCount()
-                && Math.hypot(
+                && Mth.length(
                                 route.x(path, next) - curve.placeX(),
                                 route.z(path, next) - curve.placeZ())
                         > STEP_BLOCKS) {
@@ -310,7 +314,7 @@ final class Meetings {
         for (int i = from.next; i <= route.lastPlace(path) && gone < blocks; i++) {
             double wayX = route.x(path, i) - x;
             double wayZ = route.z(path, i) - z;
-            double way = Math.hypot(wayX, wayZ);
+            double way = Mth.length(wayX, wayZ);
             double yaw = Math.atan2(-wayX, wayZ);
             for (double along = STEP_BLOCKS; along <= way; along += STEP_BLOCKS) {
                 double share = along / way;
@@ -615,6 +619,16 @@ final class Meetings {
      */
     boolean pressesPast(@Nullable Entity met) {
         return this.isPressing && isWalker(met) && !isBackingOut(met);
+    }
+
+    /** Returns what the others see of the animal. */
+    Sight sight() {
+        return this.sight;
+    }
+
+    /** Returns whether the animal walks on against others now ({@link #pressesPast}). */
+    boolean isPressing() {
+        return this.isPressing;
     }
 
     /** Whether a body stands in the queue itself: another one than this animal is in its way. */

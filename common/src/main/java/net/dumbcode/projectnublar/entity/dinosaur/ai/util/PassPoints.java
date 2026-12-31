@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.BlockReads;
 import net.dumbcode.projectnublar.entity.dinosaur.ProbeGrid;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
 import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathType;
@@ -339,7 +340,7 @@ final class PassPoints {
     }
 
     private static double stretch(Path path, int from, int to) {
-        return Math.hypot(
+        return Mth.length(
                 path.getNode(to).x - path.getNode(from).x,
                 path.getNode(to).z - path.getNode(from).z);
     }

@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Predicate;
@@ -7,6 +8,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.BlockFilter;
 import net.dumbcode.projectnublar.entity.dinosaur.BlockReads;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyFit;
 import net.dumbcode.projectnublar.entity.dinosaur.BodyRoom;
+import net.dumbcode.projectnublar.entity.dinosaur.ClearRows;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.GroundSupport;
 import net.dumbcode.projectnublar.entity.dinosaur.LastChunk;
@@ -17,6 +19,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.Obstacle.Kind;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.CollisionGetter;
@@ -169,6 +172,9 @@ public final class SweptBody {
     /** The height of the movement box in the test that runs: that of now, or the low one. */
     private float height;
 
+    /** The highest rise that the body steps, for the test that runs. */
+    private double step;
+
     /** Whether the tests are for the low pose, also of an animal that still stands upright. */
     private boolean isDucked;
 
@@ -183,6 +189,9 @@ public final class SweptBody {
 
     /** What is in the way besides the blocks in the test that runs. */
     private List<Obstacle> obstacles = List.of();
+
+    /** Those of them that stop the body and carry it: mostly none. */
+    private List<Obstacle> solids = List.of();
 
     /** The ticks after which the body comes to the end of that way. */
     private double ticks;
@@ -253,14 +262,27 @@ public final class SweptBody {
         /** Returns the blocks. */
         CollisionGetter level();
 
-        /** Returns whether the body walks on against another one ({@link PressPast}). */
-        default boolean pressesPast(Obstacle other) {
-            return false;
-        }
-
         /** Returns the bodies and the vehicles in a space now; there may be more round it. */
         default List<Obstacle> obstaclesIn(AABB space) {
             return List.of();
+        }
+
+        /**
+         * Returns what is in a space, as {@link #obstaclesIn}, without the animals against which
+         * the body walks on ({@link PressPast}).
+         */
+        default List<Obstacle> obstaclesOnTheWay(AABB space) {
+            return this.obstaclesIn(space);
+        }
+
+        /** Returns whether surely no block reaches into a box; false when it is not sure. */
+        default boolean isClear(AABB box) {
+            return false;
+        }
+
+        /** Returns whether surely no block in a box or under it hurts; false when not sure. */
+        default boolean isHarmless(AABB box) {
+            return false;
         }
 
         /** Lets the next test search the bodies and the vehicles again, also in this tick. */
@@ -384,7 +406,7 @@ public final class SweptBody {
     /** Returns the answer of {@link #isFree(Dinosaur, Pose, Pose, double, boolean)}. */
     boolean isFree(Pose from, Pose to, double margin) {
         this.touched = null;
-        this.blocks = new LastChunk(this.body.level());
+        this.blocks = LastChunk.of(this.body.level());
         boolean isFree = this.isWayFree(from, to, margin);
         this.blocks = null;
         return isFree;
@@ -413,7 +435,7 @@ public final class SweptBody {
         AABB before = this.bodyAt(from.x(), start, from.z());
         boolean isTurning = Math.abs(to.bend()) > STRAIGHT_BEND;
         // The remainder is the smaller of the two angles between them.
-        double offLine = Math.IEEEremainder(to.yaw() - this.dropYaw, 2 * Math.PI);
+        double offLine = Angles.wrap(to.yaw() - this.dropYaw);
         this.isOnDropLine = Math.abs(offLine) <= DROP_ANGLE;
         if (!this.isLoaded(before, to, isTurning ? margin + this.body.trunkReach() : 0)) {
             return false;
@@ -422,11 +444,11 @@ public final class SweptBody {
         double wayX = to.x() - from.x();
         double wayZ = to.z() - from.z();
         double longest = INTERVAL_WIDTHS * this.body.width();
-        int parts = Math.max(1, Mth.ceil(Math.hypot(wayX, wayZ) / longest));
-        this.obstacles =
+        int parts = Math.max(1, Mth.ceil(Mth.length(wayX, wayZ) / longest));
+        this.takeObstacles(
                 this.isForBlocksOnly
                         ? List.of()
-                        : this.body.obstaclesIn(this.spaceOf(before, wayX, wayZ, parts));
+                        : this.body.obstaclesOnTheWay(this.spaceOf(before, wayX, wayZ, parts)));
         this.ticks = this.body.ticksTo(to);
         this.room = Math.min(MOST_ROOM, this.ticks * ROOM_PER_TICK);
         double x = from.x();
@@ -459,7 +481,8 @@ public final class SweptBody {
             // steps begin on the way is not known: so much farther a fire may reach.
             double corner = Math.min(Math.abs(nextX - x), Math.abs(nextZ - z));
             AABB near = way.inflate(corner, 0, corner);
-            if (BlockReads.entersHarm(this.body.level(), before, near, this.filter)) {
+            if (!this.body.isHarmless(near)
+                    && BlockReads.entersHarm(this.body.level(), before, near, this.filter)) {
                 return false;
             }
             before = after;
@@ -468,6 +491,17 @@ public final class SweptBody {
         }
         this.keep(to, feet);
         return true;
+    }
+
+    private void takeObstacles(List<Obstacle> all) {
+        this.obstacles = all;
+        this.solids = List.of();
+        for (Obstacle one : all) {
+            if (one.isSolid()) {
+                this.solids = this.solids.isEmpty() ? new ArrayList<>() : this.solids;
+                this.solids.add(one);
+            }
+        }
     }
 
     /** Whether a fence is under the feet of a body at a place. */
@@ -479,6 +513,7 @@ public final class SweptBody {
     private void takeHeight() {
         Entity entity = this.body.entity();
         this.height = this.isDucked ? this.body.lowHeight() : this.body.height();
+        this.step = this.body.step();
         this.isTrunkLow = this.isDucked || (entity != null && entity.isCrouching());
     }
 
@@ -488,7 +523,7 @@ public final class SweptBody {
      */
     private AABB spaceOf(AABB before, double wayX, double wayZ, int parts) {
         double aside = this.body.trunkReach();
-        double steps = parts * this.body.step() + 1;
+        double steps = parts * this.step + 1;
         double drop = this.lowestFloor == NO_DROP ? 0 : this.body.drop();
         return before.expandTowards(wayX, 0, wayZ)
                 .inflate(aside, 0, aside)
@@ -582,7 +617,7 @@ public final class SweptBody {
         AABB body = this.bodyAt(x, feet, z).minmax(this.bodyAt(nextX, feet, nextZ));
         // NaN: nothing is in the way but the border of the world.
         double top = this.highestIn(way);
-        double step = this.body.step();
+        double step = this.step;
         if (top - feet > step && top <= this.body.highestLedge() + ROUNDING) {
             // A swimmer climbs out of the water there.
             step = top - feet;
@@ -630,21 +665,24 @@ public final class SweptBody {
     private boolean hasRoom(AABB box) {
         this.boxTests++;
         this.note(box);
-        return BlockReads.isFreeOfBlocks(
-                        this.body.level(),
-                        this.body.entity(),
-                        box,
-                        this.body.covers(),
-                        this.filter,
-                        this.context)
-                && !this.isInSolid(box);
+        boolean isFree =
+                this.body.isClear(box)
+                        ? this.body.level().noBorderCollision(this.body.entity(), box)
+                        : BlockReads.isFreeOfBlocks(
+                                this.body.level(),
+                                this.body.entity(),
+                                box,
+                                this.body.covers(),
+                                this.filter,
+                                this.context);
+        return isFree && !this.isInSolid(box);
     }
 
     /** Whether a part of a vehicle or a boat reaches into a box. */
     private boolean isInSolid(AABB box) {
-        for (Obstacle obstacle : this.obstacles) {
+        for (Obstacle obstacle : this.solids) {
             for (AABB part : obstacle.boxes()) {
-                if (obstacle.isSolid() && Obstacle.depth(box, part) > 0) {
+                if (Obstacle.depth(box, part) > 0) {
                     this.touched = obstacle;
                     return true;
                 }
@@ -665,11 +703,9 @@ public final class SweptBody {
     /** The height of the highest block or vehicle that reaches into a box, or NaN for none. */
     private double highestIn(AABB box) {
         double highest = Double.NaN;
-        for (Obstacle obstacle : this.obstacles) {
+        for (Obstacle obstacle : this.solids) {
             for (AABB part : obstacle.boxes()) {
-                if (obstacle.isSolid()
-                        && !(part.maxY <= highest)
-                        && Obstacle.depth(box, part) > 0) {
+                if (!(part.maxY <= highest) && Obstacle.depth(box, part) > 0) {
                     highest = part.maxY;
                 }
             }
@@ -762,7 +798,7 @@ public final class SweptBody {
                 }
                 double besideX = Math.max(0, Math.max(bx - x, x - bx - 1));
                 double besideZ = Math.max(0, Math.max(bz - z, z - bz - 1));
-                double way = Math.hypot(besideX, besideZ);
+                double way = Mth.length(besideX, besideZ);
                 // A lower column does not hold the body.
                 least = top <= this.heldAt + ROUNDING && way >= least ? least : way;
                 this.heldAt = top <= this.heldAt ? this.heldAt : top;
@@ -831,9 +867,9 @@ public final class SweptBody {
      */
     private double topOfColumn(int x, int z) {
         double top = this.topOfBlocks(x, z);
-        for (Obstacle obstacle : this.obstacles) {
+        for (Obstacle obstacle : this.solids) {
             for (AABB part : obstacle.boxes()) {
-                if (obstacle.isSolid() && !(part.maxY <= top) && this.carries(part, x, z)) {
+                if (!(part.maxY <= top) && this.carries(part, x, z)) {
                     top = part.maxY;
                 }
             }
@@ -845,7 +881,7 @@ public final class SweptBody {
     private boolean carries(AABB part, int x, int z) {
         double feet = this.footprint.minY - TOUCH;
         return part.maxY <= feet + ROUNDING
-                && (part.maxY >= feet - this.body.step() - ROUNDING
+                && (part.maxY >= feet - this.step - ROUNDING
                         || (this.isOnDropLine
                                 && Mth.floor(part.maxY - ROUNDING) >= this.lowestRow(feet)))
                 && part.minX < x + 1
@@ -863,7 +899,7 @@ public final class SweptBody {
     private double topOfBlocks(int x, int z) {
         double feet = this.footprint.minY - TOUCH;
         double row = Mth.floor(feet + ROUNDING);
-        double lowest = (feet - row <= COVER ? row : feet) - this.body.step() - ROUNDING;
+        double lowest = (feet - row <= COVER ? row : feet) - this.step - ROUNDING;
         int lowestRow = this.isOnDropLine ? this.lowestRow(feet) : Integer.MAX_VALUE;
         for (int y = Mth.floor(feet - ROUNDING); y + 1 >= lowest || y >= lowestRow; y--) {
             this.note(x, y, z, x + 1, y + 1, z + 1);
@@ -1003,7 +1039,7 @@ public final class SweptBody {
         AABB here = this.bodyAt(this.body.x(), feet, this.body.z());
         double wayX = pose.x() - this.body.x();
         double wayZ = pose.z() - this.body.z();
-        this.obstacles = this.body.obstaclesIn(this.spaceOf(here, wayX, wayZ, 1));
+        this.takeObstacles(this.body.obstaclesOnTheWay(this.spaceOf(here, wayX, wayZ, 1)));
         this.ticks = ticks;
         this.room = 0;
         this.beside = beside;
@@ -1018,7 +1054,7 @@ public final class SweptBody {
      */
     boolean meetsSolid(Pose pose) {
         AABB there = this.bodyAt(pose.x(), this.body.y(), pose.z());
-        return this.goesInto(there.setMinY(there.minY + this.body.step()), Kind.SOLID);
+        return this.goesInto(there.setMinY(there.minY + this.step), Kind.SOLID);
     }
 
     /**
@@ -1043,7 +1079,7 @@ public final class SweptBody {
             for (Obstacle other : this.body.obstaclesIn(way)) {
                 double most = Math.max(SWING_ROOM, other.depth());
                 if (other.isCreature()
-                        && other.depthOf(way, 1) > most + ROUNDING
+                        && other.isDeeper(way, 1, most + ROUNDING)
                         && (isNearer(from, to, other)
                                 || entersAside(withStepDown(before.get(i)), way, other))) {
                     return true;
@@ -1068,8 +1104,8 @@ public final class SweptBody {
 
     private static boolean isNearer(Pose from, Pose to, Obstacle other) {
         Vec3 middle = other.boxes().getFirst().getCenter();
-        return Math.hypot(to.x() - middle.x, to.z() - middle.z)
-                < Math.hypot(from.x() - middle.x, from.z() - middle.z);
+        return Mth.length(to.x() - middle.x, to.z() - middle.z)
+                < Mth.length(from.x() - middle.x, from.z() - middle.z);
     }
 
     /** Whether another animal or a player is in a box now, with its movement box or its trunk. */
@@ -1119,9 +1155,10 @@ public final class SweptBody {
         for (Obstacle obstacle : this.obstacles) {
             double most = obstacle.isStanding() ? SWING_ROOM : SWING_ROOM - this.room;
             if (obstacle.kind() == kind
-                    && obstacle.depthOf(box, this.ticks)
-                            > Math.max(most, obstacle.depth()) - this.beside + ROUNDING
-                    && !this.body.pressesPast(obstacle)) {
+                    && obstacle.isDeeper(
+                            box,
+                            this.ticks,
+                            Math.max(most, obstacle.depth()) - this.beside + ROUNDING)) {
                 this.touched = obstacle;
                 return true;
             }
@@ -1182,6 +1219,9 @@ public final class SweptBody {
     private boolean isNoDeeper(
             AABB before, AABB after, @Nullable AABB noSwing, @Nullable Vec3 middle) {
         AABB swept = before.minmax(after);
+        if (this.body.isClear(swept)) {
+            return true;
+        }
         for (int y = Mth.floor(swept.minY) - 1; y <= Mth.floor(swept.maxY); y++) {
             for (int x = Mth.floor(swept.minX); x <= Mth.floor(swept.maxX); x++) {
                 for (int z = Mth.floor(swept.minZ); z <= Mth.floor(swept.maxZ); z++) {
@@ -1470,8 +1510,20 @@ public final class SweptBody {
         }
 
         @Override
-        public boolean pressesPast(Obstacle other) {
-            return this.animal.ownNavigation().meetings().pressesPast(other.entity());
+        public boolean isClear(AABB box) {
+            return this.animal.level() instanceof ServerLevel level
+                    && ClearRows.of(level).isClear(box, level.getServer().getTickCount());
+        }
+
+        @Override
+        public boolean isHarmless(AABB box) {
+            return this.animal.level() instanceof ServerLevel level
+                    && ClearRows.of(level).isHarmless(box, level.getServer().getTickCount());
+        }
+
+        @Override
+        public List<Obstacle> obstaclesOnTheWay(AABB space) {
+            return this.surroundings.onTheWay(space);
         }
 
         @Override

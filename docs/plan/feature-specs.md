@@ -2450,8 +2450,8 @@ Tyrannosaurus has a real species card. The other five species use interim workin
 - **Tyrannosaurus:** most adults are 4 to 6 blocks tall, 5 on average. Some are as small as 3.8 or as tall as 6.2 (D1240). An average hatchling is 0.40 blocks and an infant 1.60.
 - **Young of every species:** use the T. rex ratios. Hatchling is 8 % and infant is 32 % of adult height. Playtests tune them.
 - **Triceratops:** most adults are 3 to 4 blocks tall at the top of the frill, 3.5 on average. Some are as small as 2.9 or as tall as 4.1 (D1240).
+- **Brachiosaurus:** most adults are 12 to 15 blocks tall, 13.5 on average. Some are as small as 11.7 or as tall as 15.3 (D1245).
 - **Interim adult heights until real cards exist:**
-  - Brachiosaurus 12.5 blocks (scale 1.61). Card range 12.4-15.85.
   - Dilophosaurus about 3 blocks.
   - The other two species stay near their size today.
 

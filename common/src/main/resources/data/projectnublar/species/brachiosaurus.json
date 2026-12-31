@@ -38,13 +38,18 @@
     "incubation_minutes": 30
   },
   "growth": {
-    "_basis": "growth_days: D154. base_height_blocks: BOX_HEIGHT of BrachiosaurusEntity today, unchanged. young_size_ratios: D155. height_range_min and height_range_max absent: only a draft, no approved value. gender_size_weights absent: the sources give no numbers.",
+    "_basis": "growth_days: D154. base_height_blocks: BOX_HEIGHT of BrachiosaurusEntity today, unchanged: the size that the hitbox and the model are made for, not that of an average adult. young_size_ratios: D155. height_range_min and height_range_max absent: no limit. size_variation_percent and gender_size_weights: the lead, 2026-12-31: adults are roughly 12 to 15 blocks tall. An average adult is 13.5 blocks, both sexes alike, and the roll gives 11.7 to 15.3.",
     "growth_days": 57,
     "base_height_blocks": 12.43,
     "young_size_ratios": {
       "hatchling": 0.08,
       "infant": 0.32
-    }
+    },
+    "gender_size_weights": {
+      "male": 1.0861,
+      "female": 1.0861
+    },
+    "size_variation_percent": 13
   },
   "body": {
     "_basis": "weight_class: D758. adult_mass_kg: D741, the franchise mass scaled to base_height_blocks. waterline: D742, tuned on the model by the rule of the lead of 2026-12-23, that the top of the back is about 0.2 blocks above the water. On the V2 model it is 0.28 at rest, 0.19 to 0.35 in the main idle and 0.14 to 0.27 in the swim clip. The set sorna has the 0.42 of its own model. acceleration_ticks and wade_share absent: the values of the class (D758). spine: measured on the V2 model on 2026-12-29 in the rest pose, for an adult at size ratio 1, in blocks from the origin. trunk: the torso as two squares, the front one first.",

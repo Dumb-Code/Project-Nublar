@@ -224,6 +224,7 @@ class SpeciesProjectionBudgetTest {
                         switch (species) {
                             case "triceratops" -> 1.1667;
                             case "tyrannosaurus_rex" -> 1.25;
+                            case "brachiosaurus" -> 1.0861;
                             default -> 1.0;
                         };
                 assertEquals(male, sent.sizeWeightOf(Gender.MALE), species);

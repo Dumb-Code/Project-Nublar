@@ -465,7 +465,7 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         int last = Math.min(this.place + CurveLook.PLACES_AHEAD, path.getNodeCount() - 1);
         for (int i = this.place + 1; i < path.getNodeCount() && left > 0; i++) {
             left -=
-                    Math.hypot(
+                    Mth.length(
                             path.getNode(i).x - path.getNode(i - 1).x,
                             path.getNode(i).z - path.getNode(i - 1).z);
             last = Math.max(last, i);
@@ -693,10 +693,10 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         double goalX = ProbeGrid.nodeCentre(goal.getX(), width);
         double goalZ = ProbeGrid.nodeCentre(goal.getZ(), width);
         double left =
-                Math.hypot(
+                Mth.length(
                         this.nodeX(path.getEndNode()) - goalX,
                         this.nodeZ(path.getEndNode()) - goalZ);
-        return path.canReach() && Math.hypot(pose.x() - goalX, pose.z() - goalZ) < left;
+        return path.canReach() && Mth.length(pose.x() - goalX, pose.z() - goalZ) < left;
     }
 
     @Override
@@ -739,7 +739,7 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         Vec3 heading = Vec3.directionFromRotation(0, this.animal.getYRot());
         double x = this.x(path, place) - this.animal.getX();
         double z = this.z(path, place) - this.animal.getZ();
-        boolean leadsBack = x * heading.x + z * heading.z < -TURN_COS * Math.hypot(x, z);
+        boolean leadsBack = x * heading.x + z * heading.z < -TURN_COS * Mth.length(x, z);
         return leadsBack
                 && this.ledgeOn(path) == path.getNodeCount()
                 && this.isInALane(this.pose());
@@ -959,7 +959,7 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         for (int i = next; i < last; i++) {
             double x = this.x(path, i) - this.animal.getX();
             double z = this.z(path, i) - this.animal.getZ();
-            double way = Math.hypot(x, z);
+            double way = Mth.length(x, z);
             if (way > TURN_BLOCKS && x * heading.x + z * heading.z < TURN_COS * way) {
                 return true;
             }
@@ -979,7 +979,7 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         int last = path.getNodeCount() - 1;
         int i = Math.min(path.getNextNodeIndex(), last);
         while (i < last
-                && Math.hypot(
+                && Mth.length(
                                 this.x(path, i) - this.animal.getX(),
                                 this.z(path, i) - this.animal.getZ())
                         < far) {
@@ -1157,7 +1157,7 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
     }
 
     private double blocksTo(Path path, int index, Pose from) {
-        return Math.hypot(this.x(path, index) - from.x(), this.z(path, index) - from.z());
+        return Mth.length(this.x(path, index) - from.x(), this.z(path, index) - from.z());
     }
 
     /**
@@ -1296,7 +1296,7 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         double x = this.x(path, Math.min(ledge, path.getNodeCount() - 1)) - this.animal.getX();
         double z = this.z(path, Math.min(ledge, path.getNodeCount() - 1)) - this.animal.getZ();
         return ledge < path.getNodeCount()
-                && Math.hypot(x, z) <= LINE_UP_RADII * this.limits().radius();
+                && Mth.length(x, z) <= LINE_UP_RADII * this.limits().radius();
     }
 
     /**
@@ -1393,7 +1393,7 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
         Level level = this.animal.level();
         double x = to.x() - from.x();
         double z = to.z() - from.z();
-        int parts = Math.max(1, Mth.ceil(Math.hypot(x, z)));
+        int parts = Math.max(1, Mth.ceil(Mth.length(x, z)));
         for (int i = 0; i < parts; i++) {
             AABB part =
                     start.move(x * i / parts, 0, z * i / parts)
@@ -1438,7 +1438,7 @@ final class AnimalWalk implements BackOut.Body, WalkPlanner.Route {
     private boolean cutsThroughWater(Pose from, Pose to) {
         double x = to.x() - from.x();
         double z = to.z() - from.z();
-        int parts = Math.max(1, Mth.ceil(Math.hypot(x, z)));
+        int parts = Math.max(1, Mth.ceil(Mth.length(x, z)));
         for (int i = 1; i <= parts; i++) {
             double placeX = from.x() + x * i / parts;
             double placeZ = from.z() + z * i / parts;

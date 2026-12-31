@@ -689,7 +689,8 @@ public final class GaitMixClientGameTest implements FabricClientGameTest {
             Animation original =
                     (fades ? state.prevAnimationPoint() : state.animationPoint()).animation();
             BoneAnimation[] bones = original.boneAnimations().clone();
-            if (this.checkedClips.add(original)) {
+            // A clip that fades out keeps only the bones of the one that follows it.
+            if (!fades && this.checkedClips.add(original)) {
                 var actual = new HashSet<String>();
                 for (BoneAnimation bone : bones) {
                     actual.add(bone.boneName());

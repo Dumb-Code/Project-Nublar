@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
+import net.minecraft.util.Mth;
 
 /**
  * The one place of a direct request to {@link WalkPlanner}: a walk with no path.
@@ -28,7 +29,7 @@ record DirectPlace(double placeX, double placeZ, double speedModifier, double mo
     }
 
     boolean isNear(double x, double z, double blocks) {
-        return Math.hypot(this.placeX - x, this.placeZ - z) <= blocks;
+        return Mth.length(this.placeX - x, this.placeZ - z) <= blocks;
     }
 
     /**
@@ -39,7 +40,7 @@ record DirectPlace(double placeX, double placeZ, double speedModifier, double mo
         if (isExact) {
             return this.isNear(request.placeX, request.placeZ, 0);
         }
-        double way = Math.hypot(request.placeX - pose.x(), request.placeZ - pose.z());
+        double way = Mth.length(request.placeX - pose.x(), request.placeZ - pose.z());
         double blocks = Math.max(SAME_PLACE_BLOCKS, SAME_PLACE_SHARE * way);
         return this.isNear(request.placeX, request.placeZ, blocks);
     }

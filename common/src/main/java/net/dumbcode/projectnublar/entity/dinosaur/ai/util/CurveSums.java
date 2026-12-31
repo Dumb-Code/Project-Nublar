@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Limits;
+import net.minecraft.util.Mth;
 
 /**
  * Quick sums of the way and the time of a curve, for {@link CurveLook}: it ranks its candidates by
@@ -59,7 +60,7 @@ final class CurveSums {
      */
     static double blocksInside(double ahead, double aside, double circle, double easeWay) {
         // While the bend grows the body goes on, so the circle lies half of that way ahead.
-        return circle - Math.hypot(ahead - easeWay / 2, Math.abs(aside) - circle);
+        return circle - Mth.length(ahead - easeWay / 2, Math.abs(aside) - circle);
     }
 
     /**
@@ -96,9 +97,9 @@ final class CurveSums {
     boolean curveTo(double ahead, double right, double circle, double easeWay) {
         double aside = Math.abs(right);
         if (aside <= STRAIGHT * ahead) {
-            this.turn = Math.atan2(right, ahead);
+            this.turn = Angles.atan2(right, ahead);
             this.turnWay = 0;
-            this.straightWay = Math.hypot(ahead, aside);
+            this.straightWay = Mth.length(ahead, aside);
             return true;
         }
         if (isInsideTheCircle(ahead, right, circle, easeWay)) {
@@ -127,9 +128,9 @@ final class CurveSums {
     /** Sums up a curve that turns to one side; {@code aside} is below 0 on its other side. */
     private void sumUp(double ahead, double aside, double circle, double easeWay) {
         double onward = ahead - easeWay / 2;
-        double toMiddle = Math.hypot(onward, circle - aside);
+        double toMiddle = Mth.length(onward, circle - aside);
         double straight = Math.sqrt(Math.max(0, toMiddle * toMiddle - circle * circle));
-        double angle = Math.atan2(onward, circle - aside) - Math.atan2(straight, circle);
+        double angle = Angles.atan2(onward, circle - aside) - Angles.atan2(straight, circle);
         // The rounding of a small angle is no whole circle.
         angle = angle < -STRAIGHT ? angle + FULL_CIRCLE : Math.max(0, angle);
         this.turn = angle;

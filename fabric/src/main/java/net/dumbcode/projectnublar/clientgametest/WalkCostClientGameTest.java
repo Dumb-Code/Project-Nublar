@@ -65,8 +65,7 @@ public final class WalkCostClientGameTest implements FabricClientGameTest {
                                     GraphicsPreset.FANCY,
                                     CrowdCostClientGameTest.FANCY_CHUNKS);
                     Restore _ = scene.hiddenHudView(105)) {
-                scene.lookFrom(CENTRE.add(0, 55, -1), CENTRE);
-                FramePerformance.awaitChunks(context, world, 24_000);
+                scene.lookFar(CENTRE.add(0, 55, -1), CENTRE, 24_000);
                 build(scene);
                 measure(scene, MIXED, "five_species");
                 measure(scene, List.of(Model.GALLI), "gallimimus");

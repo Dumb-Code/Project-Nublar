@@ -37,7 +37,7 @@ final class Onward {
      * @param speedZ its speed, in blocks per tick
      */
     static Onward straight(double speedX, double speedZ) {
-        double pace = Math.hypot(speedX, speedZ);
+        double pace = Mth.length(speedX, speedZ);
         if (pace == 0) {
             return NOWHERE;
         }
@@ -67,7 +67,7 @@ final class Onward {
             Vec3 place = ProbeGrid.placeOnPath(path, i, animal);
             double wayX = place.x - animal.getX() - x;
             double wayZ = place.z - animal.getZ() - z;
-            double way = Math.hypot(wayX, wayZ);
+            double way = Mth.length(wayX, wayZ);
             double gone = left;
             for (; gone <= way && blocks <= MOST_BLOCKS; gone++) {
                 onward.placesX[blocks] = x + wayX * gone / way;

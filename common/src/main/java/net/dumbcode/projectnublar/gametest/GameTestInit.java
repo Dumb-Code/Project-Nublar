@@ -2489,8 +2489,8 @@ public final class GameTestInit {
                 () -> DebugToolGameTests::theDataMergeLineMakesAnAnimalHungry);
         TEST_FUNCTIONS.register("spawnunderalowroofgivesanerrorandnoentity",
                 () -> DebugToolGameTests::spawnUnderALowRoofGivesAnErrorAndNoEntity);
-        TEST_FUNCTIONS.register("spawnunderaroofofthirteenblocksstands",
-                () -> DebugToolGameTests::spawnUnderARoofOfThirteenBlocksStands);
+        TEST_FUNCTIONS.register("spawnunderaroofoffourteenblocksstands",
+                () -> DebugToolGameTests::spawnUnderARoofOfFourteenBlocksStands);
         TEST_FUNCTIONS.register("atyrannosauruswithasizegeneofplus20needsitsrealheight",
                 () -> DebugToolGameTests::aTyrannosaurusWithASizeGeneOfPlus20NeedsItsRealHeight);
         TEST_FUNCTIONS.register("aspawnedfemaledilophosaurusistenpercenttaller",
@@ -3755,6 +3755,8 @@ public final class GameTestInit {
                 () -> WalkCostGameTests::fiftyGallimimusStrollInOnePaddock);
         TEST_FUNCTIONS.register("onehundredgallimimusstrollinonepaddock",
                 () -> WalkCostGameTests::oneHundredGallimimusStrollInOnePaddock);
+        TEST_FUNCTIONS.register("onehundredfortygallimimuswalkaboutinaclearing",
+                () -> WalkCostGameTests::oneHundredFortyGallimimusWalkAboutInAClearing);
         TEST_FUNCTIONS.register("thegametestserverrunswithapathbudgetofonethousand",
                 () -> TestToolGameTests::theGameTestServerRunsWithAPathBudgetOfOneThousand);
         TEST_FUNCTIONS.register("inanenvironmentwiththevaluefourthebudgetreadsfour",

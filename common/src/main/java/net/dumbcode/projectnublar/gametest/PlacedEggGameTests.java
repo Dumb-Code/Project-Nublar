@@ -505,7 +505,7 @@ public final class PlacedEggGameTests {
     }
 
     /**
-     * A Brachiosaurus hatchling is 0.99 blocks high (8 % of 12.43), 0.91 to 1.07 with its rolled
+     * A Brachiosaurus hatchling is 1.08 blocks high (8 % of 13.5), 0.94 to 1.22 with its rolled
      * size. A closed trapdoor at the top of the block of a standing egg leaves 0.81: room for the
      * egg (0.8) and not for the young. Under a roof of 1.5 blocks it hatches.
      */
@@ -528,7 +528,7 @@ public final class PlacedEggGameTests {
         helper.assertValueEqual(egg.completeHatchNow(), HatchResult.HATCHED, "baby-sized space");
         Dinosaur baby = helper.getEntities(EntityInit.BRACHIOSAURUS.get()).getFirst();
         float height = baby.bodyBox().height();
-        helper.assertTrue(height > 0.91F && height < 1.08F, "wrong hatchling height " + height);
+        helper.assertTrue(height > 0.93F && height < 1.23F, "wrong hatchling height " + height);
         helper.assertValueEqual(
                 baby.getEntityData().get(Dinosaur.SCALE_MODE),
                 NublarConfig.useScaleAttribute(),

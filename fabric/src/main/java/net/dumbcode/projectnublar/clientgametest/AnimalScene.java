@@ -141,11 +141,31 @@ final class AnimalScene {
 
     /** Puts the camera at a place, turns it to a point and waits until all chunks are drawn. */
     void lookFrom(Vec3 eye, Vec3 target) {
+        lookFrom(
+                eye,
+                target,
+                () -> {
+                    this.world.getConnection().waitForChunksDownload();
+                    this.world.getConnection().waitForChunksRender();
+                });
+    }
+
+    /**
+     * As {@link #lookFrom(Vec3, Vec3)}, with the wait of the frame rates: for a render distance
+     * above that of the other scenes, at which Fabric's own wait never ends.
+     */
+    void lookFar(Vec3 eye, Vec3 target, int timeoutTicks) {
+        lookFrom(
+                eye,
+                target,
+                () -> FramePerformance.awaitChunks(this.context, this.world, timeoutTicks));
+    }
+
+    private void lookFrom(Vec3 eye, Vec3 target, Runnable chunks) {
         double eyeHeight =
                 this.context.computeOnClient(client -> (double) client.player.getEyeHeight());
         this.input.stand(eye.subtract(0, eyeHeight, 0), target);
-        this.world.getConnection().waitForChunksDownload();
-        this.world.getConnection().waitForChunksRender();
+        chunks.run();
         this.context.waitTicks(CAMERA_SETTLE_TICKS);
         Vec3 camera =
                 this.context.computeOnClient(client -> client.gameRenderer.mainCamera().position());

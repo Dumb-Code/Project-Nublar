@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
+import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -200,7 +201,7 @@ public final class CurveStep {
                     && other.speed == 0
                     && this.yaw == other.yaw
                     && this.bend == other.bend
-                    && Math.hypot(this.x - other.x, this.z - other.z) < PUSH_BLOCKS;
+                    && Mth.length(this.x - other.x, this.z - other.z) < PUSH_BLOCKS;
         }
     }
 
@@ -249,7 +250,7 @@ public final class CurveStep {
         }
 
         private double distance(double x, double z) {
-            return Math.hypot(this.placeX - x, this.placeZ - z);
+            return Mth.length(this.placeX - x, this.placeZ - z);
         }
 
         /** Returns how far the end lies ahead of a place along a course, in blocks. */
@@ -338,8 +339,8 @@ public final class CurveStep {
 
         /** Returns the course past the circle, whose middle lies so far away. */
         double course(int side, double toX, double toZ, double distance) {
-            double aside = Math.min(1, this.radius / distance);
-            return courseTo(toX, toZ) - side * Math.asin(aside);
+            double aside = Math.asin(Math.min(1, this.radius / distance));
+            return courseTo(toX, toZ) - side * aside;
         }
     }
 
@@ -894,7 +895,7 @@ public final class CurveStep {
         int side = onto.side(curve, x, z);
         double toX = onto.toX(side, x);
         double toZ = onto.toZ(side, z);
-        return onto.course(side, toX, toZ, Math.hypot(toX, toZ));
+        return onto.course(side, toX, toZ, Mth.length(toX, toZ));
     }
 
     /** Returns whether the body has come to its turn onto the line and is headed along it. */
@@ -903,7 +904,7 @@ public final class CurveStep {
         int side = onto.side(curve, x, z);
         double toX = onto.toX(side, x);
         double toZ = onto.toZ(side, z);
-        double distance = Math.hypot(toX, toZ);
+        double distance = Mth.length(toX, toZ);
         if (tangent(distance, onto.radius) > onto.runOut) {
             return false;
         }
@@ -981,7 +982,7 @@ public final class CurveStep {
             return half == 0 ? distance : distance * half / Math.sin(half);
         }
 
-        double toTurn = tangent(Math.hypot(onto.toX(side, x), onto.toZ(side, z)), onto.radius);
+        double toTurn = tangent(Mth.length(onto.toX(side, x), onto.toZ(side, z)), onto.radius);
         double lineTurn = turnTo(side, curve.course(curve.lineYaw) - wayCourse(curve, onto, x, z));
         return turnWay(curve, onto, x, z, yaw, toTurn, limits)
                 + onto.radius * Math.abs(lineTurn)
@@ -1012,8 +1013,8 @@ public final class CurveStep {
         double middle = course + curve.side * QUARTER;
         double toX = stretch * alongX(way) - radius * alongX(middle);
         double toZ = stretch * alongZ(way) - radius * alongZ(middle);
-        double straight = tangent(Math.hypot(toX, toZ), radius);
-        double leave = courseTo(toX, toZ) + curve.side * Math.atan2(radius, straight);
+        double straight = tangent(Mth.length(toX, toZ), radius);
+        double leave = courseTo(toX, toZ) + curve.side * Angles.atan2(radius, straight);
         return radius * Math.abs(turnTo(curve.side, leave - course)) + straight;
     }
 
@@ -1041,7 +1042,7 @@ public final class CurveStep {
 
     /** Returns the yaw that looks along a way. */
     private static double courseTo(double x, double z) {
-        return Math.atan2(-x, z);
+        return Angles.atan2(-x, z);
     }
 
     private static double alongX(double yaw) {
@@ -1063,6 +1064,6 @@ public final class CurveStep {
 
     /** Returns an angle as -π to π. The remainder of one that is that already is the angle. */
     static double wrap(double angle) {
-        return Math.abs(angle) <= Math.PI ? angle : Math.IEEEremainder(angle, FULL);
+        return Angles.wrap(angle);
     }
 }

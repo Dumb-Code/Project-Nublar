@@ -29,7 +29,7 @@ record TakenWay(Vec3 from, Vec3 to, double half, boolean isPassing) {
                         : ((x - this.from.x) * wayX + (z - this.from.z) * wayZ) / lengthSqr;
         double along = Mth.clamp(share, 0, 1);
         return Math.abs(y - this.from.y) <= FLOOR_BLOCKS
-                && Math.hypot(this.from.x + along * wayX - x, this.from.z + along * wayZ - z)
+                && Mth.length(this.from.x + along * wayX - x, this.from.z + along * wayZ - z)
                         < this.half;
     }
 }

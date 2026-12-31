@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Limits;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -142,7 +143,7 @@ final class ActStand {
             return false;
         }
         double blocks = this.stopBlocksOf(aim, feet.y);
-        double way = Math.hypot(aim.place().x - feet.x, aim.place().z - feet.z);
+        double way = Mth.length(aim.place().x - feet.x, aim.place().z - feet.z);
         if ((way > blocks && !isLast) || !ActReach.canActFrom(this.animal, aim, feet)) {
             return false;
         }

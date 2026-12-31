@@ -634,7 +634,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
     private static final Set<ResourceKey<TestEnvironmentDefinition<?>>> PADDOCK_COST_ENVIRONMENTS =
             Set.of(environment("twentygallimimusstrollinonepaddock"),
                     environment("fiftygallimimusstrollinonepaddock"),
-                    environment("onehundredgallimimusstrollinonepaddock"));
+                    environment("onehundredgallimimusstrollinonepaddock"),
+                    environment("onehundredfortygallimimuswalkaboutinaclearing"));
 
     /** As far as a tired swimmer looks for a bank: the default of {@code water.bank_search_radius}. */
     private static final int BANK_PADDING = 32;
@@ -2528,7 +2529,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             growthTest("apigmentconditionunderitsowngenespawns", 20),
             growthTest("thedatamergelinemakesananimalhungry", 40),
             growthTest("spawnunderalowroofgivesanerrorandnoentity", 20),
-            growthTest("spawnunderaroofofthirteenblocksstands", 20),
+            growthTest("spawnunderaroofoffourteenblocksstands", 20),
             growthTest("atyrannosauruswithasizegeneofplus20needsitsrealheight", 20),
             growthTest("aspawnedfemaledilophosaurusistenpercenttaller", 20),
             growthTest("theotherspeciesareequal", 20),
@@ -3817,6 +3818,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             walkTest("twentygallimimusstrollinonepaddock", WalkCostGameTests.MAX_TICKS),
             walkTest("fiftygallimimusstrollinonepaddock", WalkCostGameTests.MAX_TICKS),
             walkTest("onehundredgallimimusstrollinonepaddock", WalkCostGameTests.MAX_TICKS),
+            walkTest("onehundredfortygallimimuswalkaboutinaclearing", WalkCostGameTests.MAX_TICKS),
             ownGrowthTest("araptorthatgivesitsjumpupstandsandasksineachtickuntilitgetsitsnewpath", 600),
             ownGrowthTest("apathindoubtleadsthroughanopendoublegatewithnostop", 300),
             ownGrowthTest("apathindoubtleadsatyrannosaurusacrossastreamwithnostop", 300),

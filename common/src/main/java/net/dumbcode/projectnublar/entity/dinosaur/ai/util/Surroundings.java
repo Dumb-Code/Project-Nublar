@@ -4,16 +4,14 @@ import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.entity.api.ParkVehicle;
 import net.dumbcode.projectnublar.entity.api.VehiclePart;
-import net.dumbcode.projectnublar.entity.dinosaur.DinoMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.Trunk;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WalkCount;
-import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Curve;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.Obstacle.Kind;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.Sight.Seen;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -61,6 +59,9 @@ final class Surroundings {
     /** What the last search found, its space and its game time. */
     private List<Obstacle> found = List.of();
 
+    /** The same without the animals against which it walks on; null when nobody asked yet. */
+    private @Nullable List<Obstacle> foundOnTheWay;
+
     private @Nullable AABB searched;
     private long time;
 
@@ -77,8 +78,35 @@ final class Surroundings {
             this.searched = asked.inflate(AROUND_BLOCKS);
             this.time = now;
             this.found = this.search(this.searched);
+            this.foundOnTheWay = null;
         }
         return this.found;
+    }
+
+    /**
+     * Returns what is in a space now, without the animals against which this one walks on ({@link
+     * Meetings#pressesPast}). In a crowd the tests of one tick ask this some thousand times.
+     */
+    List<Obstacle> onTheWay(AABB space) {
+        List<Obstacle> all = this.in(space);
+        Meetings meetings = this.animal.ownNavigation().meetings();
+        if (!meetings.isPressing()) {
+            return all;
+        }
+        if (this.foundOnTheWay == null) {
+            this.foundOnTheWay = withoutPressedPast(all, meetings);
+        }
+        return this.foundOnTheWay;
+    }
+
+    private static List<Obstacle> withoutPressedPast(List<Obstacle> all, Meetings meetings) {
+        List<Obstacle> others = new ArrayList<>(all.size());
+        for (Obstacle one : all) {
+            if (!meetings.pressesPast(one.entity())) {
+                others.add(one);
+            }
+        }
+        return others;
     }
 
     /** Lets the next test search again, also in this tick. */
@@ -98,15 +126,16 @@ final class Surroundings {
         for (Entity other : this.animal.level().getEntities(this.animal, space)) {
             Kind kind = this.kindOf(other);
             if (kind != null) {
-                ownBoxes = ownBoxes.isEmpty() ? boxesOf(this.animal) : ownBoxes;
-                List<AABB> boxes = boxesOf(other);
-                Onward onward = kind == Kind.SOLID ? Onward.NOWHERE : onwardOf(other);
-                Obstacle obstacle = new Obstacle(other, boxes, kind, onward, 0);
+                ownBoxes = ownBoxes.isEmpty() ? seenOf(this.animal).boxes() : ownBoxes;
+                Seen seen = seenOf(other);
+                Onward onward = kind == Kind.SOLID ? Onward.NOWHERE : seen.onward();
                 double depth = Double.NEGATIVE_INFINITY;
                 for (AABB own : ownBoxes) {
-                    depth = Math.max(depth, obstacle.depthOf(own, 0));
+                    for (AABB part : seen.boxes()) {
+                        depth = Math.max(depth, Obstacle.depth(own, part));
+                    }
                 }
-                all.add(new Obstacle(other, boxes, kind, onward, depth));
+                all.add(new Obstacle(other, seen.boxes(), kind, onward, depth));
             }
         }
         return all;
@@ -147,43 +176,13 @@ final class Surroundings {
                 && other != this.animal.getTarget();
     }
 
-    private static List<AABB> boxesOf(Entity body) {
-        if (!(body instanceof Dinosaur dinosaur)) {
-            return List.of(body.getBoundingBox());
-        }
-        Pose pose = dinosaur.ownMoveControl().pose();
-        double feet = dinosaur.getY();
-        return List.of(
-                body.getBoundingBox(),
-                Trunk.boxAt(dinosaur, true, pose.x(), feet, pose.z(), pose.yaw()),
-                Trunk.boxAt(dinosaur, false, pose.x(), feet, pose.z(), pose.yaw()));
-    }
-
-    /** A push is no walk: a dinosaur goes on only as it walks itself. */
-    private static Onward onwardOf(Entity body) {
+    /** Returns the boxes of a body, and where it goes. */
+    private static Seen seenOf(Entity body) {
         if (body instanceof Dinosaur dinosaur) {
-            double pace = paceOf(dinosaur);
-            PathNavigation navigation = dinosaur.ownNavigation();
-            if (pace > 0 && !navigation.isDone()) {
-                return Onward.along(navigation.getPath(), dinosaur, pace);
-            }
-            Vec3 heading = Vec3.directionFromRotation(0, dinosaur.getYRot());
-            return Onward.straight(heading.x * pace, heading.z * pace);
+            return dinosaur.ownNavigation().meetings().sight().now();
         }
         Vec3 speed = body instanceof Player ? body.getKnownSpeed() : Vec3.ZERO;
-        return Onward.straight(speed.x, speed.z);
-    }
-
-    /** One that sets off counts with the pace that it takes, or those behind it turned aside. */
-    private static double paceOf(Dinosaur animal) {
-        DinoMoveControl control = animal.ownMoveControl();
-        double now = control.ownMove();
-        Curve curve = animal.ownNavigation().keptCurve();
-        boolean isSpeedingUp =
-                curve != null
-                        && curve.wantedSpeed() > now
-                        && CurveStep.along(curve, control.pose(), control.limits()).speed() > now;
-        return isSpeedingUp ? curve.wantedSpeed() : now;
+        return new Seen(List.of(body.getBoundingBox()), Onward.straight(speed.x, speed.z));
     }
 
     /**
@@ -198,6 +197,6 @@ final class Surroundings {
         double pace = Math.max(Math.max(then, (now + then) / 2), WALKS_FROM);
         double missing = Math.max(0, then - now);
         double speedUp = this.animal.ownMoveControl().limits().speedUp();
-        return Math.hypot(x, z) / pace + missing * missing / (2 * speedUp * pace);
+        return Mth.length(x, z) / pace + missing * missing / (2 * speedUp * pace);
     }
 }

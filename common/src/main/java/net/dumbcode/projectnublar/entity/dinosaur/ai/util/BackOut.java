@@ -443,7 +443,7 @@ final class BackOut {
     }
 
     private static boolean isApart(Pose one, Pose other) {
-        return Math.hypot(one.x() - other.x(), one.z() - other.z()) > PUSHED_BLOCKS;
+        return Mth.length(one.x() - other.x(), one.z() - other.z()) > PUSHED_BLOCKS;
     }
 
     // The two parts of the way, tick by tick.
@@ -542,7 +542,7 @@ final class BackOut {
             double wayZ = this.trail.z(this.last + 1) - this.trail.z(this.last);
             double x = now.x() - this.trail.x(this.last);
             double z = now.z() - this.trail.z(this.last);
-            double toTheRight = (z * wayX - x * wayZ) / Math.hypot(wayX, wayZ);
+            double toTheRight = (z * wayX - x * wayZ) / Mth.length(wayX, wayZ);
             double part = Math.clamp(this.along(now), 0, 1);
             double turn = wrap(this.trail.yaw(this.last + 1) - this.trail.yaw(this.last));
             double yaw = this.trail.yaw(this.last) + turn * part;
@@ -559,13 +559,13 @@ final class BackOut {
             double left = blocks;
             double x = now.x();
             double z = now.z();
-            double way = Math.hypot(this.trail.x(place) - x, this.trail.z(place) - z);
+            double way = Mth.length(this.trail.x(place) - x, this.trail.z(place) - z);
             while (way < left && place + 1 < this.trail.count()) {
                 left -= way;
                 x = this.trail.x(place);
                 z = this.trail.z(place);
                 place++;
-                way = Math.hypot(this.trail.x(place) - x, this.trail.z(place) - z);
+                way = Mth.length(this.trail.x(place) - x, this.trail.z(place) - z);
             }
             double yaw = this.trail.yaw(place);
             boolean isBehindTrail = way < left;
@@ -579,7 +579,7 @@ final class BackOut {
                             : Mth.lerp(left / way, z, this.trail.z(place));
             double beside =
                     (toX - now.x()) * Math.cos(now.yaw()) + (toZ - now.z()) * Math.sin(now.yaw());
-            double far = Math.hypot(toX - now.x(), toZ - now.z());
+            double far = Mth.length(toX - now.x(), toZ - now.z());
             return far == 0 ? 0 : 2 * beside / (far * far);
         }
     }
@@ -919,7 +919,7 @@ final class BackOut {
         boolean isLost(Pose pose) {
             boolean turnsForward = pose.speed() > 0 && !this.isForward;
             if (turnsForward
-                    || Math.hypot(pose.x() - this.fromX, pose.z() - this.fromZ) >= BLOCKS) {
+                    || Mth.length(pose.x() - this.fromX, pose.z() - this.fromZ) >= BLOCKS) {
                 this.begin(pose);
             }
             this.ticks++;
@@ -973,7 +973,7 @@ final class BackOut {
                 this.goBackTo(pose);
             }
             double gap =
-                    this.count == 0 ? 0 : Math.hypot(pose.x() - this.x(0), pose.z() - this.z(0));
+                    this.count == 0 ? 0 : Mth.length(pose.x() - this.x(0), pose.z() - this.z(0));
             if (gap > GAP_BLOCKS) {
                 this.count = 0;
             }
@@ -986,7 +986,7 @@ final class BackOut {
         /** Notes where the way ends. */
         private void noteEnd(Pose pose) {
             if (this.count > 0
-                    && Math.hypot(pose.x() - this.x(0), pose.z() - this.z(0)) > SAME_BLOCKS) {
+                    && Mth.length(pose.x() - this.x(0), pose.z() - this.z(0)) > SAME_BLOCKS) {
                 this.add(pose);
             }
         }
@@ -1027,7 +1027,7 @@ final class BackOut {
         double straightBehind(Pose pose) {
             for (int i = 0; i < this.count; i++) {
                 if (!this.isInLine(i, pose, LINE_BLOCKS, LINE_ANGLE)) {
-                    return Math.hypot(this.x(i) - pose.x(), this.z(i) - pose.z());
+                    return Mth.length(this.x(i) - pose.x(), this.z(i) - pose.z());
                 }
             }
             return Double.POSITIVE_INFINITY;
@@ -1050,7 +1050,7 @@ final class BackOut {
             double blocks = 0;
             double bent = 0;
             for (int i = 1; i < this.count; i++) {
-                blocks += Math.hypot(this.x(i) - this.x(i - 1), this.z(i) - this.z(i - 1));
+                blocks += Mth.length(this.x(i) - this.x(i - 1), this.z(i) - this.z(i - 1));
                 bent = this.yaw(i) == this.yaw(i - 1) ? bent : blocks;
             }
             return bent;
@@ -1060,7 +1060,7 @@ final class BackOut {
         double blocks() {
             double blocks = 0;
             for (int i = 1; i < this.count; i++) {
-                blocks += Math.hypot(this.x(i) - this.x(i - 1), this.z(i) - this.z(i - 1));
+                blocks += Mth.length(this.x(i) - this.x(i - 1), this.z(i) - this.z(i - 1));
             }
             return blocks;
         }

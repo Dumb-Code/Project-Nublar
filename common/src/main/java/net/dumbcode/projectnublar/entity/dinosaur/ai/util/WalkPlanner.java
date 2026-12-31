@@ -8,6 +8,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Curve;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Limits;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 import org.jetbrains.annotations.Nullable;
@@ -1036,7 +1037,7 @@ final class WalkPlanner {
             return Math.abs(x) < reach && Math.abs(z) < reach;
         }
         // Vanilla's box would end the walk at its corner, where the body is not in reach yet.
-        double left = Math.hypot(x, z);
+        double left = Mth.length(x, z);
         return left < reach
                 || left <= this.route.stopDistance()
                 || this.route.isAsNearAsItsEnd(path, pose);
@@ -1059,7 +1060,7 @@ final class WalkPlanner {
         boolean isPassedOnCurve = !this.plan.isEmpty() && this.plan.last().place() > index;
         double x = pose.x() - this.route.x(path, index);
         double z = pose.z() - this.route.z(path, index);
-        if (!isPassedOnCurve && Math.hypot(x, z) >= PAST_BLOCKS) {
+        if (!isPassedOnCurve && Mth.length(x, z) >= PAST_BLOCKS) {
             return false;
         }
         boolean isPastBefore = index > 0 && this.isAlong(path, index - 1, x, z);
@@ -1141,7 +1142,7 @@ final class WalkPlanner {
         double share = (wayX * laneX + wayZ * laneZ) / lengthSqr;
         double asideX = share * laneX - wayX;
         double asideZ = share * laneZ - wayZ;
-        double blocks = Math.hypot(asideX, asideZ);
+        double blocks = Mth.length(asideX, asideZ);
         if (blocks <= LANE_ROUNDING
                 || blocks > LANE_BLOCKS
                 || (onlyWhenBlocked && !this.body.isBlocked())) {
@@ -1640,7 +1641,7 @@ final class WalkPlanner {
         int place = this.exitLook.foundPlace();
         double x = this.places.x(place) - exit.placeX();
         double z = this.places.z(place) - exit.placeZ();
-        return this.exitLook.isFarthest() || Math.hypot(x, z) >= this.walk.limits().radius();
+        return this.exitLook.isFarthest() || Mth.length(x, z) >= this.walk.limits().radius();
     }
 
     private void takeWayBack(WayBack way, Pose pose) {
@@ -1702,7 +1703,7 @@ final class WalkPlanner {
         if (!Double.isNaN(this.places.lineYaw(last))) {
             double x = this.places.x(last) - pose.x();
             double z = this.places.z(last) - pose.z();
-            return Math.hypot(x, z) < CurveLook.sight(limits, this.walk.speed());
+            return Mth.length(x, z) < CurveLook.sight(limits, this.walk.speed());
         }
         // Each run-up begins with a straight way: the body walks it, and looks for a way on.
         return (!CurveLook.isStraight(found.curve(), pose)
@@ -1751,7 +1752,7 @@ final class WalkPlanner {
         double x = this.places.x(last) - pose.x();
         double z = this.places.z(last) - pose.z();
         return !Double.isNaN(this.places.lineYaw(last))
-                && Math.hypot(x, z) < LINE_UP_RADII * this.walk.limits().radius();
+                && Mth.length(x, z) < LINE_UP_RADII * this.walk.limits().radius();
     }
 
     /** Goes on after a look that found nothing: with the next kind of ways, if there is one. */
@@ -1959,7 +1960,7 @@ final class WalkPlanner {
         double x = pose.x() - failed.x();
         double z = pose.z() - failed.z();
         double past = z * Math.cos(failed.yaw()) - x * Math.sin(failed.yaw());
-        return past > 0 || Math.hypot(x, z) > FAILED_BLOCKS;
+        return past > 0 || Mth.length(x, z) > FAILED_BLOCKS;
     }
 
     private static double wrap(double angle) {
@@ -2105,11 +2106,11 @@ final class WalkPlanner {
             double goalX = this.path.getTarget().getX() - this.path.getNode(last).x;
             double goalZ = this.path.getTarget().getZ() - this.path.getNode(last).z;
             double left =
-                    Math.hypot(
+                    Mth.length(
                             x - route.x(this.path, last) - goalX,
                             z - route.z(this.path, last) - goalZ);
             double beside = route.besideGoal() + route.reach(this.path, last);
-            return left <= Math.max(beside, Math.hypot(goalX, goalZ)) + GOAL_ROUNDING;
+            return left <= Math.max(beside, Mth.length(goalX, goalZ)) + GOAL_ROUNDING;
         }
 
         @Override

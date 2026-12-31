@@ -40,6 +40,7 @@ public final class AreaWatch {
         if (!level.getServer().isSameThread()) {
             return;
         }
+        ClearRows.blockChanged(level, pos);
         RoomRecords records = RoomRecords.ofMeasured(level);
         if (records == null) {
             return;

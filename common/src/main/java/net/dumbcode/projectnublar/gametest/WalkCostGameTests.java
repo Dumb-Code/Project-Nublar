@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
 import java.util.function.ToLongFunction;
 import java.util.stream.LongStream;
 import net.dumbcode.projectnublar.Constants;
@@ -31,6 +32,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -49,7 +52,8 @@ import org.jetbrains.annotations.Nullable;
  * list has no way for a lone animal, or when an order has no outcome.
  *
  * <p>Three more scenes measure 20, 50 and 100 adults of one species that stroll from their own
- * brains in one paddock. Each scene also writes the work of the walks ({@link WalkCount}).
+ * brains in one paddock, and one more a crowd of 140 in a clearing. Each scene also writes the work
+ * of the walks ({@link WalkCount}).
  *
  * <p>It runs only with the system property {@value #PROPERTY} set to true; without it a test passes
  * at once. Each test needs an open sky and an environment of its own that sets {@code
@@ -150,6 +154,18 @@ public final class WalkCostGameTests {
     /** As {@link #twentyGallimimusStrollInOnePaddock} with 100. */
     public static void oneHundredGallimimusStrollInOnePaddock(GameTestHelper helper) {
         stroll(helper, 100);
+    }
+
+    /**
+     * 140 adults of one species walk about in one clearing, as in the client scene of the frame
+     * rate: nearly all of them stand in one another's way.
+     */
+    public static void oneHundredFortyGallimimusWalkAboutInAClearing(GameTestHelper helper) {
+        if (!Boolean.getBoolean(PROPERTY)) {
+            helper.succeed();
+            return;
+        }
+        new Clearing(helper, body("gallimimus")).run();
     }
 
     private static void run(GameTestHelper helper, String name, List<String> species) {
@@ -456,7 +472,7 @@ public final class WalkCostGameTests {
                 }
             }
             this.check = new Check(helper, bodies, this.walkers);
-            this.meter = new Meter(helper, name);
+            this.meter = new Meter(helper, name, INTERVAL_TICKS);
         }
 
         void run() {
@@ -624,7 +640,7 @@ public final class WalkCostGameTests {
             this.helper = helper;
             this.body = body;
             this.count = count;
-            this.meter = new Meter(helper, "paddock_" + count);
+            this.meter = new Meter(helper, "paddock_" + count, INTERVAL_TICKS);
         }
 
         void run() {
@@ -679,6 +695,104 @@ public final class WalkCostGameTests {
         }
     }
 
+    /** A crowd in a clearing. An animal with no place to go to gets a new one there at once. */
+    private static final class Clearing {
+        private static final int COLUMNS = 14;
+        private static final int ROWS = 10;
+        private static final int MIDDLE = FIELD_BLOCKS / 2;
+        private static final double SPACING_BLOCKS = 3.3;
+
+        // The clearing of the client scene.
+        private static final double EAST_WEST = 25;
+        private static final double NORTH = 8;
+        private static final double SOUTH = 25;
+
+        private static final int CLEARING_TICKS = 600;
+
+        /** An order that ends this near to its place, in blocks, led there. */
+        private static final double THERE = 3;
+
+        private final GameTestHelper helper;
+        private final Body body;
+        private final Map<Dinosaur, Vec3> places = new LinkedHashMap<>();
+        private final Random random = new Random(1);
+        private final Meter meter;
+        private int ticks;
+        private int arrived;
+        private int givenUp;
+        private double walkedBlocks;
+
+        Clearing(GameTestHelper helper, Body body) {
+            this.helper = helper;
+            this.body = body;
+            this.meter = new Meter(helper, "clearing", CLEARING_TICKS);
+        }
+
+        void run() {
+            LandPathGameTests.setMorning(this.helper);
+            TestCleanup.atEnd(this.helper, () -> this.places.keySet().forEach(Dinosaur::discard));
+            this.meter.start();
+            for (int i = 0; i < COLUMNS * ROWS; i++) {
+                double x = MIDDLE + (i % COLUMNS - COLUMNS / 2) * SPACING_BLOCKS;
+                double z = MIDDLE - NORTH + i / COLUMNS * SPACING_BLOCKS;
+                BlockPos place = BlockPos.containing(x, FLOOR_Y, z);
+                this.places.put(
+                        WalkScenes.hatch(this.helper, this.body.species().type(), place), null);
+            }
+            this.helper.onEachTick(this::tick);
+        }
+
+        private void tick() {
+            int now = this.ticks++ - LandPathGameTests.STAND_TICKS;
+            this.meter.note(now);
+            if (now == CLEARING_TICKS) {
+                this.report();
+                this.helper.succeed();
+            } else {
+                this.places.replaceAll(this::sendOn);
+            }
+        }
+
+        private Vec3 sendOn(Dinosaur animal, @Nullable Vec3 place) {
+            this.walkedBlocks +=
+                    animal.position().subtract(animal.oldPosition()).horizontalDistance();
+            if (place != null && animal.getBrain().hasMemoryValue(MemoryModuleType.WALK_TARGET)) {
+                return place;
+            }
+            if (place != null) {
+                boolean isThere =
+                        place.subtract(animal.position()).horizontalDistance()
+                                <= THERE + animal.getBbWidth() / 2;
+                this.arrived += isThere ? 1 : 0;
+                this.givenUp += isThere ? 0 : 1;
+            }
+            double x = MIDDLE + this.random.nextDouble(-EAST_WEST, EAST_WEST);
+            double z = MIDDLE + this.random.nextDouble(-NORTH, SOUTH);
+            Vec3 next = this.helper.absoluteVec(new Vec3(x, FLOOR_Y, z));
+            animal.getBrain().setMemory(MemoryModuleType.WALK_TARGET, new WalkTarget(next, 1, 1));
+            return next;
+        }
+
+        private void report() {
+            long[] nanos = this.meter.sortedTickNanos();
+            log(
+                    "{\"scene\":\"clearing\",\"ticks\":%d,\"tick_ms_mean\":%.3f,"
+                            + "\"tick_ms_median\":%.3f,\"tick_ms_p95\":%.3f,"
+                            + "\"tick_ms_max\":%.3f,\"ticks_over_50_ms\":%d,"
+                            + "\"arrived\":%d,\"given_up\":%d,\"walked_blocks\":%.0f}",
+                    CLEARING_TICKS,
+                    Arrays.stream(nanos).average().orElseThrow() / NANOS_PER_MILLISECOND,
+                    milliseconds(nanos, 0.5),
+                    milliseconds(nanos, 0.95),
+                    milliseconds(nanos, 1),
+                    ticksOver50(nanos),
+                    this.arrived,
+                    this.givenUp,
+                    this.walkedBlocks);
+            this.meter.report();
+        }
+    }
+
     // The measure.
 
     /**
@@ -687,15 +801,20 @@ public final class WalkCostGameTests {
     private static final class Meter {
         private final GameTestHelper helper;
         private final String scene;
-        private final long[] tickNanos = new long[INTERVAL_TICKS];
-        private final Work[] works = new Work[INTERVAL_TICKS];
-        private final int[] otherEntitySearches = new int[INTERVAL_TICKS];
+        private final int interval;
+        private final long[] tickNanos;
+        private final Work[] works;
+        private final int[] otherEntitySearches;
         private final List<Look> looks = new ArrayList<>();
         private long firstGameTime;
 
-        Meter(GameTestHelper helper, String scene) {
+        Meter(GameTestHelper helper, String scene, int interval) {
             this.helper = helper;
             this.scene = scene;
+            this.interval = interval;
+            this.tickNanos = new long[interval];
+            this.works = new Work[interval];
+            this.otherEntitySearches = new int[interval];
         }
 
         /** Turns the counts on until the test is over. Do not call it from a tick of the test. */
@@ -714,7 +833,7 @@ public final class WalkCostGameTests {
             Work work = WalkCount.takeWork();
             int others = WalkCount.takeOtherEntitySearches();
             List<Look> ended = WalkCount.takeLooks();
-            if (now <= 0 || now > INTERVAL_TICKS) {
+            if (now <= 0 || now > this.interval) {
                 return;
             }
             if (now == 1) {
@@ -769,11 +888,11 @@ public final class WalkCostGameTests {
 
         /** Writes the path searches of each tick, and how many requests were refused. */
         private void reportSearches() {
-            long[] searches = new long[INTERVAL_TICKS];
+            long[] searches = new long[this.interval];
             int refused = 0;
             for (SearchCount.Search search : SearchCount.searches()) {
                 long tick = search.gameTime() - this.firstGameTime;
-                if (tick < 0 || tick >= INTERVAL_TICKS) {
+                if (tick < 0 || tick >= this.interval) {
                     continue;
                 }
                 if (search.outcome() == SearchCount.Outcome.REFUSED) {

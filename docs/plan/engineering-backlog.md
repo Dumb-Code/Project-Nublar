@@ -1951,7 +1951,7 @@ The lines that the check of 2026-12-15 found unfinished are in F1.5b (D877).
 
 - [x] Per-clone variation rolls at hatch, not at synthesis. An egg carries no rolled values. F1.9 calls the roll.
   - Stats within ± `editing.variation_percent` (8 %) (D725). The draw is saved and multiplies the effective stats. It never changes a gene value, so the F2.3 gene effects and breeding read the unvaried genes, and two unedited clones get equal gene effects (BD-5).
-  - Size with the gender weights, drawn from the base height and height range of the animal's skin set (D795). The size of a clone differs by ± 8 %, or by the `growth.size_variation_percent` of its species: 17 for the Triceratops, 24 for the Tyrannosaurus (D1240). The hatch saves the size factor (drawn height ÷ that base). Growth, a skin change and a reload use it again and never roll again (BD-30).
+  - Size with the gender weights, drawn from the base height and height range of the animal's skin set (D795). The size of a clone differs by ± 8 %, or by the `growth.size_variation_percent` of its species: 17 for the Triceratops, 24 for the Tyrannosaurus (D1240), 13 for the Brachiosaurus (D1245). The hatch saves the size factor (drawn height ÷ that base). Growth, a skin change and a reload use it again and never roll again (BD-30).
   - Layer colours.
   - Pigment genes (F2.4).
   - The rest is in F1.5b: the size roll inside the species' height range.
@@ -5156,7 +5156,7 @@ F2.4 makes each animal render its own genome, with complete Beta skin sets and a
   - The mask is skipped while the eyelids are closed (blink, sleep, death).
 - Closed eyes: every species has an eyelid layer. An animal that shows a pigment condition gets lids in its own colours.
 - Render scale: the base height of the animal's skin set (its override, else the species' `base_height_blocks`) ÷ the measured height of the model that the set draws, computed once per model at each species load. The saved size roll (`CloneVariation.sizeFactor`) multiplies it (D795, BD-30).
-  - Base heights: Tyrannosaurus 4.0 blocks, Triceratops 3.0 (scale 1.32), Brachiosaurus 12.43, Dilophosaurus 3.01. An average adult Tyrannosaurus is 5 blocks tall and an average Triceratops 3.5 (`growth.gender_size_weights`, D1240). The male Tyrannosaurus has a model and a scale of his own.
+  - Base heights: Tyrannosaurus 4.0 blocks, Triceratops 3.0 (scale 1.32), Brachiosaurus 12.43, Dilophosaurus 3.01. An average adult Tyrannosaurus is 5 blocks tall an average Triceratops 3.5 (`growth.gender_size_weights`, D1240) and an average Brachiosaurus 13.5 (D1245). The male Tyrannosaurus has a model and a scale of his own.
   - Growth scale multiplies it.
   - The female Dilophosaurus is 10 % larger than the male, 3.31 blocks (`growth.gender_size_weights`). `body.wade_share` is 0.52, so she swims in water 2 blocks deep.
 - The four frill layers of the Dilophosaurus are four parts of one frill, and all draw.
@@ -13972,6 +13972,7 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1242 | F2.12 | How do the throat, chest and belly boxes stay joined when a dinosaur moves? | Answered 2026-12-29 (lead): code draws them on every dinosaur in the mod, as with the wing skin (D1218). The lines between the boxes stay. Parts can be switched off one by one and per clip, and the clip itself keeps that choice ("Save it in the clip"). The look of the Tyrannosaurus throat is not final | Answered |
 | D1243 | F2.1, F2.4, F2.15, F2.20, F3.2 | What did the build of the Parasaurolophus leave open? | Answered 2026-12-29 (lead): defense 7, hunger 70, thirst 61, 20 % of the nest eggs hatch and 85 % in the lab, a pale olive egg. Each species has an eyeshine of its own: pale lemon for the Parasaurolophus, and mustard for the Dilophosaurus, which had the colour of the Tyrannosaurus. It breaks any unpowered fence. Its herd call is heard 96 blocks away. Its other calls and its attack sounds wait for the sounds package. The full name follows the crest. The neck patch of the JP female can be recoloured. The glow marks of the JW set belong to the bioluminescence gene | Answered |
 | D1244 | F2.2, F2.10 | May the bodies of dinosaurs overlap in a crowd? | Answered 2026-12-30 (lead): yes, for moments. In a crowd in open ground (at least two other walking animals within 8 blocks round its body) an animal that waited 5 ticks walks on against the others for up to 20 seconds, and the push by weight parts the bodies. Two that meet alone, and all animals in a lane, keep the old rule: no trunk enters another one | Answered |
+| D1245 | F2.1, F2.4 | How tall is the Brachiosaurus? | Answered 2026-12-31 (lead): "a rough size range of 12-15m". Start values: 13.5 blocks on average, both sexes and both looks alike, and the size roll gives 11.7 to 15.3 blocks, so about one in seven is outside | Answered |
 
 ## Change log
 
@@ -14173,3 +14174,4 @@ An entry before 2026-12-22 that says "old" before a package number means the old
 - **2026-12-29 (lead: Pteranodon wings):** D1218, D1219. Code draws the wing skin of the JP3 Pteranodon between its bones, so the wing folds as one sheet. The skin has straight edges and packs in when the wing folds. A gene picks whether it attaches at the ankle or at the body, with the rules of the Triceratops horn set.
 - **2026-12-29 (lead: Parasaurolophus):** D1236, D1238, D1239 and D1243. It is the seventh Beta species and is in `m1/fossil-to-egg`. It is no package of its own: its lines stand in F2.1, F2.4, F2.12 and F2.21. Release 1 keeps four new species.
 - **2026-12-30 (lead: F2.2 is done):** D1244. In a crowd in open ground the bodies of dinosaurs may overlap for moments. The search for water farther away stays in F2.9.
+- **2026-12-31 (lead: Brachiosaurus):** D1245. Adults are roughly 12 to 15 blocks tall.

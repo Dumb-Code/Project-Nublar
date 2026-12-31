@@ -84,7 +84,8 @@ public final class BlockReads {
             BlockState state,
             BlockFilter filter,
             CollisionContext context) {
-        return filter.readsAsAir(state)
+        // Most blocks round a body are air, and to ask a block for its shape is dear.
+        return state.isAir() || filter.readsAsAir(state)
                 ? Shapes.empty()
                 : state.getCollisionShape(level, pos, context);
     }
@@ -461,7 +462,7 @@ public final class BlockReads {
             BiPredicate<BlockPos, BlockState> isAvoided,
             BlockFilter filter) {
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
-        LastChunk blocks = new LastChunk(level);
+        LastChunk blocks = LastChunk.of(level);
         int feet = Mth.floor(box.minY + BodyFit.EPSILON);
         for (int bx = Mth.floor(box.minX + BodyFit.EPSILON);
                 bx <= Mth.floor(box.maxX - BodyFit.EPSILON);

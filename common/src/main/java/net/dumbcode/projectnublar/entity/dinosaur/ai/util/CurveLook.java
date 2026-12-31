@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Limits;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.LookRecord.Refusal;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.LookRecord.Refusal.Reason;
+import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -1129,14 +1130,14 @@ final class CurveLook {
             if (!this.places.isLevel(place, place)) {
                 double x = this.places.x(place) - this.from.x();
                 double z = this.places.z(place) - this.from.z();
-                this.levelBlocks = i == 0 ? 0 : Math.hypot(x, z) - 1;
+                this.levelBlocks = i == 0 ? 0 : Mth.length(x, z) - 1;
                 return;
             }
         }
     }
 
     private double stretch(int from, int to) {
-        return Math.hypot(
+        return Mth.length(
                 this.places.x(to) - this.places.x(from), this.places.z(to) - this.places.z(from));
     }
 
@@ -1151,7 +1152,7 @@ final class CurveLook {
         }
         double x = this.places.x(next) - this.places.x(place);
         double z = this.places.z(next) - this.places.z(place);
-        return Math.atan2(-x, z);
+        return Angles.atan2(-x, z);
     }
 
     /** Returns the yaw in which the path comes to a place; NaN at its first one. */
@@ -1162,7 +1163,7 @@ final class CurveLook {
         }
         double x = this.places.x(place) - this.places.x(before);
         double z = this.places.z(place) - this.places.z(before);
-        return before == place ? Double.NaN : Math.atan2(-x, z);
+        return before == place ? Double.NaN : Angles.atan2(-x, z);
     }
 
     /** The outer side of a bend lies half between the way that came and back from the way on. */
@@ -1171,7 +1172,7 @@ final class CurveLook {
         double before = this.yawBefore(this.aims[aim]);
         double x = Math.sin(on) - Math.sin(before);
         double z = Math.cos(before) - Math.cos(on);
-        double share = OUTSIDE_RADII * this.walk.limits.radius() / Math.hypot(x, z);
+        double share = OUTSIDE_RADII * this.walk.limits.radius() / Mth.length(x, z);
         boolean isBend = this.isInBend(this.aims[aim]);
         this.outsideX[aim] = isBend ? x * share : Double.NaN;
         this.outsideZ[aim] = isBend ? z * share : Double.NaN;
@@ -1210,7 +1211,7 @@ final class CurveLook {
             z += this.places.z(i) / (last - first + 1);
         }
         double yaw =
-                Math.atan2(
+                Angles.atan2(
                         this.places.x(first) - this.places.x(last),
                         this.places.z(last) - this.places.z(first));
         for (int i = first; i <= last; i++) {
@@ -1674,14 +1675,14 @@ final class CurveLook {
             Pose to = this.interval(start.curve, this.at);
             if (!this.test(this.at, to, 0)) {
                 if (start.way < 0) {
-                    double step = Math.hypot(to.x() - this.at.x(), to.z() - this.at.z());
+                    double step = Mth.length(to.x() - this.at.x(), to.z() - this.at.z());
                     this.closedAfter[sideOf(start.curve)] = this.freeBlocks + step / 2;
                 }
                 this.refuse(start, to);
                 this.tested = null;
                 return true;
             }
-            this.freeBlocks += Math.hypot(to.x() - this.at.x(), to.z() - this.at.z());
+            this.freeBlocks += Mth.length(to.x() - this.at.x(), to.z() - this.at.z());
             this.at = to;
             if (Math.abs(to.yaw() - start.end.yaw()) > start.mostTurn) {
                 // It goes round the place and never comes to it.
@@ -1886,7 +1887,7 @@ final class CurveLook {
             boolean isAtSpot = this.spotBlocks > 0 && CurveLook.this.isAtASpot(to, 2 * interval);
             this.spotBlocks -= Math.max(interval / 2, Math.abs(this.speed));
             boolean wasNearer = this.farBlocks > 0;
-            this.farBlocks -= Math.hypot(to.x() - this.from.x(), to.z() - this.from.z());
+            this.farBlocks -= Mth.length(to.x() - this.from.x(), to.z() - this.from.z());
             if (CurveLook.this.isBeyondLevel(to)) {
                 this.stopTests();
             } else if ((isAtSpot || (wasNearer && this.farBlocks <= 0)) && !this.isPartFree(to)) {
@@ -1928,12 +1929,13 @@ final class CurveLook {
     private boolean isBeyondLevel(Pose pose) {
         double x = pose.x() - this.from.x();
         double z = pose.z() - this.from.z();
-        return Math.hypot(x, z) > this.levelBlocks;
+        return Mth.length(x, z) > this.levelBlocks;
     }
 
     private boolean isAtASpot(Pose pose, double near) {
         for (int i = 0; i < SPOTS; i++) {
-            if (Math.hypot(pose.x() - this.spotsX[i], pose.z() - this.spotsZ[i]) <= near) {
+            if (Mth.lengthSquared(pose.x() - this.spotsX[i], pose.z() - this.spotsZ[i])
+                    <= near * near) {
                 return true;
             }
         }
@@ -2352,7 +2354,7 @@ final class CurveLook {
     private double farthest(Start start) {
         double x = this.places.x(this.aims[start.aim]) - start.end.x();
         double z = this.places.z(this.aims[start.aim]) - start.end.z();
-        return FULL_CIRCLE * this.walk.circle(start.pace) + Math.hypot(x, z);
+        return FULL_CIRCLE * this.walk.circle(start.pace) + Mth.length(x, z);
     }
 
     private Curve pastTheOuterSide(Start start) {
@@ -2459,7 +2461,7 @@ final class CurveLook {
         Pose turned = this.afterItsTurn(curve);
         double toX = curve.placeX() - turned.x();
         double toZ = curve.placeZ() - turned.z();
-        double way = Math.hypot(toX, toZ);
+        double way = Mth.length(toX, toZ);
         if (way == 0) {
             return curve;
         }
@@ -2650,7 +2652,7 @@ final class CurveLook {
     private boolean isOnlyBackedOnto(Start start, int aim) {
         double ahead = this.ahead(this.from, this.aims[aim]) - start.way;
         double beside = this.right(this.from, this.aims[aim]);
-        return Math.hypot(ahead, beside) < LEAST_EXIT_BLOCKS;
+        return Mth.length(ahead, beside) < LEAST_EXIT_BLOCKS;
     }
 
     /** Returns the ticks of the walk from a start over a place to the end of the look. */
@@ -2676,7 +2678,7 @@ final class CurveLook {
             // Through a pass point a curve can begin to the other side: only its play tells.
             Pose line = this.straightFrom;
             double way =
-                    Math.hypot(
+                    Mth.length(
                             this.ahead(line, this.aims[aim]) - start.way,
                             this.right(line, this.aims[aim]));
             double more = start.kind == Kind.LONG_WAY ? Math.PI * limits.radius() : 0;
@@ -2722,7 +2724,7 @@ final class CurveLook {
         double ahead = this.ahead(line, this.aims[aim]) - start.way;
         double right = this.right(line, this.aims[aim]);
         double turn = yawOn - line.yaw();
-        return ahead * Math.cos(turn) + right * Math.sin(turn) < mostCos * Math.hypot(ahead, right);
+        return ahead * Math.cos(turn) + right * Math.sin(turn) < mostCos * Mth.length(ahead, right);
     }
 
     /**
@@ -2748,7 +2750,7 @@ final class CurveLook {
         }
         Pose line = this.straightFrom;
         double ahead = this.ahead(line, this.aims[aim]) - start.way;
-        double way = Math.hypot(ahead, this.right(line, this.aims[aim]));
+        double way = Mth.length(ahead, this.right(line, this.aims[aim]));
         return way > 2 * this.walk.circle(start.pace) ? SECOND_CHOICE_TICKS / 2 : 0;
     }
 
@@ -2793,7 +2795,7 @@ final class CurveLook {
             boolean isTried = bit >= 0 && bit < Long.SIZE && (tried & 1L << bit) != 0;
             double x = this.places.x(this.aims[i]) - this.from.x();
             double z = this.places.z(this.aims[i]) - this.from.z();
-            if (isTried || (withNearOnes && Math.hypot(x, z) < near)) {
+            if (isTried || (withNearOnes && Mth.length(x, z) < near)) {
                 for (int j = 0; j < this.startCount; j++) {
                     this.starts.get(j).never |= 1L << i;
                 }
@@ -2903,12 +2905,12 @@ final class CurveLook {
     }
 
     static double distance(Curve curve, Pose pose) {
-        return Math.hypot(curve.placeX() - pose.x(), curve.placeZ() - pose.z());
+        return Mth.length(curve.placeX() - pose.x(), curve.placeZ() - pose.z());
     }
 
     /** Returns the turn from the heading of a body to a place, from -π to π. */
     private static double turnTo(Pose pose, double x, double z) {
-        return CurveStep.wrap(Math.atan2(pose.x() - x, z - pose.z()) - pose.yaw());
+        return CurveStep.wrap(Angles.atan2(pose.x() - x, z - pose.z()) - pose.yaw());
     }
 
     // The record.

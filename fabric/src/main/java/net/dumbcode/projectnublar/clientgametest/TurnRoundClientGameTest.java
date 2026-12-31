@@ -28,6 +28,9 @@ public final class TurnRoundClientGameTest implements FabricClientGameTest {
     private static final int TURN_TICKS = 800;
     private static final float HALF_TURN = 165;
 
+    /** A smaller turn between two pictures is not seen, in degrees. */
+    private static final float SEEN_TURN = 0.01f;
+
     @Override
     public void runTest(ClientGameTestContext context) {
         if (!ClientGameTestSelection.shouldRun(getClass())) {
@@ -96,8 +99,19 @@ public final class TurnRoundClientGameTest implements FabricClientGameTest {
                     Mth.degreesDifferenceAbs(frame.entityYaw(), frame.yaw())
                             <= DinoBodyRotationControl.YAW_STEP + 0.001,
                     where + " late against the position packets " + frame.entityYaw());
-            if (Mth.degreesDifferenceAbs(before.yaw(), frame.yaw()) > 0) {
-                require(frame.footMoved(before), where + " turned on frozen feet");
+            float turned = Mth.degreesDifferenceAbs(before.yaw(), frame.yaw());
+            if (turned > SEEN_TURN) {
+                require(
+                        frame.footMoved(before),
+                        where
+                                + " turned by "
+                                + turned
+                                + " on frozen feet since "
+                                + before.age()
+                                + ", gait at "
+                                + before.point()
+                                + " and "
+                                + frame.point());
                 require(
                         Math.hypot(frame.x() - before.x(), frame.z() - before.z()) > 0,
                         where + " turned in place");

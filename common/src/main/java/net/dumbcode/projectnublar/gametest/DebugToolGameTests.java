@@ -1096,7 +1096,7 @@ public final class DebugToolGameTests {
         animal.discard();
     }
 
-    /** The roof is far above the box by which it walks (2.37 x 5.96), but not above its neck. */
+    /** The roof is far above the box by which it walks (2.57 x 6.47), but not above its neck. */
     public static void spawnUnderALowRoofGivesAnErrorAndNoEntity(GameTestHelper helper) {
         GrowthGameTests.placeRoof(helper, MIDDLE.above(10), Blocks.STONE.defaultBlockState());
 
@@ -1104,7 +1104,7 @@ public final class DebugToolGameTests {
 
         helper.assertValueEqual(
                 message,
-                Component.translatable(KEYS + "spawn.no_room", "12.43", "2.37"),
+                Component.translatable(KEYS + "spawn.no_room", "13.50", "2.57"),
                 "the answer under a roof 10 blocks up");
         helper.assertValueEqual(animalsAt(helper, MIDDLE), List.of(), "the animals");
         // The roof is above the arena, which vanilla does not clear.
@@ -1112,15 +1112,15 @@ public final class DebugToolGameTests {
         helper.succeed();
     }
 
-    /** The same animal fits under a roof 13 blocks up. */
-    public static void spawnUnderARoofOfThirteenBlocksStands(GameTestHelper helper) {
-        GrowthGameTests.placeRoof(helper, MIDDLE.above(13), Blocks.STONE.defaultBlockState());
+    /** The same animal, an average adult of 13.5 blocks, fits under a roof 14 blocks up. */
+    public static void spawnUnderARoofOfFourteenBlocksStands(GameTestHelper helper) {
+        GrowthGameTests.placeRoof(helper, MIDDLE.above(14), Blocks.STONE.defaultBlockState());
 
         Dinosaur animal = spawn(helper, source(helper, MIDDLE), "brachiosaurus");
 
         GrowthGameTests.assertNear(
-                helper, animal.bodyBox().height(), 12.43, SIZE_TOLERANCE, "the box height");
-        GrowthGameTests.placeRoof(helper, MIDDLE.above(13), Blocks.AIR.defaultBlockState());
+                helper, animal.bodyBox().height(), 13.5, SIZE_TOLERANCE, "the box height");
+        GrowthGameTests.placeRoof(helper, MIDDLE.above(14), Blocks.AIR.defaultBlockState());
         helper.succeed();
     }
 

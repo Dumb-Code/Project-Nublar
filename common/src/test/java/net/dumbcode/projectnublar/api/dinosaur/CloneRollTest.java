@@ -615,13 +615,14 @@ class CloneRollTest {
     }
 
     /**
-     * The heights of the lead (2026-12-29): most adults inside the range of the films, some below
-     * and some above it, for both sexes.
+     * The heights of the lead (2026-12-29 and 2026-12-31): most adults inside the range of the
+     * films, some below and some above it, for both sexes.
      */
     @Test
-    void mostTriceratopsAndTyrannosaurusHatchInsideTheHeightsOfTheFilms() {
+    void mostAdultsOfThreeSpeciesHaveTheHeightsOfTheLead() {
         assertHeights("triceratops", 3, 4, 2.9, 4.1);
         assertHeights("tyrannosaurus_rex", 4, 6, 3.78, 6.2);
+        assertHeights("brachiosaurus", 12, 15, 11.74, 15.26);
     }
 
     private static void assertHeights(
