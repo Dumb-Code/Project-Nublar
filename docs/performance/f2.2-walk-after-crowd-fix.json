@@ -1,0 +1,642 @@
+{
+ "made_by": "WalkCostGameTests, Fabric server, 2026-12-30, one run",
+ "code": "after the press through a crowd and the rarer step back",
+ "machine": "the development PC, 12 threads, as f2.2-walk-after-review.json",
+ "cost_runs": [
+  [
+   {
+    "scene": "gallimimus",
+    "ticks": 2400,
+    "tick_ms_mean": 14.658,
+    "tick_ms_median": 13.845,
+    "tick_ms_p95": 21.362,
+    "tick_ms_max": 78.125,
+    "ticks_over_50_ms": 2,
+    "waits": 1112,
+    "wait_median": 0,
+    "wait_p95": 11,
+    "wait_max": 24
+   },
+   {
+    "scene": "gallimimus",
+    "species": "gallimimus",
+    "issued": 1112,
+    "arrived": 889,
+    "refused": 64,
+    "expired": 59,
+    "active": 100,
+    "then_arrived": 57,
+    "then_refused": 25,
+    "then_expired": 18
+   },
+   {
+    "scene": "gallimimus",
+    "walks": 220534,
+    "walk_us_mean": 119.1,
+    "walk_share_of_tick": 0.747
+   },
+   {
+    "scene": "gallimimus",
+    "per_tick": "walk_us_of_all",
+    "mean": 10942.67,
+    "median": 10495,
+    "p95": 16058,
+    "max": 51464
+   },
+   {
+    "scene": "gallimimus",
+    "per_tick": "interval_tests",
+    "mean": 1303.35,
+    "median": 1306,
+    "p95": 1783,
+    "max": 2549
+   },
+   {
+    "scene": "gallimimus",
+    "per_tick": "interval_tests_of_one",
+    "mean": 64.0,
+    "median": 64,
+    "p95": 64,
+    "max": 64
+   },
+   {
+    "scene": "gallimimus",
+    "per_tick": "played_ticks",
+    "mean": 11992.74,
+    "median": 11344,
+    "p95": 19252,
+    "max": 67439
+   },
+   {
+    "scene": "gallimimus",
+    "per_tick": "box_tests",
+    "mean": 3010.14,
+    "median": 3022,
+    "p95": 4022,
+    "max": 5150
+   },
+   {
+    "scene": "gallimimus",
+    "per_tick": "entity_searches_of_walks",
+    "mean": 122.65,
+    "median": 123,
+    "p95": 137,
+    "max": 148
+   },
+   {
+    "scene": "gallimimus",
+    "per_tick": "entity_searches_of_others",
+    "mean": 13.69,
+    "median": 11,
+    "p95": 20,
+    "max": 145
+   },
+   {
+    "scene": "gallimimus",
+    "per_tick": "path_searches",
+    "mean": 1.21,
+    "median": 1,
+    "p95": 3,
+    "max": 4
+   },
+   {
+    "scene": "gallimimus",
+    "refused_requests": 1134
+   },
+   {
+    "scene": "gallimimus",
+    "looks_of": "gallimimus",
+    "looks": 20636,
+    "ticks_mean": 2.82,
+    "ticks_median": 2,
+    "ticks_p95": 9,
+    "ticks_max": 73,
+    "intervals_mean": 133.2,
+    "intervals_max": 4440,
+    "boxes_mean": 269.4,
+    "boxes_max": 9317,
+    "longest_intervals": 4440,
+    "longest_boxes": 9309
+   },
+   {
+    "scene": "paddock_100",
+    "ticks": 2400,
+    "tick_ms_mean": 2.711,
+    "tick_ms_median": 2.5,
+    "tick_ms_p95": 4.315,
+    "tick_ms_max": 11.185,
+    "ticks_over_50_ms": 0,
+    "walking_share": 0.155
+   },
+   {
+    "scene": "paddock_100",
+    "walks": 238131,
+    "walk_us_mean": 7.5,
+    "walk_share_of_tick": 0.275
+   },
+   {
+    "scene": "paddock_100",
+    "per_tick": "walk_us_of_all",
+    "mean": 745.58,
+    "median": 678,
+    "p95": 1611,
+    "max": 4882
+   },
+   {
+    "scene": "paddock_100",
+    "per_tick": "interval_tests",
+    "mean": 60.99,
+    "median": 64,
+    "p95": 186,
+    "max": 320
+   },
+   {
+    "scene": "paddock_100",
+    "per_tick": "interval_tests_of_one",
+    "mean": 38.09,
+    "median": 63,
+    "p95": 64,
+    "max": 64
+   },
+   {
+    "scene": "paddock_100",
+    "per_tick": "played_ticks",
+    "mean": 379.18,
+    "median": 90,
+    "p95": 1652,
+    "max": 7072
+   },
+   {
+    "scene": "paddock_100",
+    "per_tick": "box_tests",
+    "mean": 268.14,
+    "median": 246,
+    "p95": 601,
+    "max": 1022
+   },
+   {
+    "scene": "paddock_100",
+    "per_tick": "entity_searches_of_walks",
+    "mean": 20.12,
+    "median": 21,
+    "p95": 31,
+    "max": 40
+   },
+   {
+    "scene": "paddock_100",
+    "per_tick": "entity_searches_of_others",
+    "mean": 11.5,
+    "median": 1,
+    "p95": 129,
+    "max": 388
+   },
+   {
+    "scene": "paddock_100",
+    "per_tick": "path_searches",
+    "mean": 0.36,
+    "median": 0,
+    "p95": 2,
+    "max": 4
+   },
+   {
+    "scene": "paddock_100",
+    "refused_requests": 0
+   },
+   {
+    "scene": "paddock_100",
+    "looks_of": "gallimimus",
+    "looks": 1888,
+    "ticks_mean": 1.84,
+    "ticks_median": 1,
+    "ticks_p95": 4,
+    "ticks_max": 20,
+    "intervals_mean": 75.3,
+    "intervals_max": 1254,
+    "boxes_mean": 181.0,
+    "boxes_max": 4202,
+    "longest_intervals": 1254,
+    "longest_boxes": 2029
+   },
+   {
+    "scene": "paddock_50",
+    "ticks": 2400,
+    "tick_ms_mean": 1.401,
+    "tick_ms_median": 1.194,
+    "tick_ms_p95": 2.367,
+    "tick_ms_max": 46.038,
+    "ticks_over_50_ms": 0,
+    "walking_share": 0.148
+   },
+   {
+    "scene": "paddock_50",
+    "walks": 119590,
+    "walk_us_mean": 5.8,
+    "walk_share_of_tick": 0.207
+   },
+   {
+    "scene": "paddock_50",
+    "per_tick": "walk_us_of_all",
+    "mean": 289.11,
+    "median": 204,
+    "p95": 804,
+    "max": 5306
+   },
+   {
+    "scene": "paddock_50",
+    "per_tick": "interval_tests",
+    "mean": 19.22,
+    "median": 0,
+    "p95": 72,
+    "max": 207
+   },
+   {
+    "scene": "paddock_50",
+    "per_tick": "interval_tests_of_one",
+    "mean": 16.26,
+    "median": 0,
+    "p95": 64,
+    "max": 64
+   },
+   {
+    "scene": "paddock_50",
+    "per_tick": "played_ticks",
+    "mean": 112.95,
+    "median": 0,
+    "p95": 564,
+    "max": 4669
+   },
+   {
+    "scene": "paddock_50",
+    "per_tick": "box_tests",
+    "mean": 119.06,
+    "median": 79,
+    "p95": 329,
+    "max": 825
+   },
+   {
+    "scene": "paddock_50",
+    "per_tick": "entity_searches_of_walks",
+    "mean": 10.52,
+    "median": 10,
+    "p95": 18,
+    "max": 23
+   },
+   {
+    "scene": "paddock_50",
+    "per_tick": "entity_searches_of_others",
+    "mean": 6.02,
+    "median": 0,
+    "p95": 3,
+    "max": 260
+   },
+   {
+    "scene": "paddock_50",
+    "per_tick": "path_searches",
+    "mean": 0.18,
+    "median": 0,
+    "p95": 1,
+    "max": 3
+   },
+   {
+    "scene": "paddock_50",
+    "refused_requests": 0
+   },
+   {
+    "scene": "paddock_50",
+    "looks_of": "gallimimus",
+    "looks": 530,
+    "ticks_mean": 1.95,
+    "ticks_median": 2,
+    "ticks_p95": 4,
+    "ticks_max": 62,
+    "intervals_mean": 86.2,
+    "intervals_max": 3943,
+    "boxes_mean": 222.1,
+    "boxes_max": 16804,
+    "longest_intervals": 3943,
+    "longest_boxes": 16804
+   },
+   {
+    "scene": "paddock_20",
+    "ticks": 2400,
+    "tick_ms_mean": 0.713,
+    "tick_ms_median": 0.592,
+    "tick_ms_p95": 1.363,
+    "tick_ms_max": 8.391,
+    "ticks_over_50_ms": 0,
+    "walking_share": 0.132
+   },
+   {
+    "scene": "paddock_20",
+    "walks": 47446,
+    "walk_us_mean": 4.6,
+    "walk_share_of_tick": 0.127
+   },
+   {
+    "scene": "paddock_20",
+    "per_tick": "walk_us_of_all",
+    "mean": 89.71,
+    "median": 52,
+    "p95": 361,
+    "max": 1326
+   },
+   {
+    "scene": "paddock_20",
+    "per_tick": "interval_tests",
+    "mean": 6.29,
+    "median": 0,
+    "p95": 64,
+    "max": 128
+   },
+   {
+    "scene": "paddock_20",
+    "per_tick": "interval_tests_of_one",
+    "mean": 6.14,
+    "median": 0,
+    "p95": 64,
+    "max": 64
+   },
+   {
+    "scene": "paddock_20",
+    "per_tick": "played_ticks",
+    "mean": 35.62,
+    "median": 0,
+    "p95": 102,
+    "max": 4515
+   },
+   {
+    "scene": "paddock_20",
+    "per_tick": "box_tests",
+    "mean": 39.25,
+    "median": 21,
+    "p95": 199,
+    "max": 588
+   },
+   {
+    "scene": "paddock_20",
+    "per_tick": "entity_searches_of_walks",
+    "mean": 3.51,
+    "median": 3,
+    "p95": 9,
+    "max": 14
+   },
+   {
+    "scene": "paddock_20",
+    "per_tick": "entity_searches_of_others",
+    "mean": 2.39,
+    "median": 0,
+    "p95": 2,
+    "max": 134
+   },
+   {
+    "scene": "paddock_20",
+    "per_tick": "path_searches",
+    "mean": 0.07,
+    "median": 0,
+    "p95": 1,
+    "max": 2
+   },
+   {
+    "scene": "paddock_20",
+    "refused_requests": 0
+   },
+   {
+    "scene": "paddock_20",
+    "looks_of": "gallimimus",
+    "looks": 178,
+    "ticks_mean": 1.94,
+    "ticks_median": 2,
+    "ticks_p95": 4,
+    "ticks_max": 15,
+    "intervals_mean": 84.8,
+    "intervals_max": 934,
+    "boxes_mean": 227.6,
+    "boxes_max": 3075,
+    "longest_intervals": 934,
+    "longest_boxes": 3075
+   },
+   {
+    "scene": "five_species",
+    "ticks": 2400,
+    "tick_ms_mean": 22.747,
+    "tick_ms_median": 21.913,
+    "tick_ms_p95": 32.325,
+    "tick_ms_max": 69.856,
+    "ticks_over_50_ms": 3,
+    "waits": 722,
+    "wait_median": 0,
+    "wait_p95": 15,
+    "wait_max": 24
+   },
+   {
+    "scene": "five_species",
+    "species": "tyrannosaurus_rex",
+    "issued": 144,
+    "arrived": 33,
+    "refused": 34,
+    "expired": 57,
+    "active": 20,
+    "then_arrived": 4,
+    "then_refused": 3,
+    "then_expired": 13
+   },
+   {
+    "scene": "five_species",
+    "species": "triceratops",
+    "issued": 104,
+    "arrived": 24,
+    "refused": 16,
+    "expired": 44,
+    "active": 20,
+    "then_arrived": 3,
+    "then_refused": 7,
+    "then_expired": 10
+   },
+   {
+    "scene": "five_species",
+    "species": "brachiosaurus",
+    "issued": 119,
+    "arrived": 21,
+    "refused": 34,
+    "expired": 44,
+    "active": 20,
+    "then_arrived": 3,
+    "then_refused": 6,
+    "then_expired": 11
+   },
+   {
+    "scene": "five_species",
+    "species": "velociraptor",
+    "issued": 185,
+    "arrived": 142,
+    "refused": 6,
+    "expired": 17,
+    "active": 20,
+    "then_arrived": 12,
+    "then_refused": 3,
+    "then_expired": 5
+   },
+   {
+    "scene": "five_species",
+    "species": "dilophosaurus",
+    "issued": 170,
+    "arrived": 111,
+    "refused": 9,
+    "expired": 31,
+    "active": 19,
+    "then_arrived": 13,
+    "then_refused": 3,
+    "then_expired": 3
+   },
+   {
+    "scene": "five_species",
+    "walks": 199895,
+    "walk_us_mean": 196.4,
+    "walk_share_of_tick": 0.719
+   },
+   {
+    "scene": "five_species",
+    "per_tick": "walk_us_of_all",
+    "mean": 16359.41,
+    "median": 15734,
+    "p95": 24230,
+    "max": 39444
+   },
+   {
+    "scene": "five_species",
+    "per_tick": "interval_tests",
+    "mean": 1037.2,
+    "median": 1033,
+    "p95": 1488,
+    "max": 2122
+   },
+   {
+    "scene": "five_species",
+    "per_tick": "interval_tests_of_one",
+    "mean": 64.0,
+    "median": 64,
+    "p95": 64,
+    "max": 64
+   },
+   {
+    "scene": "five_species",
+    "per_tick": "played_ticks",
+    "mean": 28612.32,
+    "median": 27111,
+    "p95": 46208,
+    "max": 100657
+   },
+   {
+    "scene": "five_species",
+    "per_tick": "box_tests",
+    "mean": 2662.52,
+    "median": 2623,
+    "p95": 3681,
+    "max": 4933
+   },
+   {
+    "scene": "five_species",
+    "per_tick": "entity_searches_of_walks",
+    "mean": 106.62,
+    "median": 106,
+    "p95": 124,
+    "max": 145
+   },
+   {
+    "scene": "five_species",
+    "per_tick": "entity_searches_of_others",
+    "mean": 26.33,
+    "median": 24,
+    "p95": 36,
+    "max": 221
+   },
+   {
+    "scene": "five_species",
+    "per_tick": "path_searches",
+    "mean": 1.14,
+    "median": 1,
+    "p95": 4,
+    "max": 4
+   },
+   {
+    "scene": "five_species",
+    "refused_requests": 1345
+   },
+   {
+    "scene": "five_species",
+    "looks_of": "tyrannosaurus_rex",
+    "looks": 5455,
+    "ticks_mean": 2.5,
+    "ticks_median": 1,
+    "ticks_p95": 8,
+    "ticks_max": 70,
+    "intervals_mean": 91.1,
+    "intervals_max": 4411,
+    "boxes_mean": 226.1,
+    "boxes_max": 6626,
+    "longest_intervals": 4411,
+    "longest_boxes": 6626
+   },
+   {
+    "scene": "five_species",
+    "looks_of": "dilophosaurus",
+    "looks": 5099,
+    "ticks_mean": 2.31,
+    "ticks_median": 1,
+    "ticks_p95": 7,
+    "ticks_max": 59,
+    "intervals_mean": 100.4,
+    "intervals_max": 3616,
+    "boxes_mean": 195.3,
+    "boxes_max": 6298,
+    "longest_intervals": 3616,
+    "longest_boxes": 1194
+   },
+   {
+    "scene": "five_species",
+    "looks_of": "triceratops",
+    "looks": 4785,
+    "ticks_mean": 2.48,
+    "ticks_median": 1,
+    "ticks_p95": 9,
+    "ticks_max": 38,
+    "intervals_mean": 87.3,
+    "intervals_max": 2190,
+    "boxes_mean": 213.6,
+    "boxes_max": 4464,
+    "longest_intervals": 1698,
+    "longest_boxes": 2763
+   },
+   {
+    "scene": "five_species",
+    "looks_of": "velociraptor",
+    "looks": 3524,
+    "ticks_mean": 2.79,
+    "ticks_median": 1,
+    "ticks_p95": 9,
+    "ticks_max": 98,
+    "intervals_mean": 133.4,
+    "intervals_max": 6211,
+    "boxes_mean": 266.1,
+    "boxes_max": 9457,
+    "longest_intervals": 6211,
+    "longest_boxes": 7684
+   },
+   {
+    "scene": "five_species",
+    "looks_of": "brachiosaurus",
+    "looks": 4443,
+    "ticks_mean": 2.71,
+    "ticks_median": 1,
+    "ticks_p95": 10,
+    "ticks_max": 42,
+    "intervals_mean": 71.4,
+    "intervals_max": 1973,
+    "boxes_mean": 183.9,
+    "boxes_max": 3574,
+    "longest_intervals": 312,
+    "longest_boxes": 996
+   }
+  ]
+ ]
+}

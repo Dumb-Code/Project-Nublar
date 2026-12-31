@@ -6224,6 +6224,7 @@ Feature spec "Dinosaur behaviour", section "Feeding together".
   - If the distance does not fall by more than 2 blocks over 4 checks, the spot joins the failed-target ring and the trek ends.
 - **Foraging drift (D386):** while a need's last search found nothing and the need is still in WANTS or lower, wander picks targets far from the last 16 failed search spots. So the animal leaves a stripped patch.
 - Trek paths count against `ai.path_budget_per_tick` like any need walk.
+- **Playtest case (2026-12-30):** a Parasaurolophus herd on a hill dies of thirst, because the only water within 20 blocks lies in caves under it and nothing leads it to the pond farther away. The lead keeps the fix in this package. A thirsty animal that remembers no water also searches farther out.
 
 #### Scope: spacing at a source
 
