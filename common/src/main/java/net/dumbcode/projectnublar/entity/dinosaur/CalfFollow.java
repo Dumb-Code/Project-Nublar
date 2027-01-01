@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur;
 
 import java.util.List;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.ChaseWalk;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.Rest;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CalfDistance;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep;
@@ -49,7 +50,8 @@ import org.jetbrains.annotations.Nullable;
  * <p>It follows at its stroll, and at its run from {@value #CATCH_UP_BLOCKS} blocks away on.
  *
  * <p>The needs of the calf come first: it does not follow while it eats, drinks or rests, or walks
- * to food or water.
+ * to food or water. And it waits where it is while its adult comes back to it over a fence or a
+ * bank ({@link YoungGuard}).
  *
  * <p>Cost: a few compares per tick for each calf that walks to its adult. A calf that does not walk
  * has a few map look-ups per tick, and one with a family looks through that memory for its parent.
@@ -113,7 +115,8 @@ public final class CalfFollow extends FollowParent<Dinosaur> {
         return isFreeToFollow(calf)
                 // It also finds the adult, and keeps it when the calf is near to it.
                 && super.checkExtraStartConditions(level, calf)
-                && !isTooNear(calf, this.followingEntity);
+                && !isTooNear(calf, this.followingEntity)
+                && !comesBackTo(calf, this.followingEntity);
     }
 
     /**
@@ -169,7 +172,8 @@ public final class CalfFollow extends FollowParent<Dinosaur> {
                 && this.followingEntity.isAlive()
                 && isFreeToFollow(calf)
                 && BrainUtil.hasMemory(calf, MemoryModuleType.WALK_TARGET)
-                && isInReach(calf, this.followingEntity);
+                && isInReach(calf, this.followingEntity)
+                && !comesBackTo(calf, this.followingEntity);
     }
 
     /** Finds the adult for the next run. A young gets its bond to it here. */
@@ -268,6 +272,15 @@ public final class CalfFollow extends FollowParent<Dinosaur> {
 
     private static boolean isAtHeight(Dinosaur calf, LivingEntity adult) {
         return Math.abs(adult.getY() - calf.getY()) <= SEARCH_HEIGHT_BLOCKS;
+    }
+
+    /**
+     * Whether an adult is on its way back to the calf ({@link YoungGuard}). If the calf went to the
+     * adult too, both would walk to and fro along the fence between them: each step of the calf
+     * gives the adult another goal, and so no run-up for its jump.
+     */
+    private static boolean comesBackTo(Dinosaur calf, LivingEntity adult) {
+        return adult instanceof Dinosaur parent && ChaseWalk.follows(parent, calf);
     }
 
     private static boolean isFreeToFollow(Dinosaur calf) {

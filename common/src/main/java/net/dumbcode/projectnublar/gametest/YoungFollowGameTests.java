@@ -14,6 +14,7 @@ import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
@@ -38,6 +39,9 @@ public final class YoungFollowGameTests {
 
     /** The ticks in which a young goes the last blocks to an adult that stands. */
     private static final int ARRIVE_TICKS = 100;
+
+    /** An adult looks for its young once in 20 ticks; 2 more, because it ticks beside the test. */
+    private static final int LOOK_TICKS = 22;
 
     /** Farther than the 16 blocks at which the walk to an adult ends. */
     private static final double FAR_BLOCKS = 20;
@@ -352,6 +356,43 @@ public final class YoungFollowGameTests {
     }
 
     /**
+     * The same scene, read in each tick. The parent sets out at its next look after the drink, with
+     * no other walk before, and its young stands where it is until the parent has jumped. If it
+     * went to its parent too, the two would walk to and fro on both sides of the fence.
+     */
+    public static void aYoungWaitsWhileItsParentComesBackToItOverAFence(GameTestHelper helper) {
+        LandPathGameTests.setMorning(helper);
+        placeFenceRing(helper, 2, FENCE_X, 6, 18);
+        SwimLake pool = SwimLake.pit(helper, 30, 30, MIDDLE_ROW, MIDDLE_ROW, 1);
+        Family family =
+                new Family(
+                        helper,
+                        EntityInit.GALLIMIMUS.get(),
+                        BabyGameTests.at(10.5, 12.5),
+                        BabyGameTests.at(6.5, 12.5));
+        ChunkLoadWatch.guard(helper);
+        boolean[] isComingBack = new boolean[1];
+        helper.onEachTick(() -> {
+            if (isComingBack[0]) {
+                BabyGameTests.assertDoesNotFollow(helper, family.young, family.adult);
+            }
+        });
+        helper.startSequence()
+                .thenWaitUntil(family::assertTogether)
+                .thenExecute(() -> BabyGameTests.makeThirsty(family.adult))
+                .thenWaitUntil(() -> helper.assertTrue(family.drinks(), "it does not drink"))
+                .thenWaitUntil(() -> helper.assertFalse(family.drinks(), "it still drinks"))
+                .thenExecuteFor(LOOK_TICKS, family::assertHasNoOtherWalk)
+                .thenExecute(() -> {
+                    helper.assertTrue(family.goesBack(), "it does not go back");
+                    isComingBack[0] = true;
+                })
+                .thenWaitUntil(() -> helper.assertTrue(family.jumps(), "it does not jump back"))
+                .thenExecute(() -> pool.end(family.adult, family.young))
+                .thenSucceed();
+    }
+
+    /**
      * The fence of the pen grows while the adult drinks outside of it, so there is no way back to
      * its young. It gives the way up, may stroll, and tries again when a failed goal counts again.
      */
@@ -521,6 +562,12 @@ public final class YoungFollowGameTests {
         /** Whether the adult is on its way back to its young. */
         boolean goesBack() {
             return ChaseWalk.follows(this.adult, this.young);
+        }
+
+        /** Fails while the adult walks anywhere but to its young. */
+        void assertHasNoOtherWalk() {
+            boolean walks = BrainUtil.hasMemory(this.adult, MemoryModuleType.WALK_TARGET);
+            this.helper.assertTrue(!walks || this.goesBack(), "it walks to another place first");
         }
 
         boolean jumps() {

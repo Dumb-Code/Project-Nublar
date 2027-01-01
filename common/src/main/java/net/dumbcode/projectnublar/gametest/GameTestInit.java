@@ -2474,6 +2474,8 @@ public final class GameTestInit {
                 () -> YoungFollowGameTests::aLoneGallimimusWithAYoungWandersRoundAnOakFenceAndNotOverIt);
         TEST_FUNCTIONS.register("agallimimusjumpsafencetodrinkandgoesbacktoitsyoung",
                 () -> YoungFollowGameTests::aGallimimusJumpsAFenceToDrinkAndGoesBackToItsYoung);
+        TEST_FUNCTIONS.register("ayoungwaitswhileitsparentcomesbacktoitoverafence",
+                () -> YoungFollowGameTests::aYoungWaitsWhileItsParentComesBackToItOverAFence);
         TEST_FUNCTIONS.register("anadultwithnowaybacktoitsyoungtriesagainlater",
                 () -> YoungFollowGameTests::anAdultWithNoWayBackToItsYoungTriesAgainLater);
         TEST_FUNCTIONS.register("aloneparentthatjumpedafencetodrinkcomesbacktoayoungthatleansonit",
