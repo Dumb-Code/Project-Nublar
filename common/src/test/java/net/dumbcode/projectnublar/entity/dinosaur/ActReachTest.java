@@ -387,6 +387,11 @@ class ActReachTest {
         }
 
         @Override
+        public boolean hasChunk(int chunkX, int chunkZ) {
+            return true;
+        }
+
+        @Override
         public BlockState getBlockState(BlockPos pos) {
             return this.states.getOrDefault(pos.immutable(), Blocks.AIR.defaultBlockState());
         }

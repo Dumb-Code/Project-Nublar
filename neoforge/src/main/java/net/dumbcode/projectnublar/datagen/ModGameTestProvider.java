@@ -2628,6 +2628,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             growthTest("ahunterasksforthefencelast", 20),
             ownGrowthTest("ahunterjudgeseachscanonce", 200),
             growthTest("apostbetweenhunterandpreyisseenateachdistance", 20),
+            ownGrowthTest("anenclosurelineintolandthatisnotloadedloadsnochunk", 40),
             ownGrowthTest("ahunterthatlosesitspreyatafenceendsitsattackpose", 900),
             ownGrowthTest("ahuntthatdoesnotstartleavesnowishtobreakafence", 900),
             // The search for water and feeders (F2.13), registered by GameTestInit.
@@ -3703,6 +3704,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("leavesthatuseupthesightrangehidetheprey", 40),
             ownGrowthTest("astonebehindleaveshidestheprey", 40),
             ownGrowthTest("alookoverlandthatisnotloadedloadsnochunk", 40),
+            ownGrowthTest("alookpastacornerthatisnotloadedseesthepig", 40),
             ownGrowthTest("ahungryvelociraptorhuntsacowbehindabush", 600),
             ownGrowthTest("atyrannosaurusunderanoakbitesaplayertwoblocksaway", 300),
             ownGrowthTest("avelociraptorreachesacowinlowleaves", 600),

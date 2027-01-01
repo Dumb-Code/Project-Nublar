@@ -203,6 +203,11 @@ class ActStandTest {
         }
 
         @Override
+        public boolean hasChunk(int chunkX, int chunkZ) {
+            return true;
+        }
+
+        @Override
         public BlockState getBlockState(BlockPos pos) {
             boolean isWall = this.wallZ != 0 && pos.getZ() == this.wallZ;
             return pos.getY() < 0 || isWall

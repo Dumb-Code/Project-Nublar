@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.MoveOperation;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.LoadedLine;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -249,17 +250,15 @@ public final class ActReach {
         return way * (to - from) <= 0 ? 2 : way / (to - from);
     }
 
+    /** Whether nothing stops the mouth between two places. Land that is not loaded stops it. */
     private static boolean isLineFree(Dinosaur animal, Vec3 from, Vec3 to, BlockPos goal) {
         BlockFilter filter = animal.blockFilter();
-        return BlockGetter.traverseBlocks(
+        return LoadedLine.isFree(
+                animal.level(),
                 from,
                 to,
-                animal.level(),
                 (level, cell) ->
-                        !cell.equals(goal) && isStopped(level, cell, goal, filter, from, to)
-                                ? Boolean.FALSE
-                                : null,
-                level -> Boolean.TRUE);
+                        !cell.equals(goal) && isStopped(level, cell, goal, filter, from, to));
     }
 
     /** Whether the line is stopped in a cell, by its block or by a taller one below it. */

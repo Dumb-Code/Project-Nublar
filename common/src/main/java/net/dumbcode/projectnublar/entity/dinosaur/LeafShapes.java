@@ -1,14 +1,14 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.LoadedLine;
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.EntityCollisionContext;
@@ -86,8 +86,8 @@ public final class LeafShapes {
     /**
      * Returns whether an animal sees a height above a target. As vanilla's {@code
      * LivingEntity.hasLineOfSight}, but leaves do not stop the look, also not those round the eyes
-     * of the two: they shorten it ({@link Look}). Over land that is not loaded an animal sees
-     * nothing: the look would load that land.
+     * of the two: they shorten it ({@link Look}). Land that is not loaded stops it ({@link
+     * LoadedLine}).
      *
      * @param animal the animal that looks
      * @param target what it looks at
@@ -106,13 +106,7 @@ public final class LeafShapes {
         }
         Vec3 from = new Vec3(animal.getX(), animal.getEyeY(), animal.getZ());
         Vec3 to = new Vec3(target.getX(), targetY, target.getZ());
-        if (to.distanceTo(from) > SIGHT_BLOCKS
-                || !animal.level()
-                        .hasChunksAt(
-                                Mth.floor(Math.min(from.x, to.x)),
-                                Mth.floor(Math.min(from.z, to.z)),
-                                Mth.floor(Math.max(from.x, to.x)),
-                                Mth.floor(Math.max(from.z, to.z)))) {
+        if (to.distanceTo(from) > SIGHT_BLOCKS) {
             return false;
         }
         CollisionContext eyes = CollisionContext.of(animal);
@@ -125,8 +119,8 @@ public final class LeafShapes {
      * #LEAF_SIGHT_BLOCKS} blocks from the sight range, and the look ends when the rest is shorter
      * than the line. A line with no leaves has no such limit, as in vanilla.
      *
-     * <p>Vanilla's walk along the line asks for the shape of each block once, so the look counts
-     * the leaves in that same walk. It is used for one walk only.
+     * <p>The walk along the line asks for the shape of each block once, so the look counts the
+     * leaves in that same walk. It is used for one walk only.
      */
     static final class Look extends ClipContext {
         /** The range less the line and the leaves that the walk has met. */
@@ -156,8 +150,20 @@ public final class LeafShapes {
         }
 
         /** Returns whether the look gets to the end of its line. */
-        boolean isFree(BlockGetter level) {
-            return level.clip(this).getType() == HitResult.Type.MISS && !this.isUsedUp;
+        boolean isFree(Level level) {
+            return LoadedLine.isFree(level, this.getFrom(), this.getTo(), this::isStoppedAt)
+                    && !this.isUsedUp;
+        }
+
+        /** Whether the line meets the shape of a block or of its fluid, as in vanilla's clip. */
+        private boolean isStoppedAt(BlockGetter level, BlockPos pos) {
+            BlockState state = level.getBlockState(pos);
+            return this.meets(this.getBlockShape(state, level, pos), pos)
+                    || this.meets(this.getFluidShape(state.getFluidState(), level, pos), pos);
+        }
+
+        private boolean meets(VoxelShape shape, BlockPos pos) {
+            return shape.clip(this.getFrom(), this.getTo(), pos) != null;
         }
 
         /** A leaf block is empty, but the one that uses up the range is full and ends the walk. */

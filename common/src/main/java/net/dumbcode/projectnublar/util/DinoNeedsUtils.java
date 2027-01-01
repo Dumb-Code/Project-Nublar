@@ -9,8 +9,8 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.GenomeEffects;
 import net.dumbcode.projectnublar.entity.dinosaur.NeedState;
 import net.dumbcode.projectnublar.entity.dinosaur.SwimEffort;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.LoadedLine;
 import net.dumbcode.projectnublar.registry.*;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -22,14 +22,10 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -108,34 +104,25 @@ public class DinoNeedsUtils {
 
     /**
      * Returns whether a target is on the animal's side of each electric fence: no wire and no post
-     * is on the straight line from the feet of the one to the feet of the other.
+     * is on the straight line from the feet of the one to the feet of the other. It asks about each
+     * block that the line goes through, however short the part of the line in it is. A line that
+     * comes to land that is not loaded counts as fenced there: nobody knows what stands on it.
      *
      * @param target the prey
      * @param dinosaur the hunter
      */
     public static boolean isTargetInsideEnclosure(LivingEntity target, Dinosaur dinosaur) {
-        Level level = dinosaur.level();
-        return isLineFree(
+        return LoadedLine.isFree(
+                dinosaur.level(),
                 dinosaur.position(),
                 target.position(),
-                pos -> isElectricFence(level.getBlockState(pos)));
+                (level, pos) -> isElectricFence(level.getBlockState(pos)));
     }
 
     private static boolean isElectricFence(BlockState state) {
         return state.is(BlockInit.ELECTRIC_FENCE.get())
                 || state.is(BlockInit.HIGH_SECURITY_ELECTRIC_FENCE_POST.get())
                 || state.is(BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get());
-    }
-
-    /**
-     * Whether no block that a line goes through is a fence. It asks about each of these blocks,
-     * however short the part of the line in it is.
-     *
-     * @param isFence the test of a block; it must not keep the position, which changes
-     */
-    static boolean isLineFree(Vec3 from, Vec3 to, Predicate<BlockPos> isFence) {
-        return BlockGetter.traverseBlocks(from, to, isFence,
-                (test, pos) -> test.test(pos) ? Boolean.FALSE : null, test -> Boolean.TRUE);
     }
 
     public static double getHuntTargetValue(LivingEntity huntTarget){

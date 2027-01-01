@@ -10,9 +10,14 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
+import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.entity.dinosaur.BareDinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.LoadedLine;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
@@ -239,15 +244,15 @@ class DinoNeedsUtilsTest {
                 blocksOnLine(new Vec3(10.8, 64, 10.5), new Vec3(11.3, 64, 10.5)));
         // Nothing is between two bodies in one place.
         Vec3 place = new Vec3(10.8, 64, 10.5);
-        assertTrue(DinoNeedsUtils.isLineFree(place, place, pos -> true));
+        assertTrue(isLineFree(place, place, pos -> true));
     }
 
     @Test
     void oneFenceOnTheLineIsEnough() {
         Vec3 hunter = new Vec3(0.5, 64, 0.5);
         Vec3 prey = new Vec3(6.4, 64, 0.5);
-        assertFalse(DinoNeedsUtils.isLineFree(hunter, prey, new BlockPos(3, 64, 0)::equals));
-        assertTrue(DinoNeedsUtils.isLineFree(hunter, prey, new BlockPos(3, 64, 1)::equals));
+        assertFalse(isLineFree(hunter, prey, new BlockPos(3, 64, 0)::equals));
+        assertTrue(isLineFree(hunter, prey, new BlockPos(3, 64, 1)::equals));
     }
 
     /**
@@ -256,11 +261,30 @@ class DinoNeedsUtilsTest {
      */
     private static List<BlockPos> blocksOnLine(Vec3 from, Vec3 to) {
         Set<BlockPos> blocks = new LinkedHashSet<>();
-        boolean isFree = DinoNeedsUtils.isLineFree(from, to, pos -> {
+        boolean isFree = isLineFree(from, to, pos -> {
             blocks.add(pos.immutable());
             return false;
         });
         assertTrue(isFree, "no block is a fence");
         return List.copyOf(blocks);
+    }
+
+    /** Whether the line of the fence test is free, over land that is loaded. */
+    private static boolean isLineFree(Vec3 from, Vec3 to, Predicate<BlockPos> isFence) {
+        TestBootstrap.ensure();
+        LoadedLevel level = BareDinosaur.withoutConstructor(LoadedLevel.class);
+        return LoadedLine.isFree(level, from, to, (blocks, pos) -> isFence.test(pos));
+    }
+
+    /** Each chunk is loaded. No test reads a block here. */
+    private static final class LoadedLevel extends ServerLevel {
+        private LoadedLevel() {
+            super(null, null, null, null, null, null, false, 0, null, false);
+        }
+
+        @Override
+        public boolean hasChunk(int chunkX, int chunkZ) {
+            return true;
+        }
     }
 }

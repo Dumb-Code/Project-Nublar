@@ -2600,6 +2600,8 @@ public final class GameTestInit {
                 () -> TargetGameTests::aHunterJudgesEachScanOnce);
         TEST_FUNCTIONS.register("apostbetweenhunterandpreyisseenateachdistance",
                 () -> TargetGameTests::aPostBetweenHunterAndPreyIsSeenAtEachDistance);
+        TEST_FUNCTIONS.register("anenclosurelineintolandthatisnotloadedloadsnochunk",
+                () -> TargetGameTests::anEnclosureLineIntoLandThatIsNotLoadedLoadsNoChunk);
         TEST_FUNCTIONS.register("ahunterthatlosesitspreyatafenceendsitsattackpose",
                 () -> TargetGameTests::aHunterThatLosesItsPreyAtAFenceEndsItsAttackPose);
         TEST_FUNCTIONS.register("ahuntthatdoesnotstartleavesnowishtobreakafence",
@@ -4155,6 +4157,8 @@ public final class GameTestInit {
                 () -> LeafGameTests::aStoneBehindLeavesHidesThePrey);
         TEST_FUNCTIONS.register("alookoverlandthatisnotloadedloadsnochunk",
                 () -> LeafGameTests::aLookOverLandThatIsNotLoadedLoadsNoChunk);
+        TEST_FUNCTIONS.register("alookpastacornerthatisnotloadedseesthepig",
+                () -> LeafGameTests::aLookPastACornerThatIsNotLoadedSeesThePig);
         TEST_FUNCTIONS.register("ahungryvelociraptorhuntsacowbehindabush",
                 () -> LeafGameTests::aHungryVelociraptorHuntsACowBehindABush);
         TEST_FUNCTIONS.register("atyrannosaurusunderanoakbitesaplayertwoblocksaway",

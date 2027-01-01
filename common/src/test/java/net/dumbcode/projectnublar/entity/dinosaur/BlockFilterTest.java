@@ -26,6 +26,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.tags.TagLoader;
@@ -373,7 +374,7 @@ class BlockFilterTest {
                         ClipContext.Fluid.NONE,
                         CollisionContext.empty(),
                         range);
-        return look.isFree(world);
+        return look.isFree(LoadedLevel.of(world));
     }
 
     // The scenes.
@@ -479,6 +480,31 @@ class BlockFilterTest {
         @Override
         public int getMinY() {
             return -64;
+        }
+    }
+
+    /** The level of a look in a small world: each chunk of it is loaded. */
+    private static final class LoadedLevel extends ServerLevel {
+        private SmallWorld world;
+
+        private LoadedLevel() {
+            super(null, null, null, null, null, null, false, 0, null, false);
+        }
+
+        static LoadedLevel of(SmallWorld world) {
+            LoadedLevel level = BareDinosaur.withoutConstructor(LoadedLevel.class);
+            level.world = world;
+            return level;
+        }
+
+        @Override
+        public boolean hasChunk(int chunkX, int chunkZ) {
+            return true;
+        }
+
+        @Override
+        public BlockState getBlockState(BlockPos pos) {
+            return this.world.getBlockState(pos);
         }
     }
 }

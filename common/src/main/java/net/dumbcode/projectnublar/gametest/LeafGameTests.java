@@ -34,6 +34,7 @@ import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -112,6 +113,20 @@ public final class LeafGameTests {
 
     /** A path ends up to a block before its goal, and the body stands in the middle of a block. */
     private static final double ARRIVAL_BLOCKS = 1.5;
+
+    // The looks at the edge of the loaded land.
+
+    /** So far over the arena nothing stops a look, in blocks. */
+    private static final int SKY_BLOCKS = 50;
+
+    /** So far south of the arena no test was yet, and a chunk watch still hears of a load. */
+    private static final int CHUNKS_FROM_ARENA = 16;
+
+    /** From one loaded chunk to the other, along each axis. */
+    private static final int CHUNKS_APART = 3;
+
+    /** Vanilla keeps so many more chunks loaded round a chunk that ticks. */
+    private static final int LOADED_BESIDE = 2;
 
     private LeafGameTests() {
         throw new AssertionError("No LeafGameTests instances");
@@ -577,11 +592,58 @@ public final class LeafGameTests {
                 .thenSucceed();
     }
 
-    /** High up, so nothing beside the arena stops the look before that land. */
-    private static Vec3 placeOverUnloadedLand(GameTestHelper helper, Vec3 eyes) {
+    /**
+     * Only the land round two chunks is loaded, and a Velociraptor looks from the middle of the one
+     * to a pig over the middle of the other. The line crosses loaded land alone, but two corners of
+     * the rectangle round it are not loaded. A look at such a corner sees nothing. Neither animal
+     * is in the world.
+     */
+    public static void aLookPastACornerThatIsNotLoadedSeesThePig(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Dinosaur raptor = GrowthGameTests.create(helper, EntityInit.VELOCIRAPTOR.get());
+        Pig pig = new Pig(EntityTypes.PIG, level);
+        ChunkPos arena = ChunkPos.containing(helper.absolutePos(START));
+        ChunkPos from = new ChunkPos(arena.x(), arena.z() + CHUNKS_FROM_ARENA);
+        ChunkPos to = new ChunkPos(from.x() + CHUNKS_APART, from.z() + CHUNKS_APART);
+        ChunkPos corner = new ChunkPos(to.x(), from.z());
+        int y = helper.absolutePos(START).getY() + SKY_BLOCKS;
+        helper.startSequence()
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            loadRound(level, from);
+                            loadRound(level, to);
+                            helper.assertFalse(
+                                    level.hasChunk(corner.x(), corner.z()), "the corner is loaded");
+                            ChunkLoadWatch watch = ChunkLoadWatch.arm(helper);
+                            raptor.setPos(Vec3.atCenterOf(from.getMiddleBlockPosition(y)));
+                            pig.setPos(Vec3.atCenterOf(to.getMiddleBlockPosition(y)));
+                            helper.assertTrue(
+                                    raptor.hasLineOfSight(pig), "it does not see past the corner");
+                            pig.setPos(Vec3.atCenterOf(corner.getMiddleBlockPosition(y)));
+                            helper.assertFalse(
+                                    raptor.hasLineOfSight(pig), "it sees over unloaded land");
+                            watch.assertNoLoads();
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * Loads a chunk and the land that vanilla keeps loaded round one that ticks. The runner of the
+     * tests lets go of the chunk when the batch ends.
+     */
+    private static void loadRound(ServerLevel level, ChunkPos chunk) {
+        level.setChunkForced(chunk.x(), chunk.z(), true);
+        ChunkPos.rangeClosed(chunk, LOADED_BESIDE)
+                .forEach(beside -> level.getChunk(beside.x(), beside.z()));
+    }
+
+    /** High up, so nothing beside the arena stops the line before that land. */
+    static Vec3 placeOverUnloadedLand(GameTestHelper helper, Vec3 eyes) {
         for (int blocks = 16; blocks <= 96; blocks += 16) {
             for (Direction side : Direction.Plane.HORIZONTAL) {
-                Vec3 place = eyes.add(side.getStepX() * blocks, 50, side.getStepZ() * blocks);
+                Vec3 place =
+                        eyes.add(side.getStepX() * blocks, SKY_BLOCKS, side.getStepZ() * blocks);
                 BlockPos at = BlockPos.containing(place);
                 if (!helper.getLevel().hasChunk(at.getX() >> 4, at.getZ() >> 4)) {
                     return place;

@@ -878,6 +878,29 @@ public final class TargetGameTests {
     }
 
     /**
+     * One pig is not in the world: its place is over the nearest land that is not loaded. What
+     * stands on the way to it is not known, so it counts as behind a fence. The cow stands on
+     * loaded land with no fence on the way.
+     */
+    public static void anEnclosureLineIntoLandThatIsNotLoadedLoadsNoChunk(GameTestHelper helper) {
+        Dinosaur hunter =
+                GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), HUNTER_POS, 1);
+        Mob cow = spawnStillCow(helper, PREY_POS);
+        Pig pig = new Pig(EntityTypes.PIG, helper.getLevel());
+        pig.setPos(LeafGameTests.placeOverUnloadedLand(helper, hunter.position()));
+        ChunkLoadWatch watch = ChunkLoadWatch.guard(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            assertInside(helper, hunter, cow, true);
+                            assertInside(helper, hunter, pig, false);
+                            watch.assertNoLoads();
+                        })
+                .thenSucceed();
+    }
+
+    /**
      * The hunter stands at the wires, with a cow behind them. Nothing in the game gives an animal
      * the wish to break a fence, so the test gives it. The cow goes away in the middle of the
      * attack on the fence: the attack pose ends with it, and the fence stays whole.
