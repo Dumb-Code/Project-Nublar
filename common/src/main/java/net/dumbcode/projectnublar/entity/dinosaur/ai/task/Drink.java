@@ -138,7 +138,7 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
      * Returns the water in which an animal wades or swims: it drinks where it is. Null for an
      * animal on land.
      */
-    private static @Nullable BlockPos waterAround(Dinosaur dinosaur) {
+    public static @Nullable BlockPos waterAround(Dinosaur dinosaur) {
         Mode mode = dinosaur.waterMode();
         if (mode != Mode.WADE && mode != Mode.SWIM) {
             return null;
@@ -243,6 +243,7 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
         if (entity.ledger().owns(Slot.DRINKING, this.owner, null)) {
             BrainUtil.clearMemory(entity, MemoryModuleTypeInit.IS_DRINKING.get());
             DinoAnimationUtils.setAnimationState(entity, "drink", false);
+            entity.ladderGates().mark();
         }
         entity.endWalk(this.owner);
         if (!this.hasClipBegun) {

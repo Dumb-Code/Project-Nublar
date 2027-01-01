@@ -220,6 +220,11 @@ final class PlacedBlocks {
             return this;
         }
 
+        Steps thenIdle(int ticks) {
+            sequence.thenIdle(ticks);
+            return this;
+        }
+
         /** Not guarded: a wait that fails tries again in the next tick, up to the time limit. */
         Steps thenWaitUntil(Runnable assertion) {
             sequence.thenWaitUntil(assertion);

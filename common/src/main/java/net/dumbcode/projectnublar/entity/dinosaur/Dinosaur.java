@@ -61,6 +61,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.DinosaurLoo
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.GettingUpFromRestBehaviour;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.OwnedAttackWalk;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.OwnedRandomWalk;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.RefreshGates;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.ClimbOutOfWater;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.EatCarcass;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.SeekBank;
@@ -491,6 +492,10 @@ public abstract class Dinosaur extends TamableAnimal
     private final Linger linger = new Linger();
     /** Server: who wrote the walk, the look and the poses of this animal ({@link #ledger}). */
     private final WriteLedger ledger = new WriteLedger();
+    /** Server: what this animal can drink and eat now ({@link #foodFinds}). Not saved. */
+    private final FoodFinds foodFinds = new FoodFinds(this);
+    /** Server: which rungs are due ({@link #ladderGates}). Not saved. */
+    private final LadderGates ladderGates = new LadderGates(this);
     /** Server: the rung that the brain runs since its last tick ({@link #activity()}). */
     private DinoActivity activity = DinoActivity.IDLE;
     /** Server: the goals that this animal could not get to ({@link #failedGoals}). Not saved. */
@@ -1419,6 +1424,7 @@ public abstract class Dinosaur extends TamableAnimal
     private void restoreTiredFlag() {
         if (DinoNeedsUtils.isTired(this)) {
             BrainUtil.setMemory(this, MemoryModuleTypeInit.IS_TIRED.get(), true);
+            this.ladderGates.mark();
         }
     }
 
@@ -1561,7 +1567,19 @@ public abstract class Dinosaur extends TamableAnimal
 
     /** Server: sets whether this animal is tired of swimming. It is saved. */
     public void setWaterTired(boolean tired) {
-        this.water.setTired(tired);
+        if (tired != this.water.isTired()) {
+            this.water.setTired(tired);
+            this.ladderGates.mark();
+        }
+    }
+
+    /**
+     * Returns whether this animal is too worn out to get up for food or water: its stamina is below the line now, or it
+     * is tired from a swim. It does not ask the memory {@code IS_TIRED}, which a rest keeps until it ends. The server's
+     * only.
+     */
+    public boolean isWornOut() {
+        return DinoNeedsUtils.isTired(this) || this.isWaterTired();
     }
 
     /**
@@ -2708,15 +2726,53 @@ public abstract class Dinosaur extends TamableAnimal
     }
 
     /**
+     * Returns what this animal can drink and eat now, and what it found to eat. The server's only.
+     */
+    public FoodFinds foodFinds() {
+        return this.foodFinds;
+    }
+
+    /**
+     * Returns what works out which rungs of the activity ladder are due. Whoever changes a need or
+     * a source marks it ({@link LadderGates#mark}). The server's only.
+     */
+    public LadderGates ladderGates() {
+        return this.ladderGates;
+    }
+
+    /**
+     * Returns what a memory of this animal holds, or null. It makes no object, as
+     * {@code BrainUtil.getMemory} does at each read, so code that runs in every tick asks this.
+     */
+    <T> @Nullable T remembered(MemoryModuleType<T> memory) {
+        return ((SmartBrain<Dinosaur>) this.getBrain()).getMemorySlotIfPresent(memory).value();
+    }
+
+    /**
      * Server: gives this animal a walk, in place of the one that it has, and writes down whose
-     * it is.
+     * it is. The walk lasts until somebody ends it.
      *
      * @param owner who gives it
      * @param walk the walk
      */
     public void setWalk(Owner owner, WalkTarget walk) {
+        this.endTimedWalk();
         BrainUtil.setMemory(this, MemoryModuleType.WALK_TARGET, walk);
         this.ledger.write(Slot.WALK, owner, walk);
+    }
+
+    /**
+     * Ends a walk target that has an end of its own, as after a meal. The library keeps a list of
+     * such memories. It empties each of them that no longer has an end, so a new walk in the place
+     * of the old one would be gone in the next tick. It also takes each empty one off the list. The
+     * other memories with an end come one tick nearer to it here.
+     */
+    private void endTimedWalk() {
+        SmartBrain<Dinosaur> brain = (SmartBrain<Dinosaur>) this.getBrain();
+        if (brain.getMemorySlotIfPresent(MemoryModuleType.WALK_TARGET).canExpire()) {
+            BrainUtil.clearMemory(this, MemoryModuleType.WALK_TARGET);
+            brain.forgetOutdatedMemories();
+        }
     }
 
     /**
@@ -2805,10 +2861,12 @@ public abstract class Dinosaur extends TamableAnimal
             case EATING -> {
                 BrainUtil.clearMemory(this, MemoryModuleTypeInit.IS_EATING.get());
                 DinoAnimationUtils.setAnimationState(this, "eat", false);
+                this.ladderGates.mark();
             }
             case DRINKING -> {
                 BrainUtil.clearMemory(this, MemoryModuleTypeInit.IS_DRINKING.get());
                 DinoAnimationUtils.setAnimationState(this, "drink", false);
+                this.ladderGates.mark();
             }
             case ATTACKING -> DinoAnimationUtils.setAnimationState(this, "attack", false);
             case ROARING -> DinoAnimationUtils.setAnimationState(this, "roar", false);
@@ -2836,11 +2894,7 @@ public abstract class Dinosaur extends TamableAnimal
         if (BrainUtil.hasMemory(this, MemoryModuleType.PATH)) {
             return;
         }
-        // This runs in each tick, and a read through the brain makes an Optional each time.
-        WalkTarget walk =
-                ((SmartBrain<Dinosaur>) this.getBrain())
-                        .getMemorySlotIfPresent(MemoryModuleType.WALK_TARGET)
-                        .value();
+        WalkTarget walk = this.remembered(MemoryModuleType.WALK_TARGET);
         Owner walker = walk == null ? null : this.ledger.ownerOf(Slot.WALK, walk);
         boolean hasNoGoal =
                 walker != null
@@ -3308,22 +3362,26 @@ public abstract class Dinosaur extends TamableAnimal
     /** Runs after each scan of the water sensor. */
     private void afterWaterScan() {
         BrainCount.addScan();
+        this.ladderGates.mark();
     }
 
     /** Runs after each scan of the feeder sensor. */
     private void afterFeederScan() {
         BrainCount.addScan();
+        this.ladderGates.mark();
     }
 
     /** Runs after each scan of the item sensor, which asks the level for entities once. */
     private void afterItemScan() {
         BrainCount.addScan();
         BrainCount.addItemQuery();
+        this.ladderGates.mark();
     }
 
     /** Runs after each scan of the nearby-entity sensor. */
     private void afterNearbyScan() {
         BrainCount.addScan();
+        this.ladderGates.mark();
     }
 
     // The ladder: one rung runs at a time, the highest that is due, and the core beside it.
@@ -3375,14 +3433,57 @@ public abstract class Dinosaur extends TamableAnimal
     }
 
     /**
-     * Returns the behaviours of a rung with a gate, in their order. No rung has one yet.
+     * Returns the behaviours of a rung with a gate, in their order. Only the feed rung has some yet.
      *
      * @implSpec The brain is built in the constructor of {@code LivingEntity}, before the fields of
      *     a dinosaur are set. So an override reads no instance field. A behaviour may, when it runs.
      * @param activity the activity of the rung; never the core, the fight or the idle activity
      */
     protected List<BehaviorControl<? super Dinosaur>> rungBehaviours(Activity activity) {
-        return List.of();
+        return activity.equals(ActivityInit.FEED.get()) ? feedBehaviours(activity) : List.of();
+    }
+
+    /**
+     * The feed rung: the walks to what a sensor found, and beside them the first of the others that
+     * can begin.
+     *
+     * @param feed its activity, to which all that it writes belongs
+     */
+    private static List<BehaviorControl<? super Dinosaur>> feedBehaviours(Activity feed) {
+        GrazePlant<Dinosaur> plantMeal = new GrazePlant<>(feed);
+        List<ExtendedBehaviour<? super Dinosaur>> acts = List.of(
+                // Before all others: a swimmer with no path leaves the water first.
+                new ClimbOutOfWater<>(),
+                // It sets its own pose: the animal stands still for a moment first. One that is down gets up before,
+                // and a tired swimmer goes to its bank before.
+                new Drink<>(feed).startCondition(Dinosaur::mayStartMeal).stopIf(Dinosaur::seeksBank),
+                // The meals set their own pose too, and a swimmer that gets tired leaves them for its bank.
+                new EatFromMeatFeeder<>(feed).startCondition(Dinosaur::mayStartMeal).stopIf(Dinosaur::seeksBank),
+                new Eat<>(feed).startCondition(Dinosaur::mayStartMeal).stopIf(Dinosaur::seeksBank),
+                // A fresh kill is a carcass only after its death clip, so a tired hunter can lie down beside it before
+                // it eats.
+                new EatCarcass<>(feed).startCondition(dinosaur -> !Rest.isDown(dinosaur)).stopIf(Dinosaur::seeksBank),
+                // The last of the foods: the plants that a plant eater finds where they grow.
+                plantMeal.startCondition(Dinosaur::mayStartMeal).stopIf(Dinosaur::seeksBank),
+                new WalkToPlant<>(plantMeal, new Owner(feed, Kind.NEED_WALK))
+                        .startCondition(Dinosaur::mayStartMeal).stopIf(Dinosaur::seeksBank));
+        return List.of(
+                new SetWalkTargetToWaterSource<>(new Owner(feed, Kind.NEED_WALK))
+                        .startCondition(Dinosaur::mayWalkForNeed),
+                new WalkToNearestFeeder<>(new Owner(feed, Kind.NEED_WALK))
+                        .startCondition(Dinosaur::mayWalkForNeed),
+                new SetWalkTargetToFoodItem<>(new Owner(feed, Kind.NEED_WALK))
+                        .predicate(Dinosaur::canTargetFoodItem)
+                        .startCondition(Dinosaur::mayWalkForNeed),
+                firstApplicable(acts));
+    }
+
+    /** Returns a group that runs the first of these behaviours that can begin. */
+    private static FirstApplicableBehaviour<Dinosaur> firstApplicable(
+            List<ExtendedBehaviour<? super Dinosaur>> behaviours) {
+        FirstApplicableBehaviour<Dinosaur> group = new FirstApplicableBehaviour<>(List.of());
+        behaviours.forEach(group::add);
+        return group;
     }
 
     /**
@@ -3401,22 +3502,24 @@ public abstract class Dinosaur extends TamableAnimal
     @Override
     public List<? extends BehaviorControl<?>> getAlwaysRunningBehaviours(Dinosaur owner) {
         return behavioursOfSpecies(owner, DinoActivity.CORE, List.of(
-                // Before all others: the bank comes before the needs of a tired swimmer.
+                // Before all others, right after the sensors: what they found decides the pick of the same tick.
+                new RefreshGates(),
+                // The bank comes before the needs of a tired swimmer.
                 new SeekBank<>(new Owner(Activity.CORE, Kind.BANK)),
                 new DinosaurLookAtTarget<>().stopIf(dinosaur -> dinosaur.isDrinking() || dinosaur.isDeadOrDying()),
-                // It does not start in a drink or a meal, whatever else the animal wants to walk to.
-                new ChaseWalk().startCondition(dinosaur -> !dinosaur.isDrinking() && !dinosaur.isEating())
-                        .stopIf(dinosaur -> dinosaur.isResting() || dinosaur.isDrinking() || dinosaur.isEating() || dinosaur.isDeadOrDying()),
+                // It does not start in a drink or a meal, whatever else the animal wants to walk to. An animal that is
+                // down keeps its walk target, and walks when it stands again.
+                new ChaseWalk()
+                        .startCondition(dinosaur ->
+                                !dinosaur.isDrinking() && !dinosaur.isEating() && !Rest.isDown(dinosaur))
+                        .stopIf(dinosaur -> Rest.isDown(dinosaur) || dinosaur.isDrinking() || dinosaur.isEating() || dinosaur.isDeadOrDying()),
                 new SetHunting<>(),
-                new SetWalkTargetToWaterSource<>(new Owner(Activity.CORE, Kind.NEED_WALK))
-                        .startCondition(Dinosaur::mayWalkForNeed),
-                new WalkToNearestFeeder<>(new Owner(Activity.CORE, Kind.NEED_WALK))
-                        .startCondition(Dinosaur::mayWalkForNeed),
-                new SetWalkTargetToFoodItem<>(new Owner(Activity.CORE, Kind.NEED_WALK))
-                        .predicate(Dinosaur::canTargetFoodItem)
-                        .startCondition(Dinosaur::mayWalkForNeed),
                 new CalfFollow(new Owner(Activity.CORE, Kind.FOLLOW))
                         .startCondition(calf -> !calf.seeksBank()),
+                // Here, so that an animal whose rest was cut gets up whatever it does next.
+                new GettingUpFromRestBehaviour<Dinosaur>(Dinosaur::getUpTicks)
+                        .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"getup",true))
+                        .whenStopping(dinosaur ->DinoAnimationUtils.setAnimationState(dinosaur,"getup",false)),
                 new ThreatDisplay<>(34, new Owner(Activity.CORE, Kind.OTHER))
         ));
     }
@@ -3433,51 +3536,24 @@ public abstract class Dinosaur extends TamableAnimal
 
     @Override
     public List<? extends BehaviorControl<?>> getIdleBehaviours(Dinosaur owner) {
-        GrazePlant<Dinosaur> plantMeal = new GrazePlant<>(Activity.IDLE);
         List<ExtendedBehaviour<? super Dinosaur>> habits = behavioursOfSpecies(owner, DinoActivity.IDLE,
                 List.of(
                         // Before all others: a swimmer with no path leaves the water first.
                         new ClimbOutOfWater<>(),
                         // TODO(DEAD): a Panic behaviour was commented out here; left unwired.
-                        // It sets its own pose: the animal stands still for a moment first. One that is down gets up before,
-                        // and a tired swimmer goes to its bank before.
-                        new Drink<>(Activity.IDLE)
-                                .startCondition(Dinosaur::mayStartMeal).stopIf(Dinosaur::seeksBank),
-                        // The two meals set their own pose too, and a swimmer that gets tired leaves them for its bank.
-                        new EatFromMeatFeeder<>(Activity.IDLE)
-                                .startCondition(Dinosaur::mayStartMeal).stopIf(Dinosaur::seeksBank),
-                        new Eat<>(Activity.IDLE)
-                                .startCondition(Dinosaur::mayStartMeal).stopIf(Dinosaur::seeksBank),
-                        // Before the rest, as the other meals, and before the hunt. An animal that is down gets up
-                        // first. A fresh kill is a carcass only after its death clip, so a tired hunter can lie
-                        // down beside it before it eats.
-                        new EatCarcass<>(Activity.IDLE)
-                                .startCondition(dinosaur -> !Rest.isDown(dinosaur))
-                                .stopIf(Dinosaur::seeksBank),
-                        // The last of the foods: the plants that a plant eater finds where they grow.
-                        plantMeal.startCondition(Dinosaur::mayStartMeal).stopIf(Dinosaur::seeksBank),
-                        new WalkToPlant<>(plantMeal, new Owner(Activity.IDLE, Kind.NEED_WALK))
-                                .startCondition(Dinosaur::mayStartMeal).stopIf(Dinosaur::seeksBank),
                         // No rest and no hunt starts in a flinch or a startle: the meal or the drink that it stopped comes first after it.
                         new Rest<Dinosaur>(Dinosaur::lieDownTicks)
-                                .startCondition(dinosaur -> !dinosaur.isInterrupted())
-                                .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"sit",true))
-                                // Both flags: a rest that stops before it switches sit -> rest left "sit" on (fix P10).
-                                .whenStopping(dinosaur -> {
-                                    DinoAnimationUtils.setAnimationState(dinosaur, "sit", false);
-                                    DinoAnimationUtils.setAnimationState(dinosaur, "rest", false);
-                                }),
-                        new GettingUpFromRestBehaviour<Dinosaur>(Dinosaur::getUpTicks)
-                                .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"getup",true))
-                                .whenStopping(dinosaur ->DinoAnimationUtils.setAnimationState(dinosaur,"getup",false)),
+                                .startCondition(dinosaur -> !dinosaur.isInterrupted() && mayLeaveFood(dinosaur))
+                                .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"sit",true)),
                        new SoloHuntingBehaviour<>(this::isHuntTarget)
                                 .startCondition(dinosaur ->
-                                        !dinosaur.isInterrupted() && !Rest.isDue(dinosaur)),
+                                        !dinosaur.isInterrupted() && !Rest.isDue(dinosaur)
+                                                && !Rest.isDown(dinosaur) && mayLeaveFood(dinosaur)),
                         new SoloHuntRoamBehaviour<Dinosaur>(new Owner(Activity.IDLE, Kind.SEARCH))
                                 .dontAvoidWater()
                                 .setRadius(PREY_WALK_BLOCKS, PREY_WALK_BLOCKS_UP)
                                 .speedModifier((dinosaur, pos) -> dinosaur.strollModifier())
-                                .startCondition(dinosaur -> !Rest.isDue(dinosaur))
+                                .startCondition(dinosaur -> !Rest.isDue(dinosaur) && !Rest.isDown(dinosaur))
                                 .stopIf(dino -> BrainUtil.hasMemory(dino, MemoryModuleType.ATTACK_TARGET)),
                 new OwnedRandomWalk(new Owner(Activity.IDLE, Kind.STROLL))
                         .dontAvoidWater().setRadius(10, 4)
@@ -3485,14 +3561,21 @@ public abstract class Dinosaur extends TamableAnimal
                         // Last, because it sets the limits of the stroll: no jump that a young of this animal cannot make (D1094).
                         .isValidPositionIf((dinosaur, pos) -> !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.BRAIN_OVERRIDE.get())
                                 && YoungGuard.mayStrollTo(dinosaur, pos))
-                        .startCondition(dinosaur -> dinosaur.isIdle() && !Rest.isDue(dinosaur)
+                        .startCondition(dinosaur -> dinosaur.isIdle() && !Rest.isDue(dinosaur) && !Rest.isDown(dinosaur)
                                 && dinosaur.youngGuard().mayStroll(dinosaur.level().getGameTime())
                                 // Last: the pause between two strolls counts from the first tick in which all else allows one.
                                 && dinosaur.linger().mayStroll(dinosaur.level().getGameTime(), dinosaur.getRandom()))
                 ));
-        FirstApplicableBehaviour<Dinosaur> group = new FirstApplicableBehaviour<>(List.of());
-        habits.forEach(group::add);
-        return List.of(group);
+        return List.of(firstApplicable(habits));
+    }
+
+    /**
+     * Whether a rest or a hunt may start: food and water that this animal knows come first, also in the tick in which
+     * it finds them, and so does the first search for a carcass.
+     */
+    private static boolean mayLeaveFood(Dinosaur dinosaur) {
+        return !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.FEED_DUE.get())
+                && !dinosaur.foodFinds().waitsForFirstCarcassSearch();
     }
 
     /** Returns the walk of a hunter that looks for prey, with no start condition, for a GameTest. */
@@ -3511,8 +3594,10 @@ public abstract class Dinosaur extends TamableAnimal
                         .invalidateIf((dinosaur, target) -> !dinosaur.isValidTarget(target)),
                 new OwnedAttackWalk(new Owner(Activity.FIGHT, Kind.FIGHT))
                         .speedModifier((attacker, target) -> attacker.runModifier()),
-                new BreakFenceBehaviour<>(20, new Owner(Activity.FIGHT, Kind.FIGHT)),
+                new BreakFenceBehaviour<>(20, new Owner(Activity.FIGHT, Kind.FIGHT))
+                        .startCondition(dinosaur -> !Rest.isDown(dinosaur)),
                 new BiteAttack(20, new Owner(Activity.FIGHT, Kind.FIGHT))
+                        .startCondition(dinosaur -> !Rest.isDown(dinosaur))
         );
     }
     private int flinchAnimTicks;
@@ -3587,6 +3672,7 @@ public abstract class Dinosaur extends TamableAnimal
                             || !DinoNeedsUtils.isHungry(this) || !this.eatsMeat()
                             || this.leavesHuntForFeeder())){
                 BrainUtil.clearMemory(this, MemoryModuleTypeInit.HUNTING.get());
+                this.ladderGates.mark();
             }
             // Last of the needs: it can kill the animal, and a dead one gets no step (D466).
             DinoNeedsUtils.tickEmptyBars((ServerLevel) this.level(), this);
@@ -3603,7 +3689,8 @@ public abstract class Dinosaur extends TamableAnimal
 
     private boolean leavesHuntForFeeder() {
         return BrainUtil.getTargetOfEntity(this) == null
-                && this.level() instanceof ServerLevel level && SetHunting.knowsFeederWithFood(level, this);
+                && this.level() instanceof ServerLevel level
+                && this.foodFinds.usableFeeder(level, level.getGameTime()) != null;
     }
 
     /** A vehicle moves its passenger after the passenger's tick, so the parts follow once more. */
@@ -3660,6 +3747,7 @@ public abstract class Dinosaur extends TamableAnimal
             DinoNeedsUtils.tickStamina(this);
             if(DinoNeedsUtils.isTired(this) && !BrainUtil.hasMemory(this, MemoryModuleTypeInit.IS_TIRED.get())){
                 BrainUtil.setMemory(this, MemoryModuleTypeInit.IS_TIRED.get(), true);
+                this.ladderGates.mark();
             }
             this.staminaDrainTick = 0;
         }

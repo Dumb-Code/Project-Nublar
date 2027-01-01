@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
+import net.dumbcode.projectnublar.registry.ActivityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -13,7 +14,6 @@ import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
-import net.minecraft.world.entity.schedule.Activity;
 import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
 import net.tslat.smartbrainlib.util.BrainUtil;
@@ -24,6 +24,12 @@ import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 
+/**
+ * A thirsty animal walks to the water that it knows while that is usable
+ * ({@link net.dumbcode.projectnublar.entity.dinosaur.FoodFinds#isUsableWater}). The behaviour ends in the tick in
+ * which it sets the walk, and it sets it again in each tick of the way. So it looks after the walk that it left: see
+ * {@link #canStart}.
+ */
 public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     private static final MemoryTest MEMORY_REQUIREMENTS = MemoryTest.builder(2)
@@ -41,12 +47,14 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
     protected BlockPos target = null;
     /** The water that it walked to last. */
     private @Nullable Aim aim;
+    /** The water of the walk that it left, until that walk is ended for a source that is gone. */
+    private @Nullable BlockPos walkedTo;
     private final Owner owner;
     private final WalkTry walkTry;
 
-    /** Makes the walk to water of the core activity. */
+    /** Makes the walk to water of the feed activity. */
     public SetWalkTargetToWaterSource() {
-        this(new Owner(Activity.CORE, Kind.NEED_WALK));
+        this(new Owner(ActivityInit.FEED.get(), Kind.NEED_WALK));
     }
 
     /**
@@ -80,10 +88,28 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
         return this;
     }
 
+    /**
+     * The library asks this in each brain tick in which the activity runs, and it asks no start test while the animal
+     * knows no water or the wait after a walk with no way goes on. So here the walk and the look that are left end when
+     * their water is forgotten or no longer usable, each only while it is still this behaviour's.
+     */
+    @Override
+    protected boolean canStart(ServerLevel level, E entity, long gameTime) {
+        if (this.walkedTo != null
+                && !(BrainUtil.hasMemory(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get())
+                        && entity.foodFinds().isUsableWater(level, this.walkedTo, gameTime))) {
+            this.walkedTo = null;
+            entity.endWalk(this.owner);
+            entity.endLook(this.owner);
+        }
+        return super.canStart(level, entity, gameTime);
+    }
+
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E entity) {
         this.target = WaterSpots.keepIfWater(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
-        if (this.target == null) {
+        if (this.target == null
+                || !entity.foodFinds().isUsableWater(level, this.target, level.getGameTime())) {
             return false;
         }
         if (this.aim == null || !BlockPos.containing(this.aim.place()).equals(this.target)) {
@@ -113,6 +139,7 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
         this.walkTry.walk(entity, this.target,
                 new WalkTarget(this.target, this.speedMod.apply(entity, this.target), 0), this.aim);
         entity.setLook(this.owner, new BlockPosTracker(this.target));
+        this.walkedTo = this.target;
     }
 
     @Override

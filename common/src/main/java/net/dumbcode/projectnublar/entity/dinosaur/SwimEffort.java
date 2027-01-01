@@ -49,7 +49,10 @@ public final class SwimEffort {
     public static void tick(Dinosaur animal) {
         if (swims(animal)) {
             // The rest stops as it does by itself: it sees that its memory is gone.
-            BrainUtil.clearMemory(animal, MemoryModuleTypeInit.IS_RESTING.get());
+            if (BrainUtil.hasMemory(animal, MemoryModuleTypeInit.IS_RESTING.get())) {
+                BrainUtil.clearMemory(animal, MemoryModuleTypeInit.IS_RESTING.get());
+                animal.ladderGates().mark();
+            }
             animal.setSwimFactor(nextFactor(animal));
             return;
         }

@@ -953,6 +953,7 @@ public final class GrowthGameTests {
         DinosaurFeederBlockEntity food =
                 helper.getBlockEntity(feeder, DinosaurFeederBlockEntity.class);
         helper.assertTrue(food.fill(new ItemStack(Items.WHEAT, 64)), "the feeder took no wheat");
+        food.dispenseFood();
         helper.setTime(1_000);
 
         EntityType<? extends Dinosaur> type = EntityInit.TRICERATOPS.get();

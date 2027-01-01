@@ -8,19 +8,24 @@ import net.dumbcode.projectnublar.api.dinosaur.PlantFood;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Reach;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.FoodFinds;
+import net.dumbcode.projectnublar.entity.dinosaur.FoodFinds.PlantFind;
+import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ColumnPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * One look of a plant eater for a plant that its head reaches: in random columns round it ({@link
- * #inColumn}), or right beside a plant that it ate ({@link #nextTo}). It reads only blocks at the
+ * #look}), or right beside a plant that it ate ({@link #nextTo}). It reads only blocks at the
  * heights that the animal reaches ({@link Band}), and no more than its limit in all.
  */
 public final class GrazeScan {
@@ -65,6 +70,75 @@ public final class GrazeScan {
         this.reads = reads;
         this.readsLeft = mostReads;
         this.places = places;
+    }
+
+    /**
+     * What one look round an animal gave.
+     *
+     * @param hasRun false when the level had no room for the look in this tick: it is not done yet
+     * @param find the plant, or null for none
+     */
+    public record Look(boolean hasRun, @Nullable PlantFind find) {
+        private static final Look NO_ROOM = new Look(false, null);
+        private static final Look NOTHING = new Look(true, null);
+    }
+
+    /**
+     * Looks once for a plant that an animal eats, in some random columns round it, when the level
+     * has room for {@value #MOST_READS} block reads in this tick. It writes no walk and no look,
+     * and it asks nothing about what the animal does.
+     *
+     * <p>It takes the first plant in the columns of any kind that counts now. In one column the
+     * first choice of the animal comes first. So an animal that got nothing for a while eats low
+     * plants, however many leaves it sees behind a fence, and then the nearest column comes first:
+     * low plants stand behind that fence too.
+     *
+     * @param level the level of the animal
+     * @param animal the animal, whose diet names a plant
+     * @param emptyScans how many looks in a row gave it nothing
+     */
+    public static Look look(ServerLevel level, Dinosaur animal, int emptyScans) {
+        long now = level.getGameTime();
+        GrazeReads reads = GrazeReads.of(level);
+        if (!reads.hasRoom(now, MOST_READS)) {
+            return Look.NO_ROOM;
+        }
+        GrazeScan scan =
+                new GrazeScan(
+                        level,
+                        reads,
+                        MOST_READS,
+                        place ->
+                                !animal.failedGoals().isFailedPlant(place, now)
+                                        && LabHatchling.mayGoTo(
+                                                animal, place.getX() + 0.5, place.getZ() + 0.5));
+        List<PlantFood> foods = foodsOf(animal);
+        BlockPos feet = animal.blockPosition();
+        long[] columns = randomColumns(feet, animal.getRandom());
+        if (emptyScans > 0) {
+            sortNearestFirst(columns, feet);
+        }
+        for (long column : columns) {
+            for (PlantFood food : foods) {
+                BlockPos plant =
+                        food.afterEmptyScans() <= emptyScans
+                                ? scan.plantIn(level, animal, food, column)
+                                : null;
+                if (plant != null) {
+                    return new Look(true, new PlantFind(plant, food));
+                }
+            }
+        }
+        return Look.NOTHING;
+    }
+
+    private @Nullable BlockPos plantIn(
+            ServerLevel level, Dinosaur animal, PlantFood food, long column) {
+        return this.inColumn(
+                state -> state.is(food.blocks()),
+                Band.of(food, animal.getY(), animal.getGrowthFraction()),
+                column,
+                (x, z) -> level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1);
     }
 
     /** Returns the plants that an animal eats where they stand; none for a meat eater. */
@@ -140,8 +214,8 @@ public final class GrazeScan {
      *
      * @param walkTicks how long the walk took
      */
-    static int looksInAWalk(long walkTicks) {
-        return Math.clamp(walkTicks / WalkToPlant.SCAN_TICKS, 1, MOST_LOOKS_IN_A_WALK);
+    public static int looksInAWalk(long walkTicks) {
+        return Math.clamp(walkTicks / FoodFinds.PLANT_TICKS, 1, MOST_LOOKS_IN_A_WALK);
     }
 
     /** Sorts the columns of one look by their distance from a place, the nearest one first. */

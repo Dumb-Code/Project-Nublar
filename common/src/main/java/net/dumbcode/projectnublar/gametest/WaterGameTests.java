@@ -1092,6 +1092,7 @@ public final class WaterGameTests {
                     BrainUtil.setMemory(animal, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
                     DinoNeedsUtils.setCurrentThirst(
                             animal, DinoNeedsUtils.getMaxThirst(animal) / 2);
+                    animal.ladderGates().mark();
                     start[0] = animal.position();
                 })
                 .thenExecuteAfter(

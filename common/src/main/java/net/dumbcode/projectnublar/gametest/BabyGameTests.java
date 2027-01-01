@@ -30,6 +30,7 @@ import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -140,7 +141,8 @@ public final class BabyGameTests {
     public static void aHungryCalfLeavesItsStandingParentForAFeeder(GameTestHelper helper) {
         prepare(helper);
         leavesItsParentToEat(
-                helper, new PlacedBlocks(helper).meatFeeder(new BlockPos(16, FLOOR_Y, 12)));
+                helper,
+                new PlacedBlocks(helper).openFeeder(new BlockPos(16, FLOOR_Y, 12), Items.BEEF));
     }
 
     /** The same with the carcass of a Triceratops. */
@@ -740,7 +742,8 @@ public final class BabyGameTests {
     public static void aHungryYoungCarnivoreBesideAPigDoesNotAttackItAndEatsFromAMeatFeeder(
             GameTestHelper helper) {
         prepare(helper);
-        PlacedBlocks food = new PlacedBlocks(helper).meatFeeder(new BlockPos(12, FLOOR_Y, 12));
+        PlacedBlocks food =
+                new PlacedBlocks(helper).openFeeder(new BlockPos(12, FLOOR_Y, 12), Items.BEEF);
         Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new BlockPos(8, FLOOR_Y, 14));
         float health = pig.getHealth();
         Dinosaur young = awake(helper, EntityInit.VELOCIRAPTOR.get(), 0.4, at(8.5, 12.5));

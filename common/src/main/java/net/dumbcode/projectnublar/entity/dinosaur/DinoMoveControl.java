@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.api.dinosaur.SpeciesGait;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.BrainCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.LedgeSwimmer;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.task.Rest;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.BodyMove;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Limits;
@@ -1006,6 +1007,8 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
         LivingEntity prey = this.mob.getTarget();
         if (prey == null
                 || this.swims()
+                // An animal that is cut out of its rest gets up where it lies.
+                || Rest.isDown(this.mob)
                 || this.mob.getNavigation().isInProgress()
                 || !this.mob.isWithinBiteReach(prey, BESIDE_PREY_BLOCKS)) {
             return 0;

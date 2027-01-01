@@ -3,7 +3,10 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Slot;
+import net.dumbcode.projectnublar.registry.ActivityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.server.level.ServerLevel;
@@ -40,9 +43,12 @@ public class Eat<E extends Dinosaur> extends RoundMeal<E> {
 
     private ItemEntity foodItem;
 
-    /** Makes the meal of the idle activity ({@link #Eat(Activity)}). */
+    /** Whose the place is that the animal holds after a meal. It lasts when the feed activity is left. */
+    private final Owner waiter = new Owner(Activity.CORE, Kind.MEAL);
+
+    /** Makes the meal of the feed activity ({@link #Eat(Activity)}). */
     public Eat() {
-        this(Activity.IDLE);
+        this(ActivityInit.FEED.get());
     }
 
     /**
@@ -144,13 +150,15 @@ public class Eat<E extends Dinosaur> extends RoundMeal<E> {
     /**
      * Lets the walk to the eaten item end a little later. With no walk target the animal strolls
      * off before it sees the next bite. With one that stays it stands there when no food is left.
-     * A walk of another has its own end.
+     * A walk of another has its own end. The next walk takes the place of this one at once
+     * ({@link Dinosaur#setWalk}).
      */
     private void waitForNextBite(Dinosaur dinosaur) {
         WalkTarget walk = BrainUtil.getMemory(dinosaur, MemoryModuleType.WALK_TARGET);
         if (walk != null && dinosaur.ledger().owns(Slot.WALK, this.owner, walk)) {
             BrainUtil.setForgettableMemory(
                     dinosaur, MemoryModuleType.WALK_TARGET, walk, NEXT_BITE_TICKS);
+            dinosaur.ledger().write(Slot.WALK, this.waiter, walk);
         }
     }
 

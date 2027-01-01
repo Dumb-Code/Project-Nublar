@@ -1772,7 +1772,7 @@ public final class BodyRuleGameTests {
                 .thenExecute(() -> {
                     WalkTarget other = hunter.walkOn();
                     hunter.step(At.BRAIN, scene::hunterGetsItsPrey);
-                    hunter.step(At.PICK, () -> hunter.animal.setWalk(newOwnerOfNeed(), other));
+                    hunter.step(At.PICK, () -> hunter.animal.setWalk(newOwnerOfCore(), other));
                     hunter.step(
                             At.MOVE,
                             () -> {
@@ -1895,7 +1895,7 @@ public final class BodyRuleGameTests {
                     hunter.step(
                             At.BRAIN,
                             () -> {
-                                hunter.animal.setWalk(newOwnerOfNeed(), other);
+                                hunter.animal.setWalk(newOwnerOfCore(), other);
                                 scene.hunterGetsItsPrey();
                             });
                     hunter.step(
@@ -1918,7 +1918,7 @@ public final class BodyRuleGameTests {
                                         "its path to the new goal is gone");
                             });
                     WalkTarget same = control.walkOn();
-                    control.step(At.BRAIN, () -> control.animal.setWalk(newOwnerOfNeed(), same));
+                    control.step(At.BRAIN, () -> control.animal.setWalk(newOwnerOfCore(), same));
                 })
                 .thenExecuteAfter(
                         1,
@@ -1947,7 +1947,7 @@ public final class BodyRuleGameTests {
                             At.BRAIN,
                             () -> {
                                 hunter.takesAllSearches();
-                                hunter.animal.setWalk(newOwnerOfNeed(), other);
+                                hunter.animal.setWalk(newOwnerOfCore(), other);
                                 scene.hunterGetsItsPrey();
                             });
                     hunter.step(
@@ -1975,7 +1975,7 @@ public final class BodyRuleGameTests {
                             At.BRAIN,
                             () -> {
                                 control.takesAllSearches();
-                                control.animal.setWalk(newOwnerOfNeed(), same);
+                                control.animal.setWalk(newOwnerOfCore(), same);
                             });
                     control.step(
                             At.MOVE,
@@ -2004,8 +2004,8 @@ public final class BodyRuleGameTests {
                 .thenExecute(() -> {
                     other[0] = hunter.walkOn();
                     WalkTarget same = control.walkOn();
-                    hunter.step(At.BRAIN, () -> hunter.animal.setWalk(newOwnerOfNeed(), other[0]));
-                    control.step(At.BRAIN, () -> control.animal.setWalk(newOwnerOfNeed(), same));
+                    hunter.step(At.BRAIN, () -> hunter.animal.setWalk(newOwnerOfCore(), other[0]));
+                    control.step(At.BRAIN, () -> control.animal.setWalk(newOwnerOfCore(), same));
                 })
                 .thenExecuteAfter(
                         1,
@@ -2048,7 +2048,7 @@ public final class BodyRuleGameTests {
                     hunter.step(
                             At.BRAIN,
                             () -> {
-                                hunter.animal.setWalk(newOwnerOfNeed(), other[0]);
+                                hunter.animal.setWalk(newOwnerOfCore(), other[0]);
                                 scene.hunterGetsItsPrey();
                             });
                     hunter.step(
@@ -2109,9 +2109,12 @@ public final class BodyRuleGameTests {
                 .thenSucceed();
     }
 
-    /** The writer of a walk to food or water, which no activity takes along when it is left. */
-    private static Owner newOwnerOfNeed() {
-        return new Owner(Activity.CORE, Kind.NEED_WALK);
+    /**
+     * The writer of a walk of the core, as that of a calf to its parent. No activity takes it along
+     * when it is left.
+     */
+    static Owner newOwnerOfCore() {
+        return new Owner(Activity.CORE, Kind.FOLLOW);
     }
 
     /**
@@ -2162,7 +2165,7 @@ public final class BodyRuleGameTests {
         final SteppedRaptor animal;
         private final GameTestHelper helper;
         private final BlockPos goal;
-        private final Owner owner = new Owner(Activity.IDLE, Kind.STROLL);
+        private final Owner owner;
         private @Nullable WalkTarget stroll;
         private Vec3 last;
         private int walkedTicks;
@@ -2173,8 +2176,14 @@ public final class BodyRuleGameTests {
         private double blocksBefore;
 
         Stroller(GameTestHelper helper, BlockPos start, BlockPos goal) {
+            this(helper, start, goal, new Owner(Activity.IDLE, Kind.STROLL));
+        }
+
+        /** One whose walk at the pace of a stroll is that of another writer. */
+        Stroller(GameTestHelper helper, BlockPos start, BlockPos goal, Owner owner) {
             this.helper = helper;
             this.goal = goal;
+            this.owner = owner;
             this.animal =
                     SteppedRaptor.spawn(
                             helper, DrinkGameTests.savedNeeds(DrinkGameTests.FULL_PERCENT), start);
@@ -2263,12 +2272,16 @@ public final class BodyRuleGameTests {
                     "it has walked for only " + this.walkedTicks + " ticks");
         }
 
-        /** Its next step takes it into the next block of its lane, with a tenth of it to spare. */
-        void assertIsBeforeABlockEdge() {
+        /**
+         * Its next step ends in the same block of its lane, and the one after it in the next block,
+         * with a tenth of a step to spare.
+         */
+        void assertIsTwoStepsBeforeABlockEdge() {
             double x = this.animal.getX();
             this.helper.assertTrue(
-                    Mth.floor(x + 0.9 * this.blocks) > Mth.floor(x),
-                    "its next step ends in its block");
+                    Mth.floor(x + 1.05 * this.blocks) == Mth.floor(x)
+                            && Mth.floor(x + 1.9 * this.blocks) > Mth.floor(x),
+                    "its step after the next one does not end in the next block");
         }
 
         /** It is on its way, and its speed does not change any more. */

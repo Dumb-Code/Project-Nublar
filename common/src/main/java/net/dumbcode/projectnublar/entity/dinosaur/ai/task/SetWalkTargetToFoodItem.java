@@ -3,7 +3,6 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.core.BlockPos;
@@ -22,6 +21,12 @@ import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 
+/**
+ * A hungry animal walks to the food on the ground that it knows while that is usable
+ * ({@link net.dumbcode.projectnublar.entity.dinosaur.FoodFinds#isUsableItem}). The behaviour ends in the tick in which
+ * it sets the walk, and it sets it again in each tick of the way. So it looks after the walk that it left: see
+ * {@link #canStart}.
+ */
 public class SetWalkTargetToFoodItem<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     private static final MemoryTest MEMORY_REQUIREMENTS = MemoryTest.builder(2)
@@ -37,6 +42,8 @@ public class SetWalkTargetToFoodItem<E extends Dinosaur> extends ExtendedBehavio
     private @Nullable Aim aim;
     /** The item of {@link #aim}. */
     private @Nullable ItemEntity aimedItem;
+    /** The item of the walk that it left, until that walk is ended for a source that is gone. */
+    private @Nullable ItemEntity walkedTo;
     private final Owner owner;
     private final WalkTry walkTry;
 
@@ -67,11 +74,27 @@ public class SetWalkTargetToFoodItem<E extends Dinosaur> extends ExtendedBehavio
         return this;
     }
 
+    /**
+     * The library asks this in each brain tick in which the activity runs, and it asks no start test while the animal
+     * knows no food on the ground. So here the walk and the look that are left end when their item is forgotten or no
+     * longer usable, each only while it is still this behaviour's.
+     */
+    @Override
+    protected boolean canStart(ServerLevel level, E entity, long gameTime) {
+        if (this.walkedTo != null
+                && !(BrainUtil.hasMemory(entity, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM)
+                        && entity.foodFinds().isUsableItem(this.walkedTo, gameTime))) {
+            this.walkedTo = null;
+            entity.endWalk(this.owner);
+            entity.endLook(this.owner);
+        }
+        return super.canStart(level, entity, gameTime);
+    }
+
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E entity) {
-        this.target = BrainUtil.getMemory(entity, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM);
-        // An alone lab hatchling does not leave its home for food.
-        if (this.target == null || !LabHatchling.mayGoTo(entity, this.target.getX(), this.target.getZ())) {
+        this.target = entity.foodFinds().usableItem(level.getGameTime());
+        if (this.target == null) {
             return false;
         }
         this.aim =
@@ -104,6 +127,7 @@ public class SetWalkTargetToFoodItem<E extends Dinosaur> extends ExtendedBehavio
         this.walkTry.walk(entity, this.target,
                 new WalkTarget(this.target, this.speedMod.apply(entity, place), 0), this.aim);
         entity.setLook(this.owner, new BlockPosTracker(this.aim.place()));
+        this.walkedTo = this.target;
     }
 
     @Override

@@ -24,6 +24,10 @@ import java.util.function.ToIntFunction;
  * An animal lies down only after it has stopped ({@link StillTicks}). Until then it begins no
  * stroll and no hunt ({@link #isDue}).
  *
+ * <p>Whatever ends the rest, and however far the animal had lain down, it gets up for its whole time
+ * ({@link net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.GettingUpFromRestBehaviour}). No rest starts
+ * before that is over.
+ *
  * @param <E> the dinosaur that rests
  */
 public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
@@ -126,6 +130,7 @@ public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E dinosaur) {
         return this.stillTicks.hasStopped(level.getGameTime(), isStill(dinosaur))
+                && !isRising(dinosaur)
                 && isDue(dinosaur);
     }
 
@@ -162,19 +167,21 @@ public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
         // Hunger or thirst at zero gets the animal up, in its sleep window too (Task 42), so it goes to eat or drink.
         // Not while it is tired (F2.1): a starving hunter that ran its stamina empty would never get
         // stamina back. Nor while it may not swim: it would stand at the water and rest no more.
-        if (DinoNeedsUtils.isDehydratedOrStarving(dinosaur) && !DinoNeedsUtils.isTired(dinosaur)
-                && !dinosaur.isWaterTired()) {
-            BrainUtil.clearMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get());
-            BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.GETTING_UP.get(), true);
-            DinoAnimationUtils.setAnimationState(dinosaur, "rest", false);
+        if (DinoNeedsUtils.isDehydratedOrStarving(dinosaur) && !dinosaur.isWornOut()) {
+            endRest(dinosaur);
         }
         // In its sleep window (backlog F2.0) the animal sleeps on; outside it, the rest ends once it is rested.
         if (!dinosaur.getSpeciesData().inSleepWindow(dinosaur.level().getOverworldClockTime())
                 && DinoNeedsUtils.getCurrentStamina(dinosaur) >= DinoNeedsUtils.getMaxStamina(dinosaur)) {
-            BrainUtil.clearMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get());
+            endRest(dinosaur);
         }
     }
 
+    /** The behaviour stops in the next tick, and its stop gets the animal up. */
+    private static void endRest(Dinosaur dinosaur) {
+        BrainUtil.clearMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get());
+        dinosaur.ladderGates().mark();
+    }
 
     @Override
     public Set<MemoryCondition<?, ?>> getMemoryRequirements() {
@@ -186,6 +193,7 @@ public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
     protected void start(E dinosaur) {
         BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get(), true);
         BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.IS_SITTING.get(), true);
+        dinosaur.ladderGates().mark();
     }
 
     @Override
@@ -206,12 +214,19 @@ public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
         return false;
     }
 
+    /**
+     * Also for a rest that is cut because its activity was left: in the middle of the lie-down, and of the rest. Both
+     * poses go, because the delayed action that changes the one into the other may not have come.
+     */
     @Override
     protected void stop(E entity) {
         super.stop(entity);
         BrainUtil.clearMemory(entity, MemoryModuleTypeInit.IS_TIRED.get());
+        BrainUtil.clearMemory(entity, MemoryModuleTypeInit.IS_SITTING.get());
         BrainUtil.clearMemory(entity, MemoryModuleTypeInit.IS_RESTING.get());
-        BrainUtil.setMemory(entity, MemoryModuleTypeInit.GETTING_UP.get(), true);
+        DinoAnimationUtils.setAnimationState(entity, "sit", false);
         DinoAnimationUtils.setAnimationState(entity, "rest", false);
+        BrainUtil.setMemory(entity, MemoryModuleTypeInit.GETTING_UP.get(), true);
+        entity.ladderGates().mark();
     }
 }

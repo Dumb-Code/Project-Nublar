@@ -44,12 +44,6 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
     private long eatenAt;
 
     /**
-     * The looks since the last bite of a first choice that gave the animal nothing. A walk to a
-     * plant with no way counts as up to three ({@link GrazeScan#looksInAWalk}).
-     */
-    private int emptyScans;
-
-    /**
      * Makes the meal.
      *
      * @param home the activity that it belongs to
@@ -72,19 +66,6 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
         animal.setLook(this.owner, new BlockPosTracker(plant));
     }
 
-    /**
-     * Returns how many looks in a row gave the animal nothing. Only a bite of its first choice sets
-     * them back, because it can see leaves behind a fence all the time.
-     */
-    int emptyScans() {
-        return this.emptyScans;
-    }
-
-    /** Counts looks that found no plant, or the time of a walk to one with no way. */
-    void countEmptyScans(int looks) {
-        this.emptyScans += looks;
-    }
-
     /** Forgets the plant, and the look at it ends. */
     void forgetPlant(E animal) {
         animal.endLook(this.owner);
@@ -103,10 +84,15 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
                 && animal.level().getBlockState(this.plant).is(this.food.blocks());
     }
 
-    /** Forgets a plant that is gone, and one that the animal has moved away from. */
+    /**
+     * Forgets a plant that is gone, and one that the animal has moved away from. Food on the ground
+     * and a feeder come first.
+     */
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E animal) {
-        if (this.plant == null || animal.isInterrupted()) {
+        if (this.plant == null
+                || animal.isInterrupted()
+                || !animal.foodFinds().mayGraze(level, level.getGameTime())) {
             return false;
         }
         if (this.canBegin(animal)) {
@@ -150,9 +136,7 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
             return;
         }
         DinoNeedsUtils.feedAmount(animal, this.food.points());
-        if (this.food.afterEmptyScans() == 0) {
-            this.emptyScans = 0;
-        }
+        animal.foodFinds().plantEaten(this.food);
         ServerLevel level = (ServerLevel) animal.level();
         if (level.getGameRules().get(GameRules.MOB_GRIEFING)) {
             takeAway(level, animal, this.plant);

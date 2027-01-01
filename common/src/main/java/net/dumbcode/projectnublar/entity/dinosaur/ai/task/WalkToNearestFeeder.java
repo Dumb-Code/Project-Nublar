@@ -1,9 +1,9 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
-import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.FoodFinds;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -25,7 +25,8 @@ import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 
 /**
- * A hungry animal walks to the feeder its sensor found, if the feeder holds food it eats (meat for a meat-eater).
+ * A hungry animal walks to the feeder its sensor found while that is usable ({@link FoodFinds#isUsableFeeder}): open,
+ * with food that the animal eats (meat for a meat-eater).
  * The walk target is set once per walk, to the block beside the feeder on the animal's side (a path to the feeder block
  * itself ends on its top), and the walk ends where the animal stands and can eat ({@link EatFromMeatFeeder#standsAt})
  * or, for a body that comes no nearer, at the end of its path. It also ends in eating reach when another animal holds
@@ -89,11 +90,9 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
 
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E entity) {
-        this.target = BrainUtil.getMemory(entity, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
-        // No walk to a feeder without food this animal eats, and none when it can eat there
-        // already.
-        return this.target != null && level.getBlockEntity(this.target) instanceof DinosaurFeederBlockEntity feeder
-                && feeder.holdsFoodFor(entity) && !ActReach.canAct(entity, this.aimOfTarget())
+        this.target = entity.foodFinds().usableFeeder(level, level.getGameTime());
+        // No walk when it can eat there already.
+        return this.target != null && !ActReach.canAct(entity, this.aimOfTarget())
                 && this.walkTry.mayWalk(entity);
     }
 
@@ -132,15 +131,18 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
     }
 
     /**
-     * The walk goes on while the animal still wants food, does not yet stand at the feeder and is not held back in
-     * reach of it, and the walk target is still this walk's. At the end of the path the walk target goes
+     * The walk goes on while the animal still wants food, the feeder is usable, the animal does not yet stand at it and
+     * is not held back in reach of it, and the walk target is still this walk's. At the end of the path the walk target goes
      * ({@code MoveToWalkTarget}).
      */
     @Override
     protected boolean shouldKeepRunning(E entity) {
+        ServerLevel level = (ServerLevel) entity.level();
         WalkTarget walkTarget = BrainUtil.getMemory(entity, MemoryModuleType.WALK_TARGET);
         return walkTarget != null && walkTarget.getTarget().currentBlockPosition().equals(this.spot)
-                && DinoNeedsUtils.isHungry(entity) && !EatFromMeatFeeder.standsAt(entity, this.aim)
+                && DinoNeedsUtils.isHungry(entity)
+                && entity.foodFinds().isUsableFeeder(level, this.target, level.getGameTime())
+                && !EatFromMeatFeeder.standsAt(entity, this.aim)
                 && !this.isHeldInReach(entity);
     }
 

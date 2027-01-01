@@ -174,11 +174,15 @@ public class DinoNeedsUtils {
     public static void updateHungryFlag(Dinosaur dinosaur) {
         boolean wasHungry = isHungry(dinosaur);
         boolean hungry = wantsFood(wasHungry, getCurrentHunger(dinosaur), getMaxHunger(dinosaur));
-        if (hungry && !wasHungry) {
+        if (hungry == wasHungry) {
+            return;
+        }
+        if (hungry) {
             BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.IS_HUNGRY.get(), true);
-        } else if (!hungry && wasHungry) {
+        } else {
             BrainUtil.clearMemory(dinosaur, MemoryModuleTypeInit.IS_HUNGRY.get());
         }
+        dinosaur.ladderGates().mark();
     }
 
     /**
@@ -198,6 +202,7 @@ public class DinoNeedsUtils {
     public static void updateThirstyFlag(Dinosaur dinosaur) {
         if (isThirsty(dinosaur)) {
             BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
+            dinosaur.ladderGates().mark();
         }
     }
 
@@ -528,6 +533,7 @@ public class DinoNeedsUtils {
                 changedBar(getCurrentThirst(animal), points, getMaxThirst(animal)));
         if (isThirstFull(animal)) {
             BrainUtil.clearMemory(animal, MemoryModuleTypeInit.IS_THIRSTY.get());
+            animal.ladderGates().mark();
         }
     }
 }

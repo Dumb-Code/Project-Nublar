@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.SeekBank;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -17,13 +18,14 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.level.Level;
+import net.tslat.smartbrainlib.api.core.behaviour.base.GroupBehaviour;
 import net.tslat.smartbrainlib.api.core.sensor.ExtendedSensor;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
 /**
- * A Velociraptor with no sensors that has only the behaviours that run all the time, or only the
- * first of them, the way to the bank. Its rungs are empty. It notes the tick of each start of that
- * one behaviour.
+ * A Velociraptor with no sensors that has only the behaviours that run all the time and the walks
+ * to water and food, or only the way to the bank. Nothing else is in its rungs: it does not drink,
+ * eat, rest or stroll. It notes the tick of each start of the way to the bank.
  */
 final class TestSwimmer extends CarnivoreDinosaur {
     private static final EntityDimensions BOX = EntityDimensions.scalable(0.67F, 2.1F);
@@ -63,7 +65,7 @@ final class TestSwimmer extends CarnivoreDinosaur {
     @Override
     public List<? extends BehaviorControl<?>> getAlwaysRunningBehaviours(Dinosaur owner) {
         List<? extends BehaviorControl<?>> all = super.getAlwaysRunningBehaviours(owner);
-        return isOnlySeeking ? List.of(all.getFirst()) : all;
+        return isOnlySeeking ? all.stream().filter(SeekBank.class::isInstance).toList() : all;
     }
 
     @Override
@@ -71,9 +73,16 @@ final class TestSwimmer extends CarnivoreDinosaur {
         return List.of();
     }
 
+    /** Of the feed rung it has the three walks. The drink, the meals and the climb are a group. */
     @Override
     protected List<BehaviorControl<? super Dinosaur>> rungBehaviours(Activity activity) {
-        return List.of();
+        if (isOnlySeeking) {
+            return List.of();
+        }
+        List<BehaviorControl<? super Dinosaur>> walks =
+                new ArrayList<>(super.rungBehaviours(activity));
+        walks.removeIf(GroupBehaviour.class::isInstance);
+        return walks;
     }
 
     @Override

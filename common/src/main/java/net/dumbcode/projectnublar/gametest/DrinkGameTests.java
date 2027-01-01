@@ -765,14 +765,17 @@ public final class DrinkGameTests {
     }
 
     /**
-     * It strolls through water that is one block deep, and it gets thirsty just before the edge of
-     * a block. The step of that tick takes it out of the block at which its drink holds its place.
-     * Its walk ends all the same, far from its goal.
+     * It walks through water that is one block deep, and it gets thirsty just before the edge of a
+     * block. In the next tick it knows what to do, and in the one after that its drink starts. The
+     * step of that tick takes it out of the block at which its drink holds its place. Its walk ends
+     * all the same, far from its goal. The walk is one of the core, because a stroll would end when
+     * the idle activity is left, one tick before the drink.
      */
     public static void aWaderThatStartsToDrinkBeforeABlockEdgeDoesNotWalkOn(GameTestHelper helper) {
         SteppedRaptor.prepare(helper);
         WaterGameTests.Pond.pit(helper, 3, 21, 9, 15, 1);
-        Stroller stroller = new Stroller(helper, POND_START, POND_GOAL);
+        Stroller stroller =
+                new Stroller(helper, POND_START, POND_GOAL, BodyRuleGameTests.newOwnerOfCore());
         Dinosaur animal = stroller.animal;
         BlockPos[] block = new BlockPos[1];
         Vec3[] place = new Vec3[1];
@@ -790,13 +793,23 @@ public final class DrinkGameTests {
                         })
                 .thenWaitUntil(() -> {
                     stroller.assertStrolls();
-                    stroller.assertIsBeforeABlockEdge();
+                    stroller.assertIsTwoStepsBeforeABlockEdge();
                 })
                 .thenExecute(() -> {
                     helper.assertValueEqual(animal.waterMode(), Mode.WADE, "the water mode");
                     block[0] = animal.blockPosition();
                     BabyGameTests.makeThirsty(animal);
+                    animal.ladderGates().mark();
                 })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertFalse(isDrinking(animal), "it drinks a tick too early");
+                            helper.assertValueEqual(
+                                    animal.blockPosition(),
+                                    block[0],
+                                    "the block of its first step");
+                        })
                 .thenExecuteAfter(
                         1,
                         () -> {
@@ -889,7 +902,8 @@ public final class DrinkGameTests {
      *   <li>Not thirsty, so neither the walk nor the drink reads the spot: the sensor alone forgets
      *       it, and no later scan brings it back.
      *   <li>Beside the spot, and thirsty from the tick in which the water turns to lava: for the
-     *       length of a drink the animal neither drinks nor walks there. Before the fix the sensor
+     *       length of a drink the animal neither drinks nor walks there. The next scan forgets the
+     *       spot: with no water to go to, no walk and no drink reads it. Before the fix the sensor
      *       kept the spot for good and the drink checked only the distance, so it drank the lava.
      *   <li>Thirsty, on its way to water too far off to drink from: the walk ends.
      * </ul>
@@ -906,7 +920,9 @@ public final class DrinkGameTests {
                         .thenExecute(() -> helper.setBlock(POOL, Blocks.WATER))
                         .thenWaitUntil(() -> checkFound(helper, animal, POOL))
                         .thenExecute(() -> makeThirstyAsWaterTurnsToLava(helper, animal))
-                        .thenExecuteFor(SETTLE_TICKS, () -> checkDoesNotDrink(helper, animal))
+                        .thenExecuteFor(
+                                SCAN_TICKS + SETTLE_TICKS,
+                                () -> checkLeavesLava(helper, animal, POOL, thirstyBar(animal)))
                         .thenExecuteFor(DRINK_TICKS, () -> checkIgnoresLava(helper, animal, POOL))
                         .thenExecute(() -> helper.setBlock(FAR_POOL, Blocks.WATER))
                         .thenWaitUntil(() -> checkWalksTo(helper, animal, FAR_POOL))
@@ -1041,6 +1057,12 @@ public final class DrinkGameTests {
     private static void checkIgnoresLava(
             GameTestHelper helper, Dinosaur animal, BlockPos pool, float bar) {
         checkHoldsNoSpot(helper, animal);
+        checkLeavesLava(helper, animal, pool, bar);
+    }
+
+    /** The animal does not walk to the lava in {@code pool}, or drink it. */
+    private static void checkLeavesLava(
+            GameTestHelper helper, Dinosaur animal, BlockPos pool, float bar) {
         helper.assertFalse(walksTo(helper, animal, pool), "the animal walks to the lava");
         checkDoesNotDrink(helper, animal, bar);
     }
@@ -1051,10 +1073,6 @@ public final class DrinkGameTests {
         helper.assertTrue(
                 spot == null || !helper.getBounds().contains(Vec3.atCenterOf(spot)),
                 "the animal's brain holds a drink spot: " + spot);
-    }
-
-    private static void checkDoesNotDrink(GameTestHelper helper, Dinosaur animal) {
-        checkDoesNotDrink(helper, animal, thirstyBar(animal));
     }
 
     /** The animal lives, is not in a drink, and its thirst bar did not rise above {@code bar}. */

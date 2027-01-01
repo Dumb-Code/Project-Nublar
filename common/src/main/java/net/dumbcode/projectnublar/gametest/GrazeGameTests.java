@@ -1,12 +1,20 @@
 package net.dumbcode.projectnublar.gametest;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
+import net.dumbcode.projectnublar.api.dinosaur.PlantFood;
+import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.FoodFinds;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.GrazeReads;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.task.GrazeScan;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.task.Rest;
+import net.dumbcode.projectnublar.gametest.BodyRuleGameTests.At;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -118,6 +126,29 @@ public final class GrazeGameTests {
 
     /** The behaviours run in each tick, so two would do. */
     private static final int FORGET_TICKS = 5;
+
+    /** The day of the save data, when the night of a Gallimimus begins. */
+    private static final long EVENING = DrinkGameTests.MORNING + 15_500;
+
+    /** An animal that is down gets up for its food below 25 percent. */
+    private static final float URGENT_PERCENT = 20;
+
+    private static final int WHEAT_STACK = 64;
+
+    /**
+     * A place for each phase of a refresh of the gates, 4 blocks and more from the next one. A look
+     * from any of them reaches no other arena.
+     */
+    private static final List<BlockPos> APART =
+            List.of(
+                    MIDDLE,
+                    new BlockPos(7, FLOOR_Y, 8),
+                    new BlockPos(15, FLOOR_Y, 8),
+                    new BlockPos(7, FLOOR_Y, 16),
+                    new BlockPos(15, FLOOR_Y, 16));
+
+    /** One refresh of the gates, and 2 ticks: so a look that waits for a refresh comes too late. */
+    private static final int NO_ROOM_TICKS = 7;
 
     private static final int ANIMALS = 100;
 
@@ -632,6 +663,279 @@ public final class GrazeGameTests {
                             helper.assertTrue(fed > ANIMALS / 2, "only " + fed + " animals ate");
                         })
                 .thenSucceed();
+    }
+
+    // The feed rung of a plant eater.
+
+    /**
+     * Leaves give this animal more than the low plants of its diet. Nothing but its look tells it
+     * of them, and its first bite gives the points of leaves.
+     */
+    public static void aPlantFoundByItsScanStartsFeedAndIsEatenWithItsFood(GameTestHelper helper) {
+        PlacedBlocks blocks = arena(helper).stoneFloor();
+        BlockPos from = new BlockPos(13, FLOOR_Y + LOW_LEAVES, 3);
+        BlockPos to = from.offset(4, 3, 17);
+        blocks.leaves(from, to);
+        int leaves = countLeaves(helper, from, to);
+        Dinosaur brachiosaurus = hungry(helper, EntityInit.BRACHIOSAURUS.get(), START);
+        float[] bar = new float[1];
+        float[] points = new float[1];
+        blocks.startSequence()
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                brachiosaurus.activity() == DinoActivity.FEED, "it is not in feed"))
+                .thenExecute(() -> {
+                    ServerLevel level = helper.getLevel();
+                    FoodFinds.PlantFind find =
+                            brachiosaurus.foodFinds().plant(level, level.getGameTime());
+                    helper.assertTrue(find != null, "it is in feed with no plant");
+                    helper.assertTrue(
+                            level.getBlockState(find.pos()).is(BlockTags.LEAVES),
+                            "it found no leaves at " + find.pos());
+                    List<PlantFood> foods = brachiosaurus.getDinoDiet().foodBlocks();
+                    points[0] = foods.getFirst().points();
+                    helper.assertTrue(
+                            points[0] != foods.getLast().points(), "all its plants give the same");
+                    helper.assertValueEqual(find.food(), foods.getFirst(), "the food of leaves");
+                    bar[0] = DinoNeedsUtils.getCurrentHunger(brachiosaurus);
+                })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                DinoNeedsUtils.getCurrentHunger(brachiosaurus) > bar[0],
+                                "it takes no bite"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(
+                            brachiosaurus.activity(), DinoActivity.FEED, "the rung of its meal");
+                    GrowthGameTests.assertNear(
+                            helper,
+                            DinoNeedsUtils.getCurrentHunger(brachiosaurus) - bar[0],
+                            points[0],
+                            0.01,
+                            "the points of its first bite");
+                    helper.assertTrue(
+                            countLeaves(helper, from, to) < leaves, "all the leaves are there");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The shut feeder stands beside the animal. With grass all over the floor it eats grass. With
+     * none, and an open feeder farther away, it eats there.
+     */
+    public static void aShutFeederNearByDoesNotHideAPlantOrAFartherOpenFeeder(
+            GameTestHelper helper) {
+        BlockPos shut = MIDDLE.west(3);
+        BlockPos open = MIDDLE.east(8);
+        PlacedBlocks blocks = arena(helper).floor(Blocks.COARSE_DIRT).feeder(shut, Items.WHEAT);
+        fillAllBut(blocks, shut, Blocks.SHORT_GRASS);
+        int grass = countPlants(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
+        Dinosaur[] animal = {hungry(helper, type, MIDDLE)};
+        blocks.startSequence()
+                .thenWaitUntil(() -> assertHasEaten(helper, animal[0]))
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            BrainUtil.hasMemory(
+                                    animal[0], MemoryModuleTypeInit.HAS_FOUND_FEEDER.get()),
+                            "it never saw the shut feeder");
+                    helper.assertTrue(countPlants(helper) < grass, "it ate no grass");
+                    helper.assertValueEqual(
+                            wheatIn(helper, shut), WHEAT_STACK, "the wheat in the shut one");
+                    animal[0].discard();
+                    fillAllBut(blocks, shut, Blocks.AIR);
+                    blocks.openFeeder(open, Items.WHEAT);
+                    animal[0] = hungry(helper, type, MIDDLE);
+                })
+                .thenWaitUntil(() -> assertHasEaten(helper, animal[0]))
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            wheatIn(helper, open) < WHEAT_STACK, "it ate nothing at the open one");
+                    helper.assertValueEqual(
+                            wheatIn(helper, shut), WHEAT_STACK, "the wheat in the shut one");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * One block on the whole floor but for one place. A feeder that is taken away drops its food.
+     */
+    private static void fillAllBut(PlacedBlocks blocks, BlockPos place, Block block) {
+        for (BlockPos pos :
+                BlockPos.betweenClosed(floor(FIRST, FIRST).above(), floor(LAST, LAST).above())) {
+            if (!pos.equals(place)) {
+                blocks.fill(pos, pos, block);
+            }
+        }
+    }
+
+    private static int wheatIn(GameTestHelper helper, BlockPos feeder) {
+        return helper.getBlockEntity(feeder, DinosaurFeederBlockEntity.class).getItem(0).getCount();
+    }
+
+    /** It took a bite: a plant gives it 7.5 percent of its bar, and a wheat 25. */
+    private static void assertHasEaten(GameTestHelper helper, Dinosaur animal) {
+        float share = share(animal);
+        helper.assertTrue(
+                animal.tickCount > 1 && share > (HUNGRY_PERCENT + 5) / 100,
+                "its bar is at " + share);
+    }
+
+    /**
+     * It sleeps on a meadow when its hunger gets urgent. It finds a plant where it lies, and it
+     * walks and looks nowhere before it stands.
+     */
+    public static void aLyingHungryPlantEaterStillFindsAPlant(GameTestHelper helper) {
+        PlacedBlocks blocks = meadow(helper);
+        helper.setTime(EVENING);
+        int grass = countPlants(helper);
+        Dinosaur gallimimus = animal(helper, EntityInit.GALLIMIMUS.get(), MIDDLE, 100);
+        boolean[] foundWhileDown = new boolean[1];
+        helper.onEachTick(() -> {
+            if (!Rest.isDown(gallimimus)) {
+                return;
+            }
+            foundWhileDown[0] |= gallimimus.activity() == DinoActivity.FEED;
+            helper.assertFalse(
+                    BrainUtil.hasMemory(gallimimus, MemoryModuleType.WALK_TARGET),
+                    "it has a walk while it lies");
+            helper.assertTrue(
+                    plantOf(helper, gallimimus) == null, "it looks at a plant while it lies");
+        });
+        blocks.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(gallimimus.isResting(), "it does not sleep"))
+                .thenExecute(() -> {
+                    helper.assertFalse(foundWhileDown[0], "it was in feed before it was hungry");
+                    DinoNeedsUtils.setCurrentHunger(
+                            gallimimus,
+                            URGENT_PERCENT / 100 * DinoNeedsUtils.getMaxHunger(gallimimus));
+                })
+                .thenWaitUntil(
+                        () -> helper.assertFalse(Rest.isDown(gallimimus), "it does not get up"))
+                .thenExecute(() -> helper.assertTrue(foundWhileDown[0], "it found no plant"))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                share(gallimimus) > (URGENT_PERCENT + 5) / 100
+                                        && countPlants(helper) < grass,
+                                "its bar is at " + share(gallimimus)))
+                .thenSucceed();
+    }
+
+    /**
+     * Five hungry Gallimimus with nothing to eat, whose ids give each phase against the refresh of
+     * the gates. For each of them in turn the allowance of the level is used up in the 7 ticks from
+     * the time of its look on. It looks in the first tick with room, and its next look is due 40
+     * ticks after the time of this one.
+     */
+    public static void aPlantScanThatFindsNoRoomInTheReadBudgetIsOwedAndRunsInTheFirstTickWithRoom(
+            GameTestHelper helper) {
+        PlacedBlocks blocks = arena(helper).stoneFloor();
+        ReadSpender spender = new ReadSpender(helper);
+        List<Dinosaur> animals = new ArrayList<>();
+        for (int phase = 0; phase < APART.size(); phase++) {
+            LadderGameTests.skipIdsTo(helper, phase);
+            Dinosaur animal = hungry(helper, EntityInit.GALLIMIMUS.get(), APART.get(phase));
+            helper.assertValueEqual(
+                    Math.floorMod(animal.getId(), APART.size()), phase, "the phase of its id");
+            animals.add(animal);
+        }
+        PlacedBlocks.Steps steps = blocks.startSequence();
+        // The first ask of an animal sets the time of its first look.
+        steps.thenIdle(FoodFinds.PLANT_TICKS);
+        animals.forEach(animal -> waitsForRoom(helper, steps, spender, animal));
+        steps.thenExecute(() ->
+                        animals.forEach(animal ->
+                                helper.assertValueEqual(
+                                        animal.activity(),
+                                        DinoActivity.IDLE,
+                                        "the rung of an animal with nothing to eat")))
+                .thenSucceed();
+    }
+
+    /** Adds the steps for the look of one animal. */
+    private static void waitsForRoom(
+            GameTestHelper helper, PlacedBlocks.Steps steps, ReadSpender spender, Dinosaur animal) {
+        long[] due = new long[1];
+        steps.thenWaitUntil(
+                        () -> {
+                            due[0] = animal.foodFinds().nextPlantTime();
+                            helper.assertValueEqual(
+                                    helper.getLevel().getGameTime(),
+                                    due[0] - 1,
+                                    "the tick before its look");
+                        })
+                .thenExecute(spender::spendsAllInTheNextTick);
+        for (int tick = 1; tick <= NO_ROOM_TICKS; tick++) {
+            boolean isLast = tick == NO_ROOM_TICKS;
+            steps.thenExecuteAfter(
+                    1,
+                    () -> {
+                        spender.assertSpentAll();
+                        helper.assertValueEqual(
+                                animal.foodFinds().nextPlantTime(),
+                                due[0],
+                                "its look with no room");
+                        if (!isLast) {
+                            spender.spendsAllInTheNextTick();
+                        }
+                    });
+        }
+        long[] next = new long[1];
+        steps.thenExecuteAfter(
+                        1,
+                        () -> {
+                            next[0] = due[0] + FoodFinds.PLANT_TICKS;
+                            helper.assertValueEqual(
+                                    animal.foodFinds().nextPlantTime(),
+                                    next[0],
+                                    "the time of the look after the one that waited");
+                        })
+                .thenExecuteAfter(
+                        NO_ROOM_TICKS,
+                        () ->
+                                helper.assertValueEqual(
+                                        animal.foodFinds().nextPlantTime(),
+                                        next[0],
+                                        "the time of the next look some ticks later"));
+    }
+
+    /**
+     * Uses up the block reads of a tick before the other animals of the test live in it: the
+     * animals of a level live in the order in which they came into it, and it comes first.
+     */
+    private static final class ReadSpender {
+        private static final BlockPos CORNER = new BlockPos(20, FLOOR_Y, 20);
+        private static final BlockPos OTHER_CORNER = new BlockPos(20, FLOOR_Y, 3);
+
+        private final GameTestHelper helper;
+        private final TestRungs first;
+
+        /** It only lends its eyes. */
+        private final Dinosaur looker;
+
+        ReadSpender(GameTestHelper helper) {
+            this.helper = helper;
+            this.first = TestRungs.withNothingElse().spawn(helper, CORNER);
+            this.looker =
+                    GrowthGameTests.spawn(helper, EntityInit.GALLIMIMUS.get(), OTHER_CORNER, 1);
+        }
+
+        void spendsAllInTheNextTick() {
+            this.first.inNextTick(At.BRAIN, this::spendAll);
+        }
+
+        private void spendAll() {
+            ServerLevel level = this.helper.getLevel();
+            for (int i = 0; i < GrazeReads.MOST_PER_TICK; i++) {
+                if (!GrazeScan.look(level, this.looker, 0).hasRun()) {
+                    return;
+                }
+            }
+            this.helper.fail("the allowance has no end");
+        }
+
+        void assertSpentAll() {
+            this.first.assertSteps(this.helper);
+        }
     }
 
     // The scene.

@@ -3,12 +3,14 @@ package net.dumbcode.projectnublar.gametest;
 import java.util.ArrayList;
 import java.util.List;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
+import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.LedgeSwimmer;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.MoveOperation;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -28,6 +30,7 @@ import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.api.core.behaviour.base.GroupBehaviour;
 import net.tslat.smartbrainlib.api.core.sensor.ExtendedSensor;
+import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -115,6 +118,26 @@ public final class ClimbOutGameTests {
         Dinosaur animal = GrowthGameTests.spawn(helper, type, MIDDLE.atY(FLOOR_Y), 1);
         animal.setNoAi(false);
         MoveMetrics.noStandingTurn(helper, animal);
+        helper.startSequence()
+                .thenWaitUntil(() -> assertSwims(helper, animal))
+                .thenWaitUntil(() -> assertOnBank(helper, animal))
+                .thenExecute(() -> end(helper, animal))
+                .thenSucceed();
+    }
+
+    /**
+     * The feed rung runs in place of the idle one, and it has a climb of its own. This animal has
+     * nothing that works its gates out, so the one that the test opens stays open.
+     */
+    public static void aSwimmerInFeedWithNoPathClimbsOut(GameTestHelper helper) {
+        POND.dig(helper, WATER_Y);
+        Climber animal = Climber.spawn(helper, MIDDLE);
+        BrainUtil.setMemory(animal, MemoryModuleTypeInit.FEED_DUE.get(), true);
+        helper.onEachTick(() -> {
+            if (animal.tickCount > 1) {
+                helper.assertValueEqual(animal.activity(), DinoActivity.FEED, "its rung");
+            }
+        });
         helper.startSequence()
                 .thenWaitUntil(() -> assertSwims(helper, animal))
                 .thenWaitUntil(() -> assertOnBank(helper, animal))

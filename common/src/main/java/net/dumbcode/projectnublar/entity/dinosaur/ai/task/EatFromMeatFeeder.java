@@ -4,6 +4,7 @@ import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.FoodFinds;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
@@ -13,6 +14,7 @@ import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.schedule.Activity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
@@ -21,10 +23,10 @@ import net.tslat.smartbrainlib.util.BrainUtil;
 import java.util.Set;
 
 /**
- * A hungry animal in reach of the feeder its sensor found eats the food of its diet there. Any hungry animal in reach
- * eats, not only one that walked there. An animal on its walk to the feeder ({@link WalkToNearestFeeder}) first ends
- * that walk, so it eats beside the feeder and not at the edge of its reach. It eats in whole rounds of its clip, one
- * item with each bite ({@link RoundMeal}).
+ * A hungry animal in reach of the feeder its sensor found eats the food of its diet there, while the lid is open
+ * ({@link FoodFinds#usableFeeder}). Any hungry animal in reach eats, not only one that walked there. An animal on its
+ * walk to the feeder ({@link WalkToNearestFeeder}) first ends that walk, so it eats beside the feeder and not at the
+ * edge of its reach. It eats in whole rounds of its clip, one item with each bite ({@link RoundMeal}).
  */
 public class EatFromMeatFeeder<E extends Dinosaur> extends RoundMeal<E> {
     private static final MemoryTest MEMORY_REQUIREMENTS =
@@ -45,6 +47,17 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends RoundMeal<E> {
     @Override
     public Set<MemoryCondition<?, ?>> getMemoryRequirements() {
         return MEMORY_REQUIREMENTS;
+    }
+
+    /**
+     * Whether the block at {@code pos} is a feeder in loaded land that is open and holds food of the animal's diet. It
+     * loads no chunk.
+     */
+    public static boolean feeds(Level level, BlockPos pos, Dinosaur dinosaur) {
+        return level.isLoaded(pos)
+                && level.getBlockEntity(pos) instanceof DinosaurFeederBlockEntity feeder
+                && feeder.shouldDisplayFood
+                && feeder.holdsFoodFor(dinosaur);
     }
 
     /**
@@ -82,8 +95,9 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends RoundMeal<E> {
 
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E dinosaur) {
-        BlockPos pos = BrainUtil.getMemory(dinosaur, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
-        if (dinosaur.isInterrupted() || !(level.getBlockEntity(pos) instanceof DinosaurFeederBlockEntity found)) {
+        BlockPos pos = dinosaur.foodFinds().usableFeeder(level, level.getGameTime());
+        if (pos == null || dinosaur.isInterrupted()
+                || !(level.getBlockEntity(pos) instanceof DinosaurFeederBlockEntity found)) {
             return false;
         }
         if (this.feeder != found) {
@@ -105,10 +119,10 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends RoundMeal<E> {
         return this.feeder.getBlockPos();
     }
 
+    /** A shut feeder feeds nobody: the lid can shut in the middle of a meal. */
     @Override
     boolean isFoodThere(E dinosaur) {
-        return dinosaur.level().getBlockEntity(this.feeder.getBlockPos()) == this.feeder
-                && this.feeder.holdsFoodFor(dinosaur);
+        return feeds(dinosaur.level(), this.feeder.getBlockPos(), dinosaur) && !this.feeder.isRemoved();
     }
 
     /**
@@ -126,8 +140,7 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends RoundMeal<E> {
                 break;
             }
         }
-        // An emptied feeder stops showing food; otherwise SetHunting keeps waiting for it and the carnivore keeps
-        // walking back to an empty feeder.
+        // An emptied feeder stops showing food: its lid shuts.
         if (this.feeder.isEmpty()) {
             this.feeder.setTexture(false);
         }

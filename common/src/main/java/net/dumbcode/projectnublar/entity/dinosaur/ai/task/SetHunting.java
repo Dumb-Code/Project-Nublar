@@ -1,10 +1,8 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
-import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
-import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
 import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
@@ -52,26 +50,12 @@ public class SetHunting<E extends Dinosaur> extends ExtendedBehaviour<E> {
         }
 
         //Check for feeder first before starting hunt
-        return !knowsFeederWithFood(level, entity);
-    }
-
-    /**
-     * Returns whether the feeder that an animal remembers is open, holds food of its diet and is not one that it could
-     * not get to. Plants in a feeder do not keep a meat-eater from its hunt. It loads no chunk.
-     *
-     * @param level the level of the animal
-     * @param animal the animal
-     */
-    public static boolean knowsFeederWithFood(ServerLevel level, Dinosaur animal) {
-        BlockPos feeder = BrainUtil.getMemory(animal, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
-        return feeder != null && level.isLoaded(feeder)
-                && !animal.failedGoals().isFailedFeeder(feeder, level.getGameTime())
-                && level.getBlockEntity(feeder) instanceof DinosaurFeederBlockEntity block
-                && block.shouldDisplayFood && block.holdsFoodFor(animal);
+        return entity.foodFinds().usableFeeder(level, level.getGameTime()) == null;
     }
 
     @Override
     protected void start(E entity) {
         BrainUtil.setMemory(entity, MemoryModuleTypeInit.HUNTING.get(), true);
+        entity.ladderGates().mark();
     }
 }

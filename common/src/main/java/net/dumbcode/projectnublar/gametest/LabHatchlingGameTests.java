@@ -17,6 +17,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -52,7 +53,7 @@ public final class LabHatchlingGameTests {
             GameTestHelper helper) {
         BabyGameTests.prepare(helper);
         BlockPos feeder = new BlockPos(16, BabyGameTests.FLOOR_Y, 12);
-        PlacedBlocks food = new PlacedBlocks(helper).meatFeeder(feeder);
+        PlacedBlocks food = new PlacedBlocks(helper).openFeeder(feeder, Items.BEEF);
         BlockPos beside = helper.absolutePos(feeder.west());
         Dinosaur hatchling =
                 labHatchling(helper, EntityInit.VELOCIRAPTOR.get(), 0, BabyGameTests.at(4.5, 12.5));
@@ -83,8 +84,9 @@ public final class LabHatchlingGameTests {
             GameTestHelper helper) {
         BabyGameTests.prepare(helper);
         PlacedBlocks food =
-                new PlacedBlocks(helper).meatFeeder(new BlockPos(20, BabyGameTests.FLOOR_Y, 12));
-        food.meatFeeder(new BlockPos(5, BabyGameTests.FLOOR_Y, 12));
+                new PlacedBlocks(helper)
+                        .openFeeder(new BlockPos(20, BabyGameTests.FLOOR_Y, 12), Items.BEEF);
+        food.openFeeder(new BlockPos(5, BabyGameTests.FLOOR_Y, 12), Items.BEEF);
         Dinosaur hatchling = labHatchlingFiveBlocksFromHome(helper);
         food.startSequence()
                 .thenExecuteAfter(
@@ -127,7 +129,8 @@ public final class LabHatchlingGameTests {
         // Not straight behind the wall: vanilla's path search counts a way round a wall longer than
         // it is, 40 blocks for 25, and finds none above the follow range of 35.
         PlacedBlocks food =
-                new PlacedBlocks(helper).meatFeeder(new BlockPos(15, BabyGameTests.FLOOR_Y, 11));
+                new PlacedBlocks(helper)
+                        .openFeeder(new BlockPos(15, BabyGameTests.FLOOR_Y, 11), Items.BEEF);
         Dinosaur hatchling =
                 labHatchling(helper, EntityInit.VELOCIRAPTOR.get(), 0, BabyGameTests.at(11.5, 6.5));
         BabyGameTests.stopStrolls(hatchling);
@@ -187,7 +190,8 @@ public final class LabHatchlingGameTests {
             GameTestHelper helper) {
         BabyGameTests.prepare(helper);
         PlacedBlocks food =
-                new PlacedBlocks(helper).meatFeeder(new BlockPos(16, BabyGameTests.FLOOR_Y, 12));
+                new PlacedBlocks(helper)
+                        .openFeeder(new BlockPos(16, BabyGameTests.FLOOR_Y, 12), Items.BEEF);
         EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
         BabyGameTests.still(helper, type, 1, BabyGameTests.at(4.5, 14.5));
         Dinosaur hatchling = labHatchling(helper, type, 0, BabyGameTests.at(4.5, 12.5));
@@ -206,7 +210,8 @@ public final class LabHatchlingGameTests {
     public static void aLabHatchlingPastTheYoungBandIsFreeAndNotAlone(GameTestHelper helper) {
         BabyGameTests.prepare(helper);
         PlacedBlocks food =
-                new PlacedBlocks(helper).meatFeeder(new BlockPos(16, BabyGameTests.FLOOR_Y, 12));
+                new PlacedBlocks(helper)
+                        .openFeeder(new BlockPos(16, BabyGameTests.FLOOR_Y, 12), Items.BEEF);
         Dinosaur hatchling =
                 labHatchling(
                         helper, EntityInit.VELOCIRAPTOR.get(), 0.4, BabyGameTests.at(4.5, 12.5));

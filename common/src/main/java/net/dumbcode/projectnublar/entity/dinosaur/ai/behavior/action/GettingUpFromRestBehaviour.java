@@ -10,7 +10,10 @@ import net.tslat.smartbrainlib.util.BrainUtil;
 import java.util.Set;
 import java.util.function.ToIntFunction;
 
-/** Gets an animal up from its rest: its rising state lasts for a number of ticks, and then it stands. */
+/**
+ * Gets an animal up from its rest: its rising state lasts for a number of ticks, and then it stands. It belongs to the
+ * core activity, so an animal whose rest was cut gets up in every rung.
+ */
 public class GettingUpFromRestBehaviour <E extends Dinosaur> extends DelayedOnce<E> {
     private static final MemoryTest MEMORY_REQUIREMENTS = MemoryTest.builder(1).hasMemory(MemoryModuleTypeInit.GETTING_UP.get());
 
@@ -32,11 +35,14 @@ public class GettingUpFromRestBehaviour <E extends Dinosaur> extends DelayedOnce
     @Override
     protected void actOnce(E entity) {
         BrainUtil.clearMemory(entity, MemoryModuleTypeInit.GETTING_UP.get());
+        entity.ladderGates().mark();
     }
 
     @Override
     protected void stop(E entity) {
         super.stop(entity);
         BrainUtil.clearMemory(entity, MemoryModuleTypeInit.GETTING_UP.get());
+        // Only now it stands: its rising state lasts until this stop.
+        entity.ladderGates().mark();
     }
 }

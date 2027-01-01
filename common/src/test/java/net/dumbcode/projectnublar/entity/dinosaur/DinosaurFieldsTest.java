@@ -63,6 +63,8 @@ class DinosaurFieldsTest {
     private static final String FAILED_GOAL =
             "after a load the animal tries food, water or prey that it could not get to once more,"
                     + " and finds out again";
+    private static final String FOUND_FOOD =
+            "a hungry animal searches again within 2 seconds after a load";
     private static final String TEST_COUNT = "a count for tests";
     private static final String CLIENT_ONLY = "a client makes it again for what it draws";
 
@@ -144,6 +146,24 @@ class DinosaurFieldsTest {
                             "StandingGraze.isDue",
                             "a bite that waits for its look is lost, and the next one is due within"
                                     + " 30 seconds"),
+                    // The carcass and the plant that it found, and when it searches again.
+                    notSaved("FoodFinds.animal", "the animal itself"),
+                    notSaved("FoodFinds.nextCarcassTime", FOUND_FOOD),
+                    notSaved("FoodFinds.hasSearchedCarcass", FOUND_FOOD),
+                    notSaved("FoodFinds.carcass", FOUND_FOOD),
+                    notSaved("FoodFinds.avoided", FAILED_GOAL),
+                    notSaved("FoodFinds.avoidEndTime", FAILED_GOAL),
+                    notSaved("FoodFinds.nextPlantTime", FOUND_FOOD),
+                    notSaved("FoodFinds.noRoomTime", FOUND_FOOD),
+                    notSaved("FoodFinds.plant", FOUND_FOOD),
+                    notSaved(
+                            "FoodFinds.emptyScans",
+                            "after a load a hungry animal looks for its first choice of plant"
+                                    + " again, for a few looks"),
+                    // Which rungs are due.
+                    notSaved("LadderGates.animal", "the animal itself"),
+                    notSaved("LadderGates.isMarked", NEXT_TICK),
+                    notSaved("LadderGates.reloads", NEXT_TICK),
                     // Whether its diet holds meat.
                     notSaved(
                             "CarcassEntity.MeatDiet.checkedDiet",
@@ -370,6 +390,8 @@ class DinosaurFieldsTest {
                     "Dinosaur.water",
                     "Dinosaur.failedGoals",
                     "Dinosaur.standingGraze",
+                    "Dinosaur.foodFinds",
+                    "Dinosaur.ladderGates",
                     "Dinosaur.meatDiet",
                     "Dinosaur.saveContainer");
 

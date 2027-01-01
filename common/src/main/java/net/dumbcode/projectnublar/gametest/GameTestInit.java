@@ -4804,6 +4804,67 @@ public final class GameTestInit {
                 () -> LadderGameTests::aGallimimusBrainHoldsNoHuntBehaviourAndAVelociraptorBrainDoes);
         TEST_FUNCTIONS.register("theactivitybyteistherungofthebrain",
                 () -> LadderGameTests::theActivityByteIsTheRungOfTheBrain);
+        // F2.3 L5: the feed rung, and an animal always gets up.
+        TEST_FUNCTIONS.register("athirstyanimalthatknowswaterisinfeedandonethatknowsnoneisinidle",
+                () -> LadderGameTests::aThirstyAnimalThatKnowsWaterIsInFeedAndOneThatKnowsNoneIsInIdle);
+        TEST_FUNCTIONS.register("ahungryanimalthatonlyknowswaterisnotinfeed",
+                () -> LadderGameTests::aHungryAnimalThatOnlyKnowsWaterIsNotInFeed);
+        TEST_FUNCTIONS.register("athirstyonethatonlyknowsafeederisnotinfeed",
+                () -> LadderGameTests::aThirstyOneThatOnlyKnowsAFeederIsNotInFeed);
+        TEST_FUNCTIONS.register("adrinkfromwaterinreachstartswithnosourcememory",
+                () -> LadderGameTests::aDrinkFromWaterInReachStartsWithNoSourceMemory);
+        TEST_FUNCTIONS.register("asourcefoundbyascandecidesthepickofthattick",
+                () -> LadderGameTests::aSourceFoundByAScanDecidesThePickOfThatTick);
+        TEST_FUNCTIONS.register("onefoundinthetickafterthepickwaitsonetick",
+                () -> LadderGameTests::oneFoundInTheTickAfterThePickWaitsOneTick);
+        TEST_FUNCTIONS.register("acarcassfoundbyitssearchstartsfeedandiseaten",
+                () -> LadderGameTests::aCarcassFoundByItsSearchStartsFeedAndIsEaten);
+        TEST_FUNCTIONS.register("aplantfoundbyitsscanstartsfeedandiseatenwithitsfood",
+                () -> GrazeGameTests::aPlantFoundByItsScanStartsFeedAndIsEatenWithItsFood);
+        TEST_FUNCTIONS.register("eachsearchrunsonceperperiodwhoeverasks",
+                () -> LadderGameTests::eachSearchRunsOncePerPeriodWhoeverAsks);
+        TEST_FUNCTIONS.register("aplantscanthatfindsnoroominthereadbudgetisowedandrunsinthefirsttickwithroom",
+                () -> GrazeGameTests::aPlantScanThatFindsNoRoomInTheReadBudgetIsOwedAndRunsInTheFirstTickWithRoom);
+        TEST_FUNCTIONS.register("ashutfeedernearbydoesnothideaplantorafartheropenfeeder",
+                () -> GrazeGameTests::aShutFeederNearByDoesNotHideAPlantOrAFartherOpenFeeder);
+        TEST_FUNCTIONS.register("ashutfeederstartsnowalk",
+                () -> LadderGameTests::aShutFeederStartsNoWalk);
+        TEST_FUNCTIONS.register("anitemthatanotheranimaleatsendsitswalkanditslookwhilefeedgoesonforthefeeder",
+                () -> LadderGameTests::anItemThatAnotherAnimalEatsEndsItsWalkAndItsLookWhileFeedGoesOnForTheFeeder);
+        TEST_FUNCTIONS.register("asourcememorythatiserasedendsthewalkandthelookalthoughthesettercannotstart",
+                () -> LadderGameTests::aSourceMemoryThatIsErasedEndsTheWalkAndTheLookAlthoughTheSetterCannotStart);
+        TEST_FUNCTIONS.register("waterthatdriesinarealscanleavesnolookatitwhilefeedgoesonforthefeeder",
+                () -> LadderGameTests::waterThatDriesInARealScanLeavesNoLookAtItWhileFeedGoesOnForTheFeeder);
+        TEST_FUNCTIONS.register("ananimalinfeedforanitemdoesnoteatfromashutfeederinitsreach",
+                () -> LadderGameTests::anAnimalInFeedForAnItemDoesNotEatFromAShutFeederInItsReach);
+        TEST_FUNCTIONS.register("alidthatshutsduringamealendsthemeal",
+                () -> LadderGameTests::aLidThatShutsDuringAMealEndsTheMeal);
+        TEST_FUNCTIONS.register("waterthatdriesinthetickinwhichafightstartsleavesnosteptowardit",
+                () -> LadderGameTests::waterThatDriesInTheTickInWhichAFightStartsLeavesNoStepTowardIt);
+        TEST_FUNCTIONS.register("afightthatstartsonthewalktowaterendsthatwalkwithitsorderanditsstep",
+                () -> LadderGameTests::aFightThatStartsOnTheWalkToWaterEndsThatWalkWithItsOrderAndItsStep);
+        TEST_FUNCTIONS.register("arealfightthatcutsarealfeedwalkleavesnowalktothefeederandthechasegoeson",
+                () -> LadderGameTests::aRealFightThatCutsARealFeedWalkLeavesNoWalkToTheFeederAndTheChaseGoesOn);
+        TEST_FUNCTIONS.register("ananimalthatwalkstoitsfeederandeatsshowsthebytefeed",
+                () -> LadderGameTests::anAnimalThatWalksToItsFeederAndEatsShowsTheByteFeed);
+        TEST_FUNCTIONS.register("ahungryanimalgoesfromitsmouthfultoastockedfeederwithoutabreak",
+                () -> LadderGameTests::aHungryAnimalGoesFromItsMouthfulToAStockedFeederWithoutABreak);
+        TEST_FUNCTIONS.register("alyinghungryplanteaterstillfindsaplant",
+                () -> GrazeGameTests::aLyingHungryPlantEaterStillFindsAPlant);
+        TEST_FUNCTIONS.register("asleeperat60percenthungerbesideitsfeedersleepson",
+                () -> LadderGameTests::aSleeperAt60PercentHungerBesideItsFeederSleepsOn);
+        TEST_FUNCTIONS.register("wakesgetsupandeatsbelow25percent",
+                () -> LadderGameTests::wakesGetsUpAndEatsBelow25Percent);
+        TEST_FUNCTIONS.register("asleeperthatisurgentandwornoutrestsonuntilitsstaminaisattheline",
+                () -> LadderGameTests::aSleeperThatIsUrgentAndWornOutRestsOnUntilItsStaminaIsAtTheLine);
+        TEST_FUNCTIONS.register("astandingtiredurgentanimalthatknowswatergoesanddrinks",
+                () -> LadderGameTests::aStandingTiredUrgentAnimalThatKnowsWaterGoesAndDrinks);
+        TEST_FUNCTIONS.register("ananimalcutwhileitliesdowngetsuponceandhasnosittingmemoryleft",
+                () -> LadderGameTests::anAnimalCutWhileItLiesDownGetsUpOnceAndHasNoSittingMemoryLeft);
+        TEST_FUNCTIONS.register("cutinthemiddleofitsrest",
+                () -> LadderGameTests::cutInTheMiddleOfItsRest);
+        TEST_FUNCTIONS.register("aswimmerinfeedwithnopathclimbsout",
+                () -> ClimbOutGameTests::aSwimmerInFeedWithNoPathClimbsOut);
     }
 
     /**

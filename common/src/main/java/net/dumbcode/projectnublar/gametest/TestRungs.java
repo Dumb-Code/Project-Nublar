@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
@@ -30,7 +32,9 @@ import org.jetbrains.annotations.Nullable;
  * #besideTheRealOnes} it is a real animal, and the test behaviours run beside its own.
  *
  * <p>The test opens and shuts the gate of a rung itself. The fight has none: it is due while the
- * animal has an attack target. The idle rung is always due.
+ * animal has an attack target. The idle rung is always due. A gate that the test has opened or shut
+ * is the test's from then on: whatever the animal itself writes into it in its brain tick, the pick
+ * of the rung sees what the test wants. The gates that the test leaves alone are the animal's.
  */
 final class TestRungs extends SteppedRaptor {
     /**
@@ -40,6 +44,10 @@ final class TestRungs extends SteppedRaptor {
     private static @Nullable Rungs inMaking;
 
     private final Rungs rungs;
+
+    /** The gates that the test holds, and whether each is open. */
+    private final Map<DinoActivity, Boolean> held = new EnumMap<>(DinoActivity.class);
+
     private int activityWrites;
 
     private TestRungs(Level level, Rungs rungs) {
@@ -57,14 +65,36 @@ final class TestRungs extends SteppedRaptor {
         return new Rungs(true);
     }
 
-    /** Makes a rung due from the next brain tick on. It starts one tick after that. */
+    /**
+     * Makes a rung due from the next brain tick on, until {@link #shut}. It starts a tick later.
+     */
     void open(DinoActivity rung) {
-        BrainUtil.setMemory(this, gateOf(rung), true);
+        this.hold(rung, true);
     }
 
-    /** Takes back what {@link #open} did. */
+    /** Ends a rung in the next brain tick, and keeps it from being due until {@link #open}. */
     void shut(DinoActivity rung) {
-        BrainUtil.clearMemory(this, gateOf(rung));
+        this.hold(rung, false);
+    }
+
+    private void hold(DinoActivity rung, boolean isOpen) {
+        this.held.put(rung, isOpen);
+        this.writeGate(rung, isOpen);
+    }
+
+    private void writeGate(DinoActivity rung, boolean isOpen) {
+        if (isOpen) {
+            BrainUtil.setMemory(this, gateOf(rung), true);
+        } else {
+            BrainUtil.clearMemory(this, gateOf(rung));
+        }
+    }
+
+    /** The pick of the rung, at the end of the brain tick. */
+    @Override
+    public Optional<Activity> getCurrentRelevantActivity(Predicate<Activity> canRunActivity) {
+        this.held.forEach(this::writeGate);
+        return super.getCurrentRelevantActivity(canRunActivity);
     }
 
     private static MemoryModuleType<Boolean> gateOf(DinoActivity rung) {

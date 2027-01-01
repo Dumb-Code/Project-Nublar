@@ -257,6 +257,7 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
         if (animal.ledger().owns(Slot.EATING, this.owner, null)) {
             BrainUtil.clearMemory(animal, MemoryModuleTypeInit.IS_EATING.get());
             DinoAnimationUtils.setAnimationState(animal, "eat", false);
+            animal.ladderGates().mark();
         }
         if (!this.hasClipBegun) {
             // No clip began, so its way to the food goes on.
