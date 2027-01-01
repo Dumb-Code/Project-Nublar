@@ -1,0 +1,66 @@
+{
+  "entity_type": "minecraft:pig",
+  "stats": {
+    "max_health": 200,
+    "attack_damage": 5,
+    "defense": 2,
+    "speed": 0.5,
+    "energy": 200,
+    "hunger": 100,
+    "thirst": 100,
+    "drink_seconds_to_full": 20,
+    "stay_after_drink_ticks": [100, 200],
+    "stay_after_meal_ticks": [100, 200]
+  },
+  "group": {
+    "group_size_min": 1,
+    "group_size_max": 1,
+    "dominance_weights": {"age": 0.5, "size": 0.3, "aggression": 0.2}
+  },
+  "breeding": {
+    "egg_clutch_min": 0,
+    "egg_clutch_max": 0,
+    "hatch_success": 0,
+    "lab_hatch_success": 0,
+    "incubation_minutes": 30
+  },
+  "growth": {
+    "growth_days": 45,
+    "base_height_blocks": 1.0,
+    "young_size_ratios": {"hatchling": 0.08, "infant": 0.32}
+  },
+  "behaviour": {
+    "activity_window": "diurnal",
+    "call_interval_ticks": 3000,
+    "stress_threshold": 50,
+    "flee_or_stand": "flees",
+    "personal_space_radius": 5,
+    "intelligence_rating_min": 1,
+    "intelligence_rating_max": 1,
+    "tracking_range_chunks": 10
+  },
+  "diet": {
+    "diet": "projectnublar:none"
+  },
+  "fossil": {
+    "period": "cretaceous",
+    "biomes": {}
+  },
+  "carried_over": {
+    "eat_rate_per_day": 5.0,
+    "drink_rate_per_day": 5.0,
+    "hunger_drain_days": 2,
+    "thirst_drain_days": 1,
+    "stamina_drain_per_second": 2.0,
+    "uncomfortable_threshold": 0.75,
+    "rage_threshold": 0.4,
+    "can_form_group": false,
+    "max_social_need": 50,
+    "taming_trust_threshold": 100,
+    "vision_quality": 100,
+    "aggression_level": 80,
+    "intelligence": 10,
+    "fertility_chance": 100,
+    "immunity": 10
+  }
+}

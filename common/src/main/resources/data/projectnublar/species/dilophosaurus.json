@@ -66,7 +66,7 @@
     }
   },
   "behaviour": {
-    "_basis": "activity_window: D97. sleep_windows: D98, copied from the 1.20.1 species config. call_interval_ticks: backlog F2.0 table. stress_threshold: D13. flee_or_stand: D13, D50. personal_space_radius: D165. intelligence_rating_min and intelligence_rating_max: design document temperament table (docs/codebase-analysis.md section 7.3). default_special_gene: D43, D181. tracking_range_chunks: D964, the lead's decision of 2026-12-21. follow_range, view_cone_degrees and attack_reach absent: no value yet (L5). blind_spot_degrees: D717. lead_snap_distance: D788. hearing absent: the default 1.0 (D716). idle: F1.15, start values for the playtest (guesses); it waits still and stands for long spells. An act that is not named has the weight 1.",
+    "_basis": "activity_window: D97. sleep_windows: D98, copied from the 1.20.1 species config. call_interval_ticks: backlog F2.0 table. stress_threshold: D13. flee_or_stand: D13, D50. personal_space_radius: D165. intelligence_rating_min and intelligence_rating_max: design document temperament table (docs/codebase-analysis.md section 7.3). default_special_gene: D43, D181. tracking_range_chunks: D964, the lead's decision of 2026-12-21. follow_range, view_cone_degrees and attack_reach absent: no value yet (L5). blind_spot_degrees: D717. lead_snap_distance: D788. hearing absent: the default 1.0 (D716).",
     "activity_window": "cathemeral",
     "sleep_windows": [
       {"start": 2000, "end": 5000},
@@ -83,12 +83,40 @@
     "blind_spot_degrees": 0,
     "lead_snap_distance": 12,
     "idle": {
+      "_basis": "calm_ticks and acts: F1.15, start values for the playtest (guesses); it waits still and stands for long spells. An act that is not named has the weight 1. strolls: the lead's answers of 2026-12-31, the table of walks and stands; no kind has a weight, so each one has 1, a start value. looks: the lead's answers of 2026-12-31; chance 0.75 is a start value (\"most times\"), and range_blocks is the lead's. again_after_ticks: 20 seconds, the lead. check_every_ticks: about every 30 seconds, the lead. own_group_every_ticks: about once a minute, the lead. act_chances: the table of acts with a reason of 2026-12-31, start values; yawn: the lead. greet is 0 until F2.15, the lead. An act that is absent here has no clip in any model of the species. relaxed_after_ticks and used_to_ticks: the lead's answers of 2026-12-31. shallows: the lead's answers of 2026-12-31.",
       "calm_ticks": [320, 560],
       "acts": {
         "curious": 3,
         "lookleft": 2,
         "lookright": 2
-      }
+      },
+      "strolls": [
+        {"name": "wait_and_move", "walk_ticks": [80, 200], "stand_ticks": [400, 1200]},
+        {"name": "curious_wander", "walk_ticks": [60, 120], "stand_ticks": [160, 400]},
+        {"name": "long_roam", "walk_ticks": [400, 800], "stand_ticks": [400, 800]}
+      ],
+      "looks": {
+        "chance": 0.75,
+        "range_blocks": 16,
+        "again_after_ticks": 400,
+        "check_every_ticks": 600,
+        "own_group_every_ticks": 1200
+      },
+      "act_chances": {
+        "look_around": 0.5,
+        "sniff_air": 0.5,
+        "sniff_ground": 0.5,
+        "sneeze": 0.125,
+        "shake_head": 0.33,
+        "shake_body": 0.5,
+        "yawn": 0.33,
+        "scratch": 0.33,
+        "head_tilt": 0.67,
+        "greet": 0.0
+      },
+      "relaxed_after_ticks": [400, 600],
+      "used_to_ticks": 2400,
+      "shallows": 1.0
     }
   },
   "movement": {

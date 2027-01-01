@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -490,8 +492,8 @@ class SpeciesValidationTest {
     }
 
     /**
-     * {@code fossil.biomes}, {@code diet.prey_preferences} and {@code behaviour.idle.acts} are
-     * maps: their keys are data.
+     * {@code fossil.biomes}, {@code diet.prey_preferences}, {@code behaviour.idle.acts} and
+     * {@code behaviour.idle.act_chances} are maps: their keys are data.
      */
     @Test
     void theFreeFormMapsTakeAnyKey() {
@@ -501,8 +503,120 @@ class SpeciesValidationTest {
                 .addProperty("sauropoda", 0.2);
         json.getAsJsonObject("behaviour").getAsJsonObject("idle").getAsJsonObject("acts")
                 .addProperty("my_own_clip", 2);
+        json.getAsJsonObject("behaviour").getAsJsonObject("idle").getAsJsonObject("act_chances")
+                .addProperty("snort", 0.5);
 
         assertEquals(List.of(), SpeciesValidation.unknownKeys(json));
+    }
+
+    @Test
+    void anExtraKeyInAStrollOrInTheLooksIsNamed() {
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
+        JsonObject idle = json.getAsJsonObject("behaviour").getAsJsonObject("idle");
+        idle.getAsJsonArray("strolls").get(1).getAsJsonObject().addProperty("walk_block", 2);
+        idle.getAsJsonObject("looks").addProperty("range", 2);
+
+        assertEquals(Set.of("behaviour.idle.strolls[1].walk_block", "behaviour.idle.looks.range"),
+                Set.copyOf(SpeciesValidation.unknownKeys(json)));
+    }
+
+    @Test
+    void aStrollWithBothWalkKeysFails() {
+        assertStrollBreak("""
+                {"name": "odd", "walk_ticks": [20, 40], "walk_blocks": [2, 3],
+                 "stand_ticks": [20, 40]}""", "walk_blocks", "[2, 3]");
+    }
+
+    @Test
+    void withNoWalkKeyFails() {
+        assertStrollBreak("""
+                {"name": "odd", "stand_ticks": [20, 40]}""", "walk_ticks", "absent");
+    }
+
+    /** The first and the last allowed value load; the next one breaks one rule. */
+    @Test
+    void theNumbersOfAStrollKeepTheirRanges() {
+        String walk = """
+                {"name": "odd", "%s": %s, "stand_ticks": [20, 2400]}""";
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(
+                withStrolls(walk.formatted("walk_ticks", "[20, 2400]"))));
+        assertStrollBreak(walk.formatted("walk_ticks", "[19, 40]"), "walk_ticks", "[19, 40]");
+        assertStrollBreak(walk.formatted("walk_ticks", "[20, 2401]"), "walk_ticks", "[20, 2401]");
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(
+                withStrolls(walk.formatted("walk_blocks", "[1, 64]"))));
+        assertStrollBreak(walk.formatted("walk_blocks", "[0, 4]"), "walk_blocks", "[0, 4]");
+        assertStrollBreak(walk.formatted("walk_blocks", "[1, 65]"), "walk_blocks", "[1, 65]");
+
+        String stand = """
+                {"name": "odd", "walk_blocks": 2, "stand_ticks": %s, "weight": %d}""";
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(
+                withStrolls(stand.formatted("[20, 40]", 100))));
+        assertStrollBreak(stand.formatted("[19, 40]", 1), "stand_ticks", "[19, 40]");
+        assertStrollBreak(stand.formatted("[20, 2401]", 1), "stand_ticks", "[20, 2401]");
+        assertStrollBreak(stand.formatted("[20, 40]", 0), "weight", "0");
+        assertStrollBreak(stand.formatted("[20, 40]", 101), "weight", "101");
+    }
+
+    @Test
+    void aNinthKindFails() {
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(withStrolls(kinds(8))));
+        assertOneBreak(withStrolls(kinds(9)), "behaviour.idle.strolls[8]", "kind9");
+        assertOneBreak(withStrolls(""), "behaviour.idle.strolls", "empty");
+    }
+
+    private static String kinds(int count) {
+        return IntStream.rangeClosed(1, count).mapToObj("""
+                {"name": "kind%d", "walk_blocks": 2, "stand_ticks": 20}"""::formatted)
+                .collect(Collectors.joining(","));
+    }
+
+    /** No data can make a small act certain: it must stay a chance. */
+    @Test
+    void aLookChanceOf1FailsAndOneOf099Loads() {
+        assertChance("looks", "chance", 0.99);
+    }
+
+    @Test
+    void anActChanceOf1FailsAndOneOf0Loads() {
+        assertChance("act_chances", "yawn", 0);
+    }
+
+    private static void assertChance(String object, String key, double allowed) {
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(withIdle(object, key, allowed)));
+        String field = "behaviour.idle." + object + "." + key;
+        assertOneBreak(withIdle(object, key, 1), field, "1.0");
+        assertOneBreak(withIdle(object, key, -0.1), field, "-0.1");
+    }
+
+    @Test
+    void theLookRangeAndTheShallowsKeepTheirRanges() {
+        for (int allowed : new int[] {4, 32}) {
+            assertEquals(List.of(), SpeciesValidation.ruleBreaks(
+                    withIdle("looks", "range_blocks", allowed)), "" + allowed);
+        }
+        assertOneBreak(withIdle("looks", "range_blocks", 3), "behaviour.idle.looks.range_blocks",
+                "3");
+        assertOneBreak(withIdle("looks", "range_blocks", 33), "behaviour.idle.looks.range_blocks",
+                "33");
+        assertRange("behaviour.idle", "shallows", 0, 4, -0.5, 4.5);
+    }
+
+    private static SpeciesData withIdle(String object, String key, Number value) {
+        return edited(json -> json.getAsJsonObject("behaviour").getAsJsonObject("idle")
+                .getAsJsonObject(object).addProperty(key, value));
+    }
+
+    private static SpeciesData withStrolls(String entries) {
+        return edited(json -> json.getAsJsonObject("behaviour").getAsJsonObject("idle")
+                .add("strolls", JsonParser.parseString("[" + entries + "]")));
+    }
+
+    /** Asserts one rule break, on {@code key} of the one stroll, that names its kind. */
+    private static void assertStrollBreak(String stroll, String key, String value) {
+        SpeciesData data = withStrolls(stroll);
+        assertOneBreak(data, "behaviour.idle.strolls[0]." + key, value);
+        String message = SpeciesValidation.ruleBreaks(data).getFirst();
+        assertTrue(message.contains("the kind odd"), message);
     }
 
     @Test

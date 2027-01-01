@@ -50,6 +50,14 @@ public final class SpeciesValidation {
     /** A list index in a key path, such as the {@code [1]} of {@code look.palettes[1].offset}. */
     private static final Pattern LIST_INDEX = Pattern.compile("\\[\\d+]");
     private static final String IDLE_ACTS_FIELD = "behaviour.idle.acts";
+    private static final String STROLLS_FIELD = "behaviour.idle.strolls";
+    /** The least and the most ticks of a walk and of a stand. */
+    private static final InclusiveRange<Integer> STROLL_TICKS = new InclusiveRange<>(20, 2_400);
+    private static final InclusiveRange<Integer> STROLL_BLOCKS = new InclusiveRange<>(1, 64);
+    private static final int MAX_STROLL_WEIGHT = 100;
+    private static final int MIN_LOOK_RANGE_BLOCKS = 4;
+    private static final int MAX_LOOK_RANGE_BLOCKS = 32;
+    private static final double MAX_SHALLOWS = 4;
     private static final String PALETTES_FIELD = "look.palettes";
     private static final String FAMILIES_FIELD = "look.colour_families";
     private static final String LINKS_FIELD = "look.colour_links";
@@ -171,7 +179,8 @@ public final class SpeciesValidation {
      * counts, at any level. Both root load-condition keys are allowed. Fabric reads only
      * {@code fabric:load_conditions}, and NeoForge reads only {@code neoforge:conditions}.
      * Each loader ignores the other key. The keys of the free-form maps {@code fossil.biomes},
-     * {@code diet.prey_preferences} and {@code behaviour.idle.acts} are data, not checked. So are
+     * {@code diet.prey_preferences}, {@code behaviour.idle.acts} and
+     * {@code behaviour.idle.act_chances} are data, not checked. So are
      * the names of the models in {@code movement.gait_by_model}, but not the keys inside each
      * entry, which are those of {@code movement.gait}. The known keys come from the codecs
      * ({@link SpeciesData#BLOCK_CODECS} and {@code SpeciesData.NESTED_CODECS}), so this list
@@ -325,6 +334,11 @@ public final class SpeciesValidation {
      * its {@code upright_walk}, each shift -1 to 1 and 2 or 4 legs;
      * {@code behaviour.tracking_range_chunks} 1 to 32; {@code behaviour.idle.calm_ticks} 0 to 600,
      * and {@code behaviour.idle.acts} at most 24 weights that are not 1, each 0 to 100;
+     * {@code behaviour.idle.strolls} 1 to 8 kinds, each with {@code walk_ticks} (20 to 2,400) or
+     * {@code walk_blocks} (1 to 64), not both and not neither, with {@code stand_ticks} 20 to 2,400
+     * and {@code weight} 1 to 100; {@code behaviour.idle.looks.chance} and each value of
+     * {@code behaviour.idle.act_chances} 0 or more and below 1, so no data makes an act certain;
+     * {@code behaviour.idle.looks.range_blocks} 4 to 32 and {@code behaviour.idle.shallows} 0 to 4;
      * {@code movement.two_block_jump} true only for the Velociraptor and the Gallimimus, and
      * {@code behaviour.cornered_defence} only for the Gallimimus and the Parasaurolophus; {@code behaviour.hearing} 0 to 2;
      * {@code behaviour.blind_spot_degrees} not negative, and above 0 only with a view cone and at
@@ -726,6 +740,61 @@ public final class SpeciesValidation {
                 breaks.add(IDLE_ACTS_FIELD + "." + act.getKey(), act.getValue(),
                         "within 0 to " + IdleHabits.MAX_WEIGHT);
             }
+        }
+        checkStrolls(idle.strolls(), breaks);
+        breaks.chance("behaviour.idle.looks.chance", idle.looks().chance());
+        int lookRange = idle.looks().rangeBlocks();
+        if (lookRange < MIN_LOOK_RANGE_BLOCKS || lookRange > MAX_LOOK_RANGE_BLOCKS) {
+            breaks.add("behaviour.idle.looks.range_blocks", lookRange,
+                    "within " + MIN_LOOK_RANGE_BLOCKS + " to " + MAX_LOOK_RANGE_BLOCKS);
+        }
+        for (Map.Entry<String, Double> act : idle.actChances().entrySet()) {
+            breaks.chance("behaviour.idle.act_chances." + act.getKey(), act.getValue());
+        }
+        breaks.within("behaviour.idle.shallows", idle.shallows(), 0, MAX_SHALLOWS);
+    }
+
+    private static void checkStrolls(List<IdleHabits.Stroll> strolls, Breaks breaks) {
+        int most = IdleHabits.Stroll.MAX_KINDS;
+        if (strolls.isEmpty()) {
+            breaks.add(STROLLS_FIELD, "empty", "1 to " + most + " kinds");
+        } else if (strolls.size() > most) {
+            breaks.add(STROLLS_FIELD + "[" + most + "]", strolls.get(most).name(),
+                    "at most " + most + " kinds, not " + strolls.size());
+        }
+        for (int i = 0; i < strolls.size(); i++) {
+            checkStroll(STROLLS_FIELD + "[" + i + "]", strolls.get(i), breaks);
+        }
+    }
+
+    private static void checkStroll(String path, IdleHabits.Stroll stroll, Breaks breaks) {
+        String kind = "for the kind " + stroll.name() + ": ";
+        InclusiveRange<Integer> walkTicks = stroll.walkTicks();
+        InclusiveRange<Integer> walkBlocks = stroll.walkBlocks();
+        if (walkTicks == null && walkBlocks == null) {
+            breaks.add(path + ".walk_ticks", "absent", kind + "walk_ticks or walk_blocks");
+        } else if (walkTicks != null && walkBlocks != null) {
+            breaks.add(path + ".walk_blocks", walkBlocks,
+                    kind + "walk_ticks or walk_blocks, not both");
+        }
+        if (walkTicks != null) {
+            checkInside(path + ".walk_ticks", walkTicks, STROLL_TICKS, kind, breaks);
+        }
+        if (walkBlocks != null) {
+            checkInside(path + ".walk_blocks", walkBlocks, STROLL_BLOCKS, kind, breaks);
+        }
+        checkInside(path + ".stand_ticks", stroll.standTicks(), STROLL_TICKS, kind, breaks);
+        if (stroll.weight() < 1 || stroll.weight() > MAX_STROLL_WEIGHT) {
+            breaks.add(path + ".weight", stroll.weight(),
+                    kind + "within 1 to " + MAX_STROLL_WEIGHT);
+        }
+    }
+
+    private static void checkInside(String field, InclusiveRange<Integer> value,
+                                    InclusiveRange<Integer> allowed, String kind, Breaks breaks) {
+        if (!allowed.contains(value)) {
+            breaks.add(field, value, kind + "within " + allowed.minInclusive() + " to "
+                    + allowed.maxInclusive());
         }
     }
 
@@ -1318,6 +1387,13 @@ public final class SpeciesValidation {
         void within(String field, double value, double low, double high) {
             if (Double.isFinite(value) && (value < low || value > high)) {
                 add(field, value, "within " + low + " to " + high);
+            }
+        }
+
+        /** A draw that can always fail: 1 would make it certain. */
+        void chance(String field, double value) {
+            if (Double.isFinite(value) && (value < 0 || value >= 1)) {
+                add(field, value, "0 or more and below 1");
             }
         }
 

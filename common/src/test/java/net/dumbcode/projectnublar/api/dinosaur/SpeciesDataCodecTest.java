@@ -18,6 +18,7 @@ import java.io.Reader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +28,7 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.animation.Act;
 import net.dumbcode.projectnublar.api.animation.IdleHabits;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.InclusiveRange;
@@ -117,8 +119,7 @@ class SpeciesDataCodecTest {
                         Optional.of("hyper_intelligence"), 10,
                         Optional.of(32.0), Optional.of(120.0), Optional.of(3.5),
                         new SpeciesData.Senses(1.5, 30, false, 16),
-                        new IdleHabits(new InclusiveRange<>(150, 350),
-                                Map.of("sniffair", 3, "yawn", 0))),
+                        idle()),
                 new SpeciesData.Diet(Constants.modLoc("tyrannosaurus_rex"),
                         Map.of("ceratopsidae", 0.4, "hadrosauridae", 0.6), List.of("paraves"),
                         List.of("tyrannosauridae")),
@@ -161,6 +162,18 @@ class SpeciesDataCodecTest {
                 new SpeciesData.Mouth(Optional.of(new SpeciesData.SpitOpening(-0.25, 3, 1.5))),
                 BodyProfile.FALLBACK,
                 Optional.of(new SpeciesData.Eyeshine(0xC8F03C, 0.4)));
+    }
+
+    /** Idle habits whose every number is different, with a stroll of each form. */
+    private static IdleHabits idle() {
+        return new IdleHabits(new InclusiveRange<>(150, 350), Map.of("sniffair", 3, "yawn", 0),
+                List.of(new IdleHabits.Stroll("patrol", new InclusiveRange<>(210, 410), null,
+                                new InclusiveRange<>(220, 520), 1),
+                        new IdleHabits.Stroll("steps", null, new InclusiveRange<>(2, 7),
+                                new InclusiveRange<>(330, 630), 5)),
+                new IdleHabits.Looks(0.7, 17, 401, 601, 1201),
+                Map.of("look_around", 0.45, "peek", 0.65),
+                new InclusiveRange<>(405, 605), 2401, 1.25);
     }
 
     /** A gait whose every number is different, of an animal on four legs. */
@@ -405,7 +418,8 @@ class SpeciesDataCodecTest {
     void theNestedListNamesEveryNestedRecord() {
         Set<String> freeFormMaps =
                 Set.of("fossil.biomes", "diet.prey_preferences", "look.named_variants.genes",
-                        "behaviour.idle.acts", "movement.gait_by_model");
+                        "behaviour.idle.acts", "behaviour.idle.act_chances",
+                        "movement.gait_by_model");
         JsonObject json = toJson(withColourGroups());
         json.getAsJsonObject("look").add("named_variants", JsonParser.parseString("""
                 [{"id": "blue", "skin": "plain", "genes": {"aggression": 40}}]"""));
@@ -670,7 +684,15 @@ class SpeciesDataCodecTest {
     void theIdleHabitsReadTheirKeys() {
         JsonObject json = toJson(full());
         assertEquals(JsonParser.parseString("""
-                {"calm_ticks": [150, 350], "acts": {"sniffair": 3, "yawn": 0}}"""),
+                {"calm_ticks": [150, 350], "acts": {"sniffair": 3, "yawn": 0},
+                 "strolls": [
+                   {"name": "patrol", "walk_ticks": [210, 410], "stand_ticks": [220, 520]},
+                   {"name": "steps", "walk_blocks": [2, 7], "stand_ticks": [330, 630],
+                    "weight": 5}],
+                 "looks": {"chance": 0.7, "range_blocks": 17, "again_after_ticks": 401,
+                           "check_every_ticks": 601, "own_group_every_ticks": 1201},
+                 "act_chances": {"look_around": 0.45, "peek": 0.65},
+                 "relaxed_after_ticks": [405, 605], "used_to_ticks": 2401, "shallows": 1.25}"""),
                 json.getAsJsonObject("behaviour").get("idle"));
 
         IdleHabits read = parse(json).getOrThrow().behaviour().idle();
@@ -678,6 +700,11 @@ class SpeciesDataCodecTest {
         assertEquals(3, read.weightOf("sniffair"));
         assertEquals(0, read.weightOf("yawn"));
         assertEquals(1, read.weightOf("scratch"), "an act that the file does not name");
+        assertEquals(idle(), read);
+        assertEquals(0.45, read.chanceOf(Act.LOOK_AROUND), DELTA);
+        assertEquals(0.65, read.chanceOf(Act.PEEK_LEFT), DELTA);
+        assertEquals(0.65, read.chanceOf(Act.PEEK_RIGHT), DELTA);
+        assertEquals(0, read.chanceOf(Act.SNORT), DELTA, "an act that the file does not name");
 
         json.getAsJsonObject("behaviour").getAsJsonObject("idle").remove("acts");
         assertEquals(Map.of(), parse(json).getOrThrow().behaviour().idle().actWeights());
@@ -694,6 +721,83 @@ class SpeciesDataCodecTest {
 
         assertEquals(new IdleHabits(calm, Map.of("yawn", 2)),
                 new IdleHabits(calm, Map.of("yawn", 2, "sneeze", 1)));
+    }
+
+    /** The client code and its tests give the two old parts only, until the acts move. */
+    @Test
+    void theConstructorOfTwoArgumentsGivesTheDefaultStrollsAndLooks() {
+        InclusiveRange<Integer> calm = new InclusiveRange<>(150, 350);
+        IdleHabits habits = new IdleHabits(calm, Map.of("yawn", 2));
+
+        assertEquals(calm, habits.calmTicks());
+        assertEquals(Map.of("yawn", 2), habits.actWeights());
+        assertEquals(List.of(new IdleHabits.Stroll("stroll", new InclusiveRange<>(100, 200), null,
+                new InclusiveRange<>(200, 600), 1)), habits.strolls());
+        assertEquals(new IdleHabits.Looks(0.5, 16, 400, 600, 1200), habits.looks());
+        assertEquals(Map.of(), habits.actChances());
+        assertEquals(new InclusiveRange<>(400, 600), habits.relaxedAfterTicks());
+        assertEquals(2400, habits.usedToTicks());
+        assertEquals(0, habits.shallows(), DELTA);
+    }
+
+    /** One number of each species, from the lead's tables of 2026-12-31. */
+    @Test
+    void theSevenShippedFilesReadTheirStrollsAndLooks() {
+        assertEquals(new InclusiveRange<>(800, 1800),
+                stroll("tyrannosaurus_rex", "long_patrol").walkTicks());
+        assertEquals(new InclusiveRange<>(2, 3), stroll("triceratops", "steps").walkBlocks());
+        assertEquals(new InclusiveRange<>(16, 16),
+                stroll("brachiosaurus", "body_length").walkBlocks());
+        assertEquals(24, shippedIdle("gallimimus").looks().rangeBlocks());
+        assertEquals(60, shippedIdle("velociraptor").looks().againAfterTicks());
+        assertEquals(List.of("wait_and_move", "curious_wander", "long_roam"),
+                shippedIdle("dilophosaurus").strolls().stream().map(IdleHabits.Stroll::name)
+                        .toList());
+        assertEquals(300, shippedIdle("parasaurolophus").looks().checkEveryTicks());
+    }
+
+    private static IdleHabits.Stroll stroll(String species, String name) {
+        return shippedIdle(species).strolls().stream().filter(kind -> kind.name().equals(name))
+                .findFirst().orElseThrow();
+    }
+
+    private static IdleHabits shippedIdle(String species) {
+        return shipped(species).behaviour().idle();
+    }
+
+    @Test
+    void theLookAroundChanceIsReadFromItsKey() {
+        for (String species : SHIPPED) {
+            assertEquals(0.5, shippedIdle(species).chanceOf(Act.LOOK_AROUND), DELTA, species);
+        }
+    }
+
+    /** No Gallimimus model has these three clips; every other species has the greeting. */
+    @Test
+    void theShippedGallimimusHasNoSneezeYawnOrGreetKey() {
+        Set<String> keys = shippedIdle("gallimimus").actChances().keySet();
+        for (Act act : List.of(Act.SNEEZE, Act.YAWN, Act.GREET)) {
+            assertFalse(keys.contains(act.key()), act.key());
+            assertTrue(shippedIdle("velociraptor").actChances().containsKey(act.key()), act.key());
+        }
+    }
+
+    /** D176: no sitting without a clip for it. So each key is that of an act, and none sits. */
+    @Test
+    void noShippedSpeciesHasASitAct() {
+        Set<String> acts = Arrays.stream(Act.values()).map(Act::key).collect(Collectors.toSet());
+        assertFalse(acts.contains("sit"));
+        for (String species : SHIPPED) {
+            Set<String> keys = shippedIdle(species).actChances().keySet();
+            assertTrue(acts.containsAll(keys), species + ": " + keys);
+        }
+    }
+
+    @Test
+    void theVelociraptorHasTheShallowsZero() {
+        assertEquals(0, shippedIdle("velociraptor").shallows(), DELTA);
+        assertEquals(0.5, shippedIdle("gallimimus").shallows(), DELTA);
+        assertEquals(1, shippedIdle("triceratops").shallows(), DELTA);
     }
 
     @Test
@@ -982,7 +1086,9 @@ class SpeciesDataCodecTest {
                 "body.waterline", "mouth", "mouth.spit_opening", "mouth.spit_opening.side",
                 "mouth.spit_opening.up", "mouth.spit_opening.forward", "behaviour.hearing",
                 "behaviour.sleep_windows.start", "behaviour.idle", "behaviour.idle.calm_ticks",
-                "behaviour.idle.acts", "movement.two_block_jump", "diet.avoids",
+                "behaviour.idle.acts", "behaviour.idle.strolls.walk_blocks",
+                "behaviour.idle.looks.chance", "behaviour.idle.act_chances",
+                "movement.two_block_jump", "diet.avoids",
                 "body.spine", "body.spine.nose_reach", "body.spine.trunk",
                 "body.spine.trunk.ahead", "body.spine.trunk.top", "movement.turn_radius_blocks",
                 "movement.adult_step_height_blocks", "movement.path_node_cap", "movement.leaves",

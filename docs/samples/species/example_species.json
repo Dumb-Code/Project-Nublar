@@ -208,12 +208,68 @@
     "cornered_defence": false,
     "_lead_snap_distance": "Optional. 4 to 32, default 12. The distance at which a lead snaps, in blocks.",
     "lead_snap_distance": 12,
-    "_idle": "Optional. How the animal spends its time while it stands: it is calm, does one act, and is calm again. Default: calm for 240 to 440 ticks, and each act as often as the others.",
+    "_idle": "Optional. What the animal does while nothing is due: how it strolls and stands, when it looks at somebody, and its small acts. Default: calm for 240 to 440 ticks, each act as often as the others, and the default of each key below.",
     "idle": {
       "_calm_ticks": "Required. 0 to 600, in ticks: the least and the most time before an act.",
       "calm_ticks": [240, 440],
       "_acts": "Optional. Whole numbers, 0 to 100: how often an act comes against the others, by the name of its clip. An act that is not here has 1. With 0 it never comes. At most 24 names, each at most 32 bytes.",
-      "acts": {"sniffair": 3, "sniffground": 3, "yawn": 0}
+      "acts": {"sniffair": 3, "sniffground": 3, "yawn": 0},
+      "_strolls": "Optional. 1 to 8 kinds of walk, each with the stand after it. Default: one kind, a walk of 100 to 200 ticks and a stand of 200 to 600.",
+      "strolls": [
+        {
+          "_name": "Required. What a message about the kind calls it.",
+          "name": "patrol",
+          "_walk_ticks": "20 to 2400, in ticks: the least and the most time of the walk. A kind has walk_ticks or walk_blocks, never both and never neither.",
+          "walk_ticks": [200, 400],
+          "_stand_ticks": "Required. 20 to 2400, in ticks: the least and the most time of the stand.",
+          "stand_ticks": [200, 500],
+          "_weight": "Optional. 1 to 100, default 1. How often the kind comes against the others.",
+          "weight": 2
+        },
+        {
+          "name": "steps",
+          "_walk_blocks": "1 to 64, in blocks: the least and the most way of the walk.",
+          "walk_blocks": [2, 3],
+          "stand_ticks": [600, 1800]
+        }
+      ],
+      "_looks": "Optional. When the animal looks at somebody. Default: the values 0.5, 16, 400, 600 and 1200.",
+      "looks": {
+        "_chance": "Required. 0 or more and below 1. The chance of a look at somebody who walks by.",
+        "chance": 0.75,
+        "_range_blocks": "Required. 4 to 32, in blocks. How near somebody must be for that look.",
+        "range_blocks": 16,
+        "_again_after_ticks": "Required. In ticks. How long the same one gets no further look.",
+        "again_after_ticks": 400,
+        "_check_every_ticks": "Required. In ticks. The middle of the time between two looks for danger. Each time is drawn anew, from half of it to one and a half.",
+        "check_every_ticks": 600,
+        "_own_group_every_ticks": "Required. In ticks. The time between two looks at its own group.",
+        "own_group_every_ticks": 1200
+      },
+      "_act_chances": "Optional. Each 0 or more and below 1. The chance of a small act when it has its reason. An act that is not here has 0. An act that the model has no clip for does nothing.",
+      "act_chances": {
+        "look_around": 0.5,
+        "sniff_air": 0.5,
+        "sniff_ground": 0.5,
+        "sneeze": 0.125,
+        "shake_head": 0.33,
+        "shake_body": 0.5,
+        "yawn": 0.33,
+        "scratch": 0.33,
+        "second_pose": 0.5,
+        "claw_tap": 0.5,
+        "peek": 0.67,
+        "head_tilt": 0.67,
+        "snort": 0.5,
+        "two_legs": 0.33,
+        "greet": 0.0
+      },
+      "_relaxed_after_ticks": "Optional. In ticks, default 400 to 600: the least and the most time that it stands with nobody near and no need before one relaxed act.",
+      "relaxed_after_ticks": [400, 600],
+      "_used_to_ticks": "Optional. In ticks, default 2400. How long somebody stays around until the animal is used to them.",
+      "used_to_ticks": 2400,
+      "_shallows": "Optional. 0 to 4, default 0. How much the animal likes to stand in shallow water. 0: not at all.",
+      "shallows": 0.5
     }
   },
 

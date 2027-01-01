@@ -2,12 +2,17 @@ package net.dumbcode.projectnublar.data;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,6 +25,8 @@ import java.util.TreeSet;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.RepositoryFiles;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.animation.Act;
+import net.dumbcode.projectnublar.api.animation.IdleHabits;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesValidation;
 import net.dumbcode.projectnublar.config.ColourGates;
@@ -32,12 +39,13 @@ import org.junit.jupiter.api.Test;
 /**
  * The documented species sample, {@code docs/samples/species/example_species.json} (F2.1A): it
  * loads as a data pack file does, it has every key that a species file can have, each with a note,
- * and no data folder holds it.
+ * and no data folder holds it. And the smallest file, {@code minimal.json} of the test resources.
  */
 class SpeciesSampleTest {
     private static final Path SAMPLE =
             Path.of("docs", "samples", "species", "example_species.json");
     private static final Identifier ID = Constants.modLoc("example_species");
+    private static final String MINIMAL = "/species_examples/minimal.json";
     private static final String NOTE_PREFIX = "_";
 
     @BeforeAll
@@ -90,6 +98,114 @@ class SpeciesSampleTest {
             }
         }
         assertEquals(Set.of(), missing);
+    }
+
+    /** The list is written out here, so a record that the key walk does not know fails too. */
+    @Test
+    void theFullExampleHoldsEveryKeyOfTheIdleBlock() throws IOException {
+        Set<String> inSample = new TreeSet<>();
+        addPaths("", sample(), inSample);
+        for (String key :
+                List.of(
+                        "calm_ticks",
+                        "acts",
+                        "strolls.name",
+                        "strolls.walk_ticks",
+                        "strolls.walk_blocks",
+                        "strolls.stand_ticks",
+                        "strolls.weight",
+                        "looks.chance",
+                        "looks.range_blocks",
+                        "looks.again_after_ticks",
+                        "looks.check_every_ticks",
+                        "looks.own_group_every_ticks",
+                        "relaxed_after_ticks",
+                        "used_to_ticks",
+                        "shallows")) {
+            assertTrue(inSample.contains("behaviour.idle." + key), key);
+            assertTrue(SpeciesValidation.knownKeyPaths().contains("behaviour.idle." + key), key);
+        }
+        for (Act act : Act.values()) {
+            if (!act.key().isEmpty()) {
+                String path = "behaviour.idle.act_chances." + act.key();
+                assertTrue(inSample.contains(path), path);
+            }
+        }
+    }
+
+    @Test
+    void aBadStrollStopsTheFileAndNamesTheSpeciesTheKindAndTheKey() throws IOException {
+        for (String key : List.of("walk_blocks", "stand_ticks")) {
+            JsonObject file = sample();
+            JsonObject stroll =
+                    file.getAsJsonObject("behaviour")
+                            .getAsJsonObject("idle")
+                            .getAsJsonArray("strolls")
+                            .get(1)
+                            .getAsJsonObject();
+            stroll.add(key, JsonParser.parseString("[40, 30]"));
+            List<String> lines = new ArrayList<>();
+
+            assertEquals(Map.of(), load(file, lines));
+            assertEquals(1, lines.size(), lines.toString());
+            for (String name : List.of("example_species", stroll.get("name").getAsString(), key)) {
+                assertTrue(lines.getFirst().contains(name), lines.getFirst());
+            }
+        }
+    }
+
+    /**
+     * {@code minimal.json} has the required keys alone: without any one of them it does not load,
+     * and what it leaves out has the value of the fallback record, which names no optional key.
+     */
+    @Test
+    void theMinimalFileLoadsWithEveryDefault() throws IOException {
+        JsonObject file = minimal();
+        assertEquals(List.of(), SpeciesValidation.unknownKeys(file));
+        SpeciesData data = SpeciesData.CODEC.parse(JsonOps.INSTANCE, file).getOrThrow();
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(data));
+        assertEquals(IdleHabits.DEFAULT, data.behaviour().idle());
+        assertEquals(SpeciesData.FALLBACK, data);
+
+        for (String block : file.keySet()) {
+            JsonObject without = minimal();
+            without.remove(block);
+            assertTrue(SpeciesData.CODEC.parse(JsonOps.INSTANCE, without).isError(), block);
+            if (file.get(block).isJsonObject()) {
+                for (String key : file.getAsJsonObject(block).keySet()) {
+                    JsonObject shorter = minimal();
+                    shorter.getAsJsonObject(block).remove(key);
+                    assertTrue(
+                            SpeciesData.CODEC.parse(JsonOps.INSTANCE, shorter).isError(),
+                            block + "." + key);
+                }
+            }
+        }
+    }
+
+    private static JsonObject minimal() throws IOException {
+        try (InputStream stream = SpeciesSampleTest.class.getResourceAsStream(MINIMAL)) {
+            assertNotNull(stream, MINIMAL);
+            Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8);
+            return JsonParser.parseReader(reader).getAsJsonObject();
+        }
+    }
+
+    /** Loads {@code file} as {@link #ID}, with the lines of its problems into {@code lines}. */
+    private static Map<EntityType<?>, SpeciesData> load(JsonObject file, List<String> lines) {
+        return SpeciesReloadListener.decodeAll(
+                Map.of(ID, file),
+                _ -> Optional.empty(),
+                _ -> Optional.of(EntityTypes.COW),
+                ColourGates.DEFAULTS,
+                lines::add,
+                lines::add,
+                new SpeciesReloadListener.BodySheets(
+                        WeightClassReloadListener.builtIn(),
+                        WeightClassReloadListener.builtIn(),
+                        lines::add,
+                        lines::add),
+                new ReferenceReport.SpeciesCheck(Set.of(Constants.modLoc("velociraptor"))));
     }
 
     @Test

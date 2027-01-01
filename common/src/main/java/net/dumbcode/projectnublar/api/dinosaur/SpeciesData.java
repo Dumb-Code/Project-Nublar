@@ -162,10 +162,10 @@ public record SpeciesData(
      * an object, or each entry of a list. A record inside a nested record adds its own key to the
      * path, with no list index ({@code look.palettes.offset}). The one list of nested records:
      * {@link SpeciesValidation#unknownKeys} reads their known keys from it. The free-form maps
-     * {@code fossil.biomes}, {@code diet.prey_preferences} and {@code behaviour.idle.acts} are not
-     * records, so they are not in it. Neither is {@code movement.gait_by_model}, whose keys are
-     * names of models: each of its entries is a {@code movement.gait}. Its iteration order is
-     * unspecified.
+     * {@code fossil.biomes}, {@code diet.prey_preferences}, {@code behaviour.idle.acts} and
+     * {@code behaviour.idle.act_chances} are not records, so they are not in it. Neither is
+     * {@code movement.gait_by_model}, whose keys are names of models: each of its entries is a
+     * {@code movement.gait}. Its iteration order is unspecified.
      */
     static final Map<String, MapCodec<?>> NESTED_CODECS = Map.ofEntries(
             Map.entry(GROUP_KEY + ".dominance_weights", DominanceWeights.MAP_CODEC),
@@ -182,6 +182,8 @@ public record SpeciesData(
             Map.entry(BEHAVIOUR_KEY + ".sleep_windows", SleepWindow.MAP_CODEC),
             Map.entry(BEHAVIOUR_KEY + ".shifted_sleep_windows", SleepWindow.MAP_CODEC),
             Map.entry(BEHAVIOUR_KEY + ".idle", IdleHabits.MAP_CODEC),
+            Map.entry(BEHAVIOUR_KEY + ".idle.strolls", IdleHabits.Stroll.MAP_CODEC),
+            Map.entry(BEHAVIOUR_KEY + ".idle.looks", IdleHabits.Looks.MAP_CODEC),
             Map.entry(LOOK_KEY + ".variants", Variant.MAP_CODEC),
             Map.entry(LOOK_KEY + ".variants.model", SkinModel.MAP_CODEC),
             Map.entry(LOOK_KEY + ".variants.overrides", SkinProfile.Overrides.MAP_CODEC),

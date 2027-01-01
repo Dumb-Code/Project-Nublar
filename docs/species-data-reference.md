@@ -2,7 +2,7 @@
 
 Each Beta species has one file, `data/projectnublar/species/<species>.json`. The file name is the path of the entity id: `tyrannosaurus_rex.json` holds `projectnublar:tyrannosaurus_rex`. A data pack can replace a file.
 
-The keys sit in blocks, such as `stats` and `group`. Each block has a `_basis` note that names the source of its values. A key that starts with `_` is a note, and the game skips it. Any other unknown key stops the file from loading, also inside an object such as `dominance_weights` or a list entry such as a `sleep_windows` window. One list is different: a mistake in an entry of `look.variants` leaves out only that skin set (see "Skin sets"). Both load-condition keys are allowed at the top level. Fabric reads only `fabric:load_conditions`, and NeoForge reads only `neoforge:conditions`. Each loader ignores the other loader's key. A file whose conditions are met loads with its own values. The keys of `prey_preferences` and the entries of `avoids` and `never_attacks` are clade names (see "Clades and prey lists"); an unknown name does not stop the file. The keys of `idle.acts` are names of clips; a name that no model has does nothing, and it does not stop the file. The keys of `fossil.biomes` must match the biome groups listed below. A value that breaks a rule also stops the file from loading. Every number must be finite: a number too large to read, such as `1e400`, reads as infinity and stops the file.
+The keys sit in blocks, such as `stats` and `group`. Each block has a `_basis` note that names the source of its values. A key that starts with `_` is a note, and the game skips it. Any other unknown key stops the file from loading, also inside an object such as `dominance_weights` or a list entry such as a `sleep_windows` window. One list is different: a mistake in an entry of `look.variants` leaves out only that skin set (see "Skin sets"). Both load-condition keys are allowed at the top level. Fabric reads only `fabric:load_conditions`, and NeoForge reads only `neoforge:conditions`. Each loader ignores the other loader's key. A file whose conditions are met loads with its own values. The keys of `prey_preferences` and the entries of `avoids` and `never_attacks` are clade names (see "Clades and prey lists"); an unknown name does not stop the file. The keys of `idle.acts` are names of clips; a name that no model has does nothing, and it does not stop the file. The keys of `idle.act_chances` are names of acts, with the same rule. The keys of `fossil.biomes` must match the biome groups listed below. A value that breaks a rule also stops the file from loading. Every number must be finite: a number too large to read, such as `1e400`, reads as infinity and stops the file.
 
 How to read the table:
 
@@ -69,7 +69,7 @@ How to read the table:
 | `blind_spot_degrees` | `behaviour` | number | Optional, default 0. Not negative. The angle ahead of the snout in which the species sees nothing. Above 0 it needs `view_cone_degrees`, and it is at most 0.6 of half of `view_cone_degrees`. 0 in all seven Beta files (D717) | planned: F2.21 |
 | `cornered_defence` | `behaviour` | boolean | Optional, default false. A cornered adult attacks the threat. True only in the files of the Gallimimus and the Parasaurolophus; true in another species' file stops that file (D711) | planned: F2.21 |
 | `lead_snap_distance` | `behaviour` | number | Optional, default 12. 4 to 32. The distance at which a lead on the animal snaps, in blocks. 12 in all seven Beta files (D788) | planned: F2.23 |
-| `idle` | `behaviour` | object: `calm_ticks` (list of 2 whole numbers: the least and the most), `acts` (object: name of a clip to whole number) | Optional (see "Idle"). Absent: calm for 240 to 440 ticks, and each act as often as the others. All seven Beta files have it | `SpeciesProjection` (for `IdleRhythm`, on the clients) |
+| `idle` | `behaviour` | object: `calm_ticks` (list of 2 whole numbers: the least and the most), `acts` (object: name of a clip to whole number), `strolls` (list of objects), `looks` (object), `act_chances` (object: key of an act to number), `relaxed_after_ticks` (list of 2 whole numbers), `used_to_ticks` (whole number), `shallows` (number) | Optional (see "Idle"). Absent: calm for 240 to 440 ticks, each act as often as the others, and the default of each other key. All seven Beta files have it | `SpeciesProjection` (`calm_ticks` and `acts`, for `IdleRhythm` on the clients); the other keys have no reader yet (F2.3) |
 | `walk_speed` | `movement` | number | Optional. 0.5 to 8, in blocks per second. The normal pace of an adult: its ground speed at the speed modifier 1.0 (D960). A file has both `walk_speed` and `run_speed`, or neither | `GenomeEffects` |
 | `run_speed` | `movement` | number | Optional. 0.5 to 12, in blocks per second, and at or above `walk_speed`. The run of an adult to its attack target, through `Dinosaur.runModifier` (D960, D969). A file has both speeds, or neither | `Dinosaur` |
 | `turn_rate_deg_per_tick` | `movement` | number | Optional, default 10. 2 to 30. The top turn rate of an adult, in degrees per tick. No Beta file sets it | `Dinosaur`, `SpeciesProjection` |
@@ -152,6 +152,82 @@ The acts are the clips `idle2`, `sniffair`, `sniffair_2`, `sniffground`, `lookle
 | Brachiosaurus | 240 to 400 | `lookleft` 2, `lookright` 2, `sniffair` 2 |
 | Gallimimus | 100 to 200 | `lookleft` 3, `lookright` 3 |
 | Parasaurolophus | 160 to 320 | `quadruped_to_stand` 4, `sniffground` 3, `lookleft` 2, `lookright` 2 |
+
+### Strolls, looks and small acts
+
+These keys are on the server only. They do nothing in the game yet: the later tasks of F2.3 read them.
+
+| Key | Type | Rule |
+| --- | --- | --- |
+| `strolls` | list of objects | Optional. 1 to 8 kinds of walk, each with the stand after it. Absent: one kind, a walk of 100 to 200 ticks and a stand of 200 to 600 |
+| `strolls.name` | text | Required. What a message about the kind calls it |
+| `strolls.walk_ticks` | list of 2 whole numbers | The least and the most time of the walk. 20 to 2,400, in ticks. A kind has `walk_ticks` or `walk_blocks`: both or neither stops the file |
+| `strolls.walk_blocks` | list of 2 whole numbers | The least and the most way of the walk. 1 to 64, in blocks |
+| `strolls.stand_ticks` | list of 2 whole numbers | Required. The least and the most time of the stand. 20 to 2,400, in ticks |
+| `strolls.weight` | whole number | Optional. 1 to 100, default 1. How often the kind comes against the others |
+| `looks` | object | Optional. An object that leaves out one of its keys stops the file. Absent: 0.5, 16, 400, 600 and 1,200, in the order of the next rows |
+| `looks.chance` | number | 0 or more and below 1. The chance of a look at somebody who walks by |
+| `looks.range_blocks` | whole number | 4 to 32, in blocks. How near somebody must be for that look |
+| `looks.again_after_ticks` | whole number | In ticks. How long the same one gets no further look |
+| `looks.check_every_ticks` | whole number | In ticks. The middle of the time between two looks for danger. Each time is drawn anew, from 0.5 to 1.5 times this number |
+| `looks.own_group_every_ticks` | whole number | In ticks. The time between two looks at its own group |
+| `act_chances` | object: key of an act to number | Optional. 0 or more and below 1: the chance of the act when it has its reason. An act that is not named has 0 |
+| `relaxed_after_ticks` | list of 2 whole numbers | Optional. Default 400 to 600, in ticks. How long it stands with nobody near and no need before one relaxed act |
+| `used_to_ticks` | whole number | Optional. Default 2,400, in ticks. How long somebody stays around until the animal is used to them |
+| `shallows` | number | Optional. 0 to 4, default 0. How much the animal likes to stand in shallow water |
+
+The keys of `act_chances` are `look_around`, `sniff_air`, `sniff_ground`, `sneeze`, `shake_head`, `shake_body`, `yawn`, `scratch`, `second_pose`, `claw_tap`, `peek`, `head_tilt`, `snort`, `two_legs` and `greet`. A key for an act that the model of the animal has no clip for does nothing, and it does not stop the file. A look to one side has no key: its chance is `looks.chance`. No chance can be 1, so no file makes a small act certain.
+
+| Species | Kind | Walk | Stand, in ticks |
+| --- | --- | --- | --- |
+| Tyrannosaurus | `pen_crossing` | 200 to 400 ticks | 200 to 500 |
+| Tyrannosaurus | `long_patrol` | 800 to 1,800 ticks | 300 to 600 |
+| Velociraptor | `prowl` | 160 to 300 ticks | 100 to 300 |
+| Velociraptor | `long_patrol` | 600 to 1,200 ticks | 300 to 800 |
+| Dilophosaurus | `wait_and_move` | 80 to 200 ticks | 400 to 1,200 |
+| Dilophosaurus | `curious_wander` | 60 to 120 ticks | 160 to 400 |
+| Dilophosaurus | `long_roam` | 400 to 800 ticks | 400 to 800 |
+| Triceratops | `steps` | 2 to 3 blocks | 600 to 1,800 |
+| Triceratops | `new_patch` | 7 to 14 blocks | 600 to 1,800 |
+| Triceratops | `pen_part` | 14 to 28 blocks | 300 to 900 |
+| Triceratops | `long_walk` | 300 to 600 ticks | 600 to 1,200 |
+| Brachiosaurus | `tree_to_tree` | 22 to 45 blocks | 300 to 900 |
+| Brachiosaurus | `body_length` | 16 blocks | 300 to 900 |
+| Brachiosaurus | `long_walk` | 400 to 1,200 ticks | 600 to 1,800 |
+| Gallimimus | `ostrich` | 380 to 500 ticks | 80 to 440 |
+| Gallimimus | `pecking_steps` | 3 to 6 blocks | 200 to 600 |
+| Parasaurolophus | `grazer` | 60 to 120 ticks | 400 to 1,200 |
+| Parasaurolophus | `wander` | 160 to 300 ticks | 200 to 600 |
+
+| Species | `chance` | `range_blocks` | `again_after_ticks` | `check_every_ticks` | `shallows` |
+| --- | --- | --- | --- | --- | --- |
+| Tyrannosaurus | 0.75 | 16 | 400 | 600 | 0.5 |
+| Velociraptor | 0.75 | 16 | 60 | 600 | 0.0 |
+| Dilophosaurus | 0.75 | 16 | 400 | 600 | 1.0 |
+| Triceratops | 0.5 | 12 | 400 | 600 | 1.0 |
+| Brachiosaurus | 0.2 | 16 | 400 | 600 | 1.0 |
+| Gallimimus | 0.75 | 24 | 400 | 300 | 0.5 |
+| Parasaurolophus | 0.75 | 24 | 400 | 300 | 1.0 |
+
+All seven have `own_group_every_ticks` 1,200, `relaxed_after_ticks` 400 to 600 and `used_to_ticks` 2,400. In the next table, "-" is an absent key: no model of the species has a clip of the act.
+
+| Act | Tyrannosaurus | Velociraptor | Dilophosaurus | Triceratops | Brachiosaurus | Gallimimus | Parasaurolophus |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `look_around` | 0.5 | 0.5 | 0.5 | 0.5 | 0.5 | 0.5 | 0.5 |
+| `sniff_air` | 0.5 | 0.5 | 0.5 | 0.5 | 0.5 | 0.5 | 0.5 |
+| `sniff_ground` | 0.5 | 0.5 | 0.5 | 0.5 | 0.5 | - | 0.5 |
+| `sneeze` | 0.125 | 0.125 | 0.125 | - | 0.125 | - | 0.125 |
+| `shake_head` | 0.33 | 0.33 | 0.33 | 0.33 | 0.33 | - | 0.33 |
+| `shake_body` | 0.5 | 0.5 | 0.5 | 0.5 | 0.5 | - | 0.5 |
+| `yawn` | 0.33 | 0.33 | 0.33 | - | 0.33 | - | 0.33 |
+| `scratch` | 0.33 | 0.33 | 0.33 | - | 0.33 | - | - |
+| `second_pose` | - | 0.5 | - | - | 0.5 | - | - |
+| `claw_tap` | - | 0.5 | - | - | - | - | - |
+| `peek` | - | 0.67 | - | - | - | - | - |
+| `head_tilt` | - | 0.67 | 0.67 | - | - | - | - |
+| `snort` | 0.5 | - | - | - | - | - | - |
+| `two_legs` | - | - | - | - | - | - | 0.33 |
+| `greet` | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | - | 0.0 |
 
 ## Body spine
 

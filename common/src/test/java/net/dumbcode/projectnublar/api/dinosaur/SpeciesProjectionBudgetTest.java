@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -183,7 +184,7 @@ class SpeciesProjectionBudgetTest {
                         EntityTypes.WOLF);
         Map<EntityType<?>, SpeciesData> records = new HashMap<>();
         for (int i = 0; i < SHIPPED.size(); i++) {
-            records.put(standIns.get(i), shipped(SHIPPED.get(i)));
+            records.put(standIns.get(i), shippedWithSentHabits(SHIPPED.get(i)));
         }
         Map<EntityType<?>, SpeciesData> before = SpeciesRegistry.records();
         // The sync sends the breeding switch too, and the unit tests load no file to read it from.
@@ -206,6 +207,16 @@ class SpeciesProjectionBudgetTest {
             SpeciesRegistry.replace(before);
             SpeciesRegistry.clearProjections();
         }
+    }
+
+    /** A shipped file without the idle keys that no client gets, so the sync reads back equal. */
+    private static SpeciesData shippedWithSentHabits(String species) throws IOException {
+        JsonObject json = SpeciesDataCodecTest.toJson(shipped(species));
+        json.getAsJsonObject("behaviour")
+                .getAsJsonObject("idle")
+                .keySet()
+                .retainAll(List.of("calm_ticks", "acts"));
+        return SpeciesDataCodecTest.parse(json).getOrThrow();
     }
 
     /**
@@ -237,7 +248,10 @@ class SpeciesProjectionBudgetTest {
         }
     }
 
-    /** Each client picks the acts of the animals itself, by the numbers of the species file. */
+    /**
+     * Each client picks the acts of the animals itself, by the two parts of the habits that it
+     * gets. The strolls and the looks are the work of the server, so they are not sent.
+     */
     @Test
     void theSyncCarriesTheIdleHabitsOfTheShippedSpecies() throws IOException {
         Map<EntityType<?>, SpeciesData> before = SpeciesRegistry.records();
@@ -246,7 +260,13 @@ class SpeciesProjectionBudgetTest {
                 SpeciesData file = shipped(species);
                 SpeciesRegistry.replace(Map.of(EntityTypes.COW, file));
 
-                assertEquals(file.behaviour().idle(), sentAndRead().idle(), species);
+                IdleHabits ofFile = file.behaviour().idle();
+                IdleHabits read = sentAndRead().idle();
+                assertEquals(ofFile.calmTicks(), read.calmTicks(), species);
+                assertEquals(ofFile.actWeights(), read.actWeights(), species);
+                assertNotEquals(IdleHabits.DEFAULT.strolls(), ofFile.strolls(), species);
+                assertEquals(IdleHabits.DEFAULT.strolls(), read.strolls(), species);
+                assertEquals(IdleHabits.DEFAULT.looks(), read.looks(), species);
             }
         } finally {
             SpeciesRegistry.replace(before);
