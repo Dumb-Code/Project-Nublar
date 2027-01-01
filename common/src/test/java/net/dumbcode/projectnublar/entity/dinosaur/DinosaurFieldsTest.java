@@ -144,6 +144,14 @@ class DinosaurFieldsTest {
                             "StandingGraze.isDue",
                             "a bite that waits for its look is lost, and the next one is due within"
                                     + " 30 seconds"),
+                    // Whether its diet holds meat.
+                    notSaved(
+                            "CarcassEntity.MeatDiet.checkedDiet",
+                            "the loaded diet that the answer is from; with none the first question"
+                                    + " after a load reads the diet"),
+                    notSaved(
+                            "CarcassEntity.MeatDiet.hasMeat",
+                            "the first question after a load works it out from the loaded diet"),
                     // The synced values of the animal.
                     notSaved("Dinosaur.SHOULD_TICK_STAMINA", NEXT_TICK),
                     notSaved(
@@ -351,6 +359,7 @@ class DinosaurFieldsTest {
                     "Dinosaur.water",
                     "Dinosaur.failedGoals",
                     "Dinosaur.standingGraze",
+                    "Dinosaur.meatDiet",
                     "Dinosaur.saveContainer");
 
     /** The mod's objects that a field of vanilla holds, so no scan meets them. */
