@@ -4865,6 +4865,16 @@ public final class GameTestInit {
                 () -> LadderGameTests::cutInTheMiddleOfItsRest);
         TEST_FUNCTIONS.register("aswimmerinfeedwithnopathclimbsout",
                 () -> ClimbOutGameTests::aSwimmerInFeedWithNoPathClimbsOut);
+        TEST_FUNCTIONS.register("asleeperat40percenthungergetsupwhentheconfigcallsthaturgent",
+                () -> LadderGameTests::aSleeperAt40PercentHungerGetsUpWhenTheConfigCallsThatUrgent);
+        TEST_FUNCTIONS.register("awalktoaplantgoesonwhentheotherplantsareeaten",
+                () -> GrazeGameTests::aWalkToAPlantGoesOnWhenTheOtherPlantsAreEaten);
+        TEST_FUNCTIONS.register("ayoungthatfindsnowaytoitsplantgoesbacktoitsadult",
+                () -> GrazeGameTests::aYoungThatFindsNoWayToItsPlantGoesBackToItsAdult);
+        TEST_FUNCTIONS.register("ahungryanimalsearchesfornocarcassinafight",
+                () -> LadderGameTests::aHungryAnimalSearchesForNoCarcassInAFight);
+        TEST_FUNCTIONS.register("ananimalthatridesfeedsonlyfromwhatitreaches",
+                () -> LadderGameTests::anAnimalThatRidesFeedsOnlyFromWhatItReaches);
     }
 
     /**

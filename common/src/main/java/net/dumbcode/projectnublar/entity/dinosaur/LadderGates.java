@@ -1,6 +1,8 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
+import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.RuleReloads;
+import net.dumbcode.projectnublar.config.SpeciesCoreConfig;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.Rest;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.NeedBands;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.NeedBands.Band;
@@ -30,9 +32,6 @@ public final class LadderGates {
     /** The ticks from one refresh to the next with no mark. */
     private static final int REFRESH_TICKS = 5;
 
-    /** The share of its bar below which a need is urgent. L8 takes it from the rules. */
-    private static final double URGENT_BELOW = 0.25;
-
     private final Dinosaur animal;
 
     /** The next brain tick works the gates out. A new animal has none yet. */
@@ -57,9 +56,9 @@ public final class LadderGates {
 
     /**
      * Works the gates out again when the animal is marked, when a data pack or the config has
-     * changed, when a look for a plant waits for room, and else in its own tick of each {@value
-     * #REFRESH_TICKS}. Call it once in each brain tick, before the pick of the rung. It makes no
-     * object, unless a search runs.
+     * changed, and else in its own tick of each {@value #REFRESH_TICKS}. Call it once in each brain
+     * tick, before the pick of the rung. It makes no object, unless a search runs or the animal
+     * rides.
      */
     public void refresh(ServerLevel level, long now) {
         int reloadsNow = RuleReloads.count();
@@ -71,10 +70,9 @@ public final class LadderGates {
             return;
         }
         this.reloads = reloadsNow;
+        // First, because a mark of now is for the next tick: a look for a plant can wait for room.
+        this.isMarked = false;
         this.write(MemoryModuleTypeInit.FEED_DUE.get(), this.isFeedDue(level, now));
-        // A look for a plant that found no room is asked again in the next tick. A find of now has
-        // counted already.
-        this.isMarked = this.animal.foodFinds().foundNoRoom(now);
     }
 
     /** It asks the memory itself and keeps no copy: a loaded brain has none of the gates. */
@@ -108,7 +106,7 @@ public final class LadderGates {
         // The need comes before its source, because a source can cost a search.
         return BrainUtil.hasMemory(this.animal, MemoryModuleTypeInit.IS_THIRSTY.get())
                         && (!isDown || isUrgent(this.thirstBand()))
-                        && finds.usableWater(level) != null
+                        && finds.hasWaterSource(level)
                 || isHungry
                         && (!isDown || isUrgent(this.hungerBand()))
                         && finds.hasFoodSource(level, now);
@@ -119,15 +117,16 @@ public final class LadderGates {
                 DinoNeedsUtils.getCurrentThirst(this.animal),
                 DinoNeedsUtils.getMaxThirst(this.animal),
                 this.animal.getSpeciesData().carriedOver().uncomfortableThreshold(),
-                URGENT_BELOW);
+                NublarConfig.species().thirstUrgentLine());
     }
 
     private Band hungerBand() {
+        SpeciesCoreConfig config = NublarConfig.species();
         return NeedBands.of(
                 DinoNeedsUtils.getCurrentHunger(this.animal),
                 DinoNeedsUtils.getMaxHunger(this.animal),
-                DinoNeedsUtils.WANTS_FOOD_BELOW,
-                URGENT_BELOW);
+                config.hungerWantsLine(),
+                config.hungerUrgentLine());
     }
 
     private static boolean isUrgent(Band band) {

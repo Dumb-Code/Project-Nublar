@@ -416,11 +416,7 @@ public final class LadderGameTests {
             this.avoid.whenStarting(this::setWalkOfAvoid);
             this.raptor = rungs.spawn(helper, FIGHTER_POS);
             this.sheep = spawnStill(helper, EntityTypes.SHEEP, FIGHTER_POS.east(2));
-            this.sheep.addEffect(
-                    new MobEffectInstance(
-                            MobEffects.RESISTANCE,
-                            MobEffectInstance.INFINITE_DURATION,
-                            PREY_RESISTANCE));
+            withstandBites(this.sheep);
         }
 
         private void setWalkOfAvoid(Dinosaur animal) {
@@ -483,6 +479,15 @@ public final class LadderGameTests {
             this.helper.assertTrue(
                     blocks >= WALKED_BLOCKS, "it came only " + blocks + " blocks nearer");
         }
+    }
+
+    /** No bite hurts the prey, so a fight goes on. */
+    private static void withstandBites(Mob prey) {
+        prey.addEffect(
+                new MobEffectInstance(
+                        MobEffects.RESISTANCE,
+                        MobEffectInstance.INFINITE_DURATION,
+                        PREY_RESISTANCE));
     }
 
     private static @Nullable WalkTarget walkOf(Dinosaur animal) {
@@ -1144,6 +1149,86 @@ public final class LadderGameTests {
         }
     }
 
+    /**
+     * A fight is the higher rung, so the animal makes no search in it, for longer than two periods.
+     * In the brain tick after the one that leaves the fight it searches, and it goes to the carcass
+     * before it can hunt or rest.
+     */
+    public static void aHungryAnimalSearchesForNoCarcassInAFight(GameTestHelper helper) {
+        SteppedRaptor.prepare(helper);
+        Mob cow = spawnStill(helper, EntityTypes.COW, CUT_COW);
+        withstandBites(cow);
+        Dinosaur raptor = needy(helper, EntityInit.VELOCIRAPTOR.get(), HALF, FULL, MIDDLE);
+        long[] next = new long[1];
+        helper.startSequence()
+                // Its first ask has set the time of its first search.
+                .thenExecuteAfter(
+                        GrowthGameTests.SETTLE_TICKS,
+                        () -> BrainUtil.setTargetOfEntity(raptor, cow))
+                .thenExecuteAfter(
+                        START_TICKS,
+                        () -> {
+                            next[0] = raptor.foodFinds().nextCarcassTime();
+                            CarcassChoiceGameTests.carcassAt(helper, MIDDLE.north(6));
+                        })
+                .thenExecuteFor(
+                        3 * FoodFinds.CARCASS_TICKS,
+                        () -> {
+                            assertInRung(helper, raptor, DinoActivity.FIGHT);
+                            helper.assertValueEqual(
+                                    raptor.foodFinds().nextCarcassTime(),
+                                    next[0],
+                                    "the time of its next search");
+                        })
+                .thenExecute(() -> BrainUtil.setTargetOfEntity(raptor, null))
+                .thenExecuteAfter(
+                        START_TICKS,
+                        () -> {
+                            helper.assertTrue(
+                                    raptor.foodFinds().nextCarcassTime() > next[0],
+                                    "it has not searched");
+                            assertInRung(helper, raptor, DinoActivity.FEED);
+                            CarcassGameTests.clear(helper);
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * It sits in a minecart and is tired. The water that it knows is out of its reach, so it lies
+     * down. The control: it eats from a feeder beside its seat.
+     */
+    public static void anAnimalThatRidesFeedsOnlyFromWhatItReaches(GameTestHelper helper) {
+        SteppedRaptor.prepare(helper);
+        PlacedBlocks blocks = placeWater(new PlacedBlocks(helper));
+        Entity cart = helper.spawn(EntityTypes.MINECART, MIDDLE);
+        Dinosaur[] raptor = {tiredRaptor(helper, bars(FULL, HALF))};
+        raptor[0].startRiding(cart, true, false);
+        BlockPos besideIt = MIDDLE.east(2);
+        blocks.startSequence()
+                .thenWaitUntil(
+                        () -> helper.assertTrue(Rest.isDown(raptor[0]), "it does not lie down"))
+                .thenExecute(() -> {
+                    helper.assertTrue(raptor[0].getVehicle() == cart, "it left its seat");
+                    helper.assertTrue(
+                            knows(raptor[0], MemoryModuleTypeInit.IS_THIRSTY.get()),
+                            "it is not thirsty");
+                    assertKnowsWater(helper, raptor[0]);
+                    assertInRung(helper, raptor[0], DinoActivity.IDLE);
+                    raptor[0].discard();
+                    blocks.openFeeder(besideIt, Items.BEEF);
+                    raptor[0] = tiredRaptor(helper, bars(HALF, FULL));
+                    raptor[0].startRiding(cart, true, false);
+                })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                foodIn(helper, besideIt) < FULL_STACK, "it eats at no feeder"))
+                .thenExecute(() -> {
+                    helper.assertTrue(raptor[0].getVehicle() == cart, "it left its seat");
+                    cart.discard();
+                })
+                .thenSucceed();
+    }
+
     // A source that is not usable, or no longer there.
 
     /** Its control: the lid opens, and the animal goes there within one scan. */
@@ -1714,6 +1799,44 @@ public final class LadderGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * Its environment sets {@code needs.band.hunger.urgent} to 0.5. With the default of 0.25 it
+     * sleeps on, as at 60 percent ({@link #aSleeperAt60PercentHungerBesideItsFeederSleepsOn}). It
+     * is not tired, and its bar is not full either, so its rest would go on for some seconds.
+     */
+    public static void aSleeperAt40PercentHungerGetsUpWhenTheConfigCallsThatUrgent(
+            GameTestHelper helper) {
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        PlacedBlocks blocks = new PlacedBlocks(helper).openFeeder(NEAR_FEEDER, Items.BEEF);
+        Dinosaur raptor =
+                BabyGameTests.awake(
+                        helper, EntityInit.VELOCIRAPTOR.get(), 1, Vec3.atBottomCenterOf(MIDDLE));
+        BabyGameTests.stopStrolls(raptor);
+        long[] hungryAt = new long[1];
+        blocks.startSequence()
+                .thenExecuteAfter(
+                        GrowthGameTests.SETTLE_TICKS,
+                        () -> {
+                            setStamina(raptor, 60);
+                            BrainUtil.setMemory(raptor, MemoryModuleTypeInit.IS_TIRED.get(), true);
+                        })
+                .thenWaitUntil(() -> helper.assertTrue(raptor.isResting(), "it does not rest"))
+                .thenExecute(() -> {
+                    assertInRung(helper, raptor, DinoActivity.IDLE);
+                    assertKnowsFeeder(helper, raptor);
+                    setHunger(raptor, 40);
+                    hungryAt[0] = helper.getTick();
+                })
+                .thenWaitUntil(() -> helper.assertTrue(raptor.isRising(), "it does not get up"))
+                .thenExecute(() -> {
+                    assertInRung(helper, raptor, DinoActivity.FEED);
+                    long ticks = helper.getTick() - hungryAt[0];
+                    helper.assertTrue(
+                            ticks <= REFRESH_TICKS + CUT_TICKS, "it woke only after " + ticks);
+                })
+                .thenSucceed();
+    }
+
     /** It stays where it lies, with no path, until its get-up has ended. */
     public static void wakesGetsUpAndEatsBelow25Percent(GameTestHelper helper) {
         PlacedBlocks blocks = prepareForSleep(helper);
@@ -1847,11 +1970,7 @@ public final class LadderGameTests {
         steps.thenExecute(
                         () -> {
                             placeSource.run();
-                            saved.putFloat(STAMINA_BAR_KEY, TIRED_STAMINA);
-                            raptor[0] =
-                                    WalkScenes.loadDinosaur(
-                                            helper, EntityInit.VELOCIRAPTOR.get(), saved, MIDDLE);
-                            WalkScenes.face(raptor[0], Direction.EAST.toYRot());
+                            raptor[0] = tiredRaptor(helper, saved);
                         })
                 .thenWaitUntil(() ->
                         helper.assertTrue(
@@ -2003,6 +2122,15 @@ public final class LadderGameTests {
         return animal;
     }
 
+    /** Loads an adult in the middle of the arena that is tired from its first tick on. */
+    private static Dinosaur tiredRaptor(GameTestHelper helper, CompoundTag bars) {
+        bars.putFloat(STAMINA_BAR_KEY, TIRED_STAMINA);
+        Dinosaur raptor =
+                WalkScenes.loadDinosaur(helper, EntityInit.VELOCIRAPTOR.get(), bars, MIDDLE);
+        WalkScenes.face(raptor, Direction.EAST.toYRot());
+        return raptor;
+    }
+
     private static SteppedRaptor thirstyRaptor(GameTestHelper helper) {
         SteppedRaptor raptor = SteppedRaptor.spawn(helper, bars(FULL, HALF), MIDDLE);
         BabyGameTests.stopStrolls(raptor);
@@ -2085,7 +2213,7 @@ public final class LadderGameTests {
     }
 
     /** Whether its walk is one of the feed rung to food or water. */
-    private static boolean isNeedWalk(Dinosaur animal) {
+    static boolean isNeedWalk(Dinosaur animal) {
         WalkTarget walk = walkOf(animal);
         Owner walker = walk == null ? null : animal.ledger().ownerOf(Slot.WALK, walk);
         return walker != null

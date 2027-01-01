@@ -2845,6 +2845,8 @@ public abstract class Dinosaur extends TamableAnimal
             this.entityData.set(ACTIVITY, this.activity.id());
             this.ledger.release(left, this.level().getGameTime(), this::endWritten);
             this.ownMoveControl().letGoOf(left);
+            // A search that a fight held back runs now, before a rest or a new hunt can begin.
+            this.ladderGates.mark();
         }
         this.endStrollToItsOwnPlace();
     }

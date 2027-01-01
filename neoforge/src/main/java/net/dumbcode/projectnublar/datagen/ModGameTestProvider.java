@@ -696,7 +696,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("astandingtiredurgentanimalthatknowswatergoesanddrinks"),
                     environment("ananimalcutwhileitliesdowngetsuponceandhasnosittingmemoryleft"),
                     environment("cutinthemiddleofitsrest"),
-                    environment("aswimmerinfeedwithnopathclimbsout"));
+                    environment("aswimmerinfeedwithnopathclimbsout"),
+                    environment("awalktoaplantgoesonwhentheotherplantsareeaten"),
+                    environment("ayoungthatfindsnowaytoitsplantgoesbacktoitsadult"),
+                    environment("ahungryanimalsearchesfornocarcassinafight"),
+                    environment("ananimalthatridesfeedsonlyfromwhatitreaches"));
 
     /**
      * The environments of the tests that move the world border or turn the leaf rule off: both are
@@ -782,6 +786,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
      */
     private static final Map<ResourceKey<TestEnvironmentDefinition<?>>,
             ServerConfigTestEnvironment> SERVER_CONFIG_ENVIRONMENTS = Map.ofEntries(
+                    Map.entry(environment(
+                                    "asleeperat40percenthungergetsupwhentheconfigcallsthaturgent"),
+                            new ServerConfigTestEnvironment("needs.band.hunger.urgent", "0.5")),
                     Map.entry(environment("achangedruntimekeepstheshareofthetimeaway"),
                             new ServerConfigTestEnvironment(
                                     "processor.base_run_time_ticks", "4800")),
@@ -4162,7 +4169,12 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("astandingtiredurgentanimalthatknowswatergoesanddrinks", 900),
             ownGrowthTest("ananimalcutwhileitliesdowngetsuponceandhasnosittingmemoryleft", 400),
             ownGrowthTest("cutinthemiddleofitsrest", 400),
-            ownGrowthTest("aswimmerinfeedwithnopathclimbsout", 600));
+            ownGrowthTest("aswimmerinfeedwithnopathclimbsout", 600),
+            ownGrowthTest("asleeperat40percenthungergetsupwhentheconfigcallsthaturgent", 200),
+            ownGrowthTest("awalktoaplantgoesonwhentheotherplantsareeaten", 1000),
+            ownGrowthTest("ayoungthatfindsnowaytoitsplantgoesbacktoitsadult", 1400),
+            ownGrowthTest("ahungryanimalsearchesfornocarcassinafight", 200),
+            ownGrowthTest("ananimalthatridesfeedsonlyfromwhatitreaches", 300));
 
     /** The shared environment of the vehicle tests that drive nowhere and change no config. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> VEHICLES =

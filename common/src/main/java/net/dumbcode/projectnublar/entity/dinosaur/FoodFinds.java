@@ -8,7 +8,9 @@ import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.api.dinosaur.PlantFood;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.EatCarcass;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.Drink;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.task.Eat;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.EatFromMeatFeeder;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.GrazeScan;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.Rest;
@@ -75,10 +77,10 @@ public final class FoodFinds {
     /** The game time from which a look for a plant is due. */
     private long nextPlantTime = NOT_SET;
 
-    /** The last tick in which a look was due and the level had no room for it. */
-    private long noRoomTime = NOT_SET;
-
     private @Nullable PlantFind plant;
+
+    /** The animal goes to its carcass or its plant now, or eats its carcass. */
+    private boolean isOnItsWay;
 
     /**
      * The looks since the last bite of a first choice that gave the animal nothing. A walk to a
@@ -178,21 +180,47 @@ public final class FoodFinds {
     }
 
     /**
-     * Returns whether the animal knows something that it can eat, in the order in which it prefers
-     * it. It can run a search ({@link #carcass}, {@link #plant}).
+     * Returns whether the animal knows water to which it can get. One that rides walks nowhere, so
+     * only water in its reach counts.
+     */
+    boolean hasWaterSource(ServerLevel level) {
+        BlockPos water = this.usableWater(level);
+        return water != null && (!this.animal.isPassenger() || Drink.inReach(this.animal, water));
+    }
+
+    /**
+     * Returns whether the animal knows something that it can eat and to which it can get, in the
+     * order in which it prefers it. It can run a search ({@link #carcass}, {@link #plant}).
      */
     public boolean hasFoodSource(ServerLevel level, long now) {
+        if (this.animal.isPassenger()) {
+            return this.hasFoodInReach(level, now);
+        }
         return this.usableItem(now) != null
                 || this.usableFeeder(level, now) != null
                 || this.carcass(level, now) != null
                 || this.plant(level, now) != null;
     }
 
+    /** What an animal that rides can eat from its seat. A meal of plants begins with a walk. */
+    private boolean hasFoodInReach(ServerLevel level, long now) {
+        ItemEntity item = this.usableItem(now);
+        if (item != null && Eat.inReach(this.animal, item)) {
+            return true;
+        }
+        BlockPos feeder = this.usableFeeder(level, now);
+        if (feeder != null && EatFromMeatFeeder.inReach(this.animal, feeder)) {
+            return true;
+        }
+        CarcassEntity found = this.carcass(level, now);
+        return found != null && EatCarcass.inReach(this.animal, found);
+    }
+
     // The search for a carcass.
 
     /**
      * Returns the carcass that the animal found last, or null for none that is usable and for an
-     * animal that eats no meat. It searches first when a search is due.
+     * animal that eats no meat. It searches first when a search is due ({@link #maySearch}).
      */
     public @Nullable CarcassEntity carcass(ServerLevel level, long now) {
         if (!this.animal.eatsMeat()) {
@@ -201,15 +229,19 @@ public final class FoodFinds {
         if (this.nextCarcassTime == NOT_SET) {
             this.nextCarcassTime = now + this.ticksToFirstCarcassSearch();
         }
-        if (now >= this.nextCarcassTime) {
+        if (now >= this.nextCarcassTime && this.maySearch()) {
             this.nextCarcassTime = nextTime(this.nextCarcassTime, CARCASS_TICKS, now);
             this.hasSearchedCarcass = true;
             CarcassEntity found = this.findCarcass(level, now);
-            if (found != null || !this.keepsOlderFind()) {
+            if (!this.hasUsableCarcass() || !this.keepsOlderFind(found != null)) {
                 this.setCarcass(found);
             }
         }
-        return this.carcass != null && this.isUsableCarcass(this.carcass) ? this.carcass : null;
+        return this.hasUsableCarcass() ? this.carcass : null;
+    }
+
+    private boolean hasUsableCarcass() {
+        return this.carcass != null && this.isUsableCarcass(this.carcass);
     }
 
     /**
@@ -316,8 +348,8 @@ public final class FoodFinds {
     /**
      * Returns the plant that the animal found last, or null for none that is usable and for an
      * animal that grazes not now ({@link #mayGraze}). It looks first when a look is due. All
-     * animals of a level share the reads of one tick, so a look can wait for room ({@link
-     * #foundNoRoom}).
+     * animals of a level share the reads of one tick, so a look can wait for room. It stays due,
+     * and the gates of the animal ask for it again in the next tick.
      */
     public @Nullable PlantFind plant(ServerLevel level, long now) {
         if (!this.mayGraze(level, now)) {
@@ -327,7 +359,7 @@ public final class FoodFinds {
             // A tick of its own for each animal of a herd.
             this.nextPlantTime = now + Math.floorMod(-(now + this.animal.getId()), PLANT_TICKS);
         }
-        if (now >= this.nextPlantTime) {
+        if (now >= this.nextPlantTime && this.maySearch()) {
             this.lookForPlant(level, now);
         }
         return this.hasUsablePlant(level, now) ? this.plant : null;
@@ -336,29 +368,22 @@ public final class FoodFinds {
     private void lookForPlant(ServerLevel level, long now) {
         GrazeScan.Look look = GrazeScan.look(level, this.animal, this.emptyScans);
         if (!look.hasRun()) {
-            this.noRoomTime = now;
+            this.animal.ladderGates().mark();
             return;
         }
         this.nextPlantTime = nextTime(this.nextPlantTime, PLANT_TICKS, now);
-        if (look.find() != null) {
-            this.setPlant(look.find());
-            return;
-        }
-        if (!this.hasUsablePlant(level, now)) {
+        boolean hasFound = look.find() != null;
+        boolean hasUsablePlant = this.hasUsablePlant(level, now);
+        if (!hasFound && !hasUsablePlant) {
             this.emptyScans++;
         }
-        if (!this.keepsOlderFind()) {
-            this.setPlant(null);
+        if (!hasUsablePlant || !this.keepsOlderFind(hasFound)) {
+            this.setPlant(look.find());
         }
     }
 
     private boolean hasUsablePlant(ServerLevel level, long now) {
         return this.plant != null && this.isUsablePlant(level, this.plant, now);
-    }
-
-    /** Returns whether a look was due in a tick, and the level had no room for it then. */
-    boolean foundNoRoom(long now) {
-        return this.noRoomTime == now;
     }
 
     /**
@@ -395,12 +420,32 @@ public final class FoodFinds {
     // Both searches.
 
     /**
-     * Returns whether a search that finds nothing leaves the older find. On its way to food an
-     * animal can come out of the range of the search, and a look reads only some columns. An animal
-     * that does something else has lost sight of it.
+     * Returns whether a search that is due may run. One of an animal in a fight would be for
+     * nothing, because the fight is the higher rung. It stays due until the fight is over.
      */
-    private boolean keepsOlderFind() {
-        return this.animal.activity() == DinoActivity.FEED;
+    private boolean maySearch() {
+        return !BrainUtil.hasMemory(this.animal, MemoryModuleType.ATTACK_TARGET);
+    }
+
+    /**
+     * Notes whether the animal goes to its carcass or its plant, or eats its carcass. Until that
+     * ends no search puts another one in the place of a find that is still usable. Else the animal
+     * would stop on its way to a good one when somebody eats the other.
+     */
+    public void setOnItsWay(boolean isOnItsWay) {
+        this.isOnItsWay = isOnItsWay;
+    }
+
+    /**
+     * Returns whether an older find that is still usable stays after a search. On its way there the
+     * animal looks at no other one. Else a new find is as good or better, and a search for nothing
+     * leaves the older one: an animal that goes to food can come out of the range of the search,
+     * and a look reads only some columns. One that does something else has lost sight of it.
+     *
+     * @param hasFoundOther whether the search found something
+     */
+    private boolean keepsOlderFind(boolean hasFoundOther) {
+        return this.isOnItsWay || (!hasFoundOther && this.animal.activity() == DinoActivity.FEED);
     }
 
     /** One period after the time that was due, so a search that comes late shifts no other. */

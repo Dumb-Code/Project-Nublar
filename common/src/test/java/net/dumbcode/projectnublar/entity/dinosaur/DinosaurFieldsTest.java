@@ -154,8 +154,8 @@ class DinosaurFieldsTest {
                     notSaved("FoodFinds.avoided", FAILED_GOAL),
                     notSaved("FoodFinds.avoidEndTime", FAILED_GOAL),
                     notSaved("FoodFinds.nextPlantTime", FOUND_FOOD),
-                    notSaved("FoodFinds.noRoomTime", FOUND_FOOD),
                     notSaved("FoodFinds.plant", FOUND_FOOD),
+                    notSaved("FoodFinds.isOnItsWay", FOUND_FOOD),
                     notSaved(
                             "FoodFinds.emptyScans",
                             "after a load a hungry animal looks for its first choice of plant"

@@ -14,6 +14,9 @@ import net.dumbcode.projectnublar.entity.dinosaur.FoodFinds;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.GrazeReads;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.GrazeScan;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.Rest;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Slot;
 import net.dumbcode.projectnublar.gametest.BodyRuleGameTests.At;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
@@ -778,6 +781,126 @@ public final class GrazeGameTests {
         helper.assertTrue(
                 animal.tickCount > 1 && share > (HUNGRY_PERCENT + 5) / 100,
                 "its bar is at " + share);
+    }
+
+    /**
+     * All plants stand 11 blocks away, so the walk to one of them takes longer than the 40 ticks to
+     * the next look. Then grass stands everywhere, and that look sees some. All but the plant of
+     * the walk go, as when mates eat them, and the walk goes on to its meal.
+     */
+    public static void aWalkToAPlantGoesOnWhenTheOtherPlantsAreEaten(GameTestHelper helper) {
+        BlockPos first = floor(FIRST, FIRST).above();
+        BlockPos last = floor(LAST, LAST).above();
+        PlacedBlocks blocks =
+                arena(helper)
+                        .floor(Blocks.COARSE_DIRT)
+                        .fill(first, floor(LAST, FIRST).above(), Blocks.SHORT_GRASS)
+                        .fill(floor(LAST, FIRST).above(), last, Blocks.SHORT_GRASS);
+        Dinosaur gallimimus = hungry(helper, EntityInit.GALLIMIMUS.get(), MIDDLE);
+        BlockPos[] plant = new BlockPos[1];
+        long[] nextLook = new long[1];
+        boolean[] isAlone = new boolean[1];
+        helper.onEachTick(() -> {
+            if (isAlone[0] && helper.getLevel().getBlockState(plant[0]).is(Blocks.SHORT_GRASS)) {
+                helper.assertValueEqual(
+                        gallimimus.activity(), DinoActivity.FEED, "the rung of its walk");
+            }
+        });
+        blocks.startSequence()
+                .thenWaitUntil(() -> {
+                    plant[0] = plantOf(helper, gallimimus);
+                    helper.assertTrue(
+                            plant[0] != null && LadderGameTests.isNeedWalk(gallimimus),
+                            "it goes to no plant");
+                })
+                .thenExecute(() -> {
+                    nextLook[0] = gallimimus.foodFinds().nextPlantTime();
+                    blocks.fill(first, last, Blocks.SHORT_GRASS);
+                })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                gallimimus.foodFinds().nextPlantTime() > nextLook[0],
+                                "it has not looked again"))
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            LadderGameTests.isNeedWalk(gallimimus), "its walk was too short");
+                    blocks.fill(first, last, Blocks.AIR);
+                    putBack(helper, plant[0]);
+                    isAlone[0] = true;
+                })
+                .thenWaitUntil(() -> assertHasEaten(helper, gallimimus))
+                .thenExecute(
+                        () -> helper.assertValueEqual(countPlants(helper), 0, "the plants left"))
+                .thenSucceed();
+    }
+
+    /** Puts short grass back at one place of the world. */
+    private static void putBack(GameTestHelper helper, BlockPos plant) {
+        helper.getLevel().setBlockAndUpdate(plant, Blocks.SHORT_GRASS.defaultBlockState());
+    }
+
+    /**
+     * A fence goes from wall to wall, and all plants stand behind it. An adult comes when the young
+     * is on its way to one. In the tick after the walk has ended the young follows it already. The
+     * plant counts as failed all the same, and the young goes on to its adult.
+     *
+     * <p>Before it gives up it can go some blocks back from the fence. So the adult stands so far
+     * away that the young follows it from there too, and less than 16 blocks from each place at the
+     * fence that is beside a plant.
+     */
+    public static void aYoungThatFindsNoWayToItsPlantGoesBackToItsAdult(GameTestHelper helper) {
+        BlockPos fence = new BlockPos(16, FLOOR_Y, FIRST);
+        BlockPos first = new BlockPos(19, FLOOR_Y, 6);
+        BlockPos last = new BlockPos(LAST, FLOOR_Y, 19);
+        PlacedBlocks blocks =
+                arena(helper)
+                        .floor(Blocks.COARSE_DIRT)
+                        .fill(fence, fence.offset(0, 4, LAST - FIRST), Blocks.OAK_FENCE)
+                        .fill(first, last, Blocks.SHORT_GRASS);
+        EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
+        Dinosaur[] adult = new Dinosaur[1];
+        Dinosaur young = BabyGameTests.awake(helper, type, 0.4, BabyGameTests.at(11.5, 12.5));
+        BabyGameTests.stopStrolls(young);
+        BabyGameTests.makeHungry(young);
+        BlockPos[] plant = new BlockPos[1];
+        boolean[] hasGivenUp = new boolean[1];
+        helper.onEachTick(() -> {
+            if (hasGivenUp[0]) {
+                helper.assertFalse(
+                        LadderGameTests.isNeedWalk(young), "it goes to " + plantOf(helper, young));
+            }
+        });
+        blocks.startSequence()
+                .thenWaitUntil(() -> {
+                    plant[0] = plantOf(helper, young);
+                    helper.assertTrue(
+                            plant[0] != null && LadderGameTests.isNeedWalk(young),
+                            "it goes to no plant");
+                    adult[0] = BabyGameTests.still(helper, type, 1, BabyGameTests.at(3.5, 12.5));
+                })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                hasFailed(helper, young, plant[0]),
+                                "it has not given up the plant at " + plant[0]))
+                .thenExecute(() -> {
+                    helper.assertTrue(isFollowing(young), "it has not begun to follow");
+                    // A look finds only the plant that failed.
+                    blocks.fill(first, last, Blocks.AIR);
+                    putBack(helper, plant[0]);
+                    hasGivenUp[0] = true;
+                })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                young.distanceTo(adult[0]) < 5,
+                                "it is " + young.distanceTo(adult[0]) + " blocks away"))
+                .thenSucceed();
+    }
+
+    /** Whether the walk of a young is the one to its adult. */
+    private static boolean isFollowing(Dinosaur young) {
+        WalkTarget walk = BrainUtil.getMemory(young, MemoryModuleType.WALK_TARGET);
+        Owner walker = walk == null ? null : young.ledger().ownerOf(Slot.WALK, walk);
+        return walker != null && walker.kind() == Kind.FOLLOW;
     }
 
     /**

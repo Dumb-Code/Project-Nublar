@@ -98,6 +98,7 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
     @Override
     protected void start(E animal) {
         this.owner.begin();
+        animal.foodFinds().setOnItsWay(true);
         this.walks = 0;
         this.startedAt = animal.level().getGameTime();
         this.meal.aimAt(animal, this.find.food(), this.find.pos());
@@ -166,16 +167,22 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
         }
     }
 
-    /** A walk whose activity was left has not failed: the plant stays a goal. */
+    /**
+     * A walk whose activity was left has not failed: the plant stays a goal. One with no way has.
+     * When the animal has another walk by now, there is no next try, so a walk that ended with no
+     * path has failed too: a young follows its adult again in the next tick, before this stop.
+     */
     @Override
     protected void stop(E animal) {
-        boolean hasNoWalk = !BrainUtil.hasMemory(animal, MemoryModuleType.WALK_TARGET);
+        boolean hasFailed =
+                BrainUtil.hasMemory(animal, MemoryModuleType.WALK_TARGET)
+                        ? this.idleTicks > MOST_IDLE_TICKS
+                                || this.walkTry.hasFailed(animal, this.find.pos())
+                        : this.hasTriedEnough(animal);
         animal.endWalk(this.owner);
+        animal.foodFinds().setOnItsWay(false);
         if (!this.meal.canBegin(animal)) {
-            if (hasNoWalk
-                    && this.owner.releasedAt() < 0
-                    && this.meal.isFoodThere(animal)
-                    && this.hasTriedEnough(animal)) {
+            if (hasFailed && this.owner.releasedAt() < 0 && this.meal.isFoodThere(animal)) {
                 long now = animal.level().getGameTime();
                 animal.foodFinds().plantFailed(this.find.pos(), now - this.startedAt, now);
             }

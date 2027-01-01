@@ -103,6 +103,14 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
     }
 
     /**
+     * Returns whether the animal can drink from a water block where it is. It makes a new aim on
+     * every call.
+     */
+    public static boolean inReach(Dinosaur dinosaur, BlockPos water) {
+        return canDrink(dinosaur, aimOf(water));
+    }
+
+    /**
      * Returns whether the animal can drink where it is: from its water ({@link ActReach#canAct}),
      * or from that around it, which has no direction and which nothing holds back.
      *

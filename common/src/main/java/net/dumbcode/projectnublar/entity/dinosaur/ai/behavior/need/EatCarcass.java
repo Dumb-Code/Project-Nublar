@@ -148,6 +148,7 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
     @Override
     protected void start(E animal) {
         this.owner.begin();
+        animal.foodFinds().setOnItsWay(true);
         this.eater = animal;
         this.hasClipBegun = false;
         this.isSettled = false;
@@ -239,6 +240,7 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
             animal.endWalk(this.owner);
             animal.endLook(this.owner);
         }
+        animal.foodFinds().setOnItsWay(false);
         this.atCarcass = false;
         this.eater = null;
         this.carcass = null;
@@ -362,6 +364,14 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
      */
     private static boolean isTakenAway(CarcassEntity carcass) {
         return carcass.isRemoved() && carcass.stagesLeft() > 0;
+    }
+
+    /**
+     * Returns whether the animal can eat from a carcass where it is ({@link ActReach#canAct}). It
+     * makes a new aim on every call.
+     */
+    public static boolean inReach(Dinosaur animal, CarcassEntity carcass) {
+        return ActReach.canAct(animal, aimOf(carcass));
     }
 
     private static Aim aimOf(CarcassEntity carcass) {
