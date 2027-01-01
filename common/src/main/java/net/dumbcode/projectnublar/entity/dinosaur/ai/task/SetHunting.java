@@ -27,7 +27,8 @@ public class SetHunting<E extends Dinosaur> extends ExtendedBehaviour<E> {
         return MEMORY_REQUIREMENTS;
     }
 
-    protected Predicate<E> canStartHuntingPredicate = (dinosaur) -> dinosaur instanceof CarnivoreDinosaur && DinoNeedsUtils.isHungry(dinosaur);
+    protected Predicate<E> canStartHuntingPredicate = (dinosaur) -> dinosaur instanceof CarnivoreDinosaur
+            && dinosaur.eatsMeat() && DinoNeedsUtils.isHungry(dinosaur);
 
     public SetHunting<E> canStartHuntingPredicate(final Predicate<E> predicate){
         this.canStartHuntingPredicate = predicate;
@@ -37,7 +38,7 @@ public class SetHunting<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E entity) {
-        // Only a carnivore that wants food (IS_HUNGRY, set below 75 % hunger) hunts.
+        // Only a carnivore with meat in its diet that wants food (IS_HUNGRY, set below 75 % hunger) hunts.
         if (!this.canStartHuntingPredicate.test(entity)) {
             return false;
         }

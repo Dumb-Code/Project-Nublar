@@ -22,6 +22,7 @@ import net.dumbcode.projectnublar.data.ReloadHooks;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PreyRules;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.task.SetHunting;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.LargeCarnivoreFight;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
@@ -38,6 +39,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.AbstractPackResources;
 import net.minecraft.server.packs.PackLocationInfo;
@@ -72,7 +74,8 @@ import org.jetbrains.annotations.Nullable;
  * <p>The hunter has its AI and picks its target itself; the prey has none, so it stays in its
  * place. Each test needs an environment of its own: a hunter sees 35 blocks far, so it could find
  * the animals of a test that runs beside it. The four tests with a test data pack change the clades
- * of the whole server, so they run only on the GameTest server ({@link TestPack}).
+ * of the whole server, so they run only on the GameTest server ({@link TestPack}). So do the two
+ * tests that give the Velociraptor the diet of a plant eater ({@link SpeciesRecordSwap}).
  */
 public final class PreyGameTests {
     /** First walkable layer of the arena. */
@@ -116,6 +119,9 @@ public final class PreyGameTests {
 
     /** How long a test watches that no target comes: five scans of the 20-tick entity sensor. */
     private static final int WATCH_TICKS = 100;
+
+    /** How long a hungry animal keeps its hunting flag before its diet changes. */
+    private static final int KEEP_TICKS = 5;
 
     /** The most ticks from a clade that changes to the end of the hunt. */
     private static final int DROP_TICKS = 20;
@@ -501,6 +507,101 @@ public final class PreyGameTests {
                 .thenWaitUntil(meal::assertFed)
                 .thenExecute(() -> helper.setBlock(EAST_POS, Blocks.AIR))
                 .thenSucceed();
+    }
+
+    // A carnivore whose diet holds no meat.
+
+    /** The same hungry Velociraptor starts a hunt with its own diet, and none with wheat. */
+    public static void aCarnivoreClassWithAPlantDietStartsNoHunt(GameTestHelper helper) {
+        SpeciesRecordSwap.require(helper);
+        Map<EntityType<?>, SpeciesData> loaded = SpeciesRegistry.records();
+        Dinosaur raptor = hungryRaptor(helper);
+        helper.assertTrue(startsToHunt(helper, raptor), "with its own diet it starts no hunt");
+        SpeciesRegistry.replace(withPlantDiet(loaded));
+        try {
+            helper.assertFalse(startsToHunt(helper, raptor), "with a plant diet it starts a hunt");
+        } finally {
+            SpeciesRegistry.replace(loaded);
+        }
+        helper.succeed();
+    }
+
+    /** It is hungry all the time, so only the diet can end the flag. */
+    public static void aDietThatLosesItsMeatAtAReloadEndsTheHuntingFlag(GameTestHelper helper) {
+        SpeciesRecordSwap.require(helper);
+        Map<EntityType<?>, SpeciesData> loaded = SpeciesRegistry.records();
+        helper.runBeforeTestEnd(() -> SpeciesRegistry.replace(loaded));
+        Dinosaur raptor = hungryRaptor(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        GrowthGameTests.SETTLE_TICKS,
+                        () -> {
+                            BabyGameTests.makeHungry(raptor);
+                            BrainUtil.setMemory(raptor, MemoryModuleTypeInit.HUNTING.get(), true);
+                        })
+                .thenExecuteFor(
+                        KEEP_TICKS,
+                        () -> helper.assertTrue(hasHuntingFlag(raptor), "it lost its hunting flag"))
+                .thenExecute(() -> SpeciesRegistry.replace(withPlantDiet(loaded)))
+                .thenExecuteAfter(
+                        GrowthGameTests.SETTLE_TICKS,
+                        SpeciesRecordSwap.restoringSpecies(
+                                loaded,
+                                () -> {
+                                    helper.assertTrue(
+                                            DinoNeedsUtils.isHungry(raptor), "it is not hungry");
+                                    helper.assertFalse(
+                                            hasHuntingFlag(raptor), "it keeps its hunting flag");
+                                }))
+                .thenExecute(() -> SpeciesRegistry.replace(loaded))
+                .thenSucceed();
+    }
+
+    /** A hungry adult with no AI, so only the test starts a hunt. */
+    private static Dinosaur hungryRaptor(GameTestHelper helper) {
+        Dinosaur raptor = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        BabyGameTests.makeHungry(raptor);
+        return raptor;
+    }
+
+    /** Asks a new {@link SetHunting} once, and takes the flag away again. */
+    private static boolean startsToHunt(GameTestHelper helper, Dinosaur animal) {
+        ServerLevel level = helper.getLevel();
+        new SetHunting<>().tryStart(level, animal, level.getGameTime());
+        boolean isHunting = hasHuntingFlag(animal);
+        BrainUtil.clearMemory(animal, MemoryModuleTypeInit.HUNTING.get());
+        return isHunting;
+    }
+
+    private static boolean hasHuntingFlag(Dinosaur animal) {
+        return BrainUtil.hasMemory(animal, MemoryModuleTypeInit.HUNTING.get());
+    }
+
+    /** The loaded records, in which the Velociraptor eats what a Triceratops eats. */
+    private static Map<EntityType<?>, SpeciesData> withPlantDiet(
+            Map<EntityType<?>, SpeciesData> loaded) {
+        EntityType<?> raptor = EntityInit.VELOCIRAPTOR.get();
+        SpeciesData.Diet plants = loaded.get(EntityInit.TRICERATOPS.get()).diet();
+        return SpeciesRecordSwap.withRecord(loaded, raptor, withDiet(loaded.get(raptor), plants));
+    }
+
+    private static SpeciesData withDiet(SpeciesData data, SpeciesData.Diet diet) {
+        return new SpeciesData(
+                data.entityType(),
+                data.clade(),
+                data.stats(),
+                data.group(),
+                data.breeding(),
+                data.growth(),
+                data.behaviour(),
+                diet,
+                data.fossil(),
+                data.movement(),
+                data.look(),
+                data.carriedOver(),
+                data.body(),
+                data.mouth(),
+                data.bodyProfile());
     }
 
     /** The hunter gives up when its stamina bar is empty, and it stops. */
@@ -1194,23 +1295,10 @@ public final class PreyGameTests {
             SpeciesData data = this.loaded.get(hunter);
             SpeciesData.Diet diet = data.diet();
             SpeciesData changed =
-                    new SpeciesData(
-                            data.entityType(),
-                            data.clade(),
-                            data.stats(),
-                            data.group(),
-                            data.breeding(),
-                            data.growth(),
-                            data.behaviour(),
+                    withDiet(
+                            data,
                             new SpeciesData.Diet(
-                                    diet.diet(), diet.preyPreferences(), diet.avoids(), clades),
-                            data.fossil(),
-                            data.movement(),
-                            data.look(),
-                            data.carriedOver(),
-                            data.body(),
-                            data.mouth(),
-                            data.bodyProfile());
+                                    diet.diet(), diet.preyPreferences(), diet.avoids(), clades));
             SpeciesRegistry.replace(SpeciesRecordSwap.withRecord(this.loaded, hunter, changed));
         }
 

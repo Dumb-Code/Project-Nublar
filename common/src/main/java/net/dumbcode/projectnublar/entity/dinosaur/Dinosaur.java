@@ -33,6 +33,7 @@ import net.dumbcode.projectnublar.api.dinosaur.SpawnEggChoice;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.Stat;
+import net.dumbcode.projectnublar.api.dinosaur.Temperament;
 import net.dumbcode.projectnublar.api.dinosaur.UrgentNeed;
 import net.dumbcode.projectnublar.api.dinosaur.VitiligoRoll;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion;
@@ -496,6 +497,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     private GeneFactors geneFactors = GeneFactors.NEUTRAL;
     /** Server: what the genes make of the behaviour, from the same rebuild ({@link #tuning()}). */
     private GeneTuning tuning = GeneTuning.NEUTRAL;
+    /** Server: whether the loaded diet holds meat ({@link #eatsMeat()}). */
+    private final CarcassEntity.MeatDiet meatDiet = new CarcassEntity.MeatDiet();
     /** What the last stat rebuild read ({@link GenomeEffects}); null before the first one. */
     private @Nullable EffectStamp effectStamp;
     /** The hidden colour of each layer, beside the genome ({@link #hiddenColours()}). */
@@ -2057,6 +2060,25 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return DietReloadListener.getDietInfoForType(this.getSpeciesData().diet().diet());
     }
 
+    /**
+     * Returns whether the loaded diet of this animal ({@link #getDinoDiet}) holds meat; false
+     * without a diet. A data pack reload that changes the diet counts at the next call. The
+     * server's only, as the diet is.
+     */
+    public boolean eatsMeat() {
+        return this.meatDiet.hasMeat(this);
+    }
+
+    /**
+     * Returns the temperament of this animal now: of its species, its diet, its hunger and its
+     * aggression ({@link Temperament#of}). The server's only, as the diet and the hunger are.
+     */
+    public Temperament temperament() {
+        return Temperament.of(this.getSpeciesData().behaviour().fleeOrStand(), this.eatsMeat(),
+                DinoNeedsUtils.isHungry(this), this.tuning().aggressionPercent(),
+                NublarConfig.species().temperamentLine());
+    }
+
     /** Whether {@code stack} is in this animal's diet ({@link #getDinoDiet}); false without one. */
     private boolean isInDiet(ItemStack stack) {
         return DinoNeedsUtils.inDiet(this.getDinoDiet(), stack.getItem().getDescriptionId());
@@ -3287,11 +3309,13 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             processThirstSchedule();
             processHungerSchedule();
             // The hungry flag follows the bar (set below 75 %, cleared above 90 %, lead 2026-10-27), also for a bar
-            // set by a command; a hunter that no longer wants food stops hunting.
+            // set by a command; a hunter that no longer wants food stops hunting, and so does one
+            // whose diet lost its meat at a reload.
             DinoNeedsUtils.updateHungryFlag(this);
             // One with no prey goes to a feeder with its food as soon as it knows one; a fight goes on.
             if(BrainUtil.hasMemory(this, MemoryModuleTypeInit.HUNTING.get())
-                    && (!DinoNeedsUtils.isHungry(this) || this.leavesHuntForFeeder())){
+                    && (!DinoNeedsUtils.isHungry(this) || !this.eatsMeat()
+                            || this.leavesHuntForFeeder())){
                 BrainUtil.clearMemory(this, MemoryModuleTypeInit.HUNTING.get());
             }
             // Last of the needs: it can kill the animal, and a dead one gets no step (D466).

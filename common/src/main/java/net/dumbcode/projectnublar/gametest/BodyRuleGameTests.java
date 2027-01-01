@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
 import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
@@ -285,10 +286,13 @@ public final class BodyRuleGameTests {
         ModConfigSpec.DoubleValue spread =
                 NublarConfig.SERVER_SPEC.getValues().get("genes.agility.turn_rate_spread");
         double before = spread.getAsDouble();
+        GeneFactors oldFactors = raptor.geneFactors();
         spread.set(0.6);
         RuleReloads.changed();
         try {
             assertNear(helper, raptor.maxTurnDegrees(), 11.8, "the top turn after the change");
+            helper.assertTrue(
+                    raptor.geneFactors() != oldFactors, "the read did not rebuild the genes");
         } finally {
             spread.set(before);
             RuleReloads.changed();

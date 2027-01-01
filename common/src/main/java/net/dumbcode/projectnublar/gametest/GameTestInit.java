@@ -2342,6 +2342,11 @@ public final class GameTestInit {
                 () -> PreyGameTests::aFeederWithOnlyWheatDoesNotStopAHunt);
         TEST_FUNCTIONS.register("afeederwithmeatstillstopsahunt",
                 () -> PreyGameTests::aFeederWithMeatStillStopsAHunt);
+        // F2.3: a carnivore whose diet holds no meat.
+        TEST_FUNCTIONS.register("acarnivoreclasswithaplantdietstartsnohunt",
+                () -> PreyGameTests::aCarnivoreClassWithAPlantDietStartsNoHunt);
+        TEST_FUNCTIONS.register("adietthatlosesitsmeatatareloadendsthehuntingflag",
+                () -> PreyGameTests::aDietThatLosesItsMeatAtAReloadEndsTheHuntingFlag);
         TEST_FUNCTIONS.register("achasethatcannotsucceedendswhenthestaminaisempty",
                 () -> PreyGameTests::aChaseThatCannotSucceedEndsWhenTheStaminaIsEmpty);
         TEST_FUNCTIONS.register("ahunterthatgaveupstartsnohuntuntilitsrestends",
