@@ -232,14 +232,14 @@ public final class BrainCostGameTests {
     /** Where the pond, the feeder and the animals are. The pond is one block deep. */
     private enum Paddock {
         /** The animals stand on ten columns and ten rows, and the two goals between them. */
-        WIDE(new Ground(55, 55, 57, 57), new Ground(56, 50, 56, 50)) {
+        WIDE(new Ground(55, 55, 57, 57), new Ground(56, 50, 56, 50), 37) {
             @Override
             List<Vec3> places() {
                 return grid(FIRST + 5.5, 6, _ -> true);
             }
         },
         /** Each animal stands 12 to 18 blocks from the pond and from the feeder. */
-        BOTH_GOALS(new Ground(53, 54, 58, 56), new Ground(55, 60, 55, 60)) {
+        BOTH_GOALS(new Ground(53, 54, 58, 56), new Ground(55, 60, 55, 60), 47) {
             @Override
             List<Vec3> places() {
                 return grid(
@@ -249,7 +249,7 @@ public final class BrainCostGameTests {
             }
         },
         /** Each animal stands 12 to 18 blocks from a long pond. */
-        LONG_POND(new Ground(40, 55, 71, 56), new Ground(56, 60, 56, 60)) {
+        LONG_POND(new Ground(40, 55, 71, 56), new Ground(56, 60, 56, 60), 67) {
             @Override
             List<Vec3> places() {
                 return grid(FIRST + 2, 2.5, place -> isInRing(this.pond, place));
@@ -264,9 +264,18 @@ public final class BrainCostGameTests {
         final Ground pond;
         final Ground feeder;
 
-        Paddock(Ground pond, Ground feeder) {
+        /**
+         * How many places lie from one animal to the next in {@link #places}, which begins again at
+         * its end. It shares no factor with the number of the places, so no place comes twice. It
+         * is picked so that 20 and 50 animals are spread over the whole ground and as few as
+         * possible stand in line one close behind the other.
+         */
+        final int step;
+
+        Paddock(Ground pond, Ground feeder, int step) {
             this.pond = pond;
             this.feeder = feeder;
+            this.step = step;
         }
 
         /** Returns the places for animals, row by row. */
@@ -419,8 +428,8 @@ public final class BrainCostGameTests {
                     places.size() >= this.count,
                     "only " + places.size() + " places for " + this.count + " animals");
             for (int i = 0; i < this.count; i++) {
-                // Even gaps, so a small crowd stands as wide as a large one.
-                Vec3 place = places.get(i * places.size() / this.count);
+                // A small crowd is spread over the same ground as a large one.
+                Vec3 place = places.get(i * this.scene.paddock.step % places.size());
                 Dinosaur animal = WalkScenes.hatch(this.helper, this.scene.species.get(), place);
                 animal.setStartingNeeds(
                         (float) (DinoNeedsUtils.getMaxHunger(animal) * this.scene.hungerShare),
