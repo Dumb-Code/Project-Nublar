@@ -1929,6 +1929,71 @@ public final class BodyRuleGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * No search is left in this tick, so the way to the new goal waits for its turn. The old path
+     * ends all the same, and the animal keeps its new walk and its place in the line. The control
+     * goes on along its old path while it waits.
+     */
+    public static void aReplacementWhoseSearchIsRefusedInTheTickOfTheSwitchKeepsItsPlaceInTheLine(
+            GameTestHelper helper) {
+        TwoStrolls scene = new TwoStrolls(helper);
+        Stroller hunter = scene.hunter;
+        Stroller control = scene.control;
+        scene.untilBothStroll()
+                .thenExecute(() -> {
+                    WalkTarget other = hunter.walkOn();
+                    int oldOrder = hunter.order().order();
+                    hunter.step(
+                            At.BRAIN,
+                            () -> {
+                                hunter.takesAllSearches();
+                                hunter.animal.setWalk(newOwnerOfNeed(), other);
+                                scene.hunterGetsItsPrey();
+                            });
+                    hunter.step(
+                            At.PICK,
+                            () -> {
+                                hunter.assertHasOrderOf(other);
+                                hunter.assertPathLeadsTo(hunter.stroll);
+                                hunter.assertWaits();
+                            });
+                    hunter.step(
+                            At.MOVE,
+                            () -> {
+                                hunter.assertFights();
+                                hunter.assertWalksTo(other);
+                                hunter.assertHasOrderOf(other);
+                                helper.assertTrue(
+                                        hunter.order().order() != oldOrder,
+                                        "the old order goes on");
+                                helper.assertTrue(
+                                        hunter.path() == null, "it still has its old path");
+                                hunter.assertWaits();
+                            });
+                    WalkTarget same = control.walkOn();
+                    control.step(
+                            At.BRAIN,
+                            () -> {
+                                control.takesAllSearches();
+                                control.animal.setWalk(newOwnerOfNeed(), same);
+                            });
+                    control.step(
+                            At.MOVE,
+                            () -> {
+                                control.assertHasOrderOf(same);
+                                control.assertPathLeadsTo(control.stroll);
+                                control.assertWaits();
+                            });
+                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            hunter.assertDroppedItsStep();
+                            control.assertMadeItsStep();
+                        })
+                .thenSucceed();
+    }
+
     /** Both get the new walk one tick before the hunter gets its prey. */
     public static void aReplacementThatHasTakenOverIsNotTouched(GameTestHelper helper) {
         TwoStrolls scene = new TwoStrolls(helper);
@@ -2146,18 +2211,30 @@ public final class BodyRuleGameTests {
 
         /** A walk at the pace of a stroll to a place of the test. */
         private WalkTarget walkTo(BlockPos place) {
-            float pace = this.animal.paceModifier(Dinosaur.STROLL);
-            return new WalkTarget(this.helper.absolutePos(place), pace, 0);
+            return this.walkToBlock(this.helper.absolutePos(place));
         }
 
-        /** A walk 10 blocks straight on. That is short of the goal of its stroll. */
+        /**
+         * A walk 10 blocks straight on. That is short of the goal of its stroll. It is reckoned in
+         * the world: the game's {@code relativePos} mirrors a block when the test is not turned.
+         */
         private WalkTarget walkOn() {
-            BlockPos here = this.helper.relativePos(this.animal.blockPosition());
-            return this.walkTo(here.east(WALK_ON_BLOCKS));
+            return this.walkToBlock(this.animal.blockPosition().east(WALK_ON_BLOCKS));
         }
 
-        /** Takes all places for a path search in this tick, so its next request has to wait. */
+        private WalkTarget walkToBlock(BlockPos goal) {
+            return new WalkTarget(goal, this.animal.paceModifier(Dinosaur.STROLL), 0);
+        }
+
+        /** With no place left for a path search in this tick, its request has to wait. */
         private void waitsForAPathTo(BlockPos goal) {
+            this.takesAllSearches();
+            BlockPos place = this.helper.absolutePos(goal);
+            this.animal.ownNavigation().searchAvoiding(place, place.north(2));
+        }
+
+        /** Takes all places for a path search in this tick, as many other animals would. */
+        private void takesAllSearches() {
             ServerLevel level = this.helper.getLevel();
             SearchAdmission gate = SearchAdmission.of(level, TravelKeys.pathBudgetPerTick());
             UUID other = UUID.randomUUID();
@@ -2166,8 +2243,6 @@ public final class BodyRuleGameTests {
                 isOpen = gate.admit(other, level.getGameTime());
             }
             gate.withdraw(other);
-            BlockPos place = this.helper.absolutePos(goal);
-            this.animal.ownNavigation().searchAvoiding(place, place.north(2));
         }
 
         private void step(At at, Runnable step) {

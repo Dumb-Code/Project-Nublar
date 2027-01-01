@@ -4759,6 +4759,8 @@ public final class GameTestInit {
                 () -> BodyRuleGameTests::aWalkThatWasErasedInTheTickOfTheSwitchStillLosesItsOrderAndItsStep);
         TEST_FUNCTIONS.register("areplacementtoanothergoalinthetickoftheswitchkeepsitswalkandtheoldstepisdropped",
                 () -> BodyRuleGameTests::aReplacementToAnotherGoalInTheTickOfTheSwitchKeepsItsWalkAndTheOldStepIsDropped);
+        TEST_FUNCTIONS.register("areplacementwhosesearchisrefusedinthetickoftheswitchkeepsitsplaceintheline",
+                () -> BodyRuleGameTests::aReplacementWhoseSearchIsRefusedInTheTickOfTheSwitchKeepsItsPlaceInTheLine);
         TEST_FUNCTIONS.register("areplacementthathastakenoverisnottouched",
                 () -> BodyRuleGameTests::aReplacementThatHasTakenOverIsNotTouched);
         TEST_FUNCTIONS.register("areplacementatthesameblockinthetickoftheswitchkeepsitsorderitspathanditsstep",
