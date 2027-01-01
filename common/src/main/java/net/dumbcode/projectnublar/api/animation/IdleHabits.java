@@ -108,7 +108,9 @@ public record IdleHabits(
                                     Codec.unboundedMap(Codec.STRING, Codec.DOUBLE)
                                             .optionalFieldOf("act_chances", DEFAULT.actChances)
                                             .forGetter(IdleHabits::actChances),
-                                    InclusiveRange.codec(WholeNumber.CODEC)
+                                    Stroll.Bounds.CODEC
+                                            .comapFlatMap(
+                                                    IdleHabits::relaxedRange, Stroll.Bounds::of)
                                             .optionalFieldOf(
                                                     "relaxed_after_ticks",
                                                     DEFAULT.relaxedAfterTicks)
@@ -186,6 +188,16 @@ public record IdleHabits(
         }
         Double chance = this.actChances.get(act.key());
         return chance == null ? 0 : chance;
+    }
+
+    /** Names the key in the error, as a stroll does: the codec of the range names none. */
+    private static DataResult<InclusiveRange<Integer>> relaxedRange(Stroll.Bounds bounds) {
+        if (bounds.isBackwards()) {
+            return DataResult.error(() ->
+                    "idle.relaxed_after_ticks: %d to %d: the least is above the most"
+                            .formatted(bounds.least, bounds.most));
+        }
+        return DataResult.success(bounds.toRange());
     }
 
     private static IdleHabits decoded(int least, int most, Map<String, Integer> weights) {

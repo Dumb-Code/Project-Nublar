@@ -168,12 +168,12 @@ These keys are on the server only. They do nothing in the game yet: the later ta
 | `looks` | object | Optional. An object that leaves out one of its keys stops the file. Absent: 0.5, 16, 400, 600 and 1,200, in the order of the next rows |
 | `looks.chance` | number | 0 or more and below 1. The chance of a look at somebody who walks by |
 | `looks.range_blocks` | whole number | 4 to 32, in blocks. How near somebody must be for that look |
-| `looks.again_after_ticks` | whole number | In ticks. How long the same one gets no further look |
-| `looks.check_every_ticks` | whole number | In ticks. The middle of the time between two looks for danger. Each time is drawn anew, from 0.5 to 1.5 times this number |
-| `looks.own_group_every_ticks` | whole number | In ticks. The time between two looks at its own group |
+| `looks.again_after_ticks` | whole number | 0 to 24,000, in ticks. How long the same one gets no further look |
+| `looks.check_every_ticks` | whole number | 20 to 24,000, in ticks. The middle of the time between two looks for danger. Each time is drawn anew, from 0.5 to 1.5 times this number |
+| `looks.own_group_every_ticks` | whole number | 0 to 24,000, in ticks. The time between two looks at its own group |
 | `act_chances` | object: key of an act to number | Optional. 0 or more and below 1: the chance of the act when it has its reason. An act that is not named has 0 |
-| `relaxed_after_ticks` | list of 2 whole numbers | Optional. Default 400 to 600, in ticks. How long it stands with nobody near and no need before one relaxed act |
-| `used_to_ticks` | whole number | Optional. Default 2,400, in ticks. How long somebody stays around until the animal is used to them |
+| `relaxed_after_ticks` | list of 2 whole numbers | Optional. The least and the most time, each 0 to 24,000, default 400 to 600, in ticks. A least above the most stops the file. How long it stands with nobody near and no need before one relaxed act |
+| `used_to_ticks` | whole number | Optional. 1 to 24,000, default 2,400, in ticks. How long somebody stays around until the animal is used to them |
 | `shallows` | number | Optional. 0 to 4, default 0. How much the animal likes to stand in shallow water |
 
 The keys of `act_chances` are `look_around`, `sniff_air`, `sniff_ground`, `sneeze`, `shake_head`, `shake_body`, `yawn`, `scratch`, `second_pose`, `claw_tap`, `peek`, `head_tilt`, `snort`, `two_legs` and `greet`. A key for an act that the model of the animal has no clip for does nothing, and it does not stop the file. A look to one side has no key: its chance is `looks.chance`. No chance can be 1, so no file makes a small act certain.

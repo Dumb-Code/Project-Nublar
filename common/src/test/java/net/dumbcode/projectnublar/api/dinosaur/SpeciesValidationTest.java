@@ -601,6 +601,67 @@ class SpeciesValidationTest {
         assertRange("behaviour.idle", "shallows", 0, 4, -0.5, 4.5);
     }
 
+    @Test
+    void theTimesOfTheLooksKeepTheirRanges() {
+        assertIdleTicks("behaviour.idle.looks", "again_after_ticks", 0);
+        assertIdleTicks("behaviour.idle.looks", "check_every_ticks", 20);
+        assertIdleTicks("behaviour.idle.looks", "own_group_every_ticks", 0);
+    }
+
+    /** The time divides: 0 cannot, and a time below 0 would make a look certain. */
+    @Test
+    void aUsedToTimeOfZeroOrBelowOrOfMoreThanADayFails() {
+        assertIdleTicks("behaviour.idle", "used_to_ticks", 1);
+        assertOneBreak(withTicks("behaviour.idle", "used_to_ticks", -2_400),
+                "behaviour.idle.used_to_ticks", "-2400");
+    }
+
+    @Test
+    void aRelaxedTimeOutsideItsRangeFails() {
+        String field = "behaviour.idle.relaxed_after_ticks";
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(withRelaxed(0, 24_000)));
+        assertEquals(List.of(), SpeciesValidation.ruleBreaks(withRelaxed(24_000, 24_000)));
+        assertOneBreak(withRelaxed(-1, 600), field, "[-1, 600]");
+        assertOneBreak(withRelaxed(400, 24_001), field, "[400, 24001]");
+        assertTrue(SpeciesValidation.ruleBreaks(withRelaxed(-1, 600)).getFirst()
+                .endsWith("rule=within 0 to 24000"));
+    }
+
+    @Test
+    void aRelaxedTimeWithTheLeastAboveTheMostDoesNotLoad() {
+        JsonObject json = SpeciesDataCodecTest.toJson(SpeciesDataCodecTest.full());
+        at(json, "behaviour.idle").add("relaxed_after_ticks", JsonParser.parseString("[601, 600]"));
+
+        String message = SpeciesDataCodecTest.parse(json).error().orElseThrow().message();
+
+        assertTrue(message.contains(
+                "idle.relaxed_after_ticks: 601 to 600: the least is above the most"), message);
+    }
+
+    /** {@code least} and a day load; the next number on each side breaks one rule. */
+    private static void assertIdleTicks(String path, String key, int least) {
+        String field = path + "." + key;
+        for (int allowed : new int[] {least, 24_000}) {
+            assertEquals(List.of(), SpeciesValidation.ruleBreaks(withTicks(path, key, allowed)),
+                    field + " " + allowed);
+        }
+        for (int refused : new int[] {least - 1, 24_001}) {
+            SpeciesData data = withTicks(path, key, refused);
+            assertOneBreak(data, field, String.valueOf(refused));
+            String message = SpeciesValidation.ruleBreaks(data).getFirst();
+            assertTrue(message.endsWith("rule=within " + least + " to 24000"), message);
+        }
+    }
+
+    private static SpeciesData withTicks(String path, String key, int ticks) {
+        return edited(json -> at(json, path).addProperty(key, ticks));
+    }
+
+    private static SpeciesData withRelaxed(int least, int most) {
+        return edited(json -> at(json, "behaviour.idle").add("relaxed_after_ticks",
+                JsonParser.parseString("[" + least + ", " + most + "]")));
+    }
+
     private static SpeciesData withIdle(String object, String key, Number value) {
         return edited(json -> json.getAsJsonObject("behaviour").getAsJsonObject("idle")
                 .getAsJsonObject(object).addProperty(key, value));

@@ -57,6 +57,9 @@ public final class SpeciesValidation {
     private static final int MAX_STROLL_WEIGHT = 100;
     private static final int MIN_LOOK_RANGE_BLOCKS = 4;
     private static final int MAX_LOOK_RANGE_BLOCKS = 32;
+    /** The most ticks of a time in {@code looks} and of the two times beside it: one day. */
+    private static final int MAX_IDLE_TICKS = 24_000;
+    private static final int MIN_CHECK_EVERY_TICKS = 20;
     private static final double MAX_SHALLOWS = 4;
     private static final String PALETTES_FIELD = "look.palettes";
     private static final String FAMILIES_FIELD = "look.colour_families";
@@ -742,16 +745,38 @@ public final class SpeciesValidation {
             }
         }
         checkStrolls(idle.strolls(), breaks);
-        breaks.chance("behaviour.idle.looks.chance", idle.looks().chance());
-        int lookRange = idle.looks().rangeBlocks();
-        if (lookRange < MIN_LOOK_RANGE_BLOCKS || lookRange > MAX_LOOK_RANGE_BLOCKS) {
-            breaks.add("behaviour.idle.looks.range_blocks", lookRange,
-                    "within " + MIN_LOOK_RANGE_BLOCKS + " to " + MAX_LOOK_RANGE_BLOCKS);
-        }
+        checkLooks(idle.looks(), breaks);
         for (Map.Entry<String, Double> act : idle.actChances().entrySet()) {
             breaks.chance("behaviour.idle.act_chances." + act.getKey(), act.getValue());
         }
+        InclusiveRange<Integer> relaxed = idle.relaxedAfterTicks();
+        if (relaxed.minInclusive() < 0 || relaxed.maxInclusive() > MAX_IDLE_TICKS) {
+            breaks.add("behaviour.idle.relaxed_after_ticks", relaxed,
+                    "within 0 to " + MAX_IDLE_TICKS);
+        }
+        // The time divides: 0 or less would make a look certain.
+        checkIdleTicks("used_to_ticks", idle.usedToTicks(), 1, breaks);
         breaks.within("behaviour.idle.shallows", idle.shallows(), 0, MAX_SHALLOWS);
+    }
+
+    private static void checkLooks(IdleHabits.Looks looks, Breaks breaks) {
+        breaks.chance("behaviour.idle.looks.chance", looks.chance());
+        int range = looks.rangeBlocks();
+        if (range < MIN_LOOK_RANGE_BLOCKS || range > MAX_LOOK_RANGE_BLOCKS) {
+            breaks.add("behaviour.idle.looks.range_blocks", range,
+                    "within " + MIN_LOOK_RANGE_BLOCKS + " to " + MAX_LOOK_RANGE_BLOCKS);
+        }
+        checkIdleTicks("looks.again_after_ticks", looks.againAfterTicks(), 0, breaks);
+        checkIdleTicks("looks.check_every_ticks", looks.checkEveryTicks(), MIN_CHECK_EVERY_TICKS,
+                breaks);
+        checkIdleTicks("looks.own_group_every_ticks", looks.ownGroupEveryTicks(), 0, breaks);
+    }
+
+    private static void checkIdleTicks(String key, int ticks, int least, Breaks breaks) {
+        if (ticks < least || ticks > MAX_IDLE_TICKS) {
+            breaks.add("behaviour.idle." + key, ticks,
+                    "within " + least + " to " + MAX_IDLE_TICKS);
+        }
     }
 
     private static void checkStrolls(List<IdleHabits.Stroll> strolls, Breaks breaks) {
