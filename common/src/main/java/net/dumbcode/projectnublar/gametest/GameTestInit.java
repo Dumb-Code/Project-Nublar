@@ -3235,6 +3235,8 @@ public final class GameTestInit {
                 () -> MealGameTests::aLateBrainTickAtAFeederWithOnePieceLandsOneBiteAndNotASecond);
         TEST_FUNCTIONS.register("agrazerwhosebrainmisses130tickslandsbothbitesattwoplantsandoneatone",
                 () -> MealGameTests::aGrazerWhoseBrainMisses130TicksLandsBothBitesAtTwoPlantsAndOneAtOne);
+        TEST_FUNCTIONS.register("agrazerthatgetsfullafterabiteeatsnofurtherplant",
+                () -> MealGameTests::aGrazerThatGetsFullAfterABiteEatsNoFurtherPlant);
         // F1.15 D6c: a meal from a carcass ends with its clip.
         TEST_FUNCTIONS.register("afullanimalfinishesitsround",
                 () -> CarcassGameTests::aFullAnimalFinishesItsRound);

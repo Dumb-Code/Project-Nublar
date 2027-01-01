@@ -126,8 +126,11 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
 
     @Override
     void eatPiece(E animal) {
-        if (this.seeksNext && !this.seekNext((ServerLevel) animal.level(), animal)) {
-            // No plant is left, or too many animals look for plants now: it eats nothing.
+        if (this.seeksNext
+                && (!DinoNeedsUtils.isHungry(animal)
+                        || !this.seekNext((ServerLevel) animal.level(), animal))) {
+            // It got full since its last bite, no plant is left, or too many animals look for
+            // plants now: it eats nothing.
             return;
         }
         DinoNeedsUtils.feedAmount(animal, this.food.points());

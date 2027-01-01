@@ -69,6 +69,9 @@ public final class MealGameTests {
     /** Three pieces of beef leave a Velociraptor with this bar hungry. */
     private static final float HUNGRY_AFTER_THREE_SHARE = 0.25F;
 
+    /** An animal wants no more food above 90 percent of its bar. A plant still fits in this one. */
+    private static final float FULL_SHARE = 0.92F;
+
     /** The save key of the hunger bar. The data names no maximum, so it holds percents. */
     static final String HUNGER_BAR_KEY = "hunger_bar";
 
@@ -500,6 +503,55 @@ public final class MealGameTests {
                 .thenSucceed();
     }
 
+    /**
+     * Two animals take a bite, and each has one more plant in its reach. Before the next bite one
+     * gets full by other food, as by the grass that it stands on. The other one stays hungry.
+     */
+    public static void aGrazerThatGetsFullAfterABiteEatsNoFurtherPlant(GameTestHelper helper) {
+        WalkScenes.requireClockChangeAllowed(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        // It is no food, and no grass spreads on it.
+        PlacedBlocks blocks = new PlacedBlocks(helper).floor(Blocks.COARSE_DIRT);
+        DrivenGrazer getsFull = new DrivenGrazer(helper, ON_ITS_WAY);
+        DrivenGrazer staysHungry = new DrivenGrazer(helper, ON_ITS_WAY.south(6));
+        blocks.startSequence()
+                .thenExecute(() -> {
+                    for (DrivenGrazer grazer : List.of(getsFull, staysHungry)) {
+                        BlockPos first = grazer.plant();
+                        blocks.fill(first.north(), first, Blocks.SHORT_GRASS);
+                        grazer.appears();
+                    }
+                })
+                .thenWaitUntil(getsFull::findsItsPlant)
+                .thenWaitUntil(staysHungry::findsItsPlant)
+                .thenExecute(() -> {
+                    getsFull.begins();
+                    staysHungry.begins();
+                })
+                .thenWaitUntil(() -> {
+                    getsFull.runBrain();
+                    staysHungry.runBrain();
+                    getsFull.assertAte(1);
+                    staysHungry.assertAte(1);
+                })
+                .thenExecute(() -> {
+                    getsFull.setBar(FULL_SHARE);
+                    staysHungry.setBar(VERY_HUNGRY_SHARE);
+                })
+                .thenWaitUntil(() -> {
+                    getsFull.runBrain();
+                    staysHungry.runBrain();
+                    staysHungry.assertAte(1);
+                })
+                .thenExecute(() -> {
+                    getsFull.assertEats();
+                    getsFull.assertAte(0);
+                    helper.assertBlockPresent(Blocks.SHORT_GRASS, getsFull.plant().north());
+                    helper.assertBlockPresent(Blocks.AIR, staysHungry.plant().north());
+                })
+                .thenSucceed();
+    }
+
     // The body.
 
     /**
@@ -838,6 +890,13 @@ public final class MealGameTests {
 
         void assertEats() {
             this.helper.assertTrue(this.animal.isEating(), "it does not eat yet");
+        }
+
+        /** Gives it a new bar, from which {@link #assertAte} counts. */
+        void setBar(float hungerShare) {
+            this.firstBar = DinoNeedsUtils.getMaxHunger(this.animal) * hungerShare;
+            DinoNeedsUtils.setCurrentHunger(this.animal, this.firstBar);
+            DinoNeedsUtils.updateHungryFlag(this.animal);
         }
 
         /** So many plants went into its bar. */
