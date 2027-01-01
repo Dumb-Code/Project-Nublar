@@ -13,17 +13,26 @@ import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.BrainCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.BrainCount.Work;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.task.EatFromMeatFeeder;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress.Answer;
 import net.dumbcode.projectnublar.registry.EntityInit;
+import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+import net.tslat.smartbrainlib.util.BrainUtil;
 
 /**
  * The cost scenes of F2.3: 20, 50 and 100 adults of one species live for {@value #INTERVAL_TICKS}
@@ -32,7 +41,8 @@ import net.minecraft.world.phys.Vec3;
  * ticks, and the decision work and the searches of the animals ({@link BrainCount}).
  *
  * <p>A test judges no time. It fails when the scene did not measure what its name says ({@link
- * Run#proveScene}). Its line is written before that, and it names each proof that failed.
+ * Run#proveScene}). Its line is written before that, and it names each proof that failed. For each
+ * animal that did not do what the scene asks, one more line starts with {@value #LEFT_PREFIX}.
  *
  * <p>The tests run only with the system property {@value #PROPERTY}; without it a test passes at
  * once. Its value, {@code before} or {@code after}, goes into each line, so the records of the two
@@ -47,6 +57,7 @@ public final class BrainCostGameTests {
     private static final String PROPERTY = "nublar.braincost";
     private static final List<String> RUNS = List.of("before", "after");
     private static final String LOG_PREFIX = "[brain cost]";
+    private static final String LEFT_PREFIX = "[brain cost left]";
     private static final int INTERVAL_TICKS = 2_400;
 
     private static final double NANOS_PER_MILLISECOND = 1.0E6;
@@ -84,6 +95,9 @@ public final class BrainCostGameTests {
 
     /** An animal that went so far on its own walks has walked, in blocks. */
     private static final double WALKED_BLOCKS = 1;
+
+    /** Another animal is close to one that is left when it is so near, in blocks. */
+    private static final double CLOSE_BLOCKS = 3;
 
     private static final double FEWEST_SCANS = 0.1;
     private static final double MOST_SCANS = 0.3;
@@ -310,11 +324,18 @@ public final class BrainCostGameTests {
             return new BlockPos(this.toX, y, this.toZ);
         }
 
-        /** Returns how far the middle of its nearest block is. */
+        /** Returns how far the middle of its nearest block is, on the level. */
         double blocksTo(Vec3 place) {
-            double x = Mth.clamp(place.x, this.fromX + 0.5, this.toX + 0.5);
-            double z = Mth.clamp(place.z, this.fromZ + 0.5, this.toZ + 0.5);
-            return Math.hypot(place.x - x, place.z - z);
+            Vec3 middle = this.nearest(place, place.y);
+            return Math.hypot(place.x - middle.x, place.z - middle.z);
+        }
+
+        /** Returns the middle of its nearest block, at a height. */
+        Vec3 nearest(Vec3 place, double y) {
+            return new Vec3(
+                    Mth.clamp(place.x, this.fromX + 0.5, this.toX + 0.5),
+                    y,
+                    Mth.clamp(place.z, this.fromZ + 0.5, this.toZ + 0.5));
         }
     }
 
@@ -323,19 +344,36 @@ public final class BrainCostGameTests {
     /** One animal, and what it did in the interval. */
     private static final class Subject {
         private final Dinosaur animal;
+        private final Vec3 start;
         private double walkedBlocks;
         private int idleTicks;
         private float hunger;
         private float thirst;
-        private boolean hasEaten;
-        private boolean hasDrunk;
+        private int meals;
+        private int drinks;
 
-        Subject(Dinosaur animal) {
+        // For the line of an animal that is left.
+
+        private boolean isWalking;
+        private int walks;
+        private int walkTicks;
+        private int order;
+        private int triesLeft = OrderProgress.TRIES;
+        private boolean hasNoWay;
+        private int orders;
+        private int triesUsed;
+        private int noWays;
+        private int waterTicks;
+        private int feederTicks;
+        private int huntTicks;
+
+        Subject(Dinosaur animal, Vec3 start) {
             this.animal = animal;
+            this.start = start;
         }
 
-        /** Takes the bars from which the first meal and the first drink count. */
-        void begin() {
+        /** Takes the bars from which the next meal and the next drink count. */
+        void noteBars() {
             this.hunger = DinoNeedsUtils.getCurrentHunger(this.animal);
             this.thirst = DinoNeedsUtils.getCurrentThirst(this.animal);
         }
@@ -344,19 +382,67 @@ public final class BrainCostGameTests {
             if (this.animal.getEntityData().get(Dinosaur.ACTIVITY) == DinoActivity.IDLE.id()) {
                 this.idleTicks++;
             }
-            if (!this.animal.getNavigation().isDone()) {
+            this.noteWalk();
+            this.noteOrder();
+            this.waterTicks += this.knows(MemoryModuleTypeInit.HAS_FOUND_WATER.get()) ? 1 : 0;
+            this.feederTicks += this.knows(MemoryModuleTypeInit.HAS_FOUND_FEEDER.get()) ? 1 : 0;
+            this.huntTicks += this.knows(MemoryModuleTypeInit.HUNTING.get()) ? 1 : 0;
+            // Only food and water raise a bar.
+            float lastHunger = this.hunger;
+            float lastThirst = this.thirst;
+            this.noteBars();
+            this.meals += this.hunger > lastHunger ? 1 : 0;
+            this.drinks += this.thirst > lastThirst ? 1 : 0;
+        }
+
+        private void noteWalk() {
+            boolean walksNow = !this.animal.getNavigation().isDone();
+            if (walksNow) {
+                this.walkTicks++;
+                this.walks += this.isWalking ? 0 : 1;
                 this.walkedBlocks +=
                         this.animal
                                 .position()
                                 .subtract(this.animal.oldPosition())
                                 .horizontalDistance();
             }
-            // Only food and water raise a bar.
-            float lastHunger = this.hunger;
-            float lastThirst = this.thirst;
-            this.begin();
-            this.hasEaten |= this.hunger > lastHunger;
-            this.hasDrunk |= this.thirst > lastThirst;
+            this.isWalking = walksNow;
+        }
+
+        /** Counts the orders of its walks, the tries that they used and those with no way. */
+        private void noteOrder() {
+            OrderProgress progress = this.animal.orderProgress();
+            if (progress.order() == 0) {
+                // It had no order yet, so it has no tries either.
+                return;
+            }
+            boolean isNew = progress.order() != this.order;
+            if (isNew) {
+                this.orders++;
+                this.order = progress.order();
+                this.triesLeft = OrderProgress.TRIES;
+            }
+            this.triesUsed += Math.max(0, this.triesLeft - progress.triesLeft());
+            this.triesLeft = progress.triesLeft();
+            boolean isNoWay = progress.answer() == Answer.NO_WAY;
+            this.noWays += isNoWay && (isNew || !this.hasNoWay) ? 1 : 0;
+            this.hasNoWay = isNoWay;
+        }
+
+        boolean hasWalked() {
+            return this.walkedBlocks >= WALKED_BLOCKS;
+        }
+
+        boolean hasDrunk() {
+            return this.drinks > 0;
+        }
+
+        boolean hasEaten() {
+            return this.meals > 0;
+        }
+
+        boolean knows(MemoryModuleType<?> memory) {
+            return BrainUtil.hasMemory(this.animal, memory);
         }
     }
 
@@ -435,17 +521,21 @@ public final class BrainCostGameTests {
                         (float) (DinoNeedsUtils.getMaxHunger(animal) * this.scene.hungerShare),
                         (float) (DinoNeedsUtils.getMaxThirst(animal) * this.scene.thirstShare),
                         DinoNeedsUtils.getCurrentStamina(animal));
-                this.subjects.add(new Subject(animal));
+                this.subjects.add(new Subject(animal, place));
             }
         }
 
         private void tick() {
             int now = this.ticks++ - LandPathGameTests.STAND_TICKS;
+            if (now > INTERVAL_TICKS) {
+                // A failed test ticks once more, and an error in that tick would hide its failure.
+                return;
+            }
             Work work = BrainCount.takeWork();
             this.stockFeeder();
             if (now == 0) {
                 this.livingAtStart = this.living();
-                this.subjects.forEach(Subject::begin);
+                this.subjects.forEach(Subject::noteBars);
             }
             if (now <= 0) {
                 return;
@@ -478,6 +568,7 @@ public final class BrainCostGameTests {
             this.proveCount();
             this.proveScene();
             this.report();
+            this.reportLeft();
             this.helper.assertTrue(
                     this.failures.isEmpty(),
                     this.scene.id + " with " + this.count + ": " + this.failures);
@@ -536,15 +627,15 @@ public final class BrainCostGameTests {
         }
 
         private long walkers() {
-            return this.countOf(subject -> subject.walkedBlocks >= WALKED_BLOCKS);
+            return this.countOf(Subject::hasWalked);
         }
 
         private long drinkers() {
-            return this.countOf(subject -> subject.hasDrunk);
+            return this.countOf(Subject::hasDrunk);
         }
 
         private long eaters() {
-            return this.countOf(subject -> subject.hasEaten);
+            return this.countOf(Subject::hasEaten);
         }
 
         private long resting() {
@@ -628,6 +719,168 @@ public final class BrainCostGameTests {
                     this.failures.isEmpty()
                             ? ""
                             : "\"" + String.join("\",\"", this.failures) + "\"");
+        }
+
+        // The animals that are left.
+
+        /** Writes a line for each animal that did not do what the scene asks of it. */
+        private void reportLeft() {
+            for (int i = 0; i < this.subjects.size(); i++) {
+                Subject subject = this.subjects.get(i);
+                if (!this.didItsPart(subject)) {
+                    String line =
+                            String.join(
+                                    ",",
+                                    json("\"run\":\"%s\"", this.label),
+                                    json("\"scene\":\"%s\"", this.scene.id),
+                                    json("\"animals\":%d,\"animal\":%d", this.count, i),
+                                    this.placeOf(subject),
+                                    this.goalsOf(subject),
+                                    needsOf(subject),
+                                    this.walkOf(subject),
+                                    pastOf(subject));
+                    Constants.LOG.info("{} {}", LEFT_PREFIX, "{" + line + "}");
+                }
+            }
+        }
+
+        private boolean didItsPart(Subject subject) {
+            return switch (this.scene) {
+                case CALM_GALLIMIMUS, CALM_TRICERATOPS -> subject.hasWalked();
+                case HUNGRY_THIRSTY_VELOCIRAPTORS -> subject.hasDrunk() && subject.hasEaten();
+                case NIGHT_TYRANNOSAURUS -> subject.animal.isResting();
+                case SEARCHING_TRICERATOPS -> subject.hasDrunk();
+            };
+        }
+
+        /** Where it began and where it is, on the scale of the field, and who stands near it. */
+        private String placeOf(Subject subject) {
+            Dinosaur animal = subject.animal;
+            Vec3 here = this.helper.relativeVec(animal.position());
+            double nearest = Double.MAX_VALUE;
+            int close = 0;
+            for (Subject other : this.subjects) {
+                double blocks = other.animal.position().distanceTo(animal.position());
+                if (other != subject) {
+                    nearest = Math.min(nearest, blocks);
+                    close += blocks < CLOSE_BLOCKS ? 1 : 0;
+                }
+            }
+            return json(
+                    "\"species\":\"%s\",\"start\":[%.2f,%.2f],\"place\":[%.2f,%.2f],"
+                            + "\"body_yaw\":%.0f,\"nearest_animal\":%.2f,\"animals_within_3\":%d",
+                    EntityType.getKey(animal.getType()).getPath(),
+                    subject.start.x,
+                    subject.start.z,
+                    here.x,
+                    here.z,
+                    Mth.wrapDegrees(animal.yBodyRot),
+                    nearest,
+                    close);
+        }
+
+        /**
+         * How far its two goals are. A drink needs the feet within 2.24 blocks of the middle of its
+         * water, at most 40 degrees off the facing of the body. A meal needs the side of the body
+         * within 2 blocks of the middle of the feeder, and half a block more for each further block
+         * column of the body.
+         */
+        private String goalsOf(Subject subject) {
+            Dinosaur animal = subject.animal;
+            Vec3 here = this.helper.relativeVec(animal.position());
+            Vec3 water =
+                    this.helper.absoluteVec(this.scene.paddock.pond.nearest(here, FLOOR_Y - 0.5));
+            Vec3 way = water.subtract(animal.position());
+            double yawToWater = Math.toDegrees(Math.atan2(-way.x, way.z));
+            BlockPos feeder = this.helper.absolutePos(this.feederPos());
+            Vec3 food = Vec3.atCenterOf(feeder);
+            long now = this.helper.getLevel().getGameTime();
+            return json(
+                    "\"feet_to_water\":%.2f,\"body_to_water\":%.2f,\"degrees_off_water\":%.0f,"
+                            + "\"body_to_feeder\":%.2f,\"can_eat_here\":%b,"
+                            + "\"failed_water_blocks\":%d,\"is_feeder_failed\":%b",
+                    way.length(),
+                    Math.sqrt(animal.bodyBoxInWorld().distanceToSqr(water)),
+                    Math.abs(Mth.wrapDegrees(yawToWater - animal.yBodyRot)),
+                    Math.sqrt(animal.bodyBoxInWorld().distanceToSqr(food)),
+                    EatFromMeatFeeder.inReach(animal, feeder),
+                    this.failedWaterBlocks(animal, now),
+                    animal.failedGoals().isFailedFeeder(feeder, now));
+        }
+
+        private int failedWaterBlocks(Dinosaur animal, long now) {
+            Ground pond = this.scene.paddock.pond;
+            int failed = 0;
+            for (BlockPos pos :
+                    BlockPos.betweenClosed(pond.first(FLOOR_Y - 1), pond.last(FLOOR_Y - 1))) {
+                BlockPos water = this.helper.absolutePos(pos);
+                failed += animal.failedGoals().isFailedWater(water, now) ? 1 : 0;
+            }
+            return failed;
+        }
+
+        private static String needsOf(Subject subject) {
+            Dinosaur animal = subject.animal;
+            return json(
+                    "\"thirst\":%.2f,\"hunger\":%.2f,\"stamina\":%.2f,\"activity\":%d,"
+                            + "\"is_thirsty\":%b,\"is_hungry\":%b,\"is_hunting\":%b,"
+                            + "\"is_drinking\":%b,\"is_eating\":%b,\"is_resting\":%b,"
+                            + "\"knows_water\":%b,\"knows_feeder\":%b",
+                    subject.thirst / DinoNeedsUtils.getMaxThirst(animal),
+                    subject.hunger / DinoNeedsUtils.getMaxHunger(animal),
+                    DinoNeedsUtils.getCurrentStamina(animal) / DinoNeedsUtils.getMaxStamina(animal),
+                    animal.getEntityData().get(Dinosaur.ACTIVITY),
+                    subject.knows(MemoryModuleTypeInit.IS_THIRSTY.get()),
+                    subject.knows(MemoryModuleTypeInit.IS_HUNGRY.get()),
+                    subject.knows(MemoryModuleTypeInit.HUNTING.get()),
+                    subject.knows(MemoryModuleTypeInit.IS_DRINKING.get()),
+                    subject.knows(MemoryModuleTypeInit.IS_EATING.get()),
+                    animal.isResting(),
+                    subject.knows(MemoryModuleTypeInit.HAS_FOUND_WATER.get()),
+                    subject.knows(MemoryModuleTypeInit.HAS_FOUND_FEEDER.get()));
+        }
+
+        /** Its walk now: the target, the path and the order. */
+        private String walkOf(Subject subject) {
+            Dinosaur animal = subject.animal;
+            WalkTarget walk = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
+            BlockPos goal =
+                    walk == null
+                            ? null
+                            : this.helper.relativePos(walk.getTarget().currentBlockPosition());
+            SearchControl search = SearchControl.of(animal);
+            return json(
+                    "\"walk_target\":%s,\"has_path\":%b,\"is_need_walk\":%b,"
+                            + "\"last_search\":\"%s\",\"cannot_reach\":%b,\"order\":\"%s\","
+                            + "\"tries_left\":%d,\"stuck_rung\":\"%s\"",
+                    goal == null ? "null" : json("[%d,%d]", goal.getX(), goal.getZ()),
+                    !animal.getNavigation().isDone(),
+                    NeedWalkNavigation.isOnNeedWalk(animal),
+                    search == null ? "" : search.lastResult(),
+                    subject.knows(MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE),
+                    animal.orderProgress().answer(),
+                    animal.orderProgress().triesLeft(),
+                    animal.ownMoveControl().stuckRung());
+        }
+
+        /** What it did in the whole interval. */
+        private static String pastOf(Subject subject) {
+            return json(
+                    "\"thirst_rises\":%d,\"hunger_rises\":%d,\"walks\":%d,\"walk_ticks\":%d,"
+                            + "\"walked_blocks\":%.1f,\"orders\":%d,\"tries_used\":%d,"
+                            + "\"orders_with_no_way\":%d,\"ticks_knows_water\":%d,"
+                            + "\"ticks_knows_feeder\":%d,\"ticks_hunting\":%d",
+                    subject.drinks,
+                    subject.meals,
+                    subject.walks,
+                    subject.walkTicks,
+                    subject.walkedBlocks,
+                    subject.orders,
+                    subject.triesUsed,
+                    subject.noWays,
+                    subject.waterTicks,
+                    subject.feederTicks,
+                    subject.huntTicks);
         }
 
         private long sum(ToLongFunction<Work> part) {
