@@ -71,6 +71,8 @@ public final class BrainCostGameTests {
 
     private static final int LAST = 87;
 
+    private static final int MIDDLE = 56;
+
     /** The fence blocks on one another: higher than any animal jumps. */
     private static final int FENCE_BLOCKS = 5;
 
@@ -243,74 +245,125 @@ public final class BrainCostGameTests {
         }
     }
 
-    /** Where the pond, the feeder and the animals are. The pond is one block deep. */
+    /** Where an animal begins, and the yaw with which it looks at what it wants. */
+    private record Place(Vec3 feet, float yaw) {
+        /** Returns the place of an animal that looks at a goal. */
+        static Place facing(Vec3 feet, Vec3 goal) {
+            double yaw = Math.toDegrees(Math.atan2(feet.x - goal.x, goal.z - feet.z));
+            return new Place(feet, (float) yaw);
+        }
+    }
+
+    /**
+     * Where the pond, the feeder and the animals are. The pond is one block deep.
+     *
+     * <p>The cost of F2.3 is compared between two runs of these scenes, so nothing here may change
+     * between them.
+     */
     private enum Paddock {
-        /** The animals stand on ten columns and ten rows, and the two goals between them. */
-        WIDE(new Ground(55, 55, 57, 57), new Ground(56, 50, 56, 50), 37) {
+        /**
+         * Six rows of animals that look to the middle, where the two goals are. In a row they stand
+         * 3.6 blocks apart, and the rows 8.25, so a Triceratops has room to walk off and to turn.
+         */
+        WIDE(new Ground(55, 55, 57, 57), new Ground(56, 50, 56, 50)) {
             @Override
-            List<Vec3> places() {
-                return grid(FIRST + 5.5, 6, _ -> true);
+            List<Place> places(int count) {
+                List<Vec3> all = new ArrayList<>();
+                for (double z : new double[] {29, 37.25, 45.5, 66.5, 74.75, 83}) {
+                    for (int i = 0; i < 17; i++) {
+                        all.add(new Vec3(27 + i * 3.625, FLOOR_Y, z));
+                    }
+                }
+                return spread(all, count, 5).stream()
+                        .map(feet -> Place.facing(feet, new Vec3(feet.x, FLOOR_Y, MIDDLE)))
+                        .toList();
             }
         },
-        /** Each animal stands 12 to 18 blocks from the pond and from the feeder. */
-        BOTH_GOALS(new Ground(53, 54, 58, 56), new Ground(55, 60, 55, 60), 99) {
+        /**
+         * Each animal begins 12 to 18 blocks from the pond and from the feeder, on the other side
+         * of the feeder. It goes straight to the shore before it. Most drink 8 rows or more beside
+         * the feeder, so the two crowds do not block each other.
+         */
+        BOTH_GOALS(new Ground(45, 32, 47, 79), new Ground(53, 55, 53, 55)) {
             @Override
-            List<Vec3> places() {
-                return grid(
-                        FIRST + 2,
-                        1.25,
-                        place -> isInRing(this.pond, place) && isInRing(this.feeder, place));
+            List<Place> places(int count) {
+                List<Vec3> all = new ArrayList<>();
+                for (double z = 33; z < LAST; z += 0.85) {
+                    for (double x = 60.5; x < LAST; x += 1.25) {
+                        Vec3 feet = new Vec3(x, FLOOR_Y, z);
+                        if (isInRing(this.pond, feet) && isInRing(this.feeder, feet)) {
+                            all.add(feet);
+                        }
+                    }
+                }
+                return spread(all, count, 82).stream().map(this::facingThePond).toList();
             }
         },
-        /** Each animal stands 12 to 18 blocks from a long pond. */
-        LONG_POND(new Ground(40, 55, 71, 56), new Ground(56, 60, 56, 60), 67) {
+        /**
+         * Each animal begins 13 or 17.5 blocks from a pond that is as long as the paddock, half of
+         * them on each side. As many as have room beside each other are in the near rows, so each
+         * of these has a place at the shore straight before it.
+         */
+        LONG_POND(new Ground(FIRST, 53, LAST, 58), new Ground(56, 28, 56, 28)) {
             @Override
-            List<Vec3> places() {
-                return grid(FIRST + 2, 2.5, place -> isInRing(this.pond, place));
+            List<Place> places(int count) {
+                int side = count / 2;
+                int near = Math.min(side, 31);
+                List<Vec3> all = new ArrayList<>();
+                addRow(all, this.pond.fromZ + 0.5 - 13, near);
+                addRow(all, this.pond.fromZ + 0.5 - 17.5, side - near);
+                addRow(all, this.pond.toZ + 0.5 + 13, near);
+                addRow(all, this.pond.toZ + 0.5 + 17.5, side - near);
+                return all.stream().map(this::facingThePond).toList();
             }
         };
 
-        /** The ring of 12 to 18 blocks, less half a block for the size of the goal block. */
-        private static final double RING_FROM = 12.5;
+        /** From the feet to the middle of the nearest block of a goal. */
+        private static final double RING_FROM = 12;
 
-        private static final double RING_TO = 17.5;
+        private static final double RING_TO = 18;
 
         final Ground pond;
         final Ground feeder;
 
-        /**
-         * How many places lie from one animal to the next in {@link #places}, which begins again at
-         * its end. It shares no factor with the number of the places, so no place comes twice. It
-         * is picked so that 20 and 50 animals are spread over the whole ground, and so that few of
-         * them stand in line one close behind the other.
-         */
-        final int step;
-
-        Paddock(Ground pond, Ground feeder, int step) {
+        Paddock(Ground pond, Ground feeder) {
             this.pond = pond;
             this.feeder = feeder;
-            this.step = step;
         }
 
-        /** Returns the places for animals, row by row. */
-        abstract List<Vec3> places();
+        /** Returns the places of so many animals, an even number; each place once. */
+        abstract List<Place> places(int count);
+
+        Place facingThePond(Vec3 feet) {
+            return Place.facing(feet, this.pond.nearest(feet, feet.y));
+        }
 
         private static boolean isInRing(Ground goal, Vec3 place) {
             double blocks = goal.blocksTo(place);
             return blocks >= RING_FROM && blocks <= RING_TO;
         }
 
-        private static List<Vec3> grid(double first, double step, Predicate<Vec3> isFree) {
-            List<Vec3> places = new ArrayList<>();
-            for (double z = first; z < LAST; z += step) {
-                for (double x = first; x < LAST; x += step) {
-                    Vec3 place = new Vec3(x, FLOOR_Y, z);
-                    if (isFree.test(place)) {
-                        places.add(place);
-                    }
-                }
+        /**
+         * Picks some of the places, so that a small crowd is spread over the same ground as a large
+         * one.
+         *
+         * @param step how many places lie from one pick to the next; it shares no factor with the
+         *     number of the places, so no place comes twice
+         */
+        private static List<Vec3> spread(List<Vec3> all, int count, int step) {
+            List<Vec3> picked = new ArrayList<>(count);
+            for (int i = 0; i < count; i++) {
+                picked.add(all.get(i * step % all.size()));
             }
-            return places;
+            return picked;
+        }
+
+        /** Adds so many places at even gaps, from one side of the paddock to the other. */
+        private static void addRow(List<Vec3> places, double z, int count) {
+            double gap = (double) (LAST + 1 - FIRST) / count;
+            for (int i = 0; i < count; i++) {
+                places.add(new Vec3(FIRST + (i + 0.5) * gap, FLOOR_Y, z));
+            }
         }
     }
 
@@ -509,19 +562,19 @@ public final class BrainCostGameTests {
         }
 
         private void spawn() {
-            List<Vec3> places = this.scene.paddock.places();
+            List<Place> places = this.scene.paddock.places(this.count);
             this.helper.assertTrue(
-                    places.size() >= this.count,
-                    "only " + places.size() + " places for " + this.count + " animals");
-            for (int i = 0; i < this.count; i++) {
-                // A small crowd is spread over the same ground as a large one.
-                Vec3 place = places.get(i * this.scene.paddock.step % places.size());
-                Dinosaur animal = WalkScenes.hatch(this.helper, this.scene.species.get(), place);
+                    places.stream().distinct().count() == this.count,
+                    "not " + this.count + " different places: " + places);
+            for (Place place : places) {
+                Dinosaur animal =
+                        WalkScenes.hatch(this.helper, this.scene.species.get(), place.feet);
+                WalkScenes.face(animal, place.yaw);
                 animal.setStartingNeeds(
                         (float) (DinoNeedsUtils.getMaxHunger(animal) * this.scene.hungerShare),
                         (float) (DinoNeedsUtils.getMaxThirst(animal) * this.scene.thirstShare),
                         DinoNeedsUtils.getCurrentStamina(animal));
-                this.subjects.add(new Subject(animal, place));
+                this.subjects.add(new Subject(animal, place.feet));
             }
         }
 
