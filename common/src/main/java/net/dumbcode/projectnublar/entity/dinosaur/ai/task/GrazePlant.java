@@ -126,8 +126,8 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
 
     @Override
     void eatPiece(E animal) {
-        if (this.seeksNext) {
-            // Too many animals look for plants now: it eats nothing before it has its next plant.
+        if (this.seeksNext && !this.seekNext((ServerLevel) animal.level(), animal)) {
+            // No plant is left, or too many animals look for plants now: it eats nothing.
             return;
         }
         DinoNeedsUtils.feedAmount(animal, this.food.points());
@@ -175,11 +175,15 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
         }
     }
 
-    private void seekNext(ServerLevel level, E animal) {
+    /**
+     * Looks for the next plant in reach, and returns whether there is one now. With none the meal
+     * ends. When the level has no room for the look in this tick, the animal asks again later.
+     */
+    private boolean seekNext(ServerLevel level, E animal) {
         long now = level.getGameTime();
         GrazeReads reads = GrazeReads.of(level);
         if (!reads.hasRoom(now, GrazeScan.MOST_NEXT_READS)) {
-            return;
+            return false;
         }
         this.seeksNext = false;
         GrazeScan scan =
@@ -201,9 +205,10 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
         if (next == null) {
             // The meal ends with the round of its last bite, not with an empty one after it.
             this.finish(this.eatenAt);
-        } else {
-            this.aimAt(animal, this.food, next);
+            return false;
         }
+        this.aimAt(animal, this.food, next);
+        return true;
     }
 
     /** The plant goes too when no clip began: the animal looks for one again. */

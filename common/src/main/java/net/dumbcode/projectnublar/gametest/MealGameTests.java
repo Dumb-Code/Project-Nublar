@@ -7,6 +7,8 @@ import java.util.function.Supplier;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.EatFromMeatFeeder;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.task.GrazePlant;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.task.WalkToPlant;
 import net.dumbcode.projectnublar.gametest.GrowthGameTests.RecordChange;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
@@ -17,6 +19,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.behavior.Behavior;
 import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
@@ -73,6 +76,12 @@ public final class MealGameTests {
     private static final int BLEND_TICKS = 10;
 
     private static final int BITE_TICKS = 60;
+
+    /** A gap in the runs of a brain. Two bites fall due in it. */
+    private static final int MISSED_TICKS = 130;
+
+    /** A plant of the ground in the diet of the Gallimimus. */
+    private static final float PLANT_POINTS = 3;
 
     /** Raw beef in the diet of the meat eaters. */
     private static final float BEEF_POINTS = 5;
@@ -449,6 +458,48 @@ public final class MealGameTests {
                 .thenSucceed();
     }
 
+    /** Both animals are hungry after each bite. One has two plants in its reach, the other one. */
+    public static void aGrazerWhoseBrainMisses130TicksLandsBothBitesAtTwoPlantsAndOneAtOne(
+            GameTestHelper helper) {
+        WalkScenes.requireClockChangeAllowed(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        // It is no food, and no grass spreads on it.
+        PlacedBlocks blocks = new PlacedBlocks(helper).floor(Blocks.COARSE_DIRT);
+        DrivenGrazer atTwo = new DrivenGrazer(helper, ON_ITS_WAY);
+        DrivenGrazer atOne = new DrivenGrazer(helper, ON_ITS_WAY.south(6));
+        blocks.startSequence()
+                .thenExecute(() -> {
+                    BlockPos first = atTwo.plant();
+                    blocks.fill(first.north(), first, Blocks.SHORT_GRASS);
+                    blocks.fill(atOne.plant(), atOne.plant(), Blocks.SHORT_GRASS);
+                    atTwo.appears();
+                    atOne.appears();
+                })
+                .thenWaitUntil(atTwo::findsItsPlant)
+                .thenWaitUntil(atOne::findsItsPlant)
+                .thenExecute(() -> {
+                    atTwo.begins();
+                    atOne.begins();
+                })
+                .thenWaitUntil(() -> {
+                    atTwo.runBrain();
+                    atOne.runBrain();
+                    atTwo.assertEats();
+                    atOne.assertEats();
+                })
+                .thenExecuteAfter(
+                        MISSED_TICKS,
+                        () -> {
+                            atTwo.assertAte(0);
+                            atOne.assertAte(0);
+                            atTwo.runBrain();
+                            atOne.runBrain();
+                            atTwo.assertAte(2);
+                            atOne.assertAte(1);
+                        })
+                .thenSucceed();
+    }
+
     // The body.
 
     /**
@@ -707,6 +758,96 @@ public final class MealGameTests {
 
         private DinosaurFeederBlockEntity box() {
             return this.helper.getBlockEntity(this.feederPos, DinosaurFeederBlockEntity.class);
+        }
+    }
+
+    /**
+     * A Gallimimus with a plant before it, whose brain runs when the test says so. It has no AI, so
+     * the meal is all that it does.
+     */
+    private static final class DrivenGrazer {
+        /** From the animal to its plant, in blocks to the east. */
+        private static final int PLANT_BLOCKS = 2;
+
+        /** How far to each side an animal looks for plants. */
+        private static final int LOOK_BLOCKS = 12;
+
+        private final GameTestHelper helper;
+        private final BlockPos pos;
+        private final GrazePlant<Dinosaur> meal = new GrazePlant<>();
+        private final WalkToPlant<Dinosaur> look = new WalkToPlant<>(this.meal);
+        private @Nullable Dinosaur animal;
+        private float firstBar;
+
+        DrivenGrazer(GameTestHelper helper, BlockPos pos) {
+            this.helper = helper;
+            this.pos = pos;
+        }
+
+        /** The place of its first plant. */
+        BlockPos plant() {
+            return this.pos.east(PLANT_BLOCKS);
+        }
+
+        void appears() {
+            this.helper.setTime(DrinkGameTests.MORNING);
+            CompoundTag needs = DrinkGameTests.savedNeeds(DrinkGameTests.FULL_PERCENT);
+            needs.putFloat(HUNGER_BAR_KEY, 100 * VERY_HUNGRY_SHARE);
+            this.animal =
+                    WalkScenes.loadDinosaur(this.helper, GALLIMIMUS.type.get(), needs, this.pos);
+            this.animal.setNoAi(true);
+            WalkScenes.face(this.animal, Direction.EAST.toYRot());
+        }
+
+        /**
+         * Fails until the tick in which the animal may look for a plant, one in each 40. A look
+         * reads random columns, so the test picks a seed whose first column is that of its plant.
+         */
+        void findsItsPlant() {
+            RandomSource random = this.animal.getRandom();
+            long seed = 0;
+            while (!isFirstColumnAtThePlant(random, seed)) {
+                seed++;
+            }
+            random.setSeed(seed);
+            ServerLevel level = this.helper.getLevel();
+            this.helper.assertTrue(
+                    this.look.tryStart(level, this.animal, level.getGameTime()),
+                    "it finds no plant yet");
+        }
+
+        private static boolean isFirstColumnAtThePlant(RandomSource random, long seed) {
+            random.setSeed(seed);
+            int east = Mth.nextInt(random, -LOOK_BLOCKS, LOOK_BLOCKS);
+            int south = Mth.nextInt(random, -LOOK_BLOCKS, LOOK_BLOCKS);
+            return east == PLANT_BLOCKS && south == 0;
+        }
+
+        void begins() {
+            this.firstBar = DinoNeedsUtils.getCurrentHunger(this.animal);
+            ServerLevel level = this.helper.getLevel();
+            this.helper.assertTrue(
+                    this.meal.tryStart(level, this.animal, level.getGameTime()),
+                    "the meal does not start");
+        }
+
+        void runBrain() {
+            ServerLevel level = this.helper.getLevel();
+            this.meal.tickOrStop(level, this.animal, level.getGameTime());
+        }
+
+        void assertEats() {
+            this.helper.assertTrue(this.animal.isEating(), "it does not eat yet");
+        }
+
+        /** So many plants went into its bar. */
+        void assertAte(int plants) {
+            GrowthGameTests.assertNear(
+                    this.helper,
+                    DinoNeedsUtils.getCurrentHunger(this.animal) - this.firstBar,
+                    plants * PLANT_POINTS,
+                    0.01,
+                    "the food of the animal at " + this.pos);
         }
     }
 
