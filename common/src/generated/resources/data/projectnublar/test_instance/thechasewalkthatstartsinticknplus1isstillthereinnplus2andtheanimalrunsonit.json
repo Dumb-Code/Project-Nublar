@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:thechasewalkthatstartsinticknplus1isstillthereinnplus2andtheanimalrunsonit",
+  "function": "projectnublar:thechasewalkthatstartsinticknplus1isstillthereinnplus2andtheanimalrunsonit",
+  "max_ticks": 300,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}
