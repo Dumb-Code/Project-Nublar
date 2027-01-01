@@ -194,6 +194,11 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `colors.max_draws` | `16` | int, 1..64 (color draws of one layer) | 11.6 | F1.5b |
 | `needs.carcass_ticks` | `24000` | int, 20..2400000 (ticks that a carcass stays) | 11.9 | F2.1 |
 | `needs.stamina_run_seconds` | `60` | int, 10..600 (seconds of running from full to empty) | 11.10 | F2.1 |
+| `needs.band.hunger.wants` | `0.75` | double, 0..1 (part of the full hunger bar) | 11.10 | F2.3 |
+| `needs.band.hunger.urgent` | `0.25` | double, 0..1 (part of the full hunger bar; at most the wants line) | 11.10 | F2.3 |
+| `needs.band.thirst.urgent` | `0.25` | double, 0..1 (part of the full thirst bar) | 11.10 | F2.3 |
+| `needs.band.stamina.wants` | `0.75` | double, 0..1 (part of the full stamina bar) | 11.10 | F2.3 |
+| `needs.band.stamina.urgent` | `0.33` | double, 0..1 (part of the full stamina bar; at most the wants line) | 11.10 | F2.3 |
 | `growth.enabled` | `true` | boolean | 11.9 | F2.1 |
 | `growth.infant_fraction` | `0.25` | double, 0.05..0.95 (growth at which the animal has its infant size) | 11.9 | F2.1 |
 | `growth.hatchling_health_share` | `0.08` | double, 0.01..1 (part of the adult's health) | 11.9 | F2.1 |
@@ -448,6 +453,7 @@ Notes:
 - The `needs.*`, `growth.*`, `movement.*`, `body.*`, `genes.*`, `water.*` and `path.*` keys of the server file set how the body of a dinosaur works (F2.1). All defaults are start values, tuned in game. While the file is not loaded, the game uses the defaults.
 - `needs.carcass_ticks` sets how long a carcass stays. The default of 24000 ticks is one in-game day.
 - `needs.stamina_run_seconds` sets how many seconds of running empty a full stamina bar (D260). Until F2.4 only swimming reads it: a swim sprint drains stamina as running does. A calm swim drains `water.calm_swim_drain_share` of that (D755).
+- `needs.band.*` sets the lines of the need bands (F2.3), as parts of a full bar. Below `wants` a dinosaur wants food or rest, and below `urgent` the need is urgent. At exactly a line it is still in the better band. An empty bar harms it. When `urgent` is above `wants`, the game uses the `wants` value for both, and the log gets one warning for each such need at each load of the file. Thirst has no `wants` key here: the species file sets that line with `uncomfortable_threshold`.
 - `growth.enabled`: when it is `false`, each young dinosaur keeps its age. When you turn it on again, the animal grows on from that age.
 - `growth.infant_fraction` sets the part of its growth time after which a dinosaur has its infant size (D959). The three `growth.hatchling_*_share` keys set what part of the adult's health (D485), attack and armor (D968), and ground speed (D960) a hatchling has.
 - `movement.jump_gap_ticks` is the least time between two jumps of one animal (D754).

@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The server keys for the body and the travel of a dinosaur: the defaults while no file is loaded,
- * the ranges, and the two rules that the loader does not test, the path prices and the order of the
- * masses.
+ * the ranges, and the three rules that the loader does not test: the path prices, the order of the
+ * masses and the order of the two lines of a need.
  */
 class SpeciesCoreConfigTest {
     private static final double TOLERANCE = 1.0E-9;
@@ -61,6 +61,11 @@ class SpeciesCoreConfigTest {
 
         assertEquals(24_000, config.carcassTicks());
         assertEquals(60, config.staminaRunSeconds());
+        assertEquals(0.75, config.hungerWantsLine(), TOLERANCE);
+        assertEquals(0.25, config.hungerUrgentLine(), TOLERANCE);
+        assertEquals(0.25, config.thirstUrgentLine(), TOLERANCE);
+        assertEquals(0.75, config.staminaWantsLine(), TOLERANCE);
+        assertEquals(0.33, config.staminaUrgentLine(), TOLERANCE);
         assertTrue(config.growthEnabled());
         assertEquals(0.25, config.infantFraction(), TOLERANCE);
         assertEquals(0.08, config.hatchlingHealthShare(), TOLERANCE);
@@ -125,6 +130,11 @@ class SpeciesCoreConfigTest {
         CommentedConfig file = defaults();
         file.set("needs.carcass_ticks", 1200);
         file.set("needs.stamina_run_seconds", 90);
+        file.set("needs.band.hunger.wants", 0.8);
+        file.set("needs.band.hunger.urgent", 0.3);
+        file.set("needs.band.thirst.urgent", 0.2);
+        file.set("needs.band.stamina.wants", 0.7);
+        file.set("needs.band.stamina.urgent", 0.4);
         file.set("growth.enabled", false);
         file.set("growth.infant_fraction", 0.4);
         file.set("growth.hatchling_health_share", 0.11);
@@ -156,6 +166,11 @@ class SpeciesCoreConfigTest {
 
         assertEquals(1200, config.carcassTicks());
         assertEquals(90, config.staminaRunSeconds());
+        assertEquals(0.8, config.hungerWantsLine(), TOLERANCE);
+        assertEquals(0.3, config.hungerUrgentLine(), TOLERANCE);
+        assertEquals(0.2, config.thirstUrgentLine(), TOLERANCE);
+        assertEquals(0.7, config.staminaWantsLine(), TOLERANCE);
+        assertEquals(0.4, config.staminaUrgentLine(), TOLERANCE);
         assertFalse(config.growthEnabled());
         assertEquals(0.4, config.infantFraction(), TOLERANCE);
         assertEquals(0.11, config.hatchlingHealthShare(), TOLERANCE);
@@ -224,6 +239,11 @@ class SpeciesCoreConfigTest {
     void everyKeyWithARangeHasTheRangeOfThePlan() {
         assertRange("needs.carcass_ticks", 20, 2_400_000);
         assertRange("needs.stamina_run_seconds", 10, 600);
+        assertRange("needs.band.hunger.wants", 0, 1);
+        assertRange("needs.band.hunger.urgent", 0, 1);
+        assertRange("needs.band.thirst.urgent", 0, 1);
+        assertRange("needs.band.stamina.wants", 0, 1);
+        assertRange("needs.band.stamina.urgent", 0, 1);
         assertRange("growth.infant_fraction", 0.05, 0.95);
         assertRange("growth.hatchling_health_share", 0.01, 1);
         assertRange("growth.hatchling_attack_share", 0.01, 1);
@@ -303,6 +323,44 @@ class SpeciesCoreConfigTest {
             assertTrue(warnings.getFirst().contains("body.knockback_mass_full_kg"));
             assertTrue(warnings.getFirst().contains("body.knockback_mass_zero_kg"));
         }
+    }
+
+    @Test
+    void anUrgentLineAboveTheWantsLineIsReadAsTheWantsLine() {
+        CommentedConfig file = defaults();
+        file.set("needs.band.hunger.wants", 0.5);
+        file.set("needs.band.hunger.urgent", 0.6);
+        load(file);
+
+        SpeciesCoreConfig config = NublarConfig.species();
+        assertEquals(0.5, config.hungerWantsLine(), TOLERANCE);
+        assertEquals(0.5, config.hungerUrgentLine(), TOLERANCE);
+        assertOneWarningNames("needs.band.hunger.urgent", "needs.band.hunger.wants");
+
+        file = defaults();
+        file.set("needs.band.stamina.wants", 0.2);
+        load(file);
+
+        assertEquals(0.2, config.staminaWantsLine(), TOLERANCE);
+        assertEquals(0.2, config.staminaUrgentLine(), TOLERANCE);
+        assertOneWarningNames("needs.band.stamina.urgent", "needs.band.stamina.wants");
+    }
+
+    @Test
+    void anUrgentLineEqualToTheWantsLineIsNotWrong() {
+        CommentedConfig file = defaults();
+        file.set("needs.band.hunger.urgent", 0.75);
+        load(file);
+
+        assertEquals(0.75, NublarConfig.species().hungerUrgentLine(), TOLERANCE);
+        assertEquals(List.of(), warnings());
+    }
+
+    private static void assertOneWarningNames(String urgentKey, String wantsKey) {
+        List<String> warnings = warnings();
+        assertEquals(1, warnings.size(), warnings.toString());
+        assertTrue(warnings.getFirst().contains(urgentKey), warnings.getFirst());
+        assertTrue(warnings.getFirst().contains(wantsKey), warnings.getFirst());
     }
 
     @Test

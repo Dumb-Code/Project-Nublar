@@ -8,16 +8,17 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 /**
  * The keys of the server file ({@link NublarConfig#SERVER_FILE}) for the body of a dinosaur (F2.1
  * part A): growth, mass, death, water, path prices, the reverse and the jump; and for its travel
- * (F2.2): path searches, gates, the stuck rule and the pen check. The server sends the file to each
- * client. {@link NublarConfig#species()} gives the one instance.
+ * (F2.2): path searches, gates, the stuck rule and the pen check; and for the lines of its need
+ * bands (F2.3). The server sends the file to each client. {@link NublarConfig#species()} gives the
+ * one instance.
  *
  * <p>Each getter reads the loaded value, so a reload reaches the next call. While no server file is
  * loaded, and for a value that is not a number, it returns the default of its key. All defaults are
  * start values, tuned in game.
  *
- * <p>The loader holds a value inside the range of its key. It does not test the three path prices
- * and the order of the two knockback masses: their getters do, and {@link #logWrongValues()} logs
- * the wrong ones.
+ * <p>The loader holds a value inside the range of its key. It does not test the three path prices,
+ * the order of the two knockback masses and the order of the two lines of a need: their getters do,
+ * and {@link #logWrongValues()} logs the wrong ones.
  *
  * <p>Thread-safe: it holds no changing state of its own, and the server thread and, in single
  * player, the client thread only read the values that the loader's thread loads.
@@ -59,8 +60,9 @@ public final class SpeciesCoreConfig {
     /**
      * Logs one warning for each path price that is not a finite number above 0, and one when the
      * full knockback mass is not above the zero mass. The getters give the defaults of these keys.
-     * Call it once after each load and each reload of the server file; it does nothing while no
-     * file is loaded.
+     * Logs one also for each need whose urgent line is above its wants line: the getter of the
+     * urgent line gives the wants line then. Call it once after each load and each reload of the
+     * server file; it does nothing while no file is loaded.
      */
     public void logWrongValues() {
         logWrongValues(message -> Constants.LOG.warn("{}", message));
@@ -93,6 +95,32 @@ public final class SpeciesCoreConfig {
                             + " and "
                             + body.knockbackMassZeroKg.getDefault());
         }
+
+        logIfUrgentAboveWants(warningLog, needs.hungerUrgent, needs.hungerWants);
+        logIfUrgentAboveWants(warningLog, needs.staminaUrgent, needs.staminaWants);
+    }
+
+    private static void logIfUrgentAboveWants(
+            Consumer<String> warningLog,
+            ModConfigSpec.DoubleValue urgent,
+            ModConfigSpec.DoubleValue wants) {
+        double urgentLine = read(urgent);
+        double wantsLine = read(wants);
+        if (urgentLine > wantsLine) {
+            warningLog.accept(
+                    String.join(".", urgent.getPath())
+                            + " "
+                            + urgentLine
+                            + " is above "
+                            + String.join(".", wants.getPath())
+                            + " "
+                            + wantsLine
+                            + " in "
+                            + NublarConfig.SERVER_FILE
+                            + "; the game uses "
+                            + wantsLine
+                            + " for both");
+        }
     }
 
     /** Returns the ticks that a carcass stays ({@code needs.carcass_ticks}), 20 to 2,400,000. */
@@ -106,6 +134,47 @@ public final class SpeciesCoreConfig {
      */
     public int staminaRunSeconds() {
         return read(needs.staminaRunSeconds);
+    }
+
+    /**
+     * Returns the share of full hunger below which an animal wants food ({@code
+     * needs.band.hunger.wants}), 0 to 1.
+     */
+    public double hungerWantsLine() {
+        return read(needs.hungerWants);
+    }
+
+    /**
+     * Returns the share of full hunger below which food is urgent ({@code
+     * needs.band.hunger.urgent}), 0 to 1: {@link #hungerWantsLine()} when the key is above it.
+     */
+    public double hungerUrgentLine() {
+        return Math.min(read(needs.hungerUrgent), read(needs.hungerWants));
+    }
+
+    /**
+     * Returns the share of full thirst below which water is urgent ({@code
+     * needs.band.thirst.urgent}), 0 to 1. The line below which an animal wants water is the {@code
+     * uncomfortable_threshold} of its species file.
+     */
+    public double thirstUrgentLine() {
+        return read(needs.thirstUrgent);
+    }
+
+    /**
+     * Returns the share of full stamina below which an animal wants rest ({@code
+     * needs.band.stamina.wants}), 0 to 1.
+     */
+    public double staminaWantsLine() {
+        return read(needs.staminaWants);
+    }
+
+    /**
+     * Returns the share of full stamina below which rest is urgent ({@code
+     * needs.band.stamina.urgent}), 0 to 1: {@link #staminaWantsLine()} when the key is above it.
+     */
+    public double staminaUrgentLine() {
+        return Math.min(read(needs.staminaUrgent), read(needs.staminaWants));
     }
 
     /** Returns whether young animals grow with time ({@code growth.enabled}). */
@@ -401,6 +470,11 @@ public final class SpeciesCoreConfig {
     private static final class NeedKeys {
         private final ModConfigSpec.IntValue carcassTicks;
         private final ModConfigSpec.IntValue staminaRunSeconds;
+        private final ModConfigSpec.DoubleValue hungerWants;
+        private final ModConfigSpec.DoubleValue hungerUrgent;
+        private final ModConfigSpec.DoubleValue thirstUrgent;
+        private final ModConfigSpec.DoubleValue staminaWants;
+        private final ModConfigSpec.DoubleValue staminaUrgent;
 
         private NeedKeys(ModConfigSpec.Builder builder) {
             builder.push("needs");
@@ -415,6 +489,34 @@ public final class SpeciesCoreConfig {
                                     "Until F2.4 only swimming reads it: a swim sprint drains as",
                                     "running does. " + TUNED)
                             .defineInRange("stamina_run_seconds", 60, 10, 600);
+            hungerWants =
+                    builder.comment(
+                                    "The part of its full hunger below which a dinosaur wants",
+                                    "food (F2.3). " + TUNED)
+                            .defineInRange("band.hunger.wants", 0.75, 0.0, 1.0);
+            hungerUrgent =
+                    builder.comment(
+                                    "The part of its full hunger below which food is urgent for a",
+                                    "dinosaur (F2.3). Above band.hunger.wants it counts as equal",
+                                    "to it. " + TUNED)
+                            .defineInRange("band.hunger.urgent", 0.25, 0.0, 1.0);
+            thirstUrgent =
+                    builder.comment(
+                                    "The part of its full thirst below which water is urgent for a",
+                                    "dinosaur (F2.3). The species file sets when it wants water.",
+                                    TUNED)
+                            .defineInRange("band.thirst.urgent", 0.25, 0.0, 1.0);
+            staminaWants =
+                    builder.comment(
+                                    "The part of its full stamina below which a dinosaur wants",
+                                    "rest (F2.3). " + TUNED)
+                            .defineInRange("band.stamina.wants", 0.75, 0.0, 1.0);
+            staminaUrgent =
+                    builder.comment(
+                                    "The part of its full stamina below which rest is urgent for a",
+                                    "dinosaur (F2.3). Above band.stamina.wants it counts as equal",
+                                    "to it. " + TUNED)
+                            .defineInRange("band.stamina.urgent", 0.33, 0.0, 1.0);
             builder.pop();
         }
     }
