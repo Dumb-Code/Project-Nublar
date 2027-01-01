@@ -69,6 +69,18 @@ public final class HuntRungGameTests {
 
     private static final int STANDS = 12;
 
+    /** The size of a young prey, as a part of its growth. */
+    private static final double YOUNG = 0.3;
+
+    /** Vanilla takes the body of a dead mob away after so many ticks. */
+    private static final int BODY_TICKS = 20;
+
+    /**
+     * From the death of a prey that leaves nothing to the next rest: its body goes, a look for
+     * items finds nothing, and the hunter has stopped.
+     */
+    private static final int LOOKED_TICKS = 50;
+
     private HuntRungGameTests() {
         throw new AssertionError("No HuntRungGameTests instances");
     }
@@ -578,6 +590,166 @@ public final class HuntRungGameTests {
                                         }))
                         .thenExecute(() -> SpeciesRegistry.replace(loaded));
         thenChases(helper, steps, () -> hunter, () -> pig[0]).thenSucceed();
+    }
+
+    // What a hunter does after the kill.
+
+    /**
+     * The pig dies at five moments between two looks of the hunter for items, and in the last round
+     * by its bites. Each time the hunter eats the pork first, and then it sleeps.
+     */
+    public static void aSleeperThatKillsAPigEatsItBeforeItLiesDownAgain(GameTestHelper helper) {
+        Kills kills = new Kills(helper, () -> stillPig(helper, BED));
+        for (int ticks : List.of(1, 5, 9, 13, 17)) {
+            kills.addKill(ticks);
+            kills.addMeal();
+        }
+        kills.addOwnKill();
+        kills.addMeal();
+        kills.addSleep().thenSucceed();
+    }
+
+    /** A dinosaur leaves its carcass at the end of its death clip, and not when it dies. */
+    public static void aSleeperThatKillsAYoungDinosaurEatsItBeforeItLiesDownAgain(
+            GameTestHelper helper) {
+        Kills kills =
+                new Kills(
+                        helper,
+                        () ->
+                                BabyGameTests.still(
+                                        helper,
+                                        EntityInit.GALLIMIMUS.get(),
+                                        YOUNG,
+                                        Vec3.atBottomCenterOf(BED)));
+        for (int ticks : List.of(1, 7, 14)) {
+            kills.addKill(ticks);
+            kills.addMeal();
+        }
+        kills.addSleep().thenSucceed();
+    }
+
+    /** The test takes the pork away. The body goes after 20 ticks, and a look comes each 20. */
+    public static void aSleeperWhosePreyLeavesNothingLiesDownWithin50Ticks(GameTestHelper helper) {
+        Kills kills = new Kills(helper, () -> stillPig(helper, BED));
+        for (int ticks : List.of(1, 10, 19)) {
+            kills.addKill(ticks);
+            kills.addNothingLeft();
+        }
+        kills.addSleep().thenSucceed();
+    }
+
+    /**
+     * A hunter that gets up from its sleep for prey at 8 blocks, round after round. No bite hurts
+     * the prey, so the test says when it dies.
+     */
+    private static final class Kills {
+        private final GameTestHelper helper;
+        private final Supplier<Mob> prey;
+        private final Dinosaur hunter;
+        private final PlacedBlocks.Steps steps;
+        private Mob hunted;
+        private long diedAt;
+        private boolean mustStayUp;
+
+        Kills(GameTestHelper helper, Supplier<Mob> prey) {
+            prepare(helper, LadderGameTests.SLEEP_TIME);
+            this.helper = helper;
+            this.prey = prey;
+            this.hunter = fedHunter(helper, BED);
+            this.steps = new PlacedBlocks(helper).startSequence();
+            helper.onEachTick(() ->
+                    helper.assertFalse(
+                            this.mustStayUp && Rest.isDown(this.hunter),
+                            "it lies down before it has looked for its prey"));
+        }
+
+        /** The prey dies so many ticks before the next look of the hunter for items. */
+        void addKill(int ticksToLook) {
+            this.addChase(true)
+                    .thenWaitUntil(() ->
+                            this.helper.assertTrue(
+                                    this.hunter.isAttacking()
+                                            && LadderGameTests.ticksToNextScan(this.hunter)
+                                                    == ticksToLook,
+                                    "no bite " + ticksToLook + " ticks before a look"))
+                    .thenExecute(() -> {
+                        this.hunted.kill(this.helper.getLevel());
+                        this.noteDeath();
+                    });
+        }
+
+        void addOwnKill() {
+            this.addChase(false)
+                    .thenWaitUntil(() ->
+                            this.helper.assertTrue(
+                                    this.hunted.isDeadOrDying(), "the prey is alive"))
+                    .thenExecute(this::noteDeath);
+        }
+
+        private PlacedBlocks.Steps addChase(boolean isSafeFromBites) {
+            return this.addSleep()
+                    .thenExecute(() -> {
+                        this.helper.setTime(LadderGameTests.SLEEP_TIME);
+                        this.clear(ItemEntity.class);
+                        this.clear(CarcassEntity.class);
+                        LadderGameTests.setHunger(this.hunter, LadderGameTests.HALF);
+                        this.hunted = this.prey.get();
+                        if (isSafeFromBites) {
+                            LadderGameTests.withstandBites(this.hunted);
+                        }
+                        this.hunted.setPos(this.placeAt8Blocks());
+                    })
+                    .thenWaitUntil(
+                            () -> PreyGameTests.assertHunts(this.helper, this.hunter, this.hunted));
+        }
+
+        /** On the side of the hunter on which the arena has room. */
+        private Vec3 placeAt8Blocks() {
+            double middle = this.helper.absoluteVec(Vec3.atBottomCenterOf(at(ROW))).x;
+            int side = this.hunter.getX() < middle ? 1 : -1;
+            return this.hunter.position().add(8 * side, 0, 0);
+        }
+
+        private void noteDeath() {
+            this.diedAt = this.helper.getTick();
+            this.mustStayUp = true;
+        }
+
+        void addMeal() {
+            this.steps
+                    .thenWaitUntil(() ->
+                            LadderGameTests.assertRose(
+                                    this.helper,
+                                    LadderGameTests.hungerShare(this.hunter),
+                                    LadderGameTests.HALF))
+                    .thenExecute(() -> this.mustStayUp = false);
+        }
+
+        void addNothingLeft() {
+            this.steps
+                    .thenExecute(() -> this.clear(ItemEntity.class))
+                    .thenExecuteAfter(BODY_TICKS, () -> this.mustStayUp = false)
+                    .thenWaitUntil(
+                            () -> this.helper.assertTrue(Rest.isDown(this.hunter), "it stays up"))
+                    .thenExecute(() -> {
+                        long ticks = this.helper.getTick() - this.diedAt;
+                        this.helper.assertTrue(
+                                ticks <= LOOKED_TICKS, "it lay down only after " + ticks);
+                        this.helper.assertTrue(
+                                DinoNeedsUtils.isHungry(this.hunter), "it is not hungry");
+                    });
+        }
+
+        PlacedBlocks.Steps addSleep() {
+            return this.steps.thenWaitUntil(() -> assertSleeps(this.helper, this.hunter));
+        }
+
+        private void clear(Class<? extends Entity> type) {
+            this.helper
+                    .getLevel()
+                    .getEntitiesOfClass(type, this.helper.getBounds())
+                    .forEach(Entity::discard);
+        }
     }
 
     // The scene.

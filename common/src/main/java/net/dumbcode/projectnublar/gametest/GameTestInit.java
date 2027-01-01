@@ -4924,6 +4924,14 @@ public final class GameTestInit {
                 () -> RestGameTests::aTestAvoidAndARealFightEachEndARealRest);
         TEST_FUNCTIONS.register("abrainthatrunseverysecondtickstillliesdown",
                 () -> RestGameTests::aBrainThatRunsEverySecondTickStillLiesDown);
+        TEST_FUNCTIONS.register("asleeperthatkillsapigeatsitbeforeitliesdownagain",
+                () -> HuntRungGameTests::aSleeperThatKillsAPigEatsItBeforeItLiesDownAgain);
+        TEST_FUNCTIONS.register("asleeperthatkillsayoungdinosaureatsitbeforeitliesdownagain",
+                () -> HuntRungGameTests::aSleeperThatKillsAYoungDinosaurEatsItBeforeItLiesDownAgain);
+        TEST_FUNCTIONS.register("asleeperwhosepreyleavesnothingliesdownwithin50ticks",
+                () -> HuntRungGameTests::aSleeperWhosePreyLeavesNothingLiesDownWithin50Ticks);
+        TEST_FUNCTIONS.register("ameateaterthatistiredfromaswimrestsandtheneatsthemeatthatitsees",
+                () -> LivingSwimmerGameTests::aMeatEaterThatIsTiredFromASwimRestsAndThenEatsTheMeatThatItSees);
     }
 
     /**

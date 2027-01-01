@@ -69,6 +69,14 @@ public final class SwimEffort {
         return animal.waterMode() == Mode.SWIM;
     }
 
+    /**
+     * Returns whether an animal is out of deep water and may not swim again before it has rested.
+     * What it knows to eat can lie behind the water, so its rest comes before its food.
+     */
+    static boolean restsBeforeItEats(Dinosaur animal) {
+        return animal.isWaterTired() && !swims(animal);
+    }
+
     // The sprint.
 
     private static double nextFactor(Dinosaur animal) {

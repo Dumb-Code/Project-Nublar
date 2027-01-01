@@ -724,7 +724,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("asleeperthateatsordrinksstartsnohuntforpreyat8blocks"),
                     environment("aspeciesthatlosesitsmeatatareloadloseshuntduehuntinganditskeptprey"),
                     environment("atestavoidandarealfighteachendarealrest"),
-                    environment("abrainthatrunseverysecondtickstillliesdown"));
+                    environment("abrainthatrunseverysecondtickstillliesdown"),
+                    environment("asleeperthatkillsapigeatsitbeforeitliesdownagain"),
+                    environment("asleeperthatkillsayoungdinosaureatsitbeforeitliesdownagain"),
+                    environment("asleeperwhosepreyleavesnothingliesdownwithin50ticks"),
+                    environment("ameateaterthatistiredfromaswimrestsandtheneatsthemeatthatitsees"));
 
     /**
      * The environments of the tests that move the world border or turn the leaf rule off: both are
@@ -4223,7 +4227,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("asleeperthateatsordrinksstartsnohuntforpreyat8blocks", 2000),
             ownGrowthTest("aspeciesthatlosesitsmeatatareloadloseshuntduehuntinganditskeptprey", 400),
             ownGrowthTest("atestavoidandarealfighteachendarealrest", 700),
-            ownGrowthTest("abrainthatrunseverysecondtickstillliesdown", 100));
+            ownGrowthTest("abrainthatrunseverysecondtickstillliesdown", 100),
+            ownGrowthTest("asleeperthatkillsapigeatsitbeforeitliesdownagain", 3000),
+            ownGrowthTest("asleeperthatkillsayoungdinosaureatsitbeforeitliesdownagain", 2400),
+            ownGrowthTest("asleeperwhosepreyleavesnothingliesdownwithin50ticks", 1400),
+            ownGrowthTest("ameateaterthatistiredfromaswimrestsandtheneatsthemeatthatitsees", 2500));
 
     /** The shared environment of the vehicle tests that drive nowhere and change no config. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> VEHICLES =

@@ -18,6 +18,7 @@ import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -69,6 +70,9 @@ public final class FoodFinds {
 
     private boolean hasSearchedCarcass;
     private @Nullable CarcassEntity carcass;
+
+    /** The last prey, from its death until the animal has looked for what it left. */
+    private @Nullable LivingEntity deadPrey;
 
     /** The ids of the carcasses that a walk did not reach, until {@link #avoidEndTime}. */
     private final IntSet avoided = new IntArraySet();
@@ -275,10 +279,57 @@ public final class FoodFinds {
      * was loaded or made. No rest and no hunt begins before that search.
      */
     public boolean waitsForFirstCarcassSearch() {
-        return !this.hasSearchedCarcass
-                && !Rest.isDown(this.animal)
+        return !this.hasSearchedCarcass && this.mayEatMeatNow();
+    }
+
+    /**
+     * Whether the animal would eat meat that it finds before it does anything else. One that has to
+     * rest from a swim would not ({@link SwimEffort#restsBeforeItEats}), and nobody searches for
+     * it, so its rest must not wait for a search.
+     */
+    private boolean mayEatMeatNow() {
+        return !Rest.isDown(this.animal)
+                && !SwimEffort.restsBeforeItEats(this.animal)
                 && DinoNeedsUtils.isHungry(this.animal)
                 && this.animal.eatsMeat();
+    }
+
+    // What a prey leaves.
+
+    /**
+     * Notes that the prey of a hunt has died, whoever killed it. Until the animal has looked for
+     * what the prey left, it does not lie down ({@link #looksForWhatItsPreyLeft}).
+     */
+    void preyDied(LivingEntity prey) {
+        this.deadPrey = prey;
+        this.animal.ladderGates().mark();
+    }
+
+    /**
+     * Notes that the sensor has just looked for items. A prey drops its meat when it dies, and a
+     * dinosaur leaves its carcass when its body goes. So in the first of these looks after that
+     * there is all that the prey left: the animal searches for a carcass in this tick too, and then
+     * it waits no more.
+     */
+    void itemsScanned(ServerLevel level, long now) {
+        if (this.deadPrey != null && isBodyGone(level, this.deadPrey)) {
+            this.deadPrey = null;
+            this.nextCarcassTime = now;
+        }
+    }
+
+    /** Where no entity ticks, a dead body stays for good. */
+    private static boolean isBodyGone(ServerLevel level, LivingEntity dead) {
+        return dead.isRemoved() || !level.isPositionEntityTicking(dead.blockPosition());
+    }
+
+    /**
+     * Returns whether a hungry meat eater that is up has still to look for what its last prey left.
+     * It waits for the body to go, 20 ticks or the death clip of a dinosaur, and then for the next
+     * look for items, up to {@value #CARCASS_TICKS} ticks.
+     */
+    public boolean looksForWhatItsPreyLeft() {
+        return this.deadPrey != null && this.mayEatMeatNow();
     }
 
     /**

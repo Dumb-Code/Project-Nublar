@@ -2202,7 +2202,7 @@ public final class LadderGameTests {
     }
 
     /** The ticks to the next scan of its sensors for water, feeders and items. */
-    private static int ticksToNextScan(Dinosaur animal) {
+    static int ticksToNextScan(Dinosaur animal) {
         return SensorSpread.ticksToNextScan(
                 animal.level().getGameTime(), animal.getId(), SCAN_TICKS);
     }

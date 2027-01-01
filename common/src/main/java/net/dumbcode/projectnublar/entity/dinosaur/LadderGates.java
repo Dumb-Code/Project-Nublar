@@ -33,8 +33,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>The hunt rung is due for a hungry hunter that knows nothing to eat and to drink for its needs.
  * In its sleep window it is due only when its hunger is urgent, or when prey is close: then it gets
  * up for that prey ({@link #closePrey}). The rest rung is due by the rule of {@link
- * Rest#isRestTime}. The order of the rungs does the rest: who knows a source feeds, and who is
- * tired hunts nothing and rests.
+ * Rest#isRestTime}, but not before a hungry hunter has looked for what its last prey left. The
+ * order of the rungs does the rest: who knows a source feeds, and who is tired hunts nothing and
+ * rests.
  *
  * <p>Whoever changes what a gate depends on calls {@link #mark}. Without a mark the gates are
  * worked out again each {@value #REFRESH_TICKS} ticks, so one that was missed costs no more than
@@ -149,17 +150,8 @@ public final class LadderGates {
                         && finds.hasWaterSource(level)
                 || isHungry
                         && (!isDown || isUrgent(this.hungerBand()))
-                        && finds.hasFoodSource(level, now)
-                        // Last, because no rest begins before the first search for a carcass.
-                        && !this.hasToRestFromItsSwim();
-    }
-
-    /**
-     * Whether the animal is on land and may not swim again before it has rested. What it knows to
-     * eat can lie behind the water, so it rests first.
-     */
-    private boolean hasToRestFromItsSwim() {
-        return this.animal.isWaterTired() && !SwimEffort.swims(this.animal);
+                        && !SwimEffort.restsBeforeItEats(this.animal)
+                        && finds.hasFoodSource(level, now);
     }
 
     private boolean isAtItsMeal() {
@@ -322,6 +314,9 @@ public final class LadderGates {
     // The rest.
 
     private boolean isRestDue() {
+        if (this.animal.foodFinds().looksForWhatItsPreyLeft()) {
+            return false;
+        }
         boolean hasUrgentNeed = isUrgent(this.hungerBand()) || isUrgent(this.thirstBand());
         return Rest.isRestTime(this.animal, hasUrgentNeed);
     }

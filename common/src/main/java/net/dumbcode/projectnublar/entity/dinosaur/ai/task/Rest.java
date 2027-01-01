@@ -175,6 +175,16 @@ public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
         static boolean isRested(boolean isSleepTime, float stamina, float maxStamina) {
             return !isSleepTime && stamina >= maxStamina;
         }
+
+        /**
+         * Whether the end of a rest takes the tired memory away. A rest that is cut short, whatever cuts it, leaves an
+         * animal tired that is below the line still.
+         *
+         * @param isTiredNow its stamina is below the tired line
+         */
+        static boolean endsTiredness(boolean isTiredNow) {
+            return !isTiredNow;
+        }
     }
 
     /** Only after the stop. The count comes first: an animal that stands lies down at once. */
@@ -245,7 +255,7 @@ public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
     @Override
     protected void stop(E entity) {
         super.stop(entity);
-        if (!DinoNeedsUtils.isTired(entity)) {
+        if (Rules.endsTiredness(DinoNeedsUtils.isTired(entity))) {
             BrainUtil.clearMemory(entity, MemoryModuleTypeInit.IS_TIRED.get());
         }
         BrainUtil.clearMemory(entity, MemoryModuleTypeInit.IS_SITTING.get());

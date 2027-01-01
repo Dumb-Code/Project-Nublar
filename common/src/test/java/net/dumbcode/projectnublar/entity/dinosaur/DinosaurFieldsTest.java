@@ -153,6 +153,7 @@ class DinosaurFieldsTest {
                     notSaved("FoodFinds.nextCarcassTime", FOUND_FOOD),
                     notSaved("FoodFinds.hasSearchedCarcass", FOUND_FOOD),
                     notSaved("FoodFinds.carcass", FOUND_FOOD),
+                    notSaved("FoodFinds.deadPrey", FOUND_FOOD),
                     notSaved("FoodFinds.avoided", FAILED_GOAL),
                     notSaved("FoodFinds.avoidEndTime", FAILED_GOAL),
                     notSaved("FoodFinds.nextPlantTime", FOUND_FOOD),

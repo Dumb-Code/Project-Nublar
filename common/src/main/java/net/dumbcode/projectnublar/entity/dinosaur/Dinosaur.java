@@ -2596,7 +2596,8 @@ public abstract class Dinosaur extends TamableAnimal
      * fight sets the walk target, and nothing else takes it away, so a hunter that gave up ran on at its prey.
      * A walk that no fight has set stays.
      * The wish to break a fence ends too: it is for the prey behind that fence. Prey to which the
-     * hunter had no way is no prey for a while ({@link #failedGoals}).
+     * hunter had no way is no prey for a while ({@link #failedGoals}). Prey that died leaves food
+     * ({@link FoodFinds#preyDied}).
      */
     private void forgetEndedHunt() {
         if (this.huntTarget != null
@@ -2610,6 +2611,9 @@ public abstract class Dinosaur extends TamableAnimal
             BrainUtil.clearMemory(this, MemoryModuleTypeInit.WANTS_TO_BREAK_FENCE.get());
             if (BrainUtil.hasMemory(this, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE)) {
                 this.failedGoals.addPrey(this.huntTarget, this.level().getGameTime());
+            }
+            if (this.huntTarget.isDeadOrDying()) {
+                this.foodFinds.preyDied(this.huntTarget);
             }
             this.huntTarget = null;
         }
@@ -3388,6 +3392,7 @@ public abstract class Dinosaur extends TamableAnimal
     private void afterItemScan() {
         BrainCount.addScan();
         BrainCount.addItemQuery();
+        this.foodFinds.itemsScanned((ServerLevel) this.level(), this.level().getGameTime());
         this.ladderGates.mark();
     }
 
@@ -3631,10 +3636,12 @@ public abstract class Dinosaur extends TamableAnimal
 
     /**
      * Whether a stroll may start: no higher rung takes over in this tick, in which the animal finds food or water, sees
-     * its prey or gets tired. A hungry meat eater looks for a carcass before its first stroll too.
+     * its prey or gets tired. A hungry meat eater looks for a carcass before its first stroll too, and a hunter for what
+     * its prey left.
      */
     private static boolean mayStroll(Dinosaur dinosaur) {
-        return !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.REST_DUE.get()) && mayLieDown(dinosaur);
+        return !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.REST_DUE.get()) && mayLieDown(dinosaur)
+                && !dinosaur.foodFinds().looksForWhatItsPreyLeft();
     }
 
     /** Returns the walk of a hunter that looks for prey, with no start condition, for a GameTest. */

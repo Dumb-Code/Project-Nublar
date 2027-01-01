@@ -12,10 +12,12 @@ import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -50,6 +52,9 @@ public final class LivingSwimmerGameTests {
 
     /** After the first bite of a meal with no clip, and before the second one. */
     private static final int AFTER_A_BITE_TICKS = 60;
+
+    /** The place of the food that an animal reaches over the water only. */
+    private static final Vec3 BEHIND_THE_POND = new Vec3(19.5, FLOOR_Y + 0.1, MIDDLE + 0.5);
 
     private LivingSwimmerGameTests() {
         throw new AssertionError("No LivingSwimmerGameTests instances");
@@ -193,7 +198,10 @@ public final class LivingSwimmerGameTests {
                 helper,
                 swimmer -> {
                     ItemEntity food =
-                            placeFood(helper, new Vec3(MIDDLE + 2, FLOOR_Y - 0.3, MIDDLE + 0.5));
+                            placeFood(
+                                    helper,
+                                    Items.WHEAT,
+                                    new Vec3(MIDDLE + 2, FLOOR_Y - 0.3, MIDDLE + 0.5));
                     float full = DinoNeedsUtils.getMaxHunger(swimmer);
                     DinoNeedsUtils.setCurrentHunger(swimmer, 0.3F * full);
                     DinoNeedsUtils.updateHungryFlag(swimmer);
@@ -283,14 +291,48 @@ public final class LivingSwimmerGameTests {
         restsAndCrosses(helper, 0.3F, 0.5);
     }
 
-    /** The food lies behind a pond that goes from wall to wall. No grass grows before it. */
+    /**
+     * It sees its beef from the first tick on, so it never searches for a carcass. Its rest must
+     * not wait for that search.
+     */
+    public static void aMeatEaterThatIsTiredFromASwimRestsAndThenEatsTheMeatThatItSees(
+            GameTestHelper helper) {
+        LandPathGameTests.setMorning(helper);
+        SwimLake lake = pondBeforeTheFood(helper);
+        Dinosaur raptor = onLand(helper, EntityInit.VELOCIRAPTOR.get());
+        lake.removeOtherFood(raptor);
+        ItemEntity beef = placeFood(helper, Items.BEEF, BEHIND_THE_POND);
+        restsAndCrosses(helper, lake, raptor, 0.5F, TIRED_SHARE)
+                .thenWaitUntil(() -> {
+                    double share =
+                            DinoNeedsUtils.getCurrentHunger(raptor)
+                                    / DinoNeedsUtils.getMaxHunger(raptor);
+                    helper.assertTrue(share > 0.6, "it has eaten nothing");
+                })
+                .thenExecute(() -> lake.end(raptor, beef))
+                .thenSucceed();
+    }
+
     private static void restsAndCrosses(GameTestHelper helper, float hunger, double stamina) {
         LandPathGameTests.setMorning(helper);
+        SwimLake lake = pondBeforeTheFood(helper);
+        Dinosaur animal = onLand(helper, EntityInit.GALLIMIMUS.get());
+        ItemEntity food = placeFood(helper, Items.WHEAT, BEHIND_THE_POND);
+        restsAndCrosses(helper, lake, animal, hunger, stamina)
+                .thenExecute(() -> lake.end(animal, food))
+                .thenSucceed();
+    }
+
+    /** A pond that goes from wall to wall. No grass grows on the side of the animal. */
+    private static SwimLake pondBeforeTheFood(GameTestHelper helper) {
         SwimLake lake = SwimLake.pit(helper, 9, POND_LAST, 1, 22, DEEP);
         lake.fill(new BlockPos(0, FLOOR_Y - 1, 0), new BlockPos(7, FLOOR_Y - 1, 23), Blocks.STONE);
-        Dinosaur animal = onLand(helper, new BlockPos(4, FLOOR_Y, MIDDLE));
-        ItemEntity food = placeFood(helper, new Vec3(19.5, FLOOR_Y + 0.1, MIDDLE + 0.5));
-        helper.startSequence()
+        return lake;
+    }
+
+    private static GameTestSequence restsAndCrosses(
+            GameTestHelper helper, SwimLake lake, Dinosaur animal, float hunger, double stamina) {
+        return helper.startSequence()
                 .thenExecuteAfter(
                         3,
                         () -> {
@@ -314,23 +356,21 @@ public final class LivingSwimmerGameTests {
                 .thenWaitUntil(() -> {
                     double x = LandPathGameTests.relative(helper, animal).x;
                     helper.assertTrue(x > POND_LAST + 1, "it is only at x " + x);
-                })
-                .thenExecute(() -> lake.end(animal, food))
-                .thenSucceed();
+                });
     }
 
     // What the animals need.
 
-    private static Dinosaur onLand(GameTestHelper helper, BlockPos place) {
-        Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.GALLIMIMUS.get(), place, 1);
+    private static Dinosaur onLand(GameTestHelper helper, EntityType<? extends Dinosaur> type) {
+        Dinosaur animal = GrowthGameTests.spawn(helper, type, new BlockPos(4, FLOOR_Y, MIDDLE), 1);
         animal.setNoAi(false);
         return animal;
     }
 
-    private static ItemEntity placeFood(GameTestHelper helper, Vec3 place) {
+    private static ItemEntity placeFood(GameTestHelper helper, Item item, Vec3 place) {
         Vec3 at = helper.absoluteVec(place);
         ItemEntity food =
-                new ItemEntity(helper.getLevel(), at.x, at.y, at.z, new ItemStack(Items.WHEAT, 16));
+                new ItemEntity(helper.getLevel(), at.x, at.y, at.z, new ItemStack(item, 16));
         food.setDeltaMovement(Vec3.ZERO);
         food.setUnlimitedLifetime();
         helper.getLevel().addFreshEntity(food);

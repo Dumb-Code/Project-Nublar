@@ -88,10 +88,10 @@ class RestTest {
 
     @Test
     void aCutRestLeavesTheAnimalTired() {
-        // The end of a rest clears the tired memory only for an animal that is not tired now.
-        assertTrue(isTired(39.9F), "below the line it stays tired");
-        assertFalse(isTired(40), "at the line");
-        assertFalse(isTired(100), "at the end of a whole rest");
+        assertFalse(Rules.endsTiredness(isTired(30)), "cut long before the line");
+        assertFalse(Rules.endsTiredness(isTired(39.9F)), "cut right below the line");
+        assertTrue(Rules.endsTiredness(isTired(40)), "at the line");
+        assertTrue(Rules.endsTiredness(isTired(MAX)), "at the end of a whole rest");
     }
 
     @Test
