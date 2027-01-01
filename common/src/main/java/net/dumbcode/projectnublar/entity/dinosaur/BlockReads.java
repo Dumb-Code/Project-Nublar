@@ -498,7 +498,7 @@ public final class BlockReads {
         return isFenceLike(level.getBlockState(pos));
     }
 
-    private static boolean isFenceLike(BlockState state) {
+    static boolean isFenceLike(BlockState state) {
         return state.is(BlockTags.FENCES)
                 || state.is(BlockTags.WALLS)
                 || state.is(BlockTags.FENCE_GATES)

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -30,6 +31,7 @@ import net.minecraft.util.InclusiveRange;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.AfterAll;
@@ -328,6 +330,60 @@ class ActReachTest {
         this.animal.growth = 0.5;
         assertFalse(this.canGraze(food, 2), "a young animal reaches half as high");
         assertTrue(this.canGraze(food, 1), "the block from 1 to 2 begins in its reach");
+    }
+
+    /** What shuts the top of a grass block is what stops the mouth on its way down to it. */
+    @Test
+    void whatStopsTheMouthShutsTheBlockBelow() {
+        BlockPos above = new BlockPos(0, 0, 3);
+        Map<BlockState, Boolean> shuts = new LinkedHashMap<>();
+        shuts.put(Blocks.AIR.defaultBlockState(), false);
+        shuts.put(Blocks.SHORT_GRASS.defaultBlockState(), false);
+        shuts.put(Blocks.DANDELION.defaultBlockState(), false);
+        shuts.put(Blocks.TORCH.defaultBlockState(), false);
+        shuts.put(Blocks.STONE_PRESSURE_PLATE.defaultBlockState(), false);
+        shuts.put(snow(1), false);
+        shuts.put(gate(true), false);
+        shuts.put(gate(false), true);
+        shuts.put(Blocks.OAK_FENCE.defaultBlockState(), true);
+        shuts.put(Blocks.GLASS.defaultBlockState(), true);
+        shuts.put(Blocks.CHEST.defaultBlockState(), true);
+        shuts.forEach((state, isShut) -> {
+            this.world.states.put(above, state);
+            assertEquals(isShut, this.isShutBy(above, state), "it is shut by " + state);
+            assertEquals(!isShut, this.canEat(0.5, -0.5, 3.5), "the mouth gets below " + state);
+        });
+    }
+
+    /** The mouth goes over them, and not down through them. */
+    @Test
+    void aLowBlockThatCoversTheGroundShutsItToo() {
+        BlockPos above = new BlockPos(0, 0, 3);
+        assertTrue(this.isShutBy(above, Blocks.OAK_SLAB.defaultBlockState()));
+        assertTrue(this.isShutBy(above, snow(2)));
+    }
+
+    private boolean isShutBy(BlockPos above, BlockState state) {
+        return ActReach.isShutBy(this.world, above, state, BlockFilter.VANILLA);
+    }
+
+    private static BlockState snow(int layers) {
+        return Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, layers);
+    }
+
+    /** From lower ground the same block is eaten from its side. */
+    @Test
+    void onlyAWholeBlockBelowTheMouthIsEatenFromAbove() {
+        BlockState grass = Blocks.GRASS_BLOCK.defaultBlockState();
+        BlockPos ground = new BlockPos(0, -1, 3);
+        assertTrue(ActReach.isEatenFromAbove(this.animal, ground, grass), "the ground");
+        assertFalse(ActReach.isEatenFromAbove(this.animal, ground.above(), grass), "a step up");
+        BlockState fern = Blocks.FERN.defaultBlockState();
+        assertFalse(ActReach.isEatenFromAbove(this.animal, ground, fern), "a fern in a hole");
+        this.animal.standAt(0.5, -0.5, 0.5);
+        assertTrue(ActReach.isEatenFromAbove(this.animal, ground, grass), "from a slab");
+        this.animal.standAt(0.5, -1, 0.5);
+        assertFalse(ActReach.isEatenFromAbove(this.animal, ground, grass), "from one block down");
     }
 
     private boolean canGraze(PlantFood food, int y) {

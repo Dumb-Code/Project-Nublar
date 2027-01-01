@@ -10,9 +10,11 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.PlantFood;
+import net.dumbcode.projectnublar.entity.dinosaur.BareDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.FailedGoals;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.GrazeScan.Band;
 import net.minecraft.core.BlockPos;
@@ -39,6 +41,8 @@ class GrazeScanTest {
     private static final BlockPos FEET = new BlockPos(-5, 64, 7);
 
     private static final Predicate<BlockState> FERNS = state -> state.is(Blocks.FERN);
+    private static final BiPredicate<BlockPos, BlockState> FERN_PLACES =
+            (place, state) -> FERNS.test(state);
     private static final Predicate<BlockPos> ANYWHERE = place -> true;
 
     /** The top of each column lies above every band. */
@@ -106,7 +110,7 @@ class GrazeScanTest {
     @Test
     void aColumnThatEndsBelowTheReachIsNotRead() {
         GrazeScan scan = this.scan(GrazeScan.MOST_READS, ANYWHERE);
-        assertNull(inColumns(scan, LOW, randomColumns(), 62));
+        assertNull(inColumns(scan, FERN_PLACES, LOW, randomColumns(), 62));
         assertEquals(List.of(), this.garden.seen);
     }
 
@@ -129,6 +133,45 @@ class GrazeScanTest {
         Predicate<BlockPos> places = place -> !failed.isFailedPlant(place, NOW);
         assertEquals(second, this.look(LOW, row(), places));
         assertEquals(second, this.lookBeside(FEET.offset(4, 0, 0), LOW, places));
+    }
+
+    /**
+     * Glass stands on the first grass block and a plant on the second. In each column the look
+     * reads the three heights of the band, and the block above each of the two once more.
+     */
+    @Test
+    void aGrassBlockWithAnotherBlockOnItIsPassedOver() {
+        BlockPos shut = FEET.offset(3, -1, 0);
+        BlockPos open = FEET.offset(5, -1, 0);
+        this.garden.plants.put(shut, Blocks.GRASS_BLOCK);
+        this.garden.plants.put(shut.above(), Blocks.GLASS);
+        this.garden.plants.put(open, Blocks.GRASS_BLOCK);
+        this.garden.plants.put(open.above(), Blocks.SHORT_GRASS);
+        assertEquals(open, this.grassIn(this.scan(GrazeScan.MOST_READS, ANYWHERE), row()));
+        assertEquals(6 * 3 + 2, this.garden.seen.size());
+        assertEquals(6 * 3 + 2, this.reads.in(NOW));
+    }
+
+    @Test
+    void theBlockAboveAPlantIsNotReadBeyondTheLimit() {
+        BlockPos grass = FEET.below();
+        this.garden.plants.put(grass, Blocks.GRASS_BLOCK);
+        assertNull(this.grassIn(this.scan(3, ANYWHERE), row()));
+        assertEquals(3, this.garden.seen.size());
+        assertEquals(grass, this.grassIn(this.scan(4, ANYWHERE), row()));
+    }
+
+    /** One look of an animal at {@link #FEET} for grass blocks. */
+    private @Nullable BlockPos grassIn(GrazeScan scan, long[] columns) {
+        BareDinosaur animal = BareDinosaur.make();
+        animal.standAt(FEET.getX() + 0.5, FEET.getY(), FEET.getZ() + 0.5);
+        return inColumns(
+                scan,
+                (place, state) ->
+                        state.is(Blocks.GRASS_BLOCK) && scan.isOpenTo(animal, place, state),
+                LOW,
+                columns,
+                HIGH_TOP);
     }
 
     @Test
@@ -200,16 +243,21 @@ class GrazeScanTest {
     }
 
     private @Nullable BlockPos look(Band band, long[] columns, Predicate<BlockPos> places) {
-        return inColumns(this.scan(GrazeScan.MOST_READS, places), band, columns, HIGH_TOP);
+        GrazeScan scan = this.scan(GrazeScan.MOST_READS, places);
+        return inColumns(scan, FERN_PLACES, band, columns, HIGH_TOP);
     }
 
-    /** One look: the columns one after the other, up to the first fern. */
+    /** One look: the columns one after the other, up to the first plant. */
     private static @Nullable BlockPos inColumns(
-            GrazeScan scan, Band band, long[] columns, int top) {
+            GrazeScan scan,
+            BiPredicate<BlockPos, BlockState> plants,
+            Band band,
+            long[] columns,
+            int top) {
         for (long column : columns) {
-            BlockPos fern = scan.inColumn(FERNS, band, column, (x, z) -> top);
-            if (fern != null) {
-                return fern;
+            BlockPos plant = scan.inColumn(plants, band, column, (x, z) -> top);
+            if (plant != null) {
+                return plant;
             }
         }
         return null;

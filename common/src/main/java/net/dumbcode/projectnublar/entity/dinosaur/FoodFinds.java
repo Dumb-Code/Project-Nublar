@@ -20,6 +20,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
@@ -35,7 +36,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Cost: one entity query per {@value #CARCASS_TICKS} ticks for a hungry meat eater, and one look
  * ({@link GrazeScan#look}) per {@value #PLANT_TICKS} ticks for a hungry plant eater. An ask between
- * two searches makes no object.
+ * two searches makes no object but the place above a plant that is a block of the ground.
  *
  * <p>One object per animal, for the server's game thread. It is not saved.
  */
@@ -169,14 +170,28 @@ public final class FoodFinds {
 
     /**
      * Returns whether a plant still stands, in loaded land, and the animal did not fail to get to
-     * it. Another animal can eat it first.
+     * it. Another animal can eat it first. A block of the ground that a fence or another block
+     * shuts from above is no food, as in a look ({@link GrazeScan#look}).
      */
     public boolean isUsablePlant(ServerLevel level, PlantFind find, long now) {
         BlockPos pos = find.pos();
-        return level.isLoaded(pos)
-                && level.getBlockState(pos).is(find.food().blocks())
+        if (!level.isLoaded(pos)) {
+            return false;
+        }
+        BlockState state = level.getBlockState(pos);
+        return state.is(find.food().blocks())
+                && !this.isShut(level, pos, state)
                 && !this.animal.failedGoals().isFailedPlant(pos, now)
                 && LabHatchling.mayGoTo(this.animal, pos.getX() + 0.5, pos.getZ() + 0.5);
+    }
+
+    private boolean isShut(ServerLevel level, BlockPos pos, BlockState state) {
+        if (!ActReach.isEatenFromAbove(this.animal, pos, state)) {
+            return false;
+        }
+        BlockPos above = pos.above();
+        return ActReach.isShutBy(
+                level, above, level.getBlockState(above), this.animal.blockFilter());
     }
 
     /**

@@ -1,6 +1,7 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
 import java.util.List;
+import java.util.function.BiPredicate;
 import java.util.function.IntBinaryOperator;
 import java.util.function.Predicate;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
@@ -93,6 +94,9 @@ public final class GrazeScan {
      * plants, however many leaves it sees behind a fence, and then the nearest column comes first:
      * low plants stand behind that fence too.
      *
+     * <p>A grass block under a fence, a wall or another block that keeps the mouth out is no food.
+     * For each block of the ground that it could take, the look reads the block above it too.
+     *
      * @param level the level of the animal
      * @param animal the animal, whose diet names a plant
      * @param emptyScans how many looks in a row gave it nothing
@@ -135,10 +139,25 @@ public final class GrazeScan {
     private @Nullable BlockPos plantIn(
             ServerLevel level, Dinosaur animal, PlantFood food, long column) {
         return this.inColumn(
-                state -> state.is(food.blocks()),
+                (place, state) -> state.is(food.blocks()) && this.isOpenTo(animal, place, state),
                 Band.of(food, animal.getY(), animal.getGrowthFraction()),
                 column,
                 (x, z) -> level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1);
+    }
+
+    /**
+     * Returns whether the mouth of an animal gets to a plant past the block above it. Only for a
+     * block that it eats from above this reads that block, as one of the reads of this look.
+     */
+    boolean isOpenTo(Dinosaur animal, BlockPos plant, BlockState state) {
+        if (!ActReach.isEatenFromAbove(animal, plant, state)) {
+            return true;
+        }
+        if (this.readsLeft == 0) {
+            return false;
+        }
+        BlockPos above = plant.above();
+        return !ActReach.isShutBy(this.level, above, this.read(above), animal.blockFilter());
     }
 
     /** Returns the plants that an animal eats where they stand; none for a meat eater. */
@@ -240,7 +259,8 @@ public final class GrazeScan {
     /**
      * Returns the highest plant in a column, which is read from its top down.
      *
-     * @param plants whether a block is such a plant
+     * @param plants whether a block is such a plant, by its place, which changes after the call,
+     *     and by the block
      * @param band the heights that the animal reaches
      * @param column the column, as {@link ColumnPos#asLong}
      * @param tops gives the y of the highest block that is not air, by x and z
@@ -248,13 +268,16 @@ public final class GrazeScan {
      */
     @Nullable
     BlockPos inColumn(
-            Predicate<BlockState> plants, Band band, long column, IntBinaryOperator tops) {
+            BiPredicate<BlockPos, BlockState> plants,
+            Band band,
+            long column,
+            IntBinaryOperator tops) {
         BlockPos.MutableBlockPos place = new BlockPos.MutableBlockPos();
         int x = ColumnPos.getX(column);
         int z = ColumnPos.getZ(column);
         int top = Math.min(band.highest(), tops.applyAsInt(x, z));
         for (int y = top; y >= band.lowest() && this.readsLeft > 0; y--) {
-            if (this.isPlant(plants, place.set(x, y, z))) {
+            if (this.places.test(place.set(x, y, z)) && plants.test(place, this.read(place))) {
                 return place.immutable();
             }
         }
@@ -279,18 +302,18 @@ public final class GrazeScan {
             if (this.readsLeft == 0) {
                 break;
             }
-            if (band.holds(place.getY()) && this.isPlant(plants, place) && ways.test(place)) {
+            if (band.holds(place.getY())
+                    && this.places.test(place)
+                    && plants.test(this.read(place))
+                    && ways.test(place)) {
                 return place.immutable();
             }
         }
         return null;
     }
 
-    private boolean isPlant(Predicate<BlockState> plants, BlockPos place) {
-        if (!this.places.test(place)) {
-            return false;
-        }
+    private BlockState read(BlockPos place) {
         this.readsLeft--;
-        return plants.test(this.reads.read(this.level, place));
+        return this.reads.read(this.level, place);
     }
 }

@@ -4871,6 +4871,10 @@ public final class GameTestInit {
                 () -> GrazeGameTests::aWalkToAPlantGoesOnWhenTheOtherPlantsAreEaten);
         TEST_FUNCTIONS.register("ayoungthatfindsnowaytoitsplantgoesbacktoitsadult",
                 () -> GrazeGameTests::aYoungThatFindsNoWayToItsPlantGoesBackToItsAdult);
+        TEST_FUNCTIONS.register("grassbelowafenceorawallisnofood",
+                () -> GrazeGameTests::grassBelowAFenceOrAWallIsNoFood);
+        TEST_FUNCTIONS.register("alookandthemouthagreeaboutwhatstandsonagrassblock",
+                () -> GrazeGameTests::aLookAndTheMouthAgreeAboutWhatStandsOnAGrassBlock);
         TEST_FUNCTIONS.register("ahungryanimalsearchesfornocarcassinafight",
                 () -> LadderGameTests::aHungryAnimalSearchesForNoCarcassInAFight);
         TEST_FUNCTIONS.register("ananimalthatridesfeedsonlyfromwhatitreaches",

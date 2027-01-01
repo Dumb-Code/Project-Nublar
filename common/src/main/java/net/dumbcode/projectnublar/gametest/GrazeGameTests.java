@@ -9,6 +9,7 @@ import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
 import net.dumbcode.projectnublar.api.dinosaur.PlantFood;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
+import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.FoodFinds;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.GrazeReads;
@@ -18,6 +19,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Slot;
 import net.dumbcode.projectnublar.gametest.BodyRuleGameTests.At;
+import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -36,6 +38,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.Vec3;
@@ -157,6 +160,35 @@ public final class GrazeGameTests {
 
     private static final int COST_TICKS = 600;
 
+    /** The looks of an animal that must find none of the grass below other blocks. */
+    private static final int LOOKS_FOR_NOTHING = 5;
+
+    /** The fence of the pen with no open grass, in blocks from its middle. */
+    private static final int WIDE_PEN_BLOCKS = 9;
+
+    /**
+     * How far from the middle grass is opened in that pen. More than a fifth of the columns of a
+     * look lie there, and each one is so far from the fence that the animal has room to turn.
+     */
+    private static final int OPEN_BLOCKS = 6;
+
+    /** What shuts the top of a grass block, and lets the light through, so the grass stays. */
+    private static final List<Block> COVERS =
+            List.of(Blocks.OAK_FENCE, Blocks.COBBLESTONE_WALL, Blocks.OAK_FENCE_GATE, Blocks.GLASS);
+
+    /** What stands or lies on a grass block and leaves its top open. */
+    private static final List<Block> LEAVE_OPEN =
+            List.of(
+                    Blocks.AIR,
+                    Blocks.SHORT_GRASS,
+                    Blocks.DANDELION,
+                    Blocks.TORCH,
+                    Blocks.STONE_PRESSURE_PLATE,
+                    Blocks.SNOW,
+                    Blocks.MOSS_CARPET,
+                    Blocks.GLASS_PANE,
+                    Blocks.FLOWER_POT);
+
     private GrazeGameTests() {
         throw new AssertionError("No GrazeGameTests instances");
     }
@@ -218,6 +250,174 @@ public final class GrazeGameTests {
                     helper.assertTrue(share > HUNGRY_PERCENT / 100, "its bar is at " + share);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A pen on bare ground. All grass that a look can read lies below its fence, and below fences,
+     * walls, gates and glass behind it, so each look meets some. The animal looks some times and
+     * goes to none. Then the ground round the middle is grass until the animal takes one block of
+     * it, and it eats that one.
+     */
+    public static void grassBelowAFenceOrAWallIsNoFood(GameTestHelper helper) {
+        PlacedBlocks blocks = shutAllGrass(arena(helper));
+        int shutGrass = countOnFloor(helper, Blocks.GRASS_BLOCK);
+        Dinosaur triceratops = hungry(helper, EntityInit.TRICERATOPS.get(), MIDDLE);
+        long[] firstLook = new long[1];
+        boolean[] isOpen = new boolean[1];
+        BlockPos[] open = new BlockPos[1];
+        helper.onEachTick(() -> {
+            boolean hasFood = goesToPlantOrEats(triceratops);
+            helper.assertFalse(!isOpen[0] && hasFood, "it goes to " + plantOf(helper, triceratops));
+            helper.assertFalse(
+                    !isOpen[0] && triceratops.activity() == DinoActivity.FEED, "it is in feed");
+            helper.assertTrue(
+                    open[0] == null || !hasFood || looksAt(triceratops, open[0]),
+                    "it does not go to the open block at " + open[0]);
+        });
+        blocks.startSequence()
+                .thenWaitUntil(() -> {
+                    firstLook[0] = triceratops.foodFinds().nextPlantTime();
+                    helper.assertTrue(firstLook[0] > 0, "it does not look for plants");
+                })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                triceratops.foodFinds().nextPlantTime()
+                                        >= firstLook[0] + LOOKS_FOR_NOTHING * FoodFinds.PLANT_TICKS,
+                                "it has not looked often enough"))
+                .thenExecute(() -> {
+                    assertLooksFindNothing(helper, triceratops);
+                    isOpen[0] = true;
+                    fillGround(blocks, OPEN_BLOCKS, Blocks.GRASS_BLOCK);
+                })
+                .thenWaitUntil(() -> {
+                    BlockPos plant = plantOf(helper, triceratops);
+                    helper.assertTrue(
+                            plant != null && goesToPlantOrEats(triceratops), "it goes to no plant");
+                    fillGround(blocks, OPEN_BLOCKS, Blocks.COARSE_DIRT);
+                    putBack(helper, plant, Blocks.GRASS_BLOCK);
+                    open[0] = plant;
+                })
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                helper.getLevel().getBlockState(open[0]).is(Blocks.DIRT),
+                                "it has not eaten the block at "
+                                        + open[0]
+                                        + ", it is at "
+                                        + LandPathGameTests.relative(helper, triceratops)))
+                .thenExecute(() -> {
+                    float share = share(triceratops);
+                    helper.assertTrue(share > HUNGRY_PERCENT / 100, "its bar is at " + share);
+                    helper.assertValueEqual(
+                            countOnFloor(helper, Blocks.GRASS_BLOCK),
+                            shutGrass,
+                            "the grass below the fences");
+                })
+                .thenSucceed();
+    }
+
+    private static void assertLooksFindNothing(GameTestHelper helper, Dinosaur animal) {
+        for (int i = 0; i < LOOKS_FOR_NOTHING; i++) {
+            GrazeScan.Look look = GrazeScan.look(helper.getLevel(), animal, i);
+            helper.assertTrue(look.hasRun(), "no room for a look");
+            helper.assertTrue(look.find() == null, "a look found " + look.find());
+        }
+    }
+
+    /** Bare ground in a pen of fences round the middle, and a block on all grass behind it. */
+    private static PlacedBlocks shutAllGrass(PlacedBlocks blocks) {
+        fillGround(blocks, WIDE_PEN_BLOCKS - 1, Blocks.COARSE_DIRT);
+        for (BlockPos pos :
+                BlockPos.betweenClosed(floor(FIRST, FIRST).above(), floor(LAST, LAST).above())) {
+            if (fromMiddle(pos) > WIDE_PEN_BLOCKS) {
+                blocks.fill(pos, pos, COVERS.get(pos.getX() % COVERS.size()));
+            }
+        }
+        return blocks.fencePen(MIDDLE, WIDE_PEN_BLOCKS);
+    }
+
+    /** One block on the floor up to some blocks from the middle along each axis. */
+    private static void fillGround(PlacedBlocks blocks, int radius, Block block) {
+        BlockPos middle = MIDDLE.below();
+        blocks.fill(middle.offset(-radius, 0, -radius), middle.offset(radius, 0, radius), block);
+    }
+
+    private static boolean goesToPlantOrEats(Dinosaur animal) {
+        return LadderGameTests.isNeedWalk(animal) || isAtFood(animal);
+    }
+
+    /**
+     * For each thing on a grass block a look says the same as the mouth of an animal that stands
+     * beside that block, on one of many places all round it.
+     */
+    public static void aLookAndTheMouthAgreeAboutWhatStandsOnAGrassBlock(GameTestHelper helper) {
+        PlacedBlocks blocks = arena(helper);
+        Dinosaur triceratops = hungry(helper, EntityInit.TRICERATOPS.get(), START);
+        blocks.startSequence()
+                .thenExecute(() -> {
+                    for (Block open : LEAVE_OPEN) {
+                        assertShuts(helper, blocks, triceratops, open.defaultBlockState(), false);
+                    }
+                    for (Block cover : COVERS) {
+                        assertShuts(helper, blocks, triceratops, cover.defaultBlockState(), true);
+                    }
+                    Block post = BlockInit.LOW_SECURITY_ELECTRIC_FENCE_POST.get();
+                    assertShuts(helper, blocks, triceratops, post.defaultBlockState(), true);
+                    BlockState slab = Blocks.OAK_SLAB.defaultBlockState();
+                    assertShuts(helper, blocks, triceratops, slab, true);
+                    BlockState snow = Blocks.SNOW.defaultBlockState();
+                    assertShuts(
+                            helper,
+                            blocks,
+                            triceratops,
+                            snow.setValue(SnowLayerBlock.LAYERS, 2),
+                            true);
+                })
+                .thenSucceed();
+    }
+
+    private static void assertShuts(
+            GameTestHelper helper,
+            PlacedBlocks blocks,
+            Dinosaur animal,
+            BlockState thing,
+            boolean shuts) {
+        // The fill keeps what was there for the end of the test.
+        blocks.fill(MIDDLE, MIDDLE, thing.getBlock());
+        helper.setBlock(MIDDLE, thing);
+        ServerLevel level = helper.getLevel();
+        BlockPos above = helper.absolutePos(MIDDLE);
+        BlockPos grass = above.below();
+        helper.assertTrue(
+                ActReach.isEatenFromAbove(animal, grass, level.getBlockState(grass)),
+                "no grass block of the ground");
+        helper.assertValueEqual(
+                ActReach.isShutBy(level, above, level.getBlockState(above), animal.blockFilter()),
+                shuts,
+                "a look at a grass block below " + thing);
+        helper.assertValueEqual(
+                canBeEatenFromSomewhere(animal, grass),
+                !shuts,
+                "the mouth on its way below " + thing);
+    }
+
+    /**
+     * Whether the animal could eat a block of the ground from a place round it, half a step apart.
+     */
+    private static boolean canBeEatenFromSomewhere(Dinosaur animal, BlockPos grass) {
+        Vec3 middle = Vec3.atCenterOf(grass);
+        PlantFood food = animal.getDinoDiet().foodBlocks().getFirst();
+        ActReach.Aim aim =
+                new ActReach.Aim(middle, GrazeScan.reachTo(food, grass, 0), ActReach.ANY_SIDE);
+        for (double x = -2; x <= 2; x += 0.5) {
+            for (double z = -2; z <= 2; z += 0.5) {
+                Vec3 feet = new Vec3(middle.x + x, grass.getY() + 1, middle.z + z);
+                boolean isBeside = Math.max(Math.abs(x), Math.abs(z)) >= 1.5;
+                if (isBeside && ActReach.canActFrom(animal, aim, feet)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** It has no eat clip: it stands, and takes a bite each 60 ticks. */
@@ -825,7 +1025,7 @@ public final class GrazeGameTests {
                     helper.assertTrue(
                             LadderGameTests.isNeedWalk(gallimimus), "its walk was too short");
                     blocks.fill(first, last, Blocks.AIR);
-                    putBack(helper, plant[0]);
+                    putBack(helper, plant[0], Blocks.SHORT_GRASS);
                     isAlone[0] = true;
                 })
                 .thenWaitUntil(() -> assertHasEaten(helper, gallimimus))
@@ -834,9 +1034,9 @@ public final class GrazeGameTests {
                 .thenSucceed();
     }
 
-    /** Puts short grass back at one place of the world. */
-    private static void putBack(GameTestHelper helper, BlockPos plant) {
-        helper.getLevel().setBlockAndUpdate(plant, Blocks.SHORT_GRASS.defaultBlockState());
+    /** Puts a plant back at one place of the world. */
+    private static void putBack(GameTestHelper helper, BlockPos place, Block plant) {
+        helper.getLevel().setBlockAndUpdate(place, plant.defaultBlockState());
     }
 
     /**
@@ -886,7 +1086,7 @@ public final class GrazeGameTests {
                     helper.assertTrue(isFollowing(young), "it has not begun to follow");
                     // A look finds only the plant that failed.
                     blocks.fill(first, last, Blocks.AIR);
-                    putBack(helper, plant[0]);
+                    putBack(helper, plant[0], Blocks.SHORT_GRASS);
                     hasGivenUp[0] = true;
                 })
                 .thenWaitUntil(() ->
@@ -1077,9 +1277,8 @@ public final class GrazeGameTests {
     }
 
     /**
-     * The arena with short grass on each block of its floor. No grass block lies below the walls: a
-     * look sees one there, but no animal can eat it, and a Triceratops that went there can need
-     * more than 700 ticks to turn round between the walls.
+     * The arena with short grass on each block of its floor. No grass block lies below the walls,
+     * where no animal can eat it.
      */
     private static PlacedBlocks meadow(GameTestHelper helper) {
         return arena(helper)
@@ -1095,14 +1294,15 @@ public final class GrazeGameTests {
     private static void fillRound(PlacedBlocks blocks, Block block) {
         for (BlockPos pos :
                 BlockPos.betweenClosed(floor(FIRST, FIRST).above(), floor(LAST, LAST).above())) {
-            int fromMiddle =
-                    Math.max(
-                            Math.abs(pos.getX() - MIDDLE.getX()),
-                            Math.abs(pos.getZ() - MIDDLE.getZ()));
-            if (fromMiddle > BARE_BLOCKS) {
+            if (fromMiddle(pos) > BARE_BLOCKS) {
                 blocks.fill(pos, pos, block);
             }
         }
+    }
+
+    /** How far a place of the arena is from its middle, in blocks along the longer axis. */
+    private static int fromMiddle(BlockPos pos) {
+        return Math.max(Math.abs(pos.getX() - MIDDLE.getX()), Math.abs(pos.getZ() - MIDDLE.getZ()));
     }
 
     /** A block of the floor. */
@@ -1183,8 +1383,8 @@ public final class GrazeGameTests {
     }
 
     /**
-     * Counts the floor below the walls too. An animal beside a wall eats the grass blocks there,
-     * and it can be full before it eats one of the others.
+     * Counts the floor below the walls too. No animal eats a grass block there: a look does not
+     * take it, and the wall stops the mouth.
      */
     private static int countOnFloor(GameTestHelper helper, Block block) {
         int count = 0;

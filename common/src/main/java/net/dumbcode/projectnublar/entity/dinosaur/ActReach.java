@@ -149,6 +149,48 @@ public final class ActReach {
         return isOnItsFloor(animal) && isWayFree(animal, animal.position(), place, halfAngle);
     }
 
+    /**
+     * Returns whether the mouth of an animal comes to a block from above where the animal stands:
+     * it is a whole block of the ground, and its top is not above the way of the mouth. So it is
+     * out of reach while another block shuts its top ({@link #isShutBy}). A plant on the ground and
+     * a block that lies higher are eaten from the side.
+     *
+     * @param animal the animal
+     * @param goal the place of the block
+     * @param state the block
+     */
+    public static boolean isEatenFromAbove(Dinosaur animal, BlockPos goal, BlockState state) {
+        return state.isCollisionShapeFullBlock(animal.level(), goal)
+                && mouthY(animal, animal.getY(), goal.getY() + 0.5) >= goal.getY() + 1;
+    }
+
+    /**
+     * Returns whether a block shuts the top of the block below it: the mouth gets down to that one
+     * on no side, with the same test that stops it in {@link #canAct}. A plant, a carpet and a
+     * torch leave it open. It reads no block.
+     *
+     * @param level the blocks
+     * @param above the place of the block that may shut the top; it must be loaded
+     * @param state that block
+     * @param filter what blocks are for the body
+     */
+    public static boolean isShutBy(
+            BlockGetter level, BlockPos above, BlockState state, BlockFilter filter) {
+        if (state.isAir()) {
+            return false;
+        }
+        for (int corner = 0; corner < 4; corner++) {
+            double x = above.getX() + ((corner & 1) == 0 ? CLEARANCE : 1 - CLEARANCE);
+            double z = above.getZ() + ((corner & 2) == 0 ? CLEARANCE : 1 - CLEARANCE);
+            Vec3 from = new Vec3(x, above.getY() + LOW_BLOCKS + CLEARANCE, z);
+            Vec3 to = new Vec3(x, above.getY() + CLEARANCE, z);
+            if (!stopsMouth(level, above, state, filter, from, to)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Whether a place lies before the mouth of an animal at some feet, and the way is free. */
     private static boolean isWayFree(Dinosaur animal, Vec3 feet, Vec3 place, double halfAngle) {
         double x = place.x - feet.x;
@@ -197,9 +239,8 @@ public final class ActReach {
         BlockPos goal = BlockPos.containing(place);
         double x = feet.x;
         double z = feet.z;
-        double low = Math.max(place.y, feet.y + LOW_BLOCKS) + CLEARANCE;
         double top = feet.y + animal.bodyBox().height();
-        double y = Math.min(low, top);
+        double y = mouthY(animal, feet.y, place.y);
         boolean isAbove = goal.getY() >= top && goal.getY() <= feet.y + ONE_UP_BLOCKS;
         double front = Math.min(animal.getBbWidth() / 2, distance);
         Vec3 from = new Vec3(x + facingX * front, y, z + facingZ * front);
@@ -225,6 +266,12 @@ public final class ActReach {
         double end = Mth.clamp(y, goal.getY() - CLEARANCE, goal.getY() + 1 + CLEARANCE);
         return isLineFree(animal, from, to, goal)
                 && isLineFree(animal, to, new Vec3(to.x, end, to.z), goal);
+    }
+
+    /** Returns the height of the level way of the mouth to a place, for an animal at some feet. */
+    private static double mouthY(Dinosaur animal, double feetY, double placeY) {
+        double low = Math.max(placeY, feetY + LOW_BLOCKS) + CLEARANCE;
+        return Math.min(low, feetY + animal.bodyBox().height());
     }
 
     private static double insideColumn(double place, int block) {
@@ -295,12 +342,21 @@ public final class ActReach {
      */
     private static boolean stopsMouth(
             BlockGetter level, BlockPos cell, BlockFilter filter, Vec3 from, Vec3 to) {
-        BlockState state = level.getBlockState(cell);
+        return stopsMouth(level, cell, level.getBlockState(cell), filter, from, to);
+    }
+
+    private static boolean stopsMouth(
+            BlockGetter level,
+            BlockPos cell,
+            BlockState state,
+            BlockFilter filter,
+            Vec3 from,
+            Vec3 to) {
         if (state.isAir()) {
             return false;
         }
         VoxelShape shape = BlockReads.shape(level, cell, state, filter);
         return !shape.isEmpty()
-                && (shape.clip(from, to, cell) != null || BlockReads.isFenceLike(level, cell));
+                && (shape.clip(from, to, cell) != null || BlockReads.isFenceLike(state));
     }
 }

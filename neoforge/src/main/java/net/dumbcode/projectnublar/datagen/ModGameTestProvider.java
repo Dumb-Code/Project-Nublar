@@ -699,6 +699,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("aswimmerinfeedwithnopathclimbsout"),
                     environment("awalktoaplantgoesonwhentheotherplantsareeaten"),
                     environment("ayoungthatfindsnowaytoitsplantgoesbacktoitsadult"),
+                    environment("grassbelowafenceorawallisnofood"),
+                    environment("alookandthemouthagreeaboutwhatstandsonagrassblock"),
                     environment("ahungryanimalsearchesfornocarcassinafight"),
                     environment("ananimalthatridesfeedsonlyfromwhatitreaches"),
                     environment("ahungryhunterthatisthirstyandknowswaterdrinksfirst"),
@@ -4195,6 +4197,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("asleeperat40percenthungergetsupwhentheconfigcallsthaturgent", 200),
             ownGrowthTest("awalktoaplantgoesonwhentheotherplantsareeaten", 1000),
             ownGrowthTest("ayoungthatfindsnowaytoitsplantgoesbacktoitsadult", 1400),
+            ownGrowthTest("grassbelowafenceorawallisnofood", 1400),
+            ownGrowthTest("alookandthemouthagreeaboutwhatstandsonagrassblock", 100),
             ownGrowthTest("ahungryanimalsearchesfornocarcassinafight", 200),
             ownGrowthTest("ananimalthatridesfeedsonlyfromwhatitreaches", 300),
             // The hunt rung and the rest rung (F2.3).
