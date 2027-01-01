@@ -67,6 +67,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.animation.RestartableAnimation
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.*;
 import net.dumbcode.projectnublar.entity.api.FossilRevived;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.sensor.NearestWaterSourceSensor;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.BrainCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.FailedGoals;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SensorSpread;
 import net.dumbcode.projectnublar.registry.*;
@@ -3007,6 +3008,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
 
     @Override
     protected void customServerAiStep(ServerLevel level) {
+        BrainCount.stepBegins();
         super.customServerAiStep(level);
         this.forgetEndedHunt();
         // Before the brain and the stamina: they read the swim speed and the end of a rest in deep water.
@@ -3024,6 +3026,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         // Last, because the activity reads the flags above. A value is sent only when it changes.
         this.entityData.set(URGENT_NEED, DinoStatus.needOf(this).id());
         this.entityData.set(ACTIVITY, DinoStatus.activityOf(this).id());
+        BrainCount.stepEnds();
     }
 
     @Override
@@ -3032,10 +3035,13 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         waterSourceSensor.setPredicate((dinosaur, block) -> dinosaur.canTargetWaterSource(block));
         waterSourceSensor.setRadius(20);
         waterSourceSensor.scanRate(SensorSpread.every(() -> SCAN_TICKS));
+        // SmartBrainLib keeps one callback per sensor: what follows a scan goes into that method.
+        waterSourceSensor.afterScanning(Dinosaur::afterWaterScan);
         NearestFeederSensor<Dinosaur> feederSensor = new NearestFeederSensor<>();
         feederSensor.setPredicate((dinosaur, block) -> dinosaur.canTargetFeeder(block));
         feederSensor.setRadius(20);
         feederSensor.scanRate(SensorSpread.every(() -> SCAN_TICKS));
+        feederSensor.afterScanning(Dinosaur::afterFeederScan);
         NearbyBlocksSensor<Dinosaur> fenceProximinitySensor = new NearbyBlocksSensor<>();
         // No animal looks for a fence to break, however hungry it is: the scan covers its own box only.
         fenceProximinitySensor.detectionRadius(0);
@@ -3051,8 +3057,10 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
                 && LabHatchling.mayGoTo(dinosaur, item.getX(), item.getZ()));
         foodItemSensor.setRadius(FOOD_ITEM_RANGE);
         foodItemSensor.scanRate(SensorSpread.every(() -> SCAN_TICKS));
+        foodItemSensor.afterScanning(Dinosaur::afterItemScan);
         NearbyLivingEntitySensor<Dinosaur> nearbyLivingEntitySensor = new NearbyLivingEntitySensor<>();
         nearbyLivingEntitySensor.scanRate(SensorSpread.every(() -> SCAN_TICKS));
+        nearbyLivingEntitySensor.afterScanning(Dinosaur::afterNearbyScan);
         return List.of(
                 waterSourceSensor,
                 feederSensor,
@@ -3062,6 +3070,26 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         );
     }
 
+    /** Runs after each scan of the water sensor. */
+    private void afterWaterScan() {
+        BrainCount.addScan();
+    }
+
+    /** Runs after each scan of the feeder sensor. */
+    private void afterFeederScan() {
+        BrainCount.addScan();
+    }
+
+    /** Runs after each scan of the item sensor, which asks the level for entities once. */
+    private void afterItemScan() {
+        BrainCount.addScan();
+        BrainCount.addItemQuery();
+    }
+
+    /** Runs after each scan of the nearby-entity sensor. */
+    private void afterNearbyScan() {
+        BrainCount.addScan();
+    }
 
     /** The core activity: always active, next to the idle or the fight activity. */
     @Override
@@ -3183,6 +3211,7 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     @Override
     public void tick() {
         if (!this.level().isClientSide()) {
+            BrainCount.tickBegins();
             if (this.firstTick) {
                 this.onFirstServerTick();
             } else if (GrowthPass.isDue(this) && !this.isDeadOrDying()) {
@@ -3191,8 +3220,12 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
             this.nextRegenGameTime = GenomeEffects.tickRegen(this, this.nextRegenGameTime);
             // After the size and before the first move: a loaded animal can be under a low roof.
             LowPose.tick(this);
+            BrainCount.tickEnds();
         }
         super.tick();
+        if (!this.level().isClientSide()) {
+            BrainCount.tickBegins();
+        }
 
         tickFlinchAnimation();
 
@@ -3241,6 +3274,9 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         DinosaurPart.follow(this, this.bodyParts);
         if (this.level() instanceof ServerLevel serverLevel && !this.isRemoved()) {
             this.bodyHits.tick(serverLevel);
+        }
+        if (!this.level().isClientSide()) {
+            BrainCount.tickEnds();
         }
     }
 

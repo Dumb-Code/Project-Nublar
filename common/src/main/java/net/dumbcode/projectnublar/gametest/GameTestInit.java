@@ -3757,6 +3757,36 @@ public final class GameTestInit {
                 () -> WalkCostGameTests::oneHundredGallimimusStrollInOnePaddock);
         TEST_FUNCTIONS.register("onehundredfortygallimimuswalkaboutinaclearing",
                 () -> WalkCostGameTests::oneHundredFortyGallimimusWalkAboutInAClearing);
+        TEST_FUNCTIONS.register("braincostcalmgallimimus20",
+                () -> BrainCostGameTests::brainCostCalmGallimimus20);
+        TEST_FUNCTIONS.register("braincostcalmgallimimus50",
+                () -> BrainCostGameTests::brainCostCalmGallimimus50);
+        TEST_FUNCTIONS.register("braincostcalmgallimimus100",
+                () -> BrainCostGameTests::brainCostCalmGallimimus100);
+        TEST_FUNCTIONS.register("braincostcalmtriceratops20",
+                () -> BrainCostGameTests::brainCostCalmTriceratops20);
+        TEST_FUNCTIONS.register("braincostcalmtriceratops50",
+                () -> BrainCostGameTests::brainCostCalmTriceratops50);
+        TEST_FUNCTIONS.register("braincostcalmtriceratops100",
+                () -> BrainCostGameTests::brainCostCalmTriceratops100);
+        TEST_FUNCTIONS.register("braincosthungrythirstyvelociraptors20",
+                () -> BrainCostGameTests::brainCostHungryThirstyVelociraptors20);
+        TEST_FUNCTIONS.register("braincosthungrythirstyvelociraptors50",
+                () -> BrainCostGameTests::brainCostHungryThirstyVelociraptors50);
+        TEST_FUNCTIONS.register("braincosthungrythirstyvelociraptors100",
+                () -> BrainCostGameTests::brainCostHungryThirstyVelociraptors100);
+        TEST_FUNCTIONS.register("braincostnighttyrannosaurus20",
+                () -> BrainCostGameTests::brainCostNightTyrannosaurus20);
+        TEST_FUNCTIONS.register("braincostnighttyrannosaurus50",
+                () -> BrainCostGameTests::brainCostNightTyrannosaurus50);
+        TEST_FUNCTIONS.register("braincostnighttyrannosaurus100",
+                () -> BrainCostGameTests::brainCostNightTyrannosaurus100);
+        TEST_FUNCTIONS.register("braincostsearchingtriceratops20",
+                () -> BrainCostGameTests::brainCostSearchingTriceratops20);
+        TEST_FUNCTIONS.register("braincostsearchingtriceratops50",
+                () -> BrainCostGameTests::brainCostSearchingTriceratops50);
+        TEST_FUNCTIONS.register("braincostsearchingtriceratops100",
+                () -> BrainCostGameTests::brainCostSearchingTriceratops100);
         TEST_FUNCTIONS.register("thegametestserverrunswithapathbudgetofonethousand",
                 () -> TestToolGameTests::theGameTestServerRunsWithAPathBudgetOfOneThousand);
         TEST_FUNCTIONS.register("inanenvironmentwiththevaluefourthebudgetreadsfour",

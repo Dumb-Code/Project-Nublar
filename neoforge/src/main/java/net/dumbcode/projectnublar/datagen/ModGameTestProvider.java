@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.datagen;
 
 import dev.architectury.registry.registries.RegistrySupplier;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.gametest.BrainCostGameTests;
 import net.dumbcode.projectnublar.gametest.FeatureConditionGameTests;
 import net.dumbcode.projectnublar.gametest.GameTestInit;
 import net.dumbcode.projectnublar.gametest.GrowthClockTestEnvironment;
@@ -628,14 +629,29 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("withtheruleonandoffacowandazombiegetthesamepathnodesandbotharrive"));
 
     /**
-     * The environments of the paddocks of the cost scene, which set the clock and need the path
+     * The environments of the paddocks of the cost scenes, which set the clock and need the path
      * budget of a normal world.
      */
     private static final Set<ResourceKey<TestEnvironmentDefinition<?>>> PADDOCK_COST_ENVIRONMENTS =
             Set.of(environment("twentygallimimusstrollinonepaddock"),
                     environment("fiftygallimimusstrollinonepaddock"),
                     environment("onehundredgallimimusstrollinonepaddock"),
-                    environment("onehundredfortygallimimuswalkaboutinaclearing"));
+                    environment("onehundredfortygallimimuswalkaboutinaclearing"),
+                    environment("braincostcalmgallimimus20"),
+                    environment("braincostcalmgallimimus50"),
+                    environment("braincostcalmgallimimus100"),
+                    environment("braincostcalmtriceratops20"),
+                    environment("braincostcalmtriceratops50"),
+                    environment("braincostcalmtriceratops100"),
+                    environment("braincosthungrythirstyvelociraptors20"),
+                    environment("braincosthungrythirstyvelociraptors50"),
+                    environment("braincosthungrythirstyvelociraptors100"),
+                    environment("braincostnighttyrannosaurus20"),
+                    environment("braincostnighttyrannosaurus50"),
+                    environment("braincostnighttyrannosaurus100"),
+                    environment("braincostsearchingtriceratops20"),
+                    environment("braincostsearchingtriceratops50"),
+                    environment("braincostsearchingtriceratops100"));
 
     /** As far as a tired swimmer looks for a bank: the default of {@code water.bank_search_radius}. */
     private static final int BANK_PADDING = 32;
@@ -3819,6 +3835,21 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             walkTest("fiftygallimimusstrollinonepaddock", WalkCostGameTests.MAX_TICKS),
             walkTest("onehundredgallimimusstrollinonepaddock", WalkCostGameTests.MAX_TICKS),
             walkTest("onehundredfortygallimimuswalkaboutinaclearing", WalkCostGameTests.MAX_TICKS),
+            walkTest("braincostcalmgallimimus20", BrainCostGameTests.MAX_TICKS),
+            walkTest("braincostcalmgallimimus50", BrainCostGameTests.MAX_TICKS),
+            walkTest("braincostcalmgallimimus100", BrainCostGameTests.MAX_TICKS),
+            walkTest("braincostcalmtriceratops20", BrainCostGameTests.MAX_TICKS),
+            walkTest("braincostcalmtriceratops50", BrainCostGameTests.MAX_TICKS),
+            walkTest("braincostcalmtriceratops100", BrainCostGameTests.MAX_TICKS),
+            walkTest("braincosthungrythirstyvelociraptors20", BrainCostGameTests.MAX_TICKS),
+            walkTest("braincosthungrythirstyvelociraptors50", BrainCostGameTests.MAX_TICKS),
+            walkTest("braincosthungrythirstyvelociraptors100", BrainCostGameTests.MAX_TICKS),
+            walkTest("braincostnighttyrannosaurus20", BrainCostGameTests.MAX_TICKS),
+            walkTest("braincostnighttyrannosaurus50", BrainCostGameTests.MAX_TICKS),
+            walkTest("braincostnighttyrannosaurus100", BrainCostGameTests.MAX_TICKS),
+            walkTest("braincostsearchingtriceratops20", BrainCostGameTests.MAX_TICKS),
+            walkTest("braincostsearchingtriceratops50", BrainCostGameTests.MAX_TICKS),
+            walkTest("braincostsearchingtriceratops100", BrainCostGameTests.MAX_TICKS),
             ownGrowthTest("araptorthatgivesitsjumpupstandsandasksineachtickuntilitgetsitsnewpath", 600),
             ownGrowthTest("apathindoubtleadsthroughanopendoublegatewithnostop", 300),
             ownGrowthTest("apathindoubtleadsatyrannosaurusacrossastreamwithnostop", 300),

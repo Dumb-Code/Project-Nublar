@@ -5,6 +5,7 @@ import net.dumbcode.projectnublar.api.dinosaur.SkinNumbers;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesGait;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.BrainCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.LedgeSwimmer;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.BodyMove;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep;
@@ -719,9 +720,16 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
 
     // The tick.
 
-    /** Chooses the step of this tick, in the order of the class comment. */
+    /** Runs right after the brain tick, so here that span ends and the one of the move begins. */
     @Override
     public void tick() {
+        BrainCount.brainEnds();
+        this.chooseMotion();
+        BrainCount.moveEnds();
+    }
+
+    /** Chooses the step of this tick, in the order of the class comment. */
+    private void chooseMotion() {
         this.followTheWater();
         this.followTheStamina();
         double ownMove = this.ownMove();

@@ -108,6 +108,7 @@ public final class NearestBlock {
 
     private void read(Part part) {
         BoundingBox inside = part.inside;
+        BrainCount.addSection(inside.getXSpan() * inside.getYSpan() * inside.getZSpan());
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int z = inside.minZ(); z <= inside.maxZ(); z++) {
             for (int y = inside.minY(); y <= inside.maxY(); y++) {
