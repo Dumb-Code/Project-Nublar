@@ -9,8 +9,8 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  * The keys of the server file ({@link NublarConfig#SERVER_FILE}) for the body of a dinosaur (F2.1
  * part A): growth, mass, death, water, path prices, the reverse and the jump; and for its travel
  * (F2.2): path searches, gates, the stuck rule and the pen check; and for the lines of its need
- * bands and what its genes do to its behaviour (F2.3). The server sends the file to each client.
- * {@link NublarConfig#species()} gives the one instance.
+ * bands, what its genes do to its behaviour and when it hunts (F2.3). The server sends the file to
+ * each client. {@link NublarConfig#species()} gives the one instance.
  *
  * <p>Each getter reads the loaded value, so a reload reaches the next call. While no server file is
  * loaded, and for a value that is not a number, it returns the default of its key. All defaults are
@@ -35,6 +35,7 @@ public final class SpeciesCoreConfig {
     private final PathKeys path;
     private final AiKeys ai;
     private final RoomKeys room;
+    private final BehaviourKeys behaviour;
 
     /**
      * Defines the keys in the server spec. The server holder of {@link NublarConfig} calls it once.
@@ -49,6 +50,7 @@ public final class SpeciesCoreConfig {
         path = new PathKeys(builder);
         ai = new AiKeys(builder);
         room = new RoomKeys(builder);
+        behaviour = new BehaviourKeys(builder);
     }
 
     /**
@@ -523,6 +525,14 @@ public final class SpeciesCoreConfig {
         return read(room.herdCapFactor);
     }
 
+    /**
+     * Returns how near in blocks prey must be to get a hungry hunter up from its sleep ({@code
+     * behaviour.hunt.sleep_prey_blocks}), 0 to 64. At 0 no prey does.
+     */
+    public int sleepPreyBlocks() {
+        return read(behaviour.sleepPreyBlocks);
+    }
+
     private static int read(ModConfigSpec.IntValue setting) {
         return NublarConfig.SERVER_SPEC.isLoaded() ? setting.getAsInt() : setting.getDefault();
     }
@@ -949,6 +959,22 @@ public final class SpeciesCoreConfig {
                                     "The most room that a herd needs, as a multiple of the first",
                                     "adult's room (D774). Until F2.17 nothing reads it. " + TUNED)
                             .defineInRange("herd_cap_factor", 4.0, 1.0, 16.0);
+            builder.pop();
+        }
+    }
+
+    /** The {@code behaviour} keys: what a dinosaur does in the rungs of its day. */
+    private static final class BehaviourKeys {
+        private final ModConfigSpec.IntValue sleepPreyBlocks;
+
+        private BehaviourKeys(ModConfigSpec.Builder builder) {
+            builder.push("behaviour");
+            sleepPreyBlocks =
+                    builder.comment(
+                                    "How near in blocks prey must be for a hungry hunter to get up",
+                                    "for it in its sleep hours (F2.3). At 0 no prey gets it up.",
+                                    TUNED)
+                            .defineInRange("hunt.sleep_prey_blocks", 12, 0, 64);
             builder.pop();
         }
     }

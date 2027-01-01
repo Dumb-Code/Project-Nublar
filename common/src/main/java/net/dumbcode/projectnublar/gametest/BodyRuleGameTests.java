@@ -728,8 +728,8 @@ public final class BodyRuleGameTests {
     }
 
     /**
-     * The tired animal has a need, which writes a status byte. It lies down in the idle rung, so
-     * the activity stays idle, and then it rests on.
+     * The tired animal has a need, which writes a status byte, and it goes from the idle rung into
+     * the rest rung, which writes another one. Then it rests on.
      */
     public static void theStatusBytesChangeOnlyWhenTheStatusChanges(GameTestHelper helper) {
         BabyGameTests.prepare(helper);
@@ -740,7 +740,7 @@ public final class BodyRuleGameTests {
                 .thenExecute(() -> {
                     helper.assertValueEqual(
                             raptor.getEntityData().get(Dinosaur.ACTIVITY),
-                            DinoActivity.IDLE.id(),
+                            DinoActivity.REST.id(),
                             "the activity of a resting animal");
                     helper.assertTrue(raptor.statusWrites() > 0, "its need wrote no status byte");
                     raptor.forgetWrites();

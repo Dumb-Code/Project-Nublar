@@ -243,6 +243,7 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `room.refill_gap_ticks` | `200` | int, 20..2400 | 11.10 | F2.2 |
 | `room.share_per_adult` | `0.25` | double, 0..4 (part of the first adult's room; not used until F2.17) | 11.10 | F2.2 |
 | `room.herd_cap_factor` | `4.0` | double, 1..16 (times the first adult's room; not used until F2.17) | 11.10 | F2.2 |
+| `behaviour.hunt.sleep_prey_blocks` | `12` | int, 0..64 (blocks; 0 = no prey gets a sleeper up) | 11.10 | F2.3 |
 | `pigment.common.show_chance` | `0.01` | double, 0..1 (chance that a lab clone shows one given common condition) | 11.6 | F2.4 |
 | `pigment.common.carrier_chance` | `0.125` | double, 0..1 (chance that a lab clone carries one given common condition unseen) | 11.6 | F2.4 |
 | `pigment.uncommon.show_chance` | `0.00303` | double, 0..1 (chance that a lab clone shows one given uncommon condition) | 11.6 | F2.4 |
@@ -487,6 +488,7 @@ Notes:
 - `ai.stuck.snap_reach_blocks` sets how far a stuck dinosaur is moved to a free place when all else failed (BD-37). The place is at most 1.5 blocks above its feet, whatever the key says.
 - `room.fill_cells_per_tick` and `room.refill_gap_ticks` set how fast the game measures the pens of one dimension, and the least time before it measures a changed pen again (BD-25).
 - `room.share_per_adult` and `room.herd_cap_factor` set how much more room a bigger herd needs (D774): the part of the first adult's room for each further adult, and the limit for the whole herd as a multiple of the first adult's room. Until F2.17 the game does not use these two keys.
+- `behaviour.hunt.sleep_prey_blocks` sets how near prey must be to get a hungry hunter up from its sleep (F2.3). It gets up for its whole get-up time and then chases that prey. When the prey is farther away again before that, it lies down again. A hunter whose hunger is urgent (`needs.band.hunger.urgent`) hunts in its sleep hours as at any other time, and this key does not count for it. `_basis`: a guess.
 - The `pigment.*` keys set how often a dinosaur hatches with a pigment condition, such as albino, melanistic or piebald, and how strong it looks (F2.4). All defaults are start values, tuned in game. While the file is not loaded, the game uses the defaults.
 - `pigment.<rarity>.show_chance` is the chance that a lab clone shows one given condition of that rarity. `pigment.<rarity>.carrier_chance` is the chance that it carries the condition but does not show it. A young can get the condition from such parents.
 - `pigment.biome_pull` sets how much fossils from a fitting kind of biome raise a condition. At 0.5, a condition is half as likely again when all of the DNA is from there. At 0 the biome changes nothing.

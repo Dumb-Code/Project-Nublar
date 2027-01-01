@@ -126,6 +126,9 @@ public final class PreyGameTests {
     /** The most ticks from a clade that changes to the end of the hunt. */
     private static final int DROP_TICKS = 20;
 
+    /** The most ticks from an empty hunger bar to the end of the rest. */
+    private static final int AWAKE_TICKS = LadderGameTests.REFRESH_TICKS + 2;
+
     /** The most ticks from the end of a rest to the next hunt. The hunter first gets up. */
     private static final int NEXT_HUNT_TICKS = 200;
 
@@ -162,7 +165,7 @@ public final class PreyGameTests {
      * test here has an environment of its own, so no other test runs now. Removes nothing on any
      * other server, as {@link WalkScenes#removeLeftoverDinosaurs}.
      */
-    private static void removeLeftovers(GameTestHelper helper) {
+    static void removeLeftovers(GameTestHelper helper) {
         WalkScenes.removeLeftoverDinosaurs(helper);
         if (LeftoverDinosaurCleanup.allowedOn(helper.getLevel().getServer().getClass())) {
             helper.getLevel()
@@ -578,8 +581,7 @@ public final class PreyGameTests {
     }
 
     /** The loaded records, in which the Velociraptor eats what a Triceratops eats. */
-    private static Map<EntityType<?>, SpeciesData> withPlantDiet(
-            Map<EntityType<?>, SpeciesData> loaded) {
+    static Map<EntityType<?>, SpeciesData> withPlantDiet(Map<EntityType<?>, SpeciesData> loaded) {
         EntityType<?> raptor = EntityInit.VELOCIRAPTOR.get();
         SpeciesData.Diet plants = loaded.get(EntityInit.TRICERATOPS.get()).diet();
         return SpeciesRecordSwap.withRecord(loaded, raptor, withDiet(loaded.get(raptor), plants));
@@ -701,7 +703,10 @@ public final class PreyGameTests {
                 .thenSucceed();
     }
 
-    /** It rests with food in its stomach, and then its hunger bar is empty. */
+    /**
+     * It rests with food in its stomach, and then its hunger bar is empty. The rest gate hears of
+     * that within 5 ticks, and the rest stops in the tick after it.
+     */
     public static void aStarvingAnimalThatIsNotTiredStillGetsUpAtOnce(GameTestHelper helper) {
         WalkScenes.requireClockChangeAllowed(helper);
         removeLeftovers(helper);
@@ -712,6 +717,7 @@ public final class PreyGameTests {
                         EntityInit.TRICERATOPS.get(),
                         DrinkGameTests.FULL_PERCENT,
                         HUNTER_POS);
+        long[] hungryAt = new long[1];
         helper.startSequence()
                 .thenExecuteAfter(
                         GrowthGameTests.SETTLE_TICKS,
@@ -724,8 +730,13 @@ public final class PreyGameTests {
                 .thenExecute(() -> {
                     halveStamina(animal);
                     DinoNeedsUtils.setCurrentHunger(animal, STARVING);
+                    hungryAt[0] = helper.getTick();
                 })
-                .thenExecuteAfter(2, () -> assertRestEnded(helper, animal))
+                .thenWaitUntil(() -> assertRestEnded(helper, animal))
+                .thenExecute(() -> {
+                    long ticks = helper.getTick() - hungryAt[0];
+                    helper.assertTrue(ticks <= AWAKE_TICKS, "it got up only after " + ticks);
+                })
                 .thenSucceed();
     }
 

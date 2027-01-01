@@ -117,9 +117,9 @@ class SpeciesCapabilitiesTest {
     private static void buildBrainOfCow() {
         EntityType<?> cow = EntityTypes.COW;
         assertTrue(SpeciesCapabilities.leavesOut(cow, DinoActivity.CORE, "SetHunting"));
-        assertTrue(SpeciesCapabilities.leavesOut(cow, DinoActivity.IDLE, "SoloHuntingBehaviour"));
-        assertTrue(SpeciesCapabilities.leavesOut(cow, DinoActivity.IDLE, "SoloHuntRoamBehaviour"));
-        assertEquals(false, SpeciesCapabilities.leavesOut(cow, DinoActivity.IDLE, "Drink"));
+        assertTrue(SpeciesCapabilities.leavesOut(cow, DinoActivity.HUNT, "SoloHuntingBehaviour"));
+        assertTrue(SpeciesCapabilities.leavesOut(cow, DinoActivity.HUNT, "SoloHuntRoamBehaviour"));
+        assertEquals(false, SpeciesCapabilities.leavesOut(cow, DinoActivity.FEED, "Drink"));
     }
 
     private static JsonObject cowFile() {

@@ -2670,7 +2670,7 @@ public abstract class Dinosaur extends TamableAnimal
     }
 
     /**
-     * The hunt's target test, for the hunter (SoloHuntingBehaviour): the test that each target must pass all the time
+     * The target test at the start of a hunt ({@link #isNewPrey}): the test that each target must pass all the time
      * ({@link #isValidTarget}), then what counts only at the start of a hunt. Its test for a dead target matters here too: the
      * hunt picks from a nearby-entity list that is rescanned only every 20 ticks, and its score rises as the target's
      * health falls, so without it a hunter picks its kill again during the death animation. Not a target that no bite
@@ -2690,6 +2690,17 @@ public abstract class Dinosaur extends TamableAnimal
             return false;
         }
         return canTarget(target);
+    }
+
+    /**
+     * Returns whether this animal may begin a hunt of a target: {@link #isHuntTarget} holds, and the animal did not
+     * fail to get to it a short time ago ({@link #failedGoals}). Such prey counts only when it was the last to hit this
+     * animal.
+     */
+    boolean isNewPrey(LivingEntity target) {
+        return (target == this.getLastHurtByMob()
+                        || !this.failedGoals.isFailedPrey(target, this.level().getGameTime()))
+                && this.isHuntTarget(target);
     }
 
     public boolean isChild(){
@@ -3380,10 +3391,10 @@ public abstract class Dinosaur extends TamableAnimal
         this.ladderGates.mark();
     }
 
-    /** Runs after each scan of the nearby-entity sensor. */
+    /** Runs after each scan of the nearby-entity sensor. A close prey is picked from its new list. */
     private void afterNearbyScan() {
         BrainCount.addScan();
-        this.ladderGates.mark();
+        this.ladderGates.markNearbyScan(this.level().getGameTime());
     }
 
     // The ladder: one rung runs at a time, the highest that is due, and the core beside it.
@@ -3435,14 +3446,76 @@ public abstract class Dinosaur extends TamableAnimal
     }
 
     /**
-     * Returns the behaviours of a rung with a gate, in their order. Only the feed rung has some yet.
+     * Returns the behaviours of a rung with a gate, in their order. The hunt, the feed and the rest rung have some yet.
      *
      * @implSpec The brain is built in the constructor of {@code LivingEntity}, before the fields of
      *     a dinosaur are set. So an override reads no instance field. A behaviour may, when it runs.
      * @param activity the activity of the rung; never the core, the fight or the idle activity
      */
     protected List<BehaviorControl<? super Dinosaur>> rungBehaviours(Activity activity) {
-        return activity.equals(ActivityInit.FEED.get()) ? feedBehaviours(activity) : List.of();
+        if (activity.equals(ActivityInit.HUNT.get())) {
+            return this.huntBehaviours(activity);
+        }
+        if (activity.equals(ActivityInit.FEED.get())) {
+            return feedBehaviours(activity);
+        }
+        return activity.equals(Activity.REST) ? restBehaviours() : List.of();
+    }
+
+    /**
+     * The hunt rung: the first of these that can begin. It is empty for a species that cannot hunt.
+     *
+     * @param hunt its activity, to which all that it writes belongs
+     */
+    private List<BehaviorControl<? super Dinosaur>> huntBehaviours(Activity hunt) {
+        List<ExtendedBehaviour<? super Dinosaur>> hunts = behavioursOfSpecies(this, DinoActivity.HUNT, List.of(
+                // No hunt starts in a flinch or a startle: the meal or the drink that it stopped comes first after it.
+                new SoloHuntingBehaviour<>(this::isNewPrey)
+                        .startCondition(dinosaur -> !dinosaur.isInterrupted() && mayHunt(dinosaur)),
+                preyWalk(hunt)
+                        .startCondition(Dinosaur::mayHunt)
+                        .stopIf(dino -> BrainUtil.hasMemory(dino, MemoryModuleType.ATTACK_TARGET))));
+        if (hunts.isEmpty()) {
+            return List.of();
+        }
+        // Before all others: a swimmer with no path leaves the water first.
+        hunts.addFirst(new ClimbOutOfWater<>());
+        return List.of(firstApplicable(hunts));
+    }
+
+    /**
+     * Whether a hunt or a walk to find prey may start: the animal stands, and its gate is open still, also in the tick
+     * in which the brain is about to leave the rung.
+     */
+    private static boolean mayHunt(Dinosaur dinosaur) {
+        return BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.HUNT_DUE.get()) && !Rest.isDown(dinosaur);
+    }
+
+    /** The walk of a hunter that looks for prey. */
+    private static SoloHuntRoamBehaviour<Dinosaur> preyWalk(Activity hunt) {
+        return new SoloHuntRoamBehaviour<Dinosaur>(new Owner(hunt, Kind.SEARCH))
+                .dontAvoidWater()
+                .setRadius(PREY_WALK_BLOCKS, PREY_WALK_BLOCKS_UP)
+                .speedModifier((dinosaur, pos) -> dinosaur.strollModifier());
+    }
+
+    /** The rest rung: the rest alone. */
+    private static List<BehaviorControl<? super Dinosaur>> restBehaviours() {
+        return List.of(
+                // No rest starts in a flinch or a startle: the meal or the drink that it stopped comes first after it.
+                new Rest<Dinosaur>(Dinosaur::lieDownTicks)
+                        .startCondition(dinosaur -> !dinosaur.isInterrupted() && mayLieDown(dinosaur))
+                        .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"sit",true)));
+    }
+
+    /**
+     * Whether a rest may start: no higher rung takes over in this tick, and a hungry meat eater has looked for a
+     * carcass. Else the animal would lie down, get up at once and only then eat.
+     */
+    private static boolean mayLieDown(Dinosaur dinosaur) {
+        return !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.HUNT_DUE.get())
+                && !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.FEED_DUE.get())
+                && !dinosaur.foodFinds().waitsForFirstCarcassSearch();
     }
 
     /**
@@ -3538,56 +3611,35 @@ public abstract class Dinosaur extends TamableAnimal
 
     @Override
     public List<? extends BehaviorControl<?>> getIdleBehaviours(Dinosaur owner) {
-        List<ExtendedBehaviour<? super Dinosaur>> habits = behavioursOfSpecies(owner, DinoActivity.IDLE,
-                List.of(
-                        // Before all others: a swimmer with no path leaves the water first.
-                        new ClimbOutOfWater<>(),
-                        // TODO(DEAD): a Panic behaviour was commented out here; left unwired.
-                        // No rest and no hunt starts in a flinch or a startle: the meal or the drink that it stopped comes first after it.
-                        new Rest<Dinosaur>(Dinosaur::lieDownTicks)
-                                .startCondition(dinosaur -> !dinosaur.isInterrupted() && mayLeaveFood(dinosaur))
-                                .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"sit",true)),
-                       new SoloHuntingBehaviour<>(this::isHuntTarget)
-                                .startCondition(dinosaur ->
-                                        !dinosaur.isInterrupted() && !Rest.isDue(dinosaur)
-                                                && !Rest.isDown(dinosaur) && mayLeaveFood(dinosaur)),
-                        new SoloHuntRoamBehaviour<Dinosaur>(new Owner(Activity.IDLE, Kind.SEARCH))
-                                .dontAvoidWater()
-                                .setRadius(PREY_WALK_BLOCKS, PREY_WALK_BLOCKS_UP)
-                                .speedModifier((dinosaur, pos) -> dinosaur.strollModifier())
-                                .startCondition(dinosaur ->
-                                        !Rest.isDue(dinosaur) && !Rest.isDown(dinosaur) && mayLeaveFood(dinosaur))
-                                .stopIf(dino -> BrainUtil.hasMemory(dino, MemoryModuleType.ATTACK_TARGET)),
+        List<ExtendedBehaviour<? super Dinosaur>> habits = List.of(
+                // Before all others: a swimmer with no path leaves the water first.
+                new ClimbOutOfWater<>(),
+                // TODO(DEAD): a Panic behaviour was commented out here; left unwired.
                 new OwnedRandomWalk(new Owner(Activity.IDLE, Kind.STROLL))
                         .dontAvoidWater().setRadius(10, 4)
                         .speedModifier((dinosaur, pos) -> dinosaur.strollModifier())
                         // Last, because it sets the limits of the stroll: no jump that a young of this animal cannot make (D1094).
                         .isValidPositionIf((dinosaur, pos) -> !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.BRAIN_OVERRIDE.get())
                                 && YoungGuard.mayStrollTo(dinosaur, pos))
-                        .startCondition(dinosaur -> dinosaur.isIdle() && !Rest.isDue(dinosaur) && !Rest.isDown(dinosaur)
-                                && mayLeaveFood(dinosaur)
+                        .startCondition(dinosaur -> dinosaur.isIdle() && !Rest.isDown(dinosaur)
+                                && mayStroll(dinosaur)
                                 && dinosaur.youngGuard().mayStroll(dinosaur.level().getGameTime())
                                 // Last: the pause between two strolls counts from the first tick in which all else allows one.
-                                && dinosaur.linger().mayStroll(dinosaur.level().getGameTime(), dinosaur.getRandom()))
-                ));
+                                && dinosaur.linger().mayStroll(dinosaur.level().getGameTime(), dinosaur.getRandom())));
         return List.of(firstApplicable(habits));
     }
 
     /**
-     * Whether a rest, a hunt or a stroll may start: food and water that this animal knows come first, also in the tick
-     * in which it finds them, and so does the first search for a carcass.
+     * Whether a stroll may start: no higher rung takes over in this tick, in which the animal finds food or water, sees
+     * its prey or gets tired. A hungry meat eater looks for a carcass before its first stroll too.
      */
-    private static boolean mayLeaveFood(Dinosaur dinosaur) {
-        return !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.FEED_DUE.get())
-                && !dinosaur.foodFinds().waitsForFirstCarcassSearch();
+    private static boolean mayStroll(Dinosaur dinosaur) {
+        return !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.REST_DUE.get()) && mayLieDown(dinosaur);
     }
 
     /** Returns the walk of a hunter that looks for prey, with no start condition, for a GameTest. */
     public static BehaviorControl<? super Dinosaur> lookForPrey() {
-        return new SoloHuntRoamBehaviour<Dinosaur>(new Owner(Activity.IDLE, Kind.SEARCH))
-                .dontAvoidWater()
-                .setRadius(PREY_WALK_BLOCKS, PREY_WALK_BLOCKS_UP)
-                .speedModifier((dinosaur, pos) -> dinosaur.strollModifier());
+        return preyWalk(ActivityInit.HUNT.get());
     }
 
     /** The fight activity: SmartBrainLib runs it while the attack target is set and clears the target when it ends. */

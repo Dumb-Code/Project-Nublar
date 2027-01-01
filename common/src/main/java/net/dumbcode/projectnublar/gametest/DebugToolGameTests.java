@@ -216,27 +216,33 @@ public final class DebugToolGameTests {
 
     /**
      * The need with the lowest bar wins over another set flag, and the activity is the rung that
-     * the brain runs. The animal's own server ticks put both in the synced bytes that the stick
-     * shows.
+     * the brain runs: the tired animal rests, and no need of it is urgent. The animal's own server
+     * ticks put both in the synced bytes that the stick shows.
      */
     public static void aThirstyRestingAnimalShowsThirstAndRest(GameTestHelper helper) {
-        TestRungs.Rungs rungs = TestRungs.withNothingElse();
-        rungs.putRecorder(DinoActivity.REST);
-        TestRungs animal = rungs.spawn(helper, GrowthGameTests.MIDDLE);
+        Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.TRICERATOPS.get(), 1);
         helper.assertValueEqual(DinoStatus.needOf(animal), UrgentNeed.NONE, "the first need");
         helper.assertValueEqual(animal.activity(), DinoActivity.IDLE, "the first activity");
-        animal.open(DinoActivity.REST);
-        helper.succeedWhen(() -> {
-            makeThirsty(animal);
-            helper.assertValueEqual(DinoStatus.needOf(animal), UrgentNeed.THIRST, "the need");
-            helper.assertValueEqual(animal.activity(), DinoActivity.REST, "the activity");
-            ServerPlayer holder = player(helper, GameType.CREATIVE, PermissionSet.NO_PERMISSIONS);
-            useStick(holder, animal);
-            helper.assertValueEqual(
-                    messages(holder, true),
-                    List.of(status("need.thirst", "activity.rest")),
-                    "the lines above the hotbar");
-        });
+        BabyGameTests.stopStrolls(animal);
+        animal.setNoAi(false);
+        helper.startSequence()
+                .thenExecuteAfter(SETTLE_TICKS, () -> LadderGameTests.setStamina(animal, 10))
+                .thenWaitUntil(() -> helper.assertTrue(animal.isResting(), "it does not rest"))
+                .thenExecute(() -> makeThirsty(animal))
+                .thenWaitUntil(() ->
+                        helper.assertValueEqual(
+                                DinoStatus.needOf(animal), UrgentNeed.THIRST, "the need"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(animal.activity(), DinoActivity.REST, "the activity");
+                    ServerPlayer holder =
+                            player(helper, GameType.CREATIVE, PermissionSet.NO_PERMISSIONS);
+                    useStick(holder, animal);
+                    helper.assertValueEqual(
+                            messages(holder, true),
+                            List.of(status("need.thirst", "activity.rest")),
+                            "the lines above the hotbar");
+                })
+                .thenSucceed();
     }
 
     /**

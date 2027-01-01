@@ -700,7 +700,29 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("awalktoaplantgoesonwhentheotherplantsareeaten"),
                     environment("ayoungthatfindsnowaytoitsplantgoesbacktoitsadult"),
                     environment("ahungryanimalsearchesfornocarcassinafight"),
-                    environment("ananimalthatridesfeedsonlyfromwhatitreaches"));
+                    environment("ananimalthatridesfeedsonlyfromwhatitreaches"),
+                    environment("ahungryhunterthatisthirstyandknowswaterdrinksfirst"),
+                    environment("ahungryhunterbesideacarcasseatsitandstartsnohunt"),
+                    environment("atiredhungryhunterrestsfirst"),
+                    environment("ahunterwithastockedfeederitcanreachisinfeedandnotinhunt"),
+                    environment("withafeederitcouldnotreachithunts"),
+                    environment("atbedtimeahungrycarnivorewithnofoodliesdown"),
+                    environment("asleeperthatgetshungrywhileitliesgetsupforpreyat10blocksandchasesit"),
+                    environment("doesnotgetupforpreyat16blocks"),
+                    environment("twelveanimalsthatarenopreybetweenthemdonothidetheprey"),
+                    environment("abetterpreyat20blocksisnottakeninthesleephours"),
+                    environment("afailedpreyat8blocksisnoreasontogetup"),
+                    environment("preythatleavesduringthegetupsendsitbacktorestwithnowalk"),
+                    environment("below25percentitroamsinitssleephours"),
+                    environment("atbedtimeahungryanimalwithaknownfeedereatsfirstandthenliesdown"),
+                    environment("ananimalbelow25percentdoesnotliedowninitswindowandawornoutonedoes"),
+                    environment("awornouturgentanimalthatknowsnosourcereststothelineandthenwalks"),
+                    environment("alatchedtiredmemorydoesnotsendarecoveredurgentanimalbacktorest"),
+                    environment("theclosepreyispickedinthetickofthescanandonlytestedagainbetweentwoscans"),
+                    environment("asleeperthateatsordrinksstartsnohuntforpreyat8blocks"),
+                    environment("aspeciesthatlosesitsmeatatareloadloseshuntduehuntinganditskeptprey"),
+                    environment("atestavoidandarealfighteachendarealrest"),
+                    environment("abrainthatrunseverysecondtickstillliesdown"));
 
     /**
      * The environments of the tests that move the world border or turn the leaf rule off: both are
@@ -2633,7 +2655,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             // The Debug Stick and the operator commands spawn, watch and preset (F2.1), registered by GameTestInit.
             growthTest("thestickshowsneedandactivitytoitsholderonly", 20),
             growthTest("asurvivalplayerwithnopermissiongetsnothing", 20),
-            growthTest("athirstyrestinganimalshowsthirstandrest", 100),
+            growthTest("athirstyrestinganimalshowsthirstandrest", 300),
             growthTest("eachladderactivityhasexactlyoneconstantandreadsback", 20),
             growthTest("spawnmakesoneadultwiththegenesofthetag", 40),
             new TestEntry("spawnwithgrowthoffisstillanadult",
@@ -4174,7 +4196,30 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("awalktoaplantgoesonwhentheotherplantsareeaten", 1000),
             ownGrowthTest("ayoungthatfindsnowaytoitsplantgoesbacktoitsadult", 1400),
             ownGrowthTest("ahungryanimalsearchesfornocarcassinafight", 200),
-            ownGrowthTest("ananimalthatridesfeedsonlyfromwhatitreaches", 300));
+            ownGrowthTest("ananimalthatridesfeedsonlyfromwhatitreaches", 300),
+            // The hunt rung and the rest rung (F2.3).
+            ownGrowthTest("ahungryhunterthatisthirstyandknowswaterdrinksfirst", 800),
+            ownGrowthTest("ahungryhunterbesideacarcasseatsitandstartsnohunt", 600),
+            ownGrowthTest("atiredhungryhunterrestsfirst", 700),
+            ownGrowthTest("ahunterwithastockedfeederitcanreachisinfeedandnotinhunt", 600),
+            ownGrowthTest("withafeederitcouldnotreachithunts", 300),
+            ownGrowthTest("atbedtimeahungrycarnivorewithnofoodliesdown", 400),
+            ownGrowthTest("asleeperthatgetshungrywhileitliesgetsupforpreyat10blocksandchasesit", 400),
+            ownGrowthTest("doesnotgetupforpreyat16blocks", 500),
+            ownGrowthTest("twelveanimalsthatarenopreybetweenthemdonothidetheprey", 400),
+            ownGrowthTest("abetterpreyat20blocksisnottakeninthesleephours", 500),
+            ownGrowthTest("afailedpreyat8blocksisnoreasontogetup", 500),
+            ownGrowthTest("preythatleavesduringthegetupsendsitbacktorestwithnowalk", 700),
+            ownGrowthTest("below25percentitroamsinitssleephours", 500),
+            ownGrowthTest("atbedtimeahungryanimalwithaknownfeedereatsfirstandthenliesdown", 800),
+            walkTest("ananimalbelow25percentdoesnotliedowninitswindowandawornoutonedoes", 500),
+            ownGrowthTest("awornouturgentanimalthatknowsnosourcereststothelineandthenwalks", 500),
+            walkTest("alatchedtiredmemorydoesnotsendarecoveredurgentanimalbacktorest", 900),
+            ownGrowthTest("theclosepreyispickedinthetickofthescanandonlytestedagainbetweentwoscans", 400),
+            ownGrowthTest("asleeperthateatsordrinksstartsnohuntforpreyat8blocks", 2000),
+            ownGrowthTest("aspeciesthatlosesitsmeatatareloadloseshuntduehuntinganditskeptprey", 400),
+            ownGrowthTest("atestavoidandarealfighteachendarealrest", 700),
+            ownGrowthTest("abrainthatrunseverysecondtickstillliesdown", 100));
 
     /** The shared environment of the vehicle tests that drive nowhere and change no config. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> VEHICLES =

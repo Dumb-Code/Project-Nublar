@@ -128,7 +128,7 @@ public final class LadderGameTests {
 
     // The feed rung. All of it is in the middle row of the arena. A look for plants from its middle
     // reaches no other arena.
-    private static final BlockPos MIDDLE = new BlockPos(11, FLOOR_Y, 12);
+    static final BlockPos MIDDLE = new BlockPos(11, FLOOR_Y, 12);
     private static final BlockPos FAR_EAST = MIDDLE.east(9);
     private static final BlockPos FAR_WEST = MIDDLE.west(8);
     private static final BlockPos NEAR_FEEDER = MIDDLE.east(4);
@@ -136,14 +136,14 @@ public final class LadderGameTests {
     /** A block of water in the floor. */
     private static final BlockPos EAST_WATER = FAR_EAST.below();
 
-    private static final float FULL = DrinkGameTests.FULL_PERCENT;
+    static final float FULL = DrinkGameTests.FULL_PERCENT;
 
     /** Hungry and thirsty, and not urgent. */
-    private static final float HALF = 50;
+    static final float HALF = 50;
 
-    private static final float URGENT = 20;
+    static final float URGENT = 20;
 
-    private static final int FULL_STACK = 64;
+    static final int FULL_STACK = 64;
 
     /** The sensors for water, feeders and items scan once in this time. */
     private static final int SCAN_TICKS = 20;
@@ -152,7 +152,7 @@ public final class LadderGameTests {
     private static final int NO_SCAN_TICKS = 6;
 
     /** With no mark the gates are worked out once in this time. */
-    private static final int REFRESH_TICKS = 5;
+    static final int REFRESH_TICKS = 5;
 
     private static final int ONE_MEAL_TICKS = 60;
 
@@ -177,7 +177,7 @@ public final class LadderGameTests {
     // An animal that is down.
 
     /** The day of the save data, when the midday sleep of a Velociraptor begins. */
-    private static final long SLEEP_TIME = DrinkGameTests.MORNING + 5_000;
+    static final long SLEEP_TIME = DrinkGameTests.MORNING + 5_000;
 
     private static final int SLEEP_ON_TICKS = 200;
 
@@ -482,7 +482,7 @@ public final class LadderGameTests {
     }
 
     /** No bite hurts the prey, so a fight goes on. */
-    private static void withstandBites(Mob prey) {
+    static void withstandBites(Mob prey) {
         prey.addEffect(
                 new MobEffectInstance(
                         MobEffects.RESISTANCE,
@@ -490,7 +490,7 @@ public final class LadderGameTests {
                         PREY_RESISTANCE));
     }
 
-    private static @Nullable WalkTarget walkOf(Dinosaur animal) {
+    static @Nullable WalkTarget walkOf(Dinosaur animal) {
         return BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
     }
 
@@ -1213,7 +1213,7 @@ public final class LadderGameTests {
                             knows(raptor[0], MemoryModuleTypeInit.IS_THIRSTY.get()),
                             "it is not thirsty");
                     assertKnowsWater(helper, raptor[0]);
-                    assertInRung(helper, raptor[0], DinoActivity.IDLE);
+                    assertInRung(helper, raptor[0], DinoActivity.REST);
                     raptor[0].discard();
                     blocks.openFeeder(besideIt, Items.BEEF);
                     raptor[0] = tiredRaptor(helper, bars(HALF, FULL));
@@ -1442,6 +1442,7 @@ public final class LadderGameTests {
                 .thenSucceed();
     }
 
+    /** Nothing else to eat is there, so the hungry raptor then looks for prey. */
     public static void aLidThatShutsDuringAMealEndsTheMeal(GameTestHelper helper) {
         SteppedRaptor.prepare(helper);
         PlacedBlocks blocks = new PlacedBlocks(helper).openFeeder(FAR_EAST, Items.BEEF);
@@ -1461,7 +1462,7 @@ public final class LadderGameTests {
                                 helper.assertFalse(
                                         raptor.isEating() || eats(raptor), "its meal goes on"))
                 .thenExecuteAfter(
-                        REFRESH_TICKS, () -> assertInRung(helper, raptor, DinoActivity.IDLE))
+                        REFRESH_TICKS, () -> assertInRung(helper, raptor, DinoActivity.HUNT))
                 .thenExecuteFor(
                         ONE_MEAL_TICKS,
                         () ->
@@ -1794,7 +1795,7 @@ public final class LadderGameTests {
                         SLEEP_ON_TICKS,
                         () -> {
                             helper.assertTrue(raptor.isResting(), "it woke up");
-                            assertInRung(helper, raptor, DinoActivity.IDLE);
+                            assertInRung(helper, raptor, DinoActivity.REST);
                         })
                 .thenSucceed();
     }
@@ -1822,7 +1823,7 @@ public final class LadderGameTests {
                         })
                 .thenWaitUntil(() -> helper.assertTrue(raptor.isResting(), "it does not rest"))
                 .thenExecute(() -> {
-                    assertInRung(helper, raptor, DinoActivity.IDLE);
+                    assertInRung(helper, raptor, DinoActivity.REST);
                     assertKnowsFeeder(helper, raptor);
                     setHunger(raptor, 40);
                     hungryAt[0] = helper.getTick();
@@ -2047,7 +2048,7 @@ public final class LadderGameTests {
     }
 
     /** Watches an animal from its lie-down to the end of its get-up. */
-    private static final class Lying {
+    static final class Lying {
         /** A model with no clip for it gets up in 69 ticks; the first of them has no pose yet. */
         private static final int LEAST_RISE_TICKS = 65;
 
@@ -2103,14 +2104,14 @@ public final class LadderGameTests {
      * Save data with these bars, in percent. No hunger and no thirst time is left in its day, so
      * the bars change only by a meal or a drink.
      */
-    private static CompoundTag bars(float hunger, float thirst) {
+    static CompoundTag bars(float hunger, float thirst) {
         CompoundTag needs = DrinkGameTests.savedNeeds(thirst);
         needs.putFloat(MealGameTests.HUNGER_BAR_KEY, hunger);
         return needs;
     }
 
     /** Loads an adult with these bars, in percent. It looks east and takes no strolls. */
-    private static Dinosaur needy(
+    static Dinosaur needy(
             GameTestHelper helper,
             EntityType<? extends Dinosaur> type,
             float hunger,
@@ -2123,7 +2124,7 @@ public final class LadderGameTests {
     }
 
     /** Loads an adult in the middle of the arena that is tired from its first tick on. */
-    private static Dinosaur tiredRaptor(GameTestHelper helper, CompoundTag bars) {
+    static Dinosaur tiredRaptor(GameTestHelper helper, CompoundTag bars) {
         bars.putFloat(STAMINA_BAR_KEY, TIRED_STAMINA);
         Dinosaur raptor =
                 WalkScenes.loadDinosaur(helper, EntityInit.VELOCIRAPTOR.get(), bars, MIDDLE);
@@ -2137,17 +2138,17 @@ public final class LadderGameTests {
         return raptor;
     }
 
-    private static void setHunger(Dinosaur animal, float percent) {
+    static void setHunger(Dinosaur animal, float percent) {
         DinoNeedsUtils.setCurrentHunger(
                 animal, percent / 100 * DinoNeedsUtils.getMaxHunger(animal));
     }
 
-    private static void setStamina(Dinosaur animal, float percent) {
+    static void setStamina(Dinosaur animal, float percent) {
         DinoNeedsUtils.setCurrentStamina(
                 animal, percent / 100 * DinoNeedsUtils.getMaxStamina(animal));
     }
 
-    private static double hungerShare(Dinosaur animal) {
+    static double hungerShare(Dinosaur animal) {
         return DinoNeedsUtils.getCurrentHunger(animal) / DinoNeedsUtils.getMaxHunger(animal);
     }
 
@@ -2155,12 +2156,12 @@ public final class LadderGameTests {
         return DinoNeedsUtils.getCurrentThirst(animal) / DinoNeedsUtils.getMaxThirst(animal);
     }
 
-    private static double staminaShare(Dinosaur animal) {
+    static double staminaShare(Dinosaur animal) {
         return DinoNeedsUtils.getCurrentStamina(animal) / DinoNeedsUtils.getMaxStamina(animal);
     }
 
     /** A bar that began at so many percent is higher now, by more than an error of rounding. */
-    private static void assertRose(GameTestHelper helper, double share, float fromPercent) {
+    static void assertRose(GameTestHelper helper, double share, float fromPercent) {
         helper.assertTrue(share > fromPercent / 100 + 0.01, "its bar is at " + share);
     }
 
@@ -2178,11 +2179,11 @@ public final class LadderGameTests {
         blocks.fill(EAST_WATER, EAST_WATER, Blocks.AIR);
     }
 
-    private static DinosaurFeederBlockEntity feederAt(GameTestHelper helper, BlockPos pos) {
+    static DinosaurFeederBlockEntity feederAt(GameTestHelper helper, BlockPos pos) {
         return helper.getBlockEntity(pos, DinosaurFeederBlockEntity.class);
     }
 
-    private static int foodIn(GameTestHelper helper, BlockPos pos) {
+    static int foodIn(GameTestHelper helper, BlockPos pos) {
         return feederAt(helper, pos).getItem(0).getCount();
     }
 
@@ -2192,12 +2193,12 @@ public final class LadderGameTests {
                 animal.level().getGameTime(), animal.getId(), SCAN_TICKS);
     }
 
-    private static boolean knows(Dinosaur animal, MemoryModuleType<?> memory) {
+    static boolean knows(Dinosaur animal, MemoryModuleType<?> memory) {
         return BrainUtil.hasMemory(animal, memory);
     }
 
     /** From the moment at which it stops for its food. */
-    private static boolean eats(Dinosaur animal) {
+    static boolean eats(Dinosaur animal) {
         return knows(animal, MemoryModuleTypeInit.IS_EATING.get());
     }
 
@@ -2207,7 +2208,7 @@ public final class LadderGameTests {
                 helper.absolutePos(EAST_WATER).equals(water), "it knows the water " + water);
     }
 
-    private static void assertKnowsFeeder(GameTestHelper helper, Dinosaur animal) {
+    static void assertKnowsFeeder(GameTestHelper helper, Dinosaur animal) {
         helper.assertTrue(
                 knows(animal, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get()), "it knows no feeder");
     }
@@ -2233,7 +2234,7 @@ public final class LadderGameTests {
                         <= 1;
     }
 
-    private static void assertGoesTo(GameTestHelper helper, Dinosaur animal, BlockPos source) {
+    static void assertGoesTo(GameTestHelper helper, Dinosaur animal, BlockPos source) {
         helper.assertTrue(
                 goesTo(helper, animal, source),
                 "it does not go to " + source + ", its walk is " + walkOf(animal));
@@ -2321,14 +2322,13 @@ public final class LadderGameTests {
         }
     }
 
-    private static void assertInRung(GameTestHelper helper, Dinosaur animal, DinoActivity rung) {
+    static void assertInRung(GameTestHelper helper, Dinosaur animal, DinoActivity rung) {
         helper.assertValueEqual(animal.activity(), rung, "the rung of the animal");
         helper.assertTrue(
                 animal.getBrain().isActive(rung.activity()), "its brain does not run " + rung);
     }
 
-    private static Mob spawnStill(
-            GameTestHelper helper, EntityType<? extends Mob> type, BlockPos pos) {
+    static Mob spawnStill(GameTestHelper helper, EntityType<? extends Mob> type, BlockPos pos) {
         Mob mob = helper.spawnWithNoFreeWill(type, pos);
         mob.setNoAi(true);
         return mob;

@@ -46,8 +46,8 @@ public final class SpeciesCapabilities {
     private static final List<LadderEntry> LADDER =
             List.of(
                     new LadderEntry(DinoActivity.CORE, "SetHunting", Capability.HUNT),
-                    new LadderEntry(DinoActivity.IDLE, "SoloHuntingBehaviour", Capability.HUNT),
-                    new LadderEntry(DinoActivity.IDLE, "SoloHuntRoamBehaviour", Capability.HUNT));
+                    new LadderEntry(DinoActivity.HUNT, "SoloHuntingBehaviour", Capability.HUNT),
+                    new LadderEntry(DinoActivity.HUNT, "SoloHuntRoamBehaviour", Capability.HUNT));
 
     private SpeciesCapabilities() {
         throw new AssertionError("No instances");

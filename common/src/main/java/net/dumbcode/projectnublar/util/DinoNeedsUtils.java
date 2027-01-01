@@ -212,7 +212,16 @@ public class DinoNeedsUtils {
      */
     public static boolean isTired(Dinosaur dinosaur) {
         double threshold = dinosaur.getSpeciesData().carriedOver().rageThreshold();
-        return getCurrentStamina(dinosaur) < getMaxStamina(dinosaur) * threshold;
+        return isTired(getCurrentStamina(dinosaur), getMaxStamina(dinosaur), threshold);
+    }
+
+    /**
+     * Returns whether a stamina bar is below the tired line. At exactly the line it is not.
+     *
+     * @param tiredLine the line, as a part of the maximum
+     */
+    public static boolean isTired(float stamina, float maxStamina, double tiredLine) {
+        return stamina < maxStamina * tiredLine;
     }
 
     public static boolean isSociallyLow(Dinosaur dinosaur){return dinosaur.needs().getSocial() == 0.0F;}

@@ -107,8 +107,10 @@ public class SoloHuntRoamBehaviour <E extends Dinosaur> extends ExtendedBehaviou
 
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E entity) {
-        // Only an animal that hunts looks for prey: a young one does not.
-        return entity.isAdult() && !BrainUtil.hasMemory(entity, MemoryModuleType.ATTACK_TARGET);
+        // Only an animal that hunts looks for prey: a young one does not. One that got up for its
+        // close prey looks for no other.
+        return entity.isAdult() && !BrainUtil.hasMemory(entity, MemoryModuleType.ATTACK_TARGET)
+                && entity.ladderGates().closePrey() == null;
     }
 
     /** With no place to go to, it gives no walk. It starts only without one. */

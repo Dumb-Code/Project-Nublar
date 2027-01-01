@@ -65,6 +65,8 @@ class DinosaurFieldsTest {
                     + " and finds out again";
     private static final String FOUND_FOOD =
             "a hungry animal searches again within 2 seconds after a load";
+    private static final String CLOSE_PREY =
+            "after a load a hungry sleeper looks for prey near by at the next scan, within 20 ticks";
     private static final String TEST_COUNT = "a count for tests";
     private static final String CLIENT_ONLY = "a client makes it again for what it draws";
 
@@ -164,6 +166,9 @@ class DinosaurFieldsTest {
                     notSaved("LadderGates.animal", "the animal itself"),
                     notSaved("LadderGates.isMarked", NEXT_TICK),
                     notSaved("LadderGates.reloads", NEXT_TICK),
+                    notSaved("LadderGates.nearbyScanTime", CLOSE_PREY),
+                    notSaved("LadderGates.closePrey", CLOSE_PREY),
+                    notSaved("LadderGates.hasWishForClosePrey", CLOSE_PREY),
                     // Whether its diet holds meat.
                     notSaved(
                             "CarcassEntity.MeatDiet.checkedDiet",

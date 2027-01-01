@@ -4875,6 +4875,51 @@ public final class GameTestInit {
                 () -> LadderGameTests::aHungryAnimalSearchesForNoCarcassInAFight);
         TEST_FUNCTIONS.register("ananimalthatridesfeedsonlyfromwhatitreaches",
                 () -> LadderGameTests::anAnimalThatRidesFeedsOnlyFromWhatItReaches);
+        // F2.3 L6: the hunt rung and the rest rung.
+        TEST_FUNCTIONS.register("ahungryhunterthatisthirstyandknowswaterdrinksfirst",
+                () -> HuntRungGameTests::aHungryHunterThatIsThirstyAndKnowsWaterDrinksFirst);
+        TEST_FUNCTIONS.register("ahungryhunterbesideacarcasseatsitandstartsnohunt",
+                () -> HuntRungGameTests::aHungryHunterBesideACarcassEatsItAndStartsNoHunt);
+        TEST_FUNCTIONS.register("atiredhungryhunterrestsfirst",
+                () -> RestGameTests::aTiredHungryHunterRestsFirst);
+        TEST_FUNCTIONS.register("ahunterwithastockedfeederitcanreachisinfeedandnotinhunt",
+                () -> HuntRungGameTests::aHunterWithAStockedFeederItCanReachIsInFeedAndNotInHunt);
+        TEST_FUNCTIONS.register("withafeederitcouldnotreachithunts",
+                () -> HuntRungGameTests::withAFeederItCouldNotReachItHunts);
+        TEST_FUNCTIONS.register("atbedtimeahungrycarnivorewithnofoodliesdown",
+                () -> RestGameTests::atBedtimeAHungryCarnivoreWithNoFoodLiesDown);
+        TEST_FUNCTIONS.register("asleeperthatgetshungrywhileitliesgetsupforpreyat10blocksandchasesit",
+                () -> HuntRungGameTests::aSleeperThatGetsHungryWhileItLiesGetsUpForPreyAt10BlocksAndChasesIt);
+        TEST_FUNCTIONS.register("doesnotgetupforpreyat16blocks",
+                () -> HuntRungGameTests::doesNotGetUpForPreyAt16Blocks);
+        TEST_FUNCTIONS.register("twelveanimalsthatarenopreybetweenthemdonothidetheprey",
+                () -> HuntRungGameTests::twelveAnimalsThatAreNoPreyBetweenThemDoNotHideThePrey);
+        TEST_FUNCTIONS.register("abetterpreyat20blocksisnottakeninthesleephours",
+                () -> HuntRungGameTests::aBetterPreyAt20BlocksIsNotTakenInTheSleepHours);
+        TEST_FUNCTIONS.register("afailedpreyat8blocksisnoreasontogetup",
+                () -> HuntRungGameTests::aFailedPreyAt8BlocksIsNoReasonToGetUp);
+        TEST_FUNCTIONS.register("preythatleavesduringthegetupsendsitbacktorestwithnowalk",
+                () -> HuntRungGameTests::preyThatLeavesDuringTheGetUpSendsItBackToRestWithNoWalk);
+        TEST_FUNCTIONS.register("below25percentitroamsinitssleephours",
+                () -> HuntRungGameTests::below25PercentItRoamsInItsSleepHours);
+        TEST_FUNCTIONS.register("atbedtimeahungryanimalwithaknownfeedereatsfirstandthenliesdown",
+                () -> RestGameTests::atBedtimeAHungryAnimalWithAKnownFeederEatsFirstAndThenLiesDown);
+        TEST_FUNCTIONS.register("ananimalbelow25percentdoesnotliedowninitswindowandawornoutonedoes",
+                () -> RestGameTests::anAnimalBelow25PercentDoesNotLieDownInItsWindowAndAWornOutOneDoes);
+        TEST_FUNCTIONS.register("awornouturgentanimalthatknowsnosourcereststothelineandthenwalks",
+                () -> RestGameTests::aWornOutUrgentAnimalThatKnowsNoSourceRestsToTheLineAndThenWalks);
+        TEST_FUNCTIONS.register("alatchedtiredmemorydoesnotsendarecoveredurgentanimalbacktorest",
+                () -> RestGameTests::aLatchedTiredMemoryDoesNotSendARecoveredUrgentAnimalBackToRest);
+        TEST_FUNCTIONS.register("theclosepreyispickedinthetickofthescanandonlytestedagainbetweentwoscans",
+                () -> HuntRungGameTests::theClosePreyIsPickedInTheTickOfTheScanAndOnlyTestedAgainBetweenTwoScans);
+        TEST_FUNCTIONS.register("asleeperthateatsordrinksstartsnohuntforpreyat8blocks",
+                () -> HuntRungGameTests::aSleeperThatEatsOrDrinksStartsNoHuntForPreyAt8Blocks);
+        TEST_FUNCTIONS.register("aspeciesthatlosesitsmeatatareloadloseshuntduehuntinganditskeptprey",
+                () -> HuntRungGameTests::aSpeciesThatLosesItsMeatAtAReloadLosesHuntDueHuntingAndItsKeptPrey);
+        TEST_FUNCTIONS.register("atestavoidandarealfighteachendarealrest",
+                () -> RestGameTests::aTestAvoidAndARealFightEachEndARealRest);
+        TEST_FUNCTIONS.register("abrainthatrunseverysecondtickstillliesdown",
+                () -> RestGameTests::aBrainThatRunsEverySecondTickStillLiesDown);
     }
 
     /**

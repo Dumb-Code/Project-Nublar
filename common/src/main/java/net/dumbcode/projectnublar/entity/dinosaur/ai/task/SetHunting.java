@@ -14,13 +14,12 @@ import java.util.function.Predicate;
 
 /**
  * Gives a hungry adult the wish to hunt. Only the brain of a species that can hunt holds it
- * ({@code SpeciesCapabilities}).
+ * ({@code SpeciesCapabilities}). The gate of the hunt rung decides when it hunts ({@code LadderGates}).
  */
 public class SetHunting<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
-    private static final MemoryTest MEMORY_REQUIREMENTS = MemoryTest.builder(3)
+    private static final MemoryTest MEMORY_REQUIREMENTS = MemoryTest.builder(2)
             .hasMemory(MemoryModuleTypeInit.IS_HUNGRY.get())
-            .noMemory(MemoryModuleTypeInit.IS_DEHYDRATED.get())
             .noMemory(MemoryModuleTypeInit.HUNTING.get());
 
     @Override
