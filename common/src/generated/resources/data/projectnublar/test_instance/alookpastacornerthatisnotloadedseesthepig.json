@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:alookpastacornerthatisnotloadedseesthepig",
+  "function": "projectnublar:alookpastacornerthatisnotloadedseesthepig",
+  "max_ticks": 40,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

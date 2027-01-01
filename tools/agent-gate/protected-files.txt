@@ -359,6 +359,7 @@ common/src/generated/resources/data/projectnublar/test_environment/alongstayafte
 common/src/generated/resources/data/projectnublar/test_environment/alongwalkfailsnogoal.json
 common/src/generated/resources/data/projectnublar/test_environment/alookataplayerdoesnotturnthebody.json
 common/src/generated/resources/data/projectnublar/test_environment/alookoverlandthatisnotloadedloadsnochunk.json
+common/src/generated/resources/data/projectnublar/test_environment/alookpastacornerthatisnotloadedseesthepig.json
 common/src/generated/resources/data/projectnublar/test_environment/alosingeggcountsonceonitsdrive.json
 common/src/generated/resources/data/projectnublar/test_environment/alosingeggisdecidedinthetickofitsplacing.json
 common/src/generated/resources/data/projectnublar/test_environment/alosingeggliesstillforgood.json
@@ -458,6 +459,7 @@ common/src/generated/resources/data/projectnublar/test_environment/aneggwithnosp
 common/src/generated/resources/data/projectnublar/test_environment/anemptybardoesnotkillatthenextstep.json
 common/src/generated/resources/data/projectnublar/test_environment/anemptycarcassdoesnotcuttheclip.json
 common/src/generated/resources/data/projectnublar/test_environment/anemptygenetablestillgivesthespeciesstatsandsize.json
+common/src/generated/resources/data/projectnublar/test_environment/anenclosurelineintolandthatisnotloadedloadsnochunk.json
 common/src/generated/resources/data/projectnublar/test_environment/anenergyeditchangesthestaminamaximum.json
 common/src/generated/resources/data/projectnublar/test_environment/anestedhealthwrappermovesthewoundonce.json
 common/src/generated/resources/data/projectnublar/test_environment/anetworkwithanawaygeneratordoesnottrip.json
@@ -2389,6 +2391,7 @@ common/src/generated/resources/data/projectnublar/test_instance/alongstayafteram
 common/src/generated/resources/data/projectnublar/test_instance/alongwalkfailsnogoal.json
 common/src/generated/resources/data/projectnublar/test_instance/alookataplayerdoesnotturnthebody.json
 common/src/generated/resources/data/projectnublar/test_instance/alookoverlandthatisnotloadedloadsnochunk.json
+common/src/generated/resources/data/projectnublar/test_instance/alookpastacornerthatisnotloadedseesthepig.json
 common/src/generated/resources/data/projectnublar/test_instance/aloosecableintoanunloadedchunkstopsnorecord.json
 common/src/generated/resources/data/projectnublar/test_instance/alosingeggcountsonceonitsdrive.json
 common/src/generated/resources/data/projectnublar/test_instance/alosingeggisdecidedinthetickofitsplacing.json
@@ -2625,6 +2628,7 @@ common/src/generated/resources/data/projectnublar/test_instance/anemptygenerator
 common/src/generated/resources/data/projectnublar/test_instance/anemptygeneratorthatgetsfuelstartsatrippednetwork.json
 common/src/generated/resources/data/projectnublar/test_instance/anemptygenetablestillgivesthespeciesstatsandsize.json
 common/src/generated/resources/data/projectnublar/test_instance/anemptyprinterraisesnofault.json
+common/src/generated/resources/data/projectnublar/test_instance/anenclosurelineintolandthatisnotloadedloadsnochunk.json
 common/src/generated/resources/data/projectnublar/test_instance/anenergyeditchangesthestaminamaximum.json
 common/src/generated/resources/data/projectnublar/test_instance/anentityinthepartsspaceblocksthepart.json
 common/src/generated/resources/data/projectnublar/test_instance/anequalchipdoesnothing.json
