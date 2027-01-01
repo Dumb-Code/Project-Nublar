@@ -206,7 +206,7 @@ public class ProjectNublarFabric implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 MachineCommand.register(dispatcher));
         ServerLifecycleEvents.SERVER_STARTING.register(server -> MachineTurbo.set(false));
-        // The path budget of the GameTest server; it does nothing on any other server.
+        // The config values of the GameTest server; it does nothing on any other server.
         if (TestCode.PRESENT) {
             ServerLifecycleEvents.SERVER_STARTED.register(GameTestInit::onServerStarted);
         }

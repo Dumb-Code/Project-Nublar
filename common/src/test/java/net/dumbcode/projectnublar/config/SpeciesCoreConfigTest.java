@@ -102,6 +102,9 @@ class SpeciesCoreConfigTest {
         assertEquals(8.0, config.dangerFireCost(), TOLERANCE);
         assertEquals(10, config.jumpGapTicks());
         assertEquals(12, config.sleepPreyBlocks());
+        assertEquals(500, config.sleepOffsetMaxTicks());
+        assertEquals(3000, config.babyNapTicks());
+        assertEquals(1500, config.babyNightExtraTicks());
         assertTravelKeysGiveTheirDefaults();
     }
 
@@ -182,6 +185,9 @@ class SpeciesCoreConfigTest {
         file.set("path.danger_fire_cost", 4.5);
         file.set("movement.jump_gap_ticks", 20);
         file.set("behaviour.hunt.sleep_prey_blocks", 9);
+        file.set("sleep.offset_max_ticks", 0);
+        file.set("sleep.baby_nap_ticks", 2000);
+        file.set("sleep.baby_night_extra_ticks", 700);
         setTravelKeys(file);
         load(file);
         SpeciesCoreConfig config = NublarConfig.species();
@@ -229,6 +235,9 @@ class SpeciesCoreConfigTest {
         assertEquals(4.5, config.dangerFireCost(), TOLERANCE);
         assertEquals(20, config.jumpGapTicks());
         assertEquals(9, config.sleepPreyBlocks());
+        assertEquals(0, config.sleepOffsetMaxTicks());
+        assertEquals(2000, config.babyNapTicks());
+        assertEquals(700, config.babyNightExtraTicks());
         assertTravelKeysGiveTheirLoadedValues();
     }
 
@@ -309,6 +318,9 @@ class SpeciesCoreConfigTest {
         assertRange("water.bank_resume_share", 0.34, 1);
         assertRange("movement.jump_gap_ticks", 0, 100);
         assertRange("behaviour.hunt.sleep_prey_blocks", 0, 64);
+        assertRange("sleep.offset_max_ticks", 0, 6000);
+        assertRange("sleep.baby_nap_ticks", 0, 12_000);
+        assertRange("sleep.baby_night_extra_ticks", 0, 6000);
         for (Limits limits : limitsOfTravelKeys()) {
             assertRange(limits.path(), limits.min(), limits.max());
         }

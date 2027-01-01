@@ -79,13 +79,8 @@ public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
         return BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_TIRED.get())
                 || dinosaur.activity() == DinoActivity.REST
                         && BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.IS_RESTING.get())
-                || Rules.sleepsNow(isSleepTime(dinosaur), dinosaur.onGround() && !dinosaur.isInWater(),
+                || Rules.sleepsNow(dinosaur.inOwnSleepWindow(), dinosaur.onGround() && !dinosaur.isInWater(),
                         dinosaur.foodFinds().waitsForFirstCarcassSearch());
-    }
-
-    /** Returns whether the day time is in the sleep window of an animal. */
-    public static boolean isSleepTime(Dinosaur dinosaur) {
-        return dinosaur.getSpeciesData().inSleepWindow(dinosaur.level().getOverworldClockTime());
     }
 
     /** The animal gets up from a rest: the get-up state, or the getting-up memory (fix round 1, item 2). */
@@ -205,7 +200,7 @@ public class Rest<E extends Dinosaur> extends DelayedBehaviour<E> {
     @Override
     protected void tick(E dinosaur) {
         super.tick(dinosaur);
-        if (Rules.isRested(isSleepTime(dinosaur), DinoNeedsUtils.getCurrentStamina(dinosaur),
+        if (Rules.isRested(dinosaur.inOwnSleepWindow(), DinoNeedsUtils.getCurrentStamina(dinosaur),
                 DinoNeedsUtils.getMaxStamina(dinosaur))) {
             endRest(dinosaur);
         }

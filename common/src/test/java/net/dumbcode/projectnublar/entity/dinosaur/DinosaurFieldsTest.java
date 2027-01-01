@@ -96,6 +96,7 @@ class DinosaurFieldsTest {
                     saved("Dinosaur.cachedDayTime", "day_count"),
                     saved("Dinosaur.hungerSchedule", "hunger_times"),
                     saved("Dinosaur.thirstSchedule", "thirst_times"),
+                    saved("Dinosaur.drawnSleepOffset", "sleep_offset"),
                     // Saved by the key itself: the key is there once the mode is fixed.
                     saved("Dinosaur.scaleModeFixed", "scale_mode"),
                     // The growth.
@@ -249,6 +250,10 @@ class DinosaurFieldsTest {
                     notSaved("Dinosaur.drawnReach", CLIENT_ONLY),
                     notSaved("Dinosaur.geneFactors", "the load works it out from the genome"),
                     notSaved("Dinosaur.tuning", "the first read works it out from the genome"),
+                    notSaved(
+                            "Dinosaur.ownSleep",
+                            "the first read works the sleep windows out from the species file, the"
+                                    + " genome and the age"),
                     notSaved(
                             "Dinosaur.effectStamp",
                             "what the last stat rebuild read; the first growth pass rebuilds"),

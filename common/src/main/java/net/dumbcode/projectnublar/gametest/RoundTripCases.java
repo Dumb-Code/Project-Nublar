@@ -165,7 +165,9 @@ public final class RoundTripCases {
                 withNoAccessor("day_count", Codec.INT, 7, -1),
                 withNoAccessor(
                         "hunger_times", Codec.LONG.listOf(), List.of(6000L, 9000L), List.of()),
-                withNoAccessor("thirst_times", Codec.LONG.listOf(), List.of(7000L), List.of()));
+                withNoAccessor("thirst_times", Codec.LONG.listOf(), List.of(7000L), List.of()),
+                // Saved as it was drawn, above the maximum of the GameTest server, which is 0.
+                withNoAccessor("sleep_offset", Codec.INT, 300, 0));
     }
 
     /** The size mode, the head and the ids at the root, and every key of the container. */

@@ -29,6 +29,8 @@ import net.dumbcode.projectnublar.api.dinosaur.SkinNumbers;
 import net.dumbcode.projectnublar.api.dinosaur.SkinProfile;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
+import net.dumbcode.projectnublar.api.dinosaur.SleepHours;
+import net.dumbcode.projectnublar.api.dinosaur.SleepWindow;
 import net.dumbcode.projectnublar.api.dinosaur.SpawnEggChoice;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesCapabilities;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesCapabilities.Capability;
@@ -46,6 +48,7 @@ import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
 import net.dumbcode.projectnublar.config.RuleReloads;
+import net.dumbcode.projectnublar.config.SpeciesCoreConfig;
 import net.dumbcode.projectnublar.data.DietReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
@@ -342,6 +345,10 @@ public abstract class Dinosaur extends TamableAnimal
      */
     private static final String HUNGER_TIMES_KEY = "hunger_times";
     private static final String THIRST_TIMES_KEY = "thirst_times";
+    /** Save key of {@link #drawnSleepOffset}. Written always: a save before the first tick draws it. */
+    private static final String SLEEP_OFFSET_KEY = "sleep_offset";
+    /** {@link #drawnSleepOffset} of an animal that has drawn none yet. */
+    private static final int NO_SLEEP_OFFSET = Integer.MIN_VALUE;
     /** Key of {@link #diedCooked} in the {@link #saveContainer}, written only for an animal that died in fire. */
     private static final String DIED_COOKED_KEY = "died_cooked";
     /** Key of the {@link #deathGameTime} in the {@link #saveContainer}, written at the death. */
@@ -496,6 +503,10 @@ public abstract class Dinosaur extends TamableAnimal
     private final FoodFinds foodFinds = new FoodFinds(this);
     /** Server: which rungs are due ({@link #ladderGates}). Not saved. */
     private final LadderGates ladderGates = new LadderGates(this);
+    /** Server: the sleep offset as it was drawn or loaded, also above the maximum of now ({@link #sleepOffset()}). */
+    private int drawnSleepOffset = NO_SLEEP_OFFSET;
+    /** Server: {@link #sleepWindows()} and what they were made from; null before the first call. Not saved. */
+    private @Nullable OwnSleep ownSleep;
     /** Server: the rung that the brain runs since its last tick ({@link #activity()}). */
     private DinoActivity activity = DinoActivity.IDLE;
     /** Server: the goals that this animal could not get to ({@link #failedGoals}). Not saved. */
@@ -2198,6 +2209,7 @@ public abstract class Dinosaur extends TamableAnimal
         output.putInt(DAY_COUNT_KEY, this.cachedDayTime);
         output.store(HUNGER_TIMES_KEY, NEED_TIMES_CODEC, this.hungerSchedule);
         output.store(THIRST_TIMES_KEY, NEED_TIMES_CODEC, this.thirstSchedule);
+        output.putInt(SLEEP_OFFSET_KEY, this.sleepOffsetToSave());
         output.putFloat("social_bar", this.needs.getSocial());
         output.putFloat("trust_threshold", this.needs.getTamingScore());
         output.putFloat("dino_vision", this.needs.getVision());
@@ -2248,6 +2260,7 @@ public abstract class Dinosaur extends TamableAnimal
         this.cachedDayTime = input.getIntOr(DAY_COUNT_KEY, NO_DAY);
         readNeedTimes(input, HUNGER_TIMES_KEY, this.hungerSchedule);
         readNeedTimes(input, THIRST_TIMES_KEY, this.thirstSchedule);
+        this.drawnSleepOffset = input.getIntOr(SLEEP_OFFSET_KEY, NO_SLEEP_OFFSET);
         this.needs.setSocial(input.getFloatOr("social_bar", 0F));
         // The first growth pass sets them again from the growth fraction.
         this.entityData.set(BABY_DATA_ID, input.getBooleanOr("baby_age_boolean", false));
@@ -2753,6 +2766,75 @@ public abstract class Dinosaur extends TamableAnimal
      */
     public LadderGates ladderGates() {
         return this.ladderGates;
+    }
+
+    // Its sleep hours.
+
+    /**
+     * Returns whether this animal is in its own sleep hours now: {@link #sleepWindows()} by the overworld clock, in
+     * every dimension, moved by {@link #sleepOffset()}. The server's only. It makes no object, unless the windows are
+     * made again.
+     */
+    public boolean inOwnSleepWindow() {
+        return SleepHours.sleeps(this.sleepWindows(), this.level().getOverworldClockTime(), this.sleepOffset());
+    }
+
+    /**
+     * Returns the sleep windows of this animal without its offset: those of its species, moved by its nocturnal gene, by
+     * a flipped day and night, and by its age ({@link SleepHours#of}). The server's only. The list is kept until the
+     * genes or the rules change, or the animal is no baby any more.
+     */
+    public List<SleepWindow> sleepWindows() {
+        GeneTuning genes = this.tuning();
+        boolean isBaby = this.isDinoBaby();
+        int ruleLoads = RuleReloads.count();
+        if (this.ownSleep == null || !this.ownSleep.isFrom(genes, isBaby, ruleLoads)) {
+            SpeciesCoreConfig config = NublarConfig.species();
+            List<SleepWindow> windows = SleepHours.of(
+                    this.getSpeciesData().behaviour(),
+                    genes.nocturnalPercent(),
+                    config.nocturnalEdgeShiftHoursMax(),
+                    this.riskBehaviour() == RiskBehaviour.FLIPPED_DAY_NIGHT,
+                    isBaby,
+                    config.babyNapTicks(),
+                    config.babyNightExtraTicks());
+            this.ownSleep = new OwnSleep(windows, genes, isBaby, ruleLoads);
+        }
+        return this.ownSleep.windows();
+    }
+
+    /**
+     * The sleep windows of an animal and what they were made from. A new genome or a reload makes a new tuning.
+     *
+     * @param windows   its windows
+     * @param genes     its tuning then
+     * @param isBaby    whether it was a baby
+     * @param ruleLoads the loads of the rules until then
+     */
+    private record OwnSleep(List<SleepWindow> windows, GeneTuning genes, boolean isBaby, int ruleLoads) {
+        /** The tuning by its identity: a rebuild makes a new one. */
+        boolean isFrom(GeneTuning genesNow, boolean isBabyNow, int ruleLoadsNow) {
+            return this.genes == genesNow && this.isBaby == isBabyNow && this.ruleLoads == ruleLoadsNow;
+        }
+    }
+
+    /**
+     * Returns how many ticks later than its windows this animal sleeps, or earlier when negative, so that not all of a
+     * species lie down in one tick. The first read draws it, from the {@code sleep.offset_max_ticks} of then, and the
+     * animal keeps it for life. A smaller maximum of now holds only what this returns.
+     */
+    public int sleepOffset() {
+        int most = NublarConfig.species().sleepOffsetMaxTicks();
+        return Math.clamp(this.sleepOffsetToSave(), -most, most);
+    }
+
+    /** The sleep offset as it was drawn, now if it was not before. */
+    private int sleepOffsetToSave() {
+        if (this.drawnSleepOffset == NO_SLEEP_OFFSET) {
+            int most = NublarConfig.species().sleepOffsetMaxTicks();
+            this.drawnSleepOffset = this.getRandom().nextIntBetweenInclusive(-most, most);
+        }
+        return this.drawnSleepOffset;
     }
 
     /**
@@ -3887,7 +3969,8 @@ public abstract class Dinosaur extends TamableAnimal
     }
 
     /**
-     * Rolls the hunger and thirst times of the day inside the species' active hours. They replace
+     * Rolls the hunger and thirst times of the day inside the species' active hours, moved as far as
+     * this animal sleeps later than its species ({@link SleepHours#needTime}). They replace
      * any times left from an earlier day, such as those saved before dawn or those a nocturnal
      * animal misses when sleep skips the night. Missed times give no step. An animal whose day
      * starts late (the first tick after a summon or a hatch, or a load on a later day) gets only
@@ -3909,6 +3992,8 @@ public abstract class Dinosaur extends TamableAnimal
             activeStart = DIURNAL_ACTIVE_START;
             activeEnd = DIURNAL_ACTIVE_END;
         }
+        int shiftOfDay = SleepHours.shiftOfDay(SleepHours.ofSpecies(species.behaviour()), this.sleepWindows());
+        int offset = this.sleepOffset();
         Random random = new Random();
         // A time already past is drawn but not kept: an animal whose new day runs late (it
         // appeared or loaded then) gets no burst of the day's earlier ticks. At dawn the time of
@@ -3916,13 +4001,13 @@ public abstract class Dinosaur extends TamableAnimal
         hungerSchedule.clear();
         thirstSchedule.clear();
         for (int i = 0; i < needs.eatRatePerDay() - 1; i++) {
-            long hungerTime = random.nextInt((int)activeStart,(int) activeEnd);
+            long hungerTime = SleepHours.needTime(random.nextInt((int)activeStart,(int) activeEnd), shiftOfDay, offset);
             if (hungerTime >= earliest) {
                 hungerSchedule.add(hungerTime);
             }
         }
         for (int i = 0; i < needs.drinkRatePerDay() - 1; i++) {
-            long thirstTime = random.nextInt((int)activeStart,(int) activeEnd);
+            long thirstTime = SleepHours.needTime(random.nextInt((int)activeStart,(int) activeEnd), shiftOfDay, offset);
             if (thirstTime >= earliest) {
                 thirstSchedule.add(thirstTime);
             }
@@ -4074,7 +4159,7 @@ public abstract class Dinosaur extends TamableAnimal
     /**
      * Returns the odd behaviour that this animal's hatch rolled from a risky genome ({@code
      * CloneRoll}); {@link RiskBehaviour#NONE} for an animal with none or one hatched before F1.5.
-     * F1.5 stores and names it; its effects land with F2.4 to F2.6.
+     * {@link #tuning()} and {@link #sleepWindows()} read it; "stresses easily" and "loner" wait for F2.5 and F2.10.
      */
     public RiskBehaviour riskBehaviour() {
         return this.getDinoData().variation().riskBehaviour();

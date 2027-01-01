@@ -220,7 +220,7 @@ public final class LadderGates {
             return false;
         }
         boolean isUrgent = isUrgent(this.hungerBand());
-        boolean isSleepTime = Rest.isSleepTime(this.animal);
+        boolean isSleepTime = this.animal.inOwnSleepWindow();
         if (isSleepTime && !isUrgent) {
             return this.isCloseHuntDue(level, now);
         }

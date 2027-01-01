@@ -728,7 +728,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("asleeperthatkillsapigeatsitbeforeitliesdownagain"),
                     environment("asleeperthatkillsayoungdinosaureatsitbeforeitliesdownagain"),
                     environment("asleeperwhosepreyleavesnothingliesdownwithin50ticks"),
-                    environment("ameateaterthatistiredfromaswimrestsandtheneatsthemeatthatitsees"));
+                    environment("ameateaterthatistiredfromaswimrestsandtheneatsthemeatthatitsees"),
+                    environment("ababynapsatmiddayandanadultbesideitdoesnot"),
+                    environment("anocturnaleditofplus25percentgoestobedandgetsupanhourlater"),
+                    environment("aflippedtriceratopsisawakeat18000anditsnextdrinktimeliesinitsnewday"),
+                    environment("areloadthatchangesthesleepwindowsofaspeciesisreadatthenextgaterefresh"));
 
     /**
      * The environments of the tests that move the world border or turn the leaf rule off: both are
@@ -804,6 +808,16 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
     private static final ResourceKey<TestEnvironmentDefinition<?>> GROWTH_OFF =
             environment("growth_off");
 
+    /** The most ticks by which a dinosaur sleeps earlier or later, in the server config. */
+    private static final String SLEEP_OFFSET_KEY = "sleep.offset_max_ticks";
+
+    /** The sleep offset of a normal world: on the GameTest server it is 0. */
+    private static final String NORMAL_SLEEP_OFFSET = "500";
+
+    /** The environment of the test that moves the clock to bedtimes of the animals' own. */
+    private static final ResourceKey<TestEnvironmentDefinition<?>> OWN_BEDTIMES =
+            environment("twoadultswithoffsetsminus400andplus400liedown800ticksapart");
+
     /** The path searches of all dinosaurs of one level in one tick, in the server config. */
     private static final String PATH_BUDGET_KEY = "ai.path_budget_per_tick";
 
@@ -817,6 +831,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     Map.entry(environment(
                                     "asleeperat40percenthungergetsupwhentheconfigcallsthaturgent"),
                             new ServerConfigTestEnvironment("needs.band.hunger.urgent", "0.5")),
+                    Map.entry(environment(
+                                    "theoffsetisinasavethatismadebeforethefirsttickandcomesbackequal"),
+                            new ServerConfigTestEnvironment(SLEEP_OFFSET_KEY, NORMAL_SLEEP_OFFSET)),
                     Map.entry(environment("achangedruntimekeepstheshareofthetimeaway"),
                             new ServerConfigTestEnvironment(
                                     "processor.base_run_time_ticks", "4800")),
@@ -4231,7 +4248,14 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("asleeperthatkillsapigeatsitbeforeitliesdownagain", 3000),
             ownGrowthTest("asleeperthatkillsayoungdinosaureatsitbeforeitliesdownagain", 2400),
             ownGrowthTest("asleeperwhosepreyleavesnothingliesdownwithin50ticks", 1400),
-            ownGrowthTest("ameateaterthatistiredfromaswimrestsandtheneatsthemeatthatitsees", 2500));
+            ownGrowthTest("ameateaterthatistiredfromaswimrestsandtheneatsthemeatthatitsees", 2500),
+            ownGrowthTest("twoadultswithoffsetsminus400andplus400liedown800ticksapart", 1000),
+            ownGrowthTest("theoffsetisinasavethatismadebeforethefirsttickandcomesbackequal", 100),
+            ownGrowthTest("onthegametestservereverynewanimalhastheoffset0", 100),
+            ownGrowthTest("ababynapsatmiddayandanadultbesideitdoesnot", 1000),
+            ownGrowthTest("anocturnaleditofplus25percentgoestobedandgetsupanhourlater", 1500),
+            ownGrowthTest("aflippedtriceratopsisawakeat18000anditsnextdrinktimeliesinitsnewday", 1000),
+            ownGrowthTest("areloadthatchangesthesleepwindowsofaspeciesisreadatthenextgaterefresh", 500));
 
     /** The shared environment of the vehicle tests that drive nowhere and change no config. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> VEHICLES =
@@ -5242,6 +5266,11 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             return new TestEnvironmentDefinition.AllOf(
                     new ServerConfigTestEnvironment(PATH_BUDGET_KEY, "4"),
                     new ServerConfigTestEnvironment("water.bank_search_radius", "18"));
+        }
+        if (OWN_BEDTIMES.equals(key)) {
+            return new TestEnvironmentDefinition.AllOf(
+                    new GrowthClockTestEnvironment(),
+                    new ServerConfigTestEnvironment(SLEEP_OFFSET_KEY, NORMAL_SLEEP_OFFSET));
         }
         if (AWAY_REPLAY_ENVIRONMENTS.contains(key)) {
             return awayReplayEnvironment(key);

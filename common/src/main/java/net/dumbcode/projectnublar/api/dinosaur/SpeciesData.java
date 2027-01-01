@@ -332,28 +332,13 @@ public record SpeciesData(
     /**
      * Returns {@code true} while the species sleeps at this day time (engineering backlog F2.0
      * "Sleep windows"): diurnal 16,000 to 24,000, nocturnal 4,000 to 12,000, cathemeral its own
-     * {@code sleep_windows}. {@code Rest} lets an animal sleep on at full stamina only inside it,
-     * and a herd lies down for it.
+     * {@code sleep_windows}. An animal has sleep hours of its own, which its genes, its age and its
+     * offset move ({@link SleepHours}): ask {@code Dinosaur.inOwnSleepWindow} for them.
      *
      * @param dayTime the overworld clock; any day, only the time of day counts
      */
     public boolean inSleepWindow(long dayTime) {
-        int dayTick = Math.floorMod(dayTime, SleepWindow.DAY_TICKS);
-        return switch (this.behaviour.activityWindow()) {
-            case DIURNAL -> SleepWindow.DIURNAL.contains(dayTick);
-            case NOCTURNAL -> SleepWindow.NOCTURNAL.contains(dayTick);
-            case CATHEMERAL -> inAny(this.behaviour.sleepWindows(), dayTick);
-        };
-    }
-
-    /** A plain loop: each animal asks every tick. */
-    private static boolean inAny(List<SleepWindow> windows, int dayTick) {
-        for (SleepWindow window : windows) {
-            if (window.contains(dayTick)) {
-                return true;
-            }
-        }
-        return false;
+        return SleepHours.sleeps(SleepHours.ofSpecies(this.behaviour), dayTime, 0);
     }
 
     /**

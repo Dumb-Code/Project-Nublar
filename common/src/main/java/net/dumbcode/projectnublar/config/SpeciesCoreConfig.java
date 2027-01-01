@@ -9,8 +9,8 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  * The keys of the server file ({@link NublarConfig#SERVER_FILE}) for the body of a dinosaur (F2.1
  * part A): growth, mass, death, water, path prices, the reverse and the jump; and for its travel
  * (F2.2): path searches, gates, the stuck rule and the pen check; and for the lines of its need
- * bands, what its genes do to its behaviour and when it hunts (F2.3). The server sends the file to
- * each client. {@link NublarConfig#species()} gives the one instance.
+ * bands, what its genes do to its behaviour, when it hunts and when it sleeps (F2.3). The server
+ * sends the file to each client. {@link NublarConfig#species()} gives the one instance.
  *
  * <p>Each getter reads the loaded value, so a reload reaches the next call. While no server file is
  * loaded, and for a value that is not a number, it returns the default of its key. All defaults are
@@ -36,6 +36,7 @@ public final class SpeciesCoreConfig {
     private final AiKeys ai;
     private final RoomKeys room;
     private final BehaviourKeys behaviour;
+    private final SleepKeys sleep;
 
     /**
      * Defines the keys in the server spec. The server holder of {@link NublarConfig} calls it once.
@@ -51,6 +52,7 @@ public final class SpeciesCoreConfig {
         ai = new AiKeys(builder);
         room = new RoomKeys(builder);
         behaviour = new BehaviourKeys(builder);
+        sleep = new SleepKeys(builder);
     }
 
     /**
@@ -533,6 +535,27 @@ public final class SpeciesCoreConfig {
         return read(behaviour.sleepPreyBlocks);
     }
 
+    /**
+     * Returns the most ticks by which a dinosaur sleeps earlier or later than others of its kind
+     * ({@code sleep.offset_max_ticks}), 0 to 6,000.
+     */
+    public int sleepOffsetMaxTicks() {
+        return read(sleep.offsetMaxTicks);
+    }
+
+    /** Returns how long the nap of a baby is ({@code sleep.baby_nap_ticks}), 0 to 12,000 ticks. */
+    public int babyNapTicks() {
+        return read(sleep.babyNapTicks);
+    }
+
+    /**
+     * Returns how much earlier the longest sleep of a baby starts, and how much later it ends
+     * ({@code sleep.baby_night_extra_ticks}), 0 to 6,000 ticks.
+     */
+    public int babyNightExtraTicks() {
+        return read(sleep.babyNightExtraTicks);
+    }
+
     private static int read(ModConfigSpec.IntValue setting) {
         return NublarConfig.SERVER_SPEC.isLoaded() ? setting.getAsInt() : setting.getDefault();
     }
@@ -975,6 +998,35 @@ public final class SpeciesCoreConfig {
                                     "for it in its sleep hours (F2.3). At 0 no prey gets it up.",
                                     TUNED)
                             .defineInRange("hunt.sleep_prey_blocks", 12, 0, 64);
+            builder.pop();
+        }
+    }
+
+    /** The {@code sleep} keys: when a dinosaur sleeps. */
+    private static final class SleepKeys {
+        private final ModConfigSpec.IntValue offsetMaxTicks;
+        private final ModConfigSpec.IntValue babyNapTicks;
+        private final ModConfigSpec.IntValue babyNightExtraTicks;
+
+        private SleepKeys(ModConfigSpec.Builder builder) {
+            builder.push("sleep");
+            offsetMaxTicks =
+                    builder.comment(
+                                    "The most ticks by which a dinosaur goes to bed and gets up",
+                                    "earlier or later than others of its kind (F2.3, D150). Each",
+                                    "one draws its own number once and keeps it. At 0 they all lie",
+                                    "down together. " + TUNED)
+                            .defineInRange("offset_max_ticks", 500, 0, 6000);
+            babyNapTicks =
+                    builder.comment(
+                                    "How long in ticks a baby dinosaur naps in the middle of its",
+                                    "day (F2.3). At 0 it takes no nap. " + TUNED)
+                            .defineInRange("baby_nap_ticks", 3000, 0, 12_000);
+            babyNightExtraTicks =
+                    builder.comment(
+                                    "How many ticks earlier the longest sleep of a baby dinosaur",
+                                    "starts, and how many ticks later it ends (F2.3). " + TUNED)
+                            .defineInRange("baby_night_extra_ticks", 1500, 0, 6000);
             builder.pop();
         }
     }

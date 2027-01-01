@@ -53,6 +53,10 @@ public final class GameTestInit {
     /** The path searches of all dinosaurs of one level in one tick on the GameTest server. */
     private static final String TEST_PATH_BUDGET = "1000";
 
+    private static final String SLEEP_OFFSET_KEY = "sleep.offset_max_ticks";
+    /** Every dinosaur of the GameTest server sleeps by the clock itself. */
+    private static final String TEST_SLEEP_OFFSET = "0";
+
     /** The mod's test functions, one per GameTest body. */
     public static final DeferredRegister<Consumer<GameTestHelper>> TEST_FUNCTIONS =
             DeferredRegister.create(Constants.MODID, Registries.TEST_FUNCTION);
@@ -4932,14 +4936,35 @@ public final class GameTestInit {
                 () -> HuntRungGameTests::aSleeperWhosePreyLeavesNothingLiesDownWithin50Ticks);
         TEST_FUNCTIONS.register("ameateaterthatistiredfromaswimrestsandtheneatsthemeatthatitsees",
                 () -> LivingSwimmerGameTests::aMeatEaterThatIsTiredFromASwimRestsAndThenEatsTheMeatThatItSees);
+        TEST_FUNCTIONS.register("twoadultswithoffsetsminus400andplus400liedown800ticksapart",
+                () -> SleepHoursGameTests::twoAdultsWithOffsetsMinus400AndPlus400LieDown800TicksApart);
+        TEST_FUNCTIONS.register("theoffsetisinasavethatismadebeforethefirsttickandcomesbackequal",
+                () -> SleepHoursGameTests::theOffsetIsInASaveThatIsMadeBeforeTheFirstTickAndComesBackEqual);
+        TEST_FUNCTIONS.register("onthegametestservereverynewanimalhastheoffset0",
+                () -> SleepHoursGameTests::onTheGameTestServerEveryNewAnimalHasTheOffset0);
+        TEST_FUNCTIONS.register("ababynapsatmiddayandanadultbesideitdoesnot",
+                () -> SleepHoursGameTests::aBabyNapsAtMiddayAndAnAdultBesideItDoesNot);
+        TEST_FUNCTIONS.register("anocturnaleditofplus25percentgoestobedandgetsupanhourlater",
+                () -> SleepHoursGameTests::aNocturnalEditOfPlus25PercentGoesToBedAndGetsUpAnHourLater);
+        TEST_FUNCTIONS.register("aflippedtriceratopsisawakeat18000anditsnextdrinktimeliesinitsnewday",
+                () -> SleepHoursGameTests::aFlippedTriceratopsIsAwakeAt18000AndItsNextDrinkTimeLiesInItsNewDay);
+        TEST_FUNCTIONS.register("areloadthatchangesthesleepwindowsofaspeciesisreadatthenextgaterefresh",
+                () -> SleepHoursGameTests::aReloadThatChangesTheSleepWindowsOfASpeciesIsReadAtTheNextGateRefresh);
     }
 
     /**
-     * Sets the path budget of the GameTest server ({@code ai.path_budget_per_tick}) to
-     * {@value #TEST_PATH_BUDGET}, in memory and with no save to the file. The tests of a batch run in
-     * one level at the same time, so with the 4 searches per tick of a normal world they would wait
-     * for each other. A test about load has the value 4 back from an environment of its own
-     * ({@link ServerConfigTestEnvironment}). On every other server this does nothing.
+     * Sets two values of the server config on the GameTest server, in memory and with no save to
+     * the file. On every other server this does nothing.
+     *
+     * <p>The path budget ({@code ai.path_budget_per_tick}) is {@value #TEST_PATH_BUDGET}. The tests
+     * of a batch run in one level at the same time, so with the 4 searches per tick of a normal world
+     * they would wait for each other.
+     *
+     * <p>The sleep offset ({@code sleep.offset_max_ticks}) is {@value #TEST_SLEEP_OFFSET}, so that
+     * an animal of a test goes to bed at the start of its sleep window, however it was spawned.
+     *
+     * <p>A test about one of the two has the value of a normal world back from an environment of its
+     * own ({@link ServerConfigTestEnvironment}).
      *
      * <p>The entry point of each loader calls it when a server has started: after its server config
      * is loaded, and before its first tick, in which the tests begin.
@@ -4947,6 +4972,8 @@ public final class GameTestInit {
     public static void onServerStarted(MinecraftServer server) {
         if (SpeciesRecordSwap.allowedOn(server.getClass())) {
             new ServerConfigTestEnvironment(PATH_BUDGET_KEY, TEST_PATH_BUDGET)
+                    .setup(server.overworld());
+            new ServerConfigTestEnvironment(SLEEP_OFFSET_KEY, TEST_SLEEP_OFFSET)
                     .setup(server.overworld());
         }
     }

@@ -55,6 +55,10 @@ public final class BabyGameTests {
     private static final double LEAST_STOP_BLOCKS = 3.5;
 
     private static final int MORNING = 1_000;
+
+    /** From 1,500 to 4,500 a hatchling of a species that sleeps at night is up. */
+    private static final int HATCHLINGS_ARE_UP = 2_000;
+
     private static final int DAY_TICKS = 24_000;
 
     /** Ticks for a new animal's first server tick to have run. */
@@ -237,6 +241,7 @@ public final class BabyGameTests {
      */
     public static void aBrachiosaurusCalfStopsBesideItsParent(GameTestHelper helper) {
         prepare(helper);
+        helper.setTime(HATCHLINGS_ARE_UP);
         EntityType<? extends Dinosaur> type = EntityInit.BRACHIOSAURUS.get();
         Dinosaur first = parentAt(helper, type, at(9.5, 6.5));
         Dinosaur hatchling = calfOf(helper, first, 0, at(3.5, 6.5));
@@ -548,6 +553,7 @@ public final class BabyGameTests {
      */
     public static void youngAnimalsDrinkAfterAStraightWalk(GameTestHelper helper) {
         prepare(helper);
+        helper.setTime(HATCHLINGS_ARE_UP);
         PlacedBlocks pools =
                 new PlacedBlocks(helper).water(5, 3).water(5, 9).water(5, 15).water(5, 21);
         List<Dinosaur> animals =

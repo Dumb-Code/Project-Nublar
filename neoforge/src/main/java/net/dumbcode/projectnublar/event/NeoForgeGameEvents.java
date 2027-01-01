@@ -254,14 +254,14 @@ public final class NeoForgeGameEvents {
     }
 
     /**
-     * Sets the path budget of the GameTest server ({@link GameTestInit#onServerStarted}); it does
+     * Sets the config values of the GameTest server ({@link GameTestInit#onServerStarted}); it does
      * nothing on any other server.
      *
      * @param event the end of a server's start, after its server config is loaded and before its
      *     first tick
      */
     @SubscribeEvent
-    public static void setTheTestPathBudget(ServerStartedEvent event) {
+    public static void setTheTestConfigValues(ServerStartedEvent event) {
         if (TestCode.PRESENT) {
             GameTestInit.onServerStarted(event.getServer());
         }
