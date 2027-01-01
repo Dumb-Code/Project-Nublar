@@ -1,15 +1,18 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Arrays;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WalkCount;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Curve;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Limits;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.pathfinder.Path;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /** The work of a look: what it skips and what it does in one tick, on the fakes of the planner. */
@@ -19,6 +22,12 @@ class CurveLookTest {
     private static final double[][] ADULTS = {
         {5, 4, 6.5}, {4, 6, 4.0}, {6, 9.5, 2.9}, {2.5, 2.5, 8.6}, {2, 1.4, 7.5}, {2.5, 2.7, 6.3}
     };
+
+    private static final WalkPlannerTest.Species GALLIMIMUS = WalkPlannerTest.Species.GALLIMIMUS;
+
+    /** Six blocks straight back to a stand, at the pace of a Gallimimus. */
+    private static final Curve WAY_BACK =
+            new Curve(new Pose(0.99, 0.5, 0, 0, 0), 0.99, -5.5, Double.NaN, -0.1296, 0, 1, false);
 
     @Test
     void noCurveLeadsInsideTheCircle() {
@@ -598,5 +607,69 @@ class CurveLookTest {
         scene.tickToCurve();
         double onCircle = species.limits.calmRate() * species.limits.radius();
         assertEquals(onCircle, scene.planner.curve().wantedSpeed(), 1.0E-9);
+    }
+
+    /**
+     * A push on its way back leaves the body less room beside its trunk than that way was found
+     * with. It is tested again with no room, and it stays the same way: it ends in a stand, whether
+     * the goal stands, runs off behind the tail, comes to it or runs past it.
+     */
+    @Test
+    void aWayBackInDoubtEndsInAStandWhateverItsGoalDoes() {
+        double[][] goalSpeeds = {{0, 0}, {0, -0.2}, {0, 0.2}, {0.2, 0}};
+        for (double goalZ : new double[] {-9.5, 12.5}) {
+            for (double[] goalSpeed : goalSpeeds) {
+                CurveLook look = lookAtAWayBack(goalZ, goalSpeed, null, null);
+                String goal = goalZ + " with " + Arrays.toString(goalSpeed);
+                assertTrue(look.hasFound(), goal);
+                assertEquals(0, look.margin(), goal);
+                assertEquals(WAY_BACK, look.found(), goal);
+                assertEquals(0, look.found().arriveSpeed(), goal);
+                // It still goes backward there, and the last two ticks of its braking end that.
+                double speed = CurveStep.endOf(look.found(), GALLIMIMUS.limits).speed();
+                assertTrue(speed <= 0 && speed >= -2 * GALLIMIMUS.limits.brake(), goal);
+            }
+        }
+    }
+
+    /** With no room round the trunk both the way back and the turn behind it are tested. */
+    @Test
+    void aWayBackInDoubtIsTestedUpToTheEndOfItsExit() {
+        double[] goalSpeed = {0, 0.2};
+        Pose end = CurveStep.endOf(WAY_BACK, GALLIMIMUS.limits);
+        Curve exit = new Curve(end, -9, 4, Double.NaN, 0.1, 0, 1, false);
+        assertEquals(exit, lookAtAWayBack(12.5, goalSpeed, exit, null).found());
+
+        BlockPos onTheWayBack = new BlockPos(0, 0, -5);
+        BlockPos onTheExit = new BlockPos(-9, 0, 3);
+        assertFalse(lookAtAWayBack(12.5, goalSpeed, exit, onTheWayBack).hasFound());
+        assertFalse(lookAtAWayBack(12.5, goalSpeed, exit, onTheExit).hasFound());
+    }
+
+    /**
+     * Tests {@link #WAY_BACK} again, past a post that it clears by a hundredth of a block.
+     *
+     * @param then the curve behind it; null for none
+     * @param closed a block in the way; null for none
+     */
+    private static CurveLook lookAtAWayBack(
+            double goalZ, double[] goalSpeed, @Nullable Curve then, @Nullable BlockPos closed) {
+        WalkPlannerTest.FakeBody body = new WalkPlannerTest.Scene(GALLIMIMUS, 0.1).body;
+        body.posts.add(new BlockPos(2, 0, -2));
+        if (closed != null) {
+            body.posts.add(closed);
+        }
+        Pose pose = WAY_BACK.from();
+        DirectPlace goal = new DirectPlace(pose.x(), goalZ, 1, goalSpeed[0], goalSpeed[1]);
+        CurveLook.Walk walk = new CurveLook.Walk(0.1, false, body.limits);
+        CurveLook look =
+                new CurveLook(body, WalkPlanner.TESTS_PER_TICK, WalkPlanner.PLAYS_PER_TICK);
+        look.beginWith(goal, WAY_BACK, then, CurveLook.ROOM, pose, walk);
+        for (int tick = 0; look.isRunning(); tick++) {
+            assertTrue(tick < 100, "it does not end");
+            look.startTick();
+            look.goOn();
+        }
+        return look;
     }
 }

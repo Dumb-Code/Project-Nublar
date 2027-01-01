@@ -857,6 +857,45 @@ class WalkPlannerTest {
         }
     }
 
+    /**
+     * It goes back from a wall for the turn to the one place of its path, and a push takes its room
+     * beside a post. It ends its way back and comes to its goal, one that stands or one that moves.
+     */
+    @Test
+    void aBodyPushedOnItsWayBackStillComesToItsGoal() {
+        for (double goalSpeed : new double[] {0, -0.05, 0.05}) {
+            Species species = Species.GALLIMIMUS;
+            Scene scene = new Scene(species, species.stroll);
+            scene.body.setBody(0.7, 0.1296);
+            scene.body.pose = new Pose(1.08, 0.5, 0, 0, 0);
+            scene.route.stopDistance = 0.5;
+            scene.route.goalSpeedZ = goalSpeed;
+            for (int x = -8; x <= 8; x++) {
+                scene.body.posts.add(new BlockPos(x, 0, 2));
+            }
+            scene.body.posts.add(new BlockPos(2, 0, -2));
+            Path path = path(0, -12);
+            scene.planner.adopt(path, 0);
+            for (int tick = 0; scene.body.pose.speed() > -0.05; tick++) {
+                assertTrue(tick < TOO_LONG, "it does not go back");
+                scene.planner.tick();
+            }
+            scene.body.push(0.05, 0);
+
+            int starts = 1;
+            double last = -1;
+            for (int tick = 0; tick < 400 && !path.isDone(); tick++) {
+                scene.planner.tick();
+                double speed = scene.body.pose.speed();
+                starts += speed < 0 && last >= 0 ? 1 : 0;
+                last = speed;
+                assertFalse(scene.body.overlaps(scene.body.pose, 0), "in " + scene.body.pose);
+            }
+            assertTrue(path.isDone(), "it is only at " + scene.body.pose);
+            assertEquals(1, starts, "its ways back");
+        }
+    }
+
     /** It is 0.7 beside its line and half a block before the wall over which it will jump. */
     @Test
     void aBodyBesideItsLineGoesBackOnceAndLinesUp() {

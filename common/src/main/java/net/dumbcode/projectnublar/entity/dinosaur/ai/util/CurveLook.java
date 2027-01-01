@@ -340,6 +340,15 @@ final class CurveLook {
     /** The curve that is tested behind the one of a single way; null for none. */
     private @Nullable Curve then;
 
+    /**
+     * The way back that a look was given to test ({@link #beginWith}), and the curve behind it;
+     * null for none. The pass with no room tests the same two: {@link #workOut} makes only ways
+     * forward from its start, and would take its pace below 0 for one to the first place.
+     */
+    private @Nullable Curve givenWayBack;
+
+    private @Nullable Curve givenExit;
+
     /** The pace of the ways back, in blocks per tick. */
     private double backPace;
 
@@ -1007,6 +1016,10 @@ final class CurveLook {
         this.aims[0] = 0;
         this.aimCount = 1;
         this.then = then;
+        // TODO(BUG): a given way forward is worked out anew to the first place in the second pass.
+        boolean isBack = curve.wantedSpeed() < 0;
+        this.givenWayBack = isBack ? curve : null;
+        this.givenExit = isBack ? then : null;
         Start only = this.addStart(0, curve.wantedSpeed(), 0);
         only.end = pose;
         only.curve = curve;
@@ -1034,6 +1047,8 @@ final class CurveLook {
         this.allPlays = 0;
         this.kept = null;
         this.then = null;
+        this.givenWayBack = null;
+        this.givenExit = null;
         this.failedCorner = null;
         this.isStraightClosed = false;
         this.straightFrom = pose;
@@ -1521,6 +1536,12 @@ final class CurveLook {
             start.gone = 0;
             start.wait = 0;
             start.isRanked = false;
+        }
+        if (this.givenWayBack != null) {
+            Start only = this.starts.getFirst();
+            only.curve = this.givenWayBack;
+            only.isSure = true;
+            this.then = this.givenExit;
         }
         this.forgetWaits();
     }
