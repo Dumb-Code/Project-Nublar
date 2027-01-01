@@ -636,14 +636,67 @@ class CurveLookTest {
     @Test
     void aWayBackInDoubtIsTestedUpToTheEndOfItsExit() {
         double[] goalSpeed = {0, 0.2};
-        Pose end = CurveStep.endOf(WAY_BACK, GALLIMIMUS.limits);
-        Curve exit = new Curve(end, -9, 4, Double.NaN, 0.1, 0, 1, false);
+        Curve exit = exit();
         assertEquals(exit, lookAtAWayBack(12.5, goalSpeed, exit, null).found());
 
         BlockPos onTheWayBack = new BlockPos(0, 0, -5);
         BlockPos onTheExit = new BlockPos(-9, 0, 3);
         assertFalse(lookAtAWayBack(12.5, goalSpeed, exit, onTheWayBack).hasFound());
         assertFalse(lookAtAWayBack(12.5, goalSpeed, exit, onTheExit).hasFound());
+    }
+
+    /**
+     * The way back itself has its room, and a post takes that beside the turn behind it. The look
+     * begins again at the start of the way back: it is free with no room, and so is the turn.
+     */
+    @Test
+    void aWayBackInDoubtIsKeptWhenOnlyItsExitLostItsRoom() {
+        WalkPlannerTest.FakeBody body = new WalkPlannerTest.Scene(GALLIMIMUS, 0.1).body;
+        body.posts.add(new BlockPos(-5, 0, -3));
+        // Before the body, so the same turn is closed from where the way back begins.
+        body.posts.add(new BlockPos(0, 0, 3));
+        Curve exit = exit();
+        assertTrue(isFree(body, WAY_BACK, CurveLook.ROOM));
+        assertFalse(isFree(body, exit, CurveLook.ROOM));
+        assertTrue(isFree(body, exit, 0));
+
+        CurveLook look = newLook(body);
+        testWayBack(look, body, 12.5, new double[] {0, 0.2}, exit);
+        assertTrue(look.hasFound());
+        assertEquals(0, look.margin());
+        assertEquals(exit, look.found());
+    }
+
+    /** An ordinary look with the same planner knows nothing of the way back before it. */
+    @Test
+    void aLookAfterAWayBackInDoubtFindsItsOwnWay() {
+        WalkPlannerTest.FakeBody body = new WalkPlannerTest.Scene(GALLIMIMUS, 0.1).body;
+        body.posts.add(new BlockPos(2, 0, -2));
+        // Straight on it has no room either, so this look comes to its second pass too.
+        body.posts.add(new BlockPos(2, 0, 4));
+        CurveLook look = newLook(body);
+        testWayBack(look, body, 12.5, new double[] {0, 0}, exit());
+        assertTrue(look.hasFound());
+
+        DirectPlace goal = new DirectPlace(WAY_BACK.from().x(), 7.5, 1, 0, 0);
+        CurveLook.Walk walk = new CurveLook.Walk(0.1, false, body.limits);
+        look.begin(goal, 0, 0, WAY_BACK.from(), walk, null, false);
+        finish(look);
+        assertTrue(look.hasFound());
+        assertEquals(0, look.margin());
+        assertEquals(7.5, look.found().placeZ());
+        assertTrue(look.found().wantedSpeed() > 0);
+    }
+
+    /** Returns the turn behind {@link #WAY_BACK}. */
+    private static Curve exit() {
+        Pose end = CurveStep.endOf(WAY_BACK, GALLIMIMUS.limits);
+        return new Curve(end, -9, 4, Double.NaN, 0.1, 0, 1, false);
+    }
+
+    private static boolean isFree(WalkPlannerTest.FakeBody body, Curve curve, double margin) {
+        return WalkPlannerTest.play(curve, body.limits).stream()
+                .noneMatch(pose -> body.overlaps(pose, margin));
     }
 
     /**
@@ -659,17 +712,34 @@ class CurveLookTest {
         if (closed != null) {
             body.posts.add(closed);
         }
+        CurveLook look = newLook(body);
+        testWayBack(look, body, goalZ, goalSpeed, then);
+        return look;
+    }
+
+    private static CurveLook newLook(WalkPlannerTest.FakeBody body) {
+        return new CurveLook(body, WalkPlanner.TESTS_PER_TICK, WalkPlanner.PLAYS_PER_TICK);
+    }
+
+    private static void testWayBack(
+            CurveLook look,
+            WalkPlannerTest.FakeBody body,
+            double goalZ,
+            double[] goalSpeed,
+            @Nullable Curve then) {
         Pose pose = WAY_BACK.from();
         DirectPlace goal = new DirectPlace(pose.x(), goalZ, 1, goalSpeed[0], goalSpeed[1]);
         CurveLook.Walk walk = new CurveLook.Walk(0.1, false, body.limits);
-        CurveLook look =
-                new CurveLook(body, WalkPlanner.TESTS_PER_TICK, WalkPlanner.PLAYS_PER_TICK);
         look.beginWith(goal, WAY_BACK, then, CurveLook.ROOM, pose, walk);
+        finish(look);
+    }
+
+    /** Gives a look its ticks until it is through. */
+    private static void finish(CurveLook look) {
         for (int tick = 0; look.isRunning(); tick++) {
             assertTrue(tick < 100, "it does not end");
             look.startTick();
             look.goOn();
         }
-        return look;
     }
 }
