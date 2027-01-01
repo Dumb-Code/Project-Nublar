@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:below25percentitroamsinitssleephours",
+  "function": "projectnublar:below25percentitroamsinitssleephours",
+  "max_ticks": 500,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}
