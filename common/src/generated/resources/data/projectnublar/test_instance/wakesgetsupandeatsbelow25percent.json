@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:wakesgetsupandeatsbelow25percent",
+  "function": "projectnublar:wakesgetsupandeatsbelow25percent",
+  "max_ticks": 600,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

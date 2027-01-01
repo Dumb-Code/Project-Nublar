@@ -5103,6 +5103,8 @@ net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aLineUpComesBef
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aNearDirectPlaceThatTremblesIsWalkedTo
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aShortcutThroughALongGapIsTakenWhenAllOfItIsTested
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aTickNeverTakesMoreThanItsIntervalTests
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aWayBackInDoubtEndsInAStandWhateverItsGoalDoes
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aWayBackInDoubtIsTestedUpToTheEndOfItsExit
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aWayBackTakesNoMoreThanTheTestsOfATick
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aWayOnThatIsClosedIsLookedForOnce
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#atATakeOffTheWalkEndsUntilTheJump
@@ -5395,6 +5397,7 @@ net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlanTest#theTicksThatAreL
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlannerTest#aBlockOnTheCurveDropsIt
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlannerTest#aBlockedBodySlidesIntoItsLaneAndDoesNotTurn
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlannerTest#aBodyBesideItsLineGoesBackOnceAndLinesUp
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlannerTest#aBodyPushedOnItsWayBackStillComesToItsGoal
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlannerTest#aBodyShiftsIntoALaneBesideItWithNoStop
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlannerTest#aBodyThatIsMovedAHairInEachTickStillComesInElsewhere
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.WalkPlannerTest#aBodyThatIsNearerToTheGoalThanTheEndOfThePathIsThere

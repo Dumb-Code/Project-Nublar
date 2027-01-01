@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:astandingtiredurgentanimalthatknowswatergoesanddrinks",
+  "function": "projectnublar:astandingtiredurgentanimalthatknowswatergoesanddrinks",
+  "max_ticks": 900,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

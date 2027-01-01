@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:asleeperat60percenthungerbesideitsfeedersleepson",
+  "function": "projectnublar:asleeperat60percenthungerbesideitsfeedersleepson",
+  "max_ticks": 400,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}
