@@ -59,6 +59,9 @@ public final class FailedGoalGameTests {
 
     private static final int PILLAR_BLOCKS = 6;
 
+    /** How long an animal knows who hit it, the time of vanilla. The cow counts as prey so long. */
+    private static final int KNOWS_ATTACKER_TICKS = 100;
+
     /** The start of the midday sleep of a Velociraptor, and a time after its end. */
     private static final int SLEEP_START = 6_000;
 
@@ -306,17 +309,27 @@ public final class FailedGoalGameTests {
                 .thenSucceed();
     }
 
-    /** The cow on the pillar hits the raptor that gave it up: the raptor fights it again. */
+    /**
+     * The cow on the pillar hits the raptor that gave it up: the raptor fights it again. It gave up
+     * at the foot of the pillar, from where it cannot see the cow, so it is put back to its first
+     * place for the hit.
+     */
     public static void preyWithNoWayThatHitsItsHunterIsFought(GameTestHelper helper) {
         PlacedBlocks blocks = arena(helper);
         Dinosaur raptor = raptor(helper, floor(9, ROW));
+        Vec3 start = raptor.position();
         Cow cow = cowOnAPillar(helper);
+        long[] hitTime = new long[1];
         givesUp(helper, blocks, raptor, cow)
                 .thenExecuteFor(SCAN_TICKS, () -> assertHuntsNothing(helper, raptor))
-                .thenExecute(() ->
-                        raptor.hurtServer(
-                                helper.getLevel(), raptor.damageSources().mobAttack(cow), 1))
+                .thenExecute(() -> {
+                    raptor.setPos(start);
+                    raptor.hurtServer(helper.getLevel(), raptor.damageSources().mobAttack(cow), 1);
+                    hitTime[0] = helper.getTick();
+                })
                 .thenWaitUntil(() -> assertHunts(helper, raptor, cow))
+                .thenExecute(
+                        () -> assertInTime(helper, hitTime[0], KNOWS_ATTACKER_TICKS, "it fought"))
                 .thenSucceed();
     }
 

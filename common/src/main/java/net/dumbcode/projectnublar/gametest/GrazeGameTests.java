@@ -1076,9 +1076,15 @@ public final class GrazeGameTests {
         helper.setTime(DrinkGameTests.MORNING);
     }
 
-    /** The arena with short grass on each block of its floor. */
+    /**
+     * The arena with short grass on each block of its floor. No grass block lies below the walls: a
+     * look sees one there, but no animal can eat it, and a Triceratops that went there can need
+     * more than 700 ticks to turn round between the walls.
+     */
     private static PlacedBlocks meadow(GameTestHelper helper) {
         return arena(helper)
+                .floor(Blocks.COARSE_DIRT)
+                .fill(floor(FIRST, FIRST), floor(LAST, LAST), Blocks.GRASS_BLOCK)
                 .fill(floor(FIRST, FIRST).above(), floor(LAST, LAST).above(), Blocks.SHORT_GRASS);
     }
 
