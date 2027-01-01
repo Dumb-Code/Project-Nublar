@@ -3555,7 +3555,8 @@ public abstract class Dinosaur extends TamableAnimal
                                 .dontAvoidWater()
                                 .setRadius(PREY_WALK_BLOCKS, PREY_WALK_BLOCKS_UP)
                                 .speedModifier((dinosaur, pos) -> dinosaur.strollModifier())
-                                .startCondition(dinosaur -> !Rest.isDue(dinosaur) && !Rest.isDown(dinosaur))
+                                .startCondition(dinosaur ->
+                                        !Rest.isDue(dinosaur) && !Rest.isDown(dinosaur) && mayLeaveFood(dinosaur))
                                 .stopIf(dino -> BrainUtil.hasMemory(dino, MemoryModuleType.ATTACK_TARGET)),
                 new OwnedRandomWalk(new Owner(Activity.IDLE, Kind.STROLL))
                         .dontAvoidWater().setRadius(10, 4)
@@ -3564,6 +3565,7 @@ public abstract class Dinosaur extends TamableAnimal
                         .isValidPositionIf((dinosaur, pos) -> !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.BRAIN_OVERRIDE.get())
                                 && YoungGuard.mayStrollTo(dinosaur, pos))
                         .startCondition(dinosaur -> dinosaur.isIdle() && !Rest.isDue(dinosaur) && !Rest.isDown(dinosaur)
+                                && mayLeaveFood(dinosaur)
                                 && dinosaur.youngGuard().mayStroll(dinosaur.level().getGameTime())
                                 // Last: the pause between two strolls counts from the first tick in which all else allows one.
                                 && dinosaur.linger().mayStroll(dinosaur.level().getGameTime(), dinosaur.getRandom()))
@@ -3572,8 +3574,8 @@ public abstract class Dinosaur extends TamableAnimal
     }
 
     /**
-     * Whether a rest or a hunt may start: food and water that this animal knows come first, also in the tick in which
-     * it finds them, and so does the first search for a carcass.
+     * Whether a rest, a hunt or a stroll may start: food and water that this animal knows come first, also in the tick
+     * in which it finds them, and so does the first search for a carcass.
      */
     private static boolean mayLeaveFood(Dinosaur dinosaur) {
         return !BrainUtil.hasMemory(dinosaur, MemoryModuleTypeInit.FEED_DUE.get())
