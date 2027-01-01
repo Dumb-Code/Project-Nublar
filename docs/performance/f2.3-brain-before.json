@@ -1,0 +1,693 @@
+{
+ "made_by": "BrainCostGameTests (F2.3), NeoForge server, one run",
+ "run": "before",
+ "code": "dcd0e2d8e",
+ "machine": "cloud machine: 4 cores, 15 GB, Linux, Temurin 25, nothing heavy beside it",
+ "rows": [
+  {
+   "run": "before",
+   "scene": "searchingTriceratops",
+   "animals": 100,
+   "ticks": 2400,
+   "tick_ms_mean": 22.138,
+   "tick_ms_median": 19.787,
+   "tick_ms_p95": 39.626,
+   "tick_ms_max": 203.889,
+   "ticks_over_50_ms": 72,
+   "us_per_animal_and_tick": {
+    "brain": 19.233,
+    "step": 0.878,
+    "tick": 3.913,
+    "move": 11.096,
+    "decision_work": 35.12
+   },
+   "cells_per_tick": {
+    "mean": 14291.85,
+    "max": 39328
+   },
+   "sections_per_tick": {
+    "mean": 6.53,
+    "max": 14
+   },
+   "scans_per_tick": {
+    "mean": 20.0,
+    "max": 20
+   },
+   "item_queries_per_tick": {
+    "mean": 5.0,
+    "max": 5
+   },
+   "proof": {
+    "living_at_start": 100,
+    "living_at_end": 100,
+    "idle_share": 0.92,
+    "walked": 100,
+    "drank": 65,
+    "ate": 0,
+    "rest_at_end": 0,
+    "scans_per_animal_and_tick": 0.2,
+    "failed": [
+     "too few animals drank"
+    ]
+   }
+  },
+  {
+   "run": "before",
+   "scene": "nightTyrannosaurus",
+   "animals": 20,
+   "ticks": 2400,
+   "tick_ms_mean": 0.923,
+   "tick_ms_median": 0.886,
+   "tick_ms_p95": 1.414,
+   "tick_ms_max": 17.55,
+   "ticks_over_50_ms": 0,
+   "us_per_animal_and_tick": {
+    "brain": 8.455,
+    "step": 0.59,
+    "tick": 5.261,
+    "move": 0.514,
+    "decision_work": 14.82
+   },
+   "cells_per_tick": {
+    "mean": 3650.4,
+    "max": 8192
+   },
+   "sections_per_tick": {
+    "mean": 2.35,
+    "max": 3
+   },
+   "scans_per_tick": {
+    "mean": 4.0,
+    "max": 4
+   },
+   "item_queries_per_tick": {
+    "mean": 1.0,
+    "max": 1
+   },
+   "proof": {
+    "living_at_start": 20,
+    "living_at_end": 20,
+    "idle_share": 0.0,
+    "walked": 0,
+    "drank": 0,
+    "ate": 0,
+    "rest_at_end": 20,
+    "scans_per_animal_and_tick": 0.2,
+    "failed": []
+   }
+  },
+  {
+   "run": "before",
+   "scene": "nightTyrannosaurus",
+   "animals": 100,
+   "ticks": 2400,
+   "tick_ms_mean": 2.381,
+   "tick_ms_median": 2.345,
+   "tick_ms_p95": 2.911,
+   "tick_ms_max": 52.419,
+   "ticks_over_50_ms": 1,
+   "us_per_animal_and_tick": {
+    "brain": 5.511,
+    "step": 0.362,
+    "tick": 2.545,
+    "move": 0.247,
+    "decision_work": 8.666
+   },
+   "cells_per_tick": {
+    "mean": 18508.8,
+    "max": 41984
+   },
+   "sections_per_tick": {
+    "mean": 11.55,
+    "max": 15
+   },
+   "scans_per_tick": {
+    "mean": 20.0,
+    "max": 20
+   },
+   "item_queries_per_tick": {
+    "mean": 5.0,
+    "max": 5
+   },
+   "proof": {
+    "living_at_start": 100,
+    "living_at_end": 100,
+    "idle_share": 0.0,
+    "walked": 0,
+    "drank": 0,
+    "ate": 0,
+    "rest_at_end": 100,
+    "scans_per_animal_and_tick": 0.2,
+    "failed": []
+   }
+  },
+  {
+   "run": "before",
+   "scene": "hungryThirstyVelociraptors",
+   "animals": 100,
+   "ticks": 2400,
+   "tick_ms_mean": 22.514,
+   "tick_ms_median": 22.056,
+   "tick_ms_p95": 32.764,
+   "tick_ms_max": 79.798,
+   "ticks_over_50_ms": 17,
+   "us_per_animal_and_tick": {
+    "brain": 21.656,
+    "step": 0.734,
+    "tick": 3.379,
+    "move": 6.548,
+    "decision_work": 32.317
+   },
+   "cells_per_tick": {
+    "mean": 37825.62,
+    "max": 71392
+   },
+   "sections_per_tick": {
+    "mean": 10.24,
+    "max": 20
+   },
+   "scans_per_tick": {
+    "mean": 20.0,
+    "max": 20
+   },
+   "item_queries_per_tick": {
+    "mean": 5.0,
+    "max": 5
+   },
+   "proof": {
+    "living_at_start": 100,
+    "living_at_end": 100,
+    "idle_share": 0.67,
+    "walked": 100,
+    "drank": 93,
+    "ate": 40,
+    "rest_at_end": 1,
+    "scans_per_animal_and_tick": 0.2,
+    "failed": [
+     "an animal did not drink",
+     "an animal did not eat"
+    ]
+   }
+  },
+  {
+   "run": "before",
+   "scene": "searchingTriceratops",
+   "animals": 50,
+   "ticks": 2400,
+   "tick_ms_mean": 4.292,
+   "tick_ms_median": 4.023,
+   "tick_ms_p95": 7.93,
+   "tick_ms_max": 20.594,
+   "ticks_over_50_ms": 0,
+   "us_per_animal_and_tick": {
+    "brain": 10.834,
+    "step": 0.378,
+    "tick": 1.687,
+    "move": 5.101,
+    "decision_work": 18.0
+   },
+   "cells_per_tick": {
+    "mean": 10875.47,
+    "max": 29184
+   },
+   "sections_per_tick": {
+    "mean": 4.21,
+    "max": 8
+   },
+   "scans_per_tick": {
+    "mean": 10.0,
+    "max": 12
+   },
+   "item_queries_per_tick": {
+    "mean": 2.5,
+    "max": 3
+   },
+   "proof": {
+    "living_at_start": 50,
+    "living_at_end": 50,
+    "idle_share": 0.877,
+    "walked": 50,
+    "drank": 50,
+    "ate": 0,
+    "rest_at_end": 0,
+    "scans_per_animal_and_tick": 0.2,
+    "failed": []
+   }
+  },
+  {
+   "run": "before",
+   "scene": "hungryThirstyVelociraptors",
+   "animals": 50,
+   "ticks": 2400,
+   "tick_ms_mean": 8.033,
+   "tick_ms_median": 7.472,
+   "tick_ms_p95": 13.396,
+   "tick_ms_max": 28.441,
+   "ticks_over_50_ms": 0,
+   "us_per_animal_and_tick": {
+    "brain": 16.102,
+    "step": 0.468,
+    "tick": 2.167,
+    "move": 6.051,
+    "decision_work": 24.788
+   },
+   "cells_per_tick": {
+    "mean": 21253.92,
+    "max": 47360
+   },
+   "sections_per_tick": {
+    "mean": 5.58,
+    "max": 12
+   },
+   "scans_per_tick": {
+    "mean": 10.0,
+    "max": 12
+   },
+   "item_queries_per_tick": {
+    "mean": 2.5,
+    "max": 3
+   },
+   "proof": {
+    "living_at_start": 50,
+    "living_at_end": 50,
+    "idle_share": 0.674,
+    "walked": 50,
+    "drank": 48,
+    "ate": 31,
+    "rest_at_end": 2,
+    "scans_per_animal_and_tick": 0.2,
+    "failed": [
+     "an animal did not drink",
+     "an animal did not eat"
+    ]
+   }
+  },
+  {
+   "run": "before",
+   "scene": "searchingTriceratops",
+   "animals": 20,
+   "ticks": 2400,
+   "tick_ms_mean": 1.168,
+   "tick_ms_median": 0.957,
+   "tick_ms_p95": 2.879,
+   "tick_ms_max": 16.32,
+   "ticks_over_50_ms": 0,
+   "us_per_animal_and_tick": {
+    "brain": 9.204,
+    "step": 0.298,
+    "tick": 1.359,
+    "move": 4.463,
+    "decision_work": 15.323
+   },
+   "cells_per_tick": {
+    "mean": 4885.26,
+    "max": 12800
+   },
+   "sections_per_tick": {
+    "mean": 1.91,
+    "max": 5
+   },
+   "scans_per_tick": {
+    "mean": 4.0,
+    "max": 4
+   },
+   "item_queries_per_tick": {
+    "mean": 1.0,
+    "max": 1
+   },
+   "proof": {
+    "living_at_start": 20,
+    "living_at_end": 20,
+    "idle_share": 0.877,
+    "walked": 20,
+    "drank": 20,
+    "ate": 0,
+    "rest_at_end": 0,
+    "scans_per_animal_and_tick": 0.2,
+    "failed": []
+   }
+  },
+  {
+   "run": "before",
+   "scene": "nightTyrannosaurus",
+   "animals": 50,
+   "ticks": 2400,
+   "tick_ms_mean": 1.279,
+   "tick_ms_median": 1.233,
+   "tick_ms_p95": 1.541,
+   "tick_ms_max": 17.357,
+   "ticks_over_50_ms": 0,
+   "us_per_animal_and_tick": {
+    "brain": 5.396,
+    "step": 0.311,
+    "tick": 2.372,
+    "move": 0.308,
+    "decision_work": 8.387
+   },
+   "cells_per_tick": {
+    "mean": 9081.6,
+    "max": 24832
+   },
+   "sections_per_tick": {
+    "mean": 5.8,
+    "max": 9
+   },
+   "scans_per_tick": {
+    "mean": 10.0,
+    "max": 12
+   },
+   "item_queries_per_tick": {
+    "mean": 2.5,
+    "max": 3
+   },
+   "proof": {
+    "living_at_start": 50,
+    "living_at_end": 50,
+    "idle_share": 0.0,
+    "walked": 0,
+    "drank": 0,
+    "ate": 0,
+    "rest_at_end": 50,
+    "scans_per_animal_and_tick": 0.2,
+    "failed": []
+   }
+  },
+  {
+   "run": "before",
+   "scene": "calmTriceratops",
+   "animals": 100,
+   "ticks": 2400,
+   "tick_ms_mean": 8.724,
+   "tick_ms_median": 8.771,
+   "tick_ms_p95": 13.684,
+   "tick_ms_max": 37.93,
+   "ticks_over_50_ms": 0,
+   "us_per_animal_and_tick": {
+    "brain": 11.026,
+    "step": 0.373,
+    "tick": 1.788,
+    "move": 5.271,
+    "decision_work": 18.458
+   },
+   "cells_per_tick": {
+    "mean": 33852.56,
+    "max": 74528
+   },
+   "sections_per_tick": {
+    "mean": 15.08,
+    "max": 20
+   },
+   "scans_per_tick": {
+    "mean": 20.0,
+    "max": 20
+   },
+   "item_queries_per_tick": {
+    "mean": 5.0,
+    "max": 5
+   },
+   "proof": {
+    "living_at_start": 100,
+    "living_at_end": 100,
+    "idle_share": 1.0,
+    "walked": 100,
+    "drank": 0,
+    "ate": 0,
+    "rest_at_end": 0,
+    "scans_per_animal_and_tick": 0.2,
+    "failed": []
+   }
+  },
+  {
+   "run": "before",
+   "scene": "calmTriceratops",
+   "animals": 20,
+   "ticks": 2400,
+   "tick_ms_mean": 1.112,
+   "tick_ms_median": 0.867,
+   "tick_ms_p95": 2.545,
+   "tick_ms_max": 13.211,
+   "ticks_over_50_ms": 0,
+   "us_per_animal_and_tick": {
+    "brain": 9.539,
+    "step": 0.302,
+    "tick": 1.455,
+    "move": 4.091,
+    "decision_work": 15.386
+   },
+   "cells_per_tick": {
+    "mean": 6071.81,
+    "max": 16384
+   },
+   "sections_per_tick": {
+    "mean": 2.5,
+    "max": 4
+   },
+   "scans_per_tick": {
+    "mean": 4.0,
+    "max": 4
+   },
+   "item_queries_per_tick": {
+    "mean": 1.0,
+    "max": 1
+   },
+   "proof": {
+    "living_at_start": 20,
+    "living_at_end": 20,
+    "idle_share": 1.0,
+    "walked": 20,
+    "drank": 0,
+    "ate": 0,
+    "rest_at_end": 0,
+    "scans_per_animal_and_tick": 0.2,
+    "failed": []
+   }
+  },
+  {
+   "run": "before",
+   "scene": "calmGallimimus",
+   "animals": 20,
+   "ticks": 2400,
+   "tick_ms_mean": 0.866,
+   "tick_ms_median": 0.71,
+   "tick_ms_p95": 2.005,
+   "tick_ms_max": 14.098,
+   "ticks_over_50_ms": 0,
+   "us_per_animal_and_tick": {
+    "brain": 9.609,
+    "step": 0.324,
+    "tick": 1.443,
+    "move": 4.053,
+    "decision_work": 15.429
+   },
+   "cells_per_tick": {
+    "mean": 5684.75,
+    "max": 16384
+   },
+   "sections_per_tick": {
+    "mean": 2.35,
+    "max": 4
+   },
+   "scans_per_tick": {
+    "mean": 4.0,
+    "max": 4
+   },
+   "item_queries_per_tick": {
+    "mean": 1.0,
+    "max": 1
+   },
+   "proof": {
+    "living_at_start": 20,
+    "living_at_end": 20,
+    "idle_share": 1.0,
+    "walked": 20,
+    "drank": 0,
+    "ate": 0,
+    "rest_at_end": 0,
+    "scans_per_animal_and_tick": 0.2,
+    "failed": []
+   }
+  },
+  {
+   "run": "before",
+   "scene": "calmGallimimus",
+   "animals": 100,
+   "ticks": 2400,
+   "tick_ms_mean": 4.947,
+   "tick_ms_median": 4.684,
+   "tick_ms_p95": 7.888,
+   "tick_ms_max": 26.08,
+   "ticks_over_50_ms": 0,
+   "us_per_animal_and_tick": {
+    "brain": 10.246,
+    "step": 0.363,
+    "tick": 1.67,
+    "move": 4.048,
+    "decision_work": 16.328
+   },
+   "cells_per_tick": {
+    "mean": 29456.61,
+    "max": 71536
+   },
+   "sections_per_tick": {
+    "mean": 13.28,
+    "max": 20
+   },
+   "scans_per_tick": {
+    "mean": 20.0,
+    "max": 20
+   },
+   "item_queries_per_tick": {
+    "mean": 5.0,
+    "max": 5
+   },
+   "proof": {
+    "living_at_start": 100,
+    "living_at_end": 100,
+    "idle_share": 1.0,
+    "walked": 100,
+    "drank": 0,
+    "ate": 0,
+    "rest_at_end": 0,
+    "scans_per_animal_and_tick": 0.2,
+    "failed": []
+   }
+  },
+  {
+   "run": "before",
+   "scene": "hungryThirstyVelociraptors",
+   "animals": 20,
+   "ticks": 2400,
+   "tick_ms_mean": 1.921,
+   "tick_ms_median": 1.682,
+   "tick_ms_p95": 4.014,
+   "tick_ms_max": 18.668,
+   "ticks_over_50_ms": 0,
+   "us_per_animal_and_tick": {
+    "brain": 12.891,
+    "step": 0.38,
+    "tick": 1.699,
+    "move": 4.435,
+    "decision_work": 19.405
+   },
+   "cells_per_tick": {
+    "mean": 8956.95,
+    "max": 16384
+   },
+   "sections_per_tick": {
+    "mean": 2.42,
+    "max": 6
+   },
+   "scans_per_tick": {
+    "mean": 4.0,
+    "max": 4
+   },
+   "item_queries_per_tick": {
+    "mean": 1.0,
+    "max": 1
+   },
+   "proof": {
+    "living_at_start": 20,
+    "living_at_end": 20,
+    "idle_share": 0.744,
+    "walked": 20,
+    "drank": 20,
+    "ate": 18,
+    "rest_at_end": 1,
+    "scans_per_animal_and_tick": 0.2,
+    "failed": [
+     "an animal did not eat"
+    ]
+   }
+  },
+  {
+   "run": "before",
+   "scene": "calmTriceratops",
+   "animals": 50,
+   "ticks": 2400,
+   "tick_ms_mean": 3.988,
+   "tick_ms_median": 3.731,
+   "tick_ms_p95": 7.282,
+   "tick_ms_max": 22.655,
+   "ticks_over_50_ms": 0,
+   "us_per_animal_and_tick": {
+    "brain": 10.842,
+    "step": 0.362,
+    "tick": 1.798,
+    "move": 4.38,
+    "decision_work": 17.382
+   },
+   "cells_per_tick": {
+    "mean": 16403.27,
+    "max": 44544
+   },
+   "sections_per_tick": {
+    "mean": 6.7,
+    "max": 12
+   },
+   "scans_per_tick": {
+    "mean": 10.0,
+    "max": 12
+   },
+   "item_queries_per_tick": {
+    "mean": 2.5,
+    "max": 3
+   },
+   "proof": {
+    "living_at_start": 50,
+    "living_at_end": 50,
+    "idle_share": 1.0,
+    "walked": 50,
+    "drank": 0,
+    "ate": 0,
+    "rest_at_end": 0,
+    "scans_per_animal_and_tick": 0.2,
+    "failed": []
+   }
+  },
+  {
+   "run": "before",
+   "scene": "calmGallimimus",
+   "animals": 50,
+   "ticks": 2400,
+   "tick_ms_mean": 2.046,
+   "tick_ms_median": 1.806,
+   "tick_ms_p95": 3.594,
+   "tick_ms_max": 19.539,
+   "ticks_over_50_ms": 0,
+   "us_per_animal_and_tick": {
+    "brain": 8.706,
+    "step": 0.344,
+    "tick": 1.451,
+    "move": 3.863,
+    "decision_work": 14.365
+   },
+   "cells_per_tick": {
+    "mean": 12801.82,
+    "max": 40448
+   },
+   "sections_per_tick": {
+    "mean": 6.02,
+    "max": 12
+   },
+   "scans_per_tick": {
+    "mean": 10.0,
+    "max": 12
+   },
+   "item_queries_per_tick": {
+    "mean": 2.5,
+    "max": 3
+   },
+   "proof": {
+    "living_at_start": 50,
+    "living_at_end": 50,
+    "idle_share": 1.0,
+    "walked": 50,
+    "drank": 0,
+    "ate": 0,
+    "rest_at_end": 0,
+    "scans_per_animal_and_tick": 0.2,
+    "failed": []
+   }
+  }
+ ]
+}
