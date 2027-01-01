@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:awaderthatstartstodrinkbeforeablockedgedoesnotwalkon",
+  "function": "projectnublar:awaderthatstartstodrinkbeforeablockedgedoesnotwalkon",
+  "max_ticks": 300,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}
