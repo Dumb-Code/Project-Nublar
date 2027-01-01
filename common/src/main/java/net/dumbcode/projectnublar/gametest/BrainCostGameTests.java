@@ -239,7 +239,7 @@ public final class BrainCostGameTests {
             }
         },
         /** Each animal stands 12 to 18 blocks from the pond and from the feeder. */
-        BOTH_GOALS(new Ground(53, 54, 58, 56), new Ground(55, 60, 55, 60), 47) {
+        BOTH_GOALS(new Ground(53, 54, 58, 56), new Ground(55, 60, 55, 60), 99) {
             @Override
             List<Vec3> places() {
                 return grid(
@@ -267,8 +267,8 @@ public final class BrainCostGameTests {
         /**
          * How many places lie from one animal to the next in {@link #places}, which begins again at
          * its end. It shares no factor with the number of the places, so no place comes twice. It
-         * is picked so that 20 and 50 animals are spread over the whole ground and as few as
-         * possible stand in line one close behind the other.
+         * is picked so that 20 and 50 animals are spread over the whole ground, and so that few of
+         * them stand in line one close behind the other.
          */
         final int step;
 
