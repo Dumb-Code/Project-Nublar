@@ -21,6 +21,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
@@ -387,8 +388,8 @@ class ActReachTest {
         }
 
         @Override
-        public boolean hasChunk(int chunkX, int chunkZ) {
-            return true;
+        public ServerChunkCache getChunkSource() {
+            return TestChunks.ALL;
         }
 
         @Override

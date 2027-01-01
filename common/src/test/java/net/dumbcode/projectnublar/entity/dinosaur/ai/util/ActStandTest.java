@@ -12,9 +12,11 @@ import net.dumbcode.projectnublar.api.dinosaur.BodySpine;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.BareDinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.TestChunks;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Limits;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep.Pose;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -203,8 +205,8 @@ class ActStandTest {
         }
 
         @Override
-        public boolean hasChunk(int chunkX, int chunkZ) {
-            return true;
+        public ServerChunkCache getChunkSource() {
+            return TestChunks.ALL;
         }
 
         @Override

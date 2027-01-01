@@ -26,6 +26,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
@@ -483,7 +484,7 @@ class BlockFilterTest {
         }
     }
 
-    /** The level of a look in a small world: each chunk of it is loaded. */
+    /** The level of a look in a small world: each chunk of it is there. */
     private static final class LoadedLevel extends ServerLevel {
         private SmallWorld world;
 
@@ -498,8 +499,8 @@ class BlockFilterTest {
         }
 
         @Override
-        public boolean hasChunk(int chunkX, int chunkZ) {
-            return true;
+        public ServerChunkCache getChunkSource() {
+            return TestChunks.ALL;
         }
 
         @Override

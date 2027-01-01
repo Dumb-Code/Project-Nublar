@@ -11,8 +11,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The one line test of every sight and aim line of a dinosaur. It goes through the blocks of a
- * straight line as vanilla does, and it ends at the first land that is not loaded: on the server, a
- * read of a block there would load its chunk, and the server would wait for it.
+ * straight line as vanilla does, and it ends at the first chunk that is not there now. Such a chunk
+ * is not loaded, or it is still on its way ({@code Level.hasChunk} is true for that one already).
+ * On the server, a read of a block in either one would wait for the chunk.
  *
  * <p>What stops a line is the caller's own test. For the game thread only.
  */
@@ -27,14 +28,15 @@ public final class LoadedLine {
         HIT,
         /** Nothing: the whole line is on loaded land, and no block stops it. */
         MISS,
-        /** Land that is not loaded. What is there, and behind it, is not known. */
+        /** A chunk that is not there now. What is in it, and behind it, is not known. */
         UNKNOWN
     }
 
     /**
      * Goes along a line, block by block in the order of {@link BlockGetter#traverseBlocks}, until a
-     * block stops it or the land is not loaded. It asks once for each new chunk column on the line,
-     * and never for one beside it. A line of no length has no block.
+     * block stops it or a chunk is not there now. It asks once for each new chunk column on the
+     * line, and never for one beside it. It loads no chunk and waits for none. A line of no length
+     * has no block.
      *
      * @param level the level of the line
      * @param from the start
@@ -50,8 +52,8 @@ public final class LoadedLine {
     }
 
     /**
-     * Returns whether a line is free to its end. One that comes to land that is not loaded is
-     * blocked there. The parameters are those of {@link #walk}.
+     * Returns whether a line is free to its end. One that comes to a chunk that is not there now is
+     * blocked at it. The parameters are those of {@link #walk}.
      */
     public static boolean isFree(
             Level level, Vec3 from, Vec3 to, BiPredicate<BlockGetter, BlockPos> blocks) {
@@ -74,9 +76,9 @@ public final class LoadedLine {
         Result visit(BlockPos pos) {
             long next = ChunkPos.pack(pos);
             if (next != this.column) {
-                if (!this.level.hasChunk(
-                        SectionPos.blockToSectionCoord(pos.getX()),
-                        SectionPos.blockToSectionCoord(pos.getZ()))) {
+                int x = SectionPos.blockToSectionCoord(pos.getX());
+                int z = SectionPos.blockToSectionCoord(pos.getZ());
+                if (this.level.getChunkSource().getChunkNow(x, z) == null) {
                     return Result.UNKNOWN;
                 }
                 this.column = next;

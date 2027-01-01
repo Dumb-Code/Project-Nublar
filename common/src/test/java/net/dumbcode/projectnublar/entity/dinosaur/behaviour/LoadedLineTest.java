@@ -10,8 +10,10 @@ import java.util.List;
 import java.util.Set;
 import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.entity.dinosaur.BareDinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.TestChunks;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.LoadedLine.Result;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
@@ -23,8 +25,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Where a line of sight ends, in air with a few walls. A read in a chunk that is not loaded throws,
- * as on a server it would load that chunk.
+ * Where a line of sight ends, in air with a few walls. A read in a chunk that is not there now
+ * throws: on a server it would wait for that chunk.
  */
 class LoadedLineTest {
     /** The middle of the chunk 0, 0. */
@@ -47,8 +49,10 @@ class LoadedLineTest {
     void makeTheWorld() {
         this.world = BareDinosaur.withoutConstructor(World.class);
         this.world.missing = new HashSet<>();
+        this.world.loading = new HashSet<>();
         this.world.walls = new HashSet<>();
         this.world.asked = new ArrayList<>();
+        this.world.chunks = TestChunks.where(this.world::answer);
     }
 
     @Test
@@ -58,6 +62,17 @@ class LoadedLineTest {
         assertFalse(this.isFree(START, END), "what nobody knows is not free");
         // From inside that chunk.
         assertEquals(Result.UNKNOWN, this.walk(new Vec3(20.5, 64.5, 8.5), START));
+    }
+
+    /** As on a server: the chunk has its ticket, so the level says that it has the chunk. */
+    @Test
+    void aLineIntoAChunkThatStillLoadsIsUnknownWithNoRead() {
+        this.world.loading.add(BETWEEN);
+        assertTrue(this.world.hasChunk(BETWEEN.x(), BETWEEN.z()), "the chunk has its ticket");
+        assertEquals(Result.UNKNOWN, this.walk(START, END));
+        assertFalse(this.isFree(START, END));
+        this.world.loading.clear();
+        assertEquals(Result.MISS, this.walk(START, END), "once the chunk is there");
     }
 
     @Test
@@ -154,27 +169,45 @@ class LoadedLineTest {
         return !level.getBlockState(pos).isAir();
     }
 
-    /** Air and a few walls. It keeps the chunks that somebody asks for, in this order. */
+    /** Air and a few walls. It keeps the chunks that a line asks for, in this order. */
     private static final class World extends ServerLevel {
         private Set<ChunkPos> missing;
+
+        /** The chunks that have a ticket and are not there yet. */
+        private Set<ChunkPos> loading;
+
         private Set<BlockPos> walls;
         private List<ChunkPos> asked;
+        private TestChunks chunks;
 
         private World() {
             super(null, null, null, null, null, null, false, 0, null, false);
         }
 
+        /** Answers a line that asks for a chunk. */
+        private boolean answer(ChunkPos chunk) {
+            this.asked.add(chunk);
+            return this.isThere(chunk);
+        }
+
+        private boolean isThere(ChunkPos chunk) {
+            return !this.missing.contains(chunk) && !this.loading.contains(chunk);
+        }
+
+        @Override
+        public ServerChunkCache getChunkSource() {
+            return this.chunks;
+        }
+
         @Override
         public boolean hasChunk(int chunkX, int chunkZ) {
-            ChunkPos chunk = new ChunkPos(chunkX, chunkZ);
-            this.asked.add(chunk);
-            return !this.missing.contains(chunk);
+            return !this.missing.contains(new ChunkPos(chunkX, chunkZ));
         }
 
         @Override
         public BlockState getBlockState(BlockPos pos) {
-            if (this.missing.contains(ChunkPos.containing(pos))) {
-                throw new AssertionError("a read in a chunk that is not loaded, at " + pos);
+            if (!this.isThere(ChunkPos.containing(pos))) {
+                throw new AssertionError("a read in a chunk that is not there, at " + pos);
             }
             return this.walls.contains(pos.immutable())
                     ? Blocks.STONE.defaultBlockState()

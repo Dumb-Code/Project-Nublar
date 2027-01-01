@@ -15,8 +15,10 @@ import net.dumbcode.projectnublar.TestBootstrap;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.entity.dinosaur.BareDinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.TestChunks;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.LoadedLine;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.world.phys.Vec3;
@@ -276,15 +278,15 @@ class DinoNeedsUtilsTest {
         return LoadedLine.isFree(level, from, to, (blocks, pos) -> isFence.test(pos));
     }
 
-    /** Each chunk is loaded. No test reads a block here. */
+    /** Each chunk is there. No test reads a block here. */
     private static final class LoadedLevel extends ServerLevel {
         private LoadedLevel() {
             super(null, null, null, null, null, null, false, 0, null, false);
         }
 
         @Override
-        public boolean hasChunk(int chunkX, int chunkZ) {
-            return true;
+        public ServerChunkCache getChunkSource() {
+            return TestChunks.ALL;
         }
     }
 }
