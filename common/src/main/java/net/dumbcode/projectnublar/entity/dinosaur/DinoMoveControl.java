@@ -740,12 +740,17 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
 
         this.dropStep();
         OrderProgress order = this.mob.orderProgress();
-        // The walker can have begun the order of the next walk in this brain tick.
-        if (order.isRunning() && (next == null || order.owner() != next)) {
-            order.end(Answer.NONE);
-        }
         FenceAwareNavigation navigation = this.mob.ownNavigation();
-        navigation.withdrawRequestTo(goal);
+        if (next != null && order.owner() == next) {
+            // The walker has begun the next walk in this brain tick: its request stays.
+            navigation.withdrawRequestTo(goal);
+        } else {
+            // Whatever its goal: that of a hunt is its prey, and the prey is gone already.
+            navigation.withdrawRequest();
+            if (order.isRunning()) {
+                order.end(Answer.NONE);
+            }
+        }
         if (nextGoal == null || !leadsTo(navigation.getPath(), nextGoal)) {
             navigation.stop();
         }

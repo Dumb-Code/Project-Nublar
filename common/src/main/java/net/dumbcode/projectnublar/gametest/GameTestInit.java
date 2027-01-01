@@ -4783,6 +4783,10 @@ public final class GameTestInit {
                 () -> LoneAnimalGameTests::aHeldPlaceOfAMealStays);
         TEST_FUNCTIONS.register("atargetsetafterthecorepassiserasedinthatticktoo",
                 () -> LoneAnimalGameTests::aTargetSetAfterTheCorePassIsErasedInThatTickToo);
+        TEST_FUNCTIONS.register("ahuntthatendstakesitsrequestforapathalonginthattick",
+                () -> BodyRuleGameTests::aHuntThatEndsTakesItsRequestForAPathAlongInThatTick);
+        TEST_FUNCTIONS.register("awaderthatstartstodrinkbeforeablockedgedoesnotwalkon",
+                () -> DrinkGameTests::aWaderThatStartsToDrinkBeforeABlockEdgeDoesNotWalkOn);
     }
 
     /**

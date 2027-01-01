@@ -4,6 +4,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
 import net.dumbcode.projectnublar.entity.dinosaur.DinoMoveControl;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
+import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.behavior.EntityTracker;
@@ -162,7 +163,8 @@ public final class ChaseWalk extends MoveToWalkTarget<Dinosaur> {
      * the next brain tick.
      *
      * <p>The path ends all the same when nothing walks on: the animal is at the end of that walk,
-     * as with the place that a meal holds, or it drinks, eats or rests.
+     * as with the place that a meal holds, or it drinks, eats or rests. Its last step can have
+     * taken it a block past the place that a drink holds, so that place alone does not tell.
      *
      * @param isThere whether the animal is at the end of that walk
      */
@@ -170,13 +172,19 @@ public final class ChaseWalk extends MoveToWalkTarget<Dinosaur> {
         if (isThere) {
             BrainUtil.clearMemory(animal, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
         }
-        if (isThere || this.stopCondition.test(animal)) {
+        if (isThere || drinksOrEats(animal) || this.stopCondition.test(animal)) {
             animal.getNavigation().stop();
         }
         // The library's note that a walker runs: with it in the memory none can begin.
         BrainUtil.clearMemory(animal, MemoryModuleType.PATH);
         this.path = null;
         this.cooldownFinishedAt = 0;
+    }
+
+    /** From the moment at which the animal stops for that: its pose comes some ticks later. */
+    private static boolean drinksOrEats(Dinosaur animal) {
+        return BrainUtil.hasMemory(animal, MemoryModuleTypeInit.IS_DRINKING.get())
+                || BrainUtil.hasMemory(animal, MemoryModuleTypeInit.IS_EATING.get());
     }
 
     /**

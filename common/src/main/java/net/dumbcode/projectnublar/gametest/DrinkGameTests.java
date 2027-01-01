@@ -12,6 +12,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Slot;
 import net.dumbcode.projectnublar.gametest.BodyRuleGameTests.At;
 import net.dumbcode.projectnublar.gametest.BodyRuleGameTests.SteppedRaptor;
+import net.dumbcode.projectnublar.gametest.BodyRuleGameTests.Stroller;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -102,6 +103,13 @@ public final class DrinkGameTests {
 
     /** One round of no species fills the rest of this bar. */
     private static final float VERY_THIRSTY_PERCENT = 25F;
+
+    // A walk through a pond.
+    private static final BlockPos POND_START = new BlockPos(4, 0, 12);
+    private static final BlockPos POND_GOAL = new BlockPos(20, 0, 12);
+
+    /** A raptor comes to rest from its stroll in 5 ticks, and its clip starts after 3. */
+    private static final int COME_TO_REST_TICKS = 10;
 
     /** The blend into the clip. */
     private static final int BLEND_TICKS = 10;
@@ -753,6 +761,66 @@ public final class DrinkGameTests {
                         })
                 .thenExecuteAfter(1, () -> animal.assertSteps(helper))
                 .thenExecuteAfter(1, () -> assertFightsOn(helper, animal, cow, bar[0]))
+                .thenSucceed();
+    }
+
+    /**
+     * It strolls through water that is one block deep, and it gets thirsty just before the edge of
+     * a block. The step of that tick takes it out of the block at which its drink holds its place.
+     * Its walk ends all the same, far from its goal.
+     */
+    public static void aWaderThatStartsToDrinkBeforeABlockEdgeDoesNotWalkOn(GameTestHelper helper) {
+        SteppedRaptor.prepare(helper);
+        WaterGameTests.Pond.pit(helper, 3, 21, 9, 15, 1);
+        Stroller stroller = new Stroller(helper, POND_START, POND_GOAL);
+        Dinosaur animal = stroller.animal;
+        BlockPos[] block = new BlockPos[1];
+        Vec3[] place = new Vec3[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            stroller.strolls();
+                            // The sensor keeps the water to which an animal walks. So no scan of
+                            // it gives the animal a walk to other water.
+                            BrainUtil.setMemory(
+                                    animal,
+                                    MemoryModuleTypeInit.HAS_FOUND_WATER.get(),
+                                    helper.absolutePos(POND_GOAL));
+                        })
+                .thenWaitUntil(() -> {
+                    stroller.assertStrolls();
+                    stroller.assertIsBeforeABlockEdge();
+                })
+                .thenExecute(() -> {
+                    helper.assertValueEqual(animal.waterMode(), Mode.WADE, "the water mode");
+                    block[0] = animal.blockPosition();
+                    BabyGameTests.makeThirsty(animal);
+                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertTrue(isDrinking(animal), "it does not start to drink");
+                            helper.assertFalse(
+                                    animal.blockPosition().equals(block[0]),
+                                    "its step did not cross the edge of its block");
+                        })
+                .thenExecuteAfter(
+                        COME_TO_REST_TICKS,
+                        () -> {
+                            helper.assertTrue(
+                                    animal.getNavigation().getPath() == null,
+                                    "it still walks to " + animal.getNavigation().getPath());
+                            place[0] = animal.position();
+                        })
+                .thenExecuteFor(
+                        SCAN_TICKS,
+                        () -> {
+                            helper.assertTrue(animal.isDrinking(), "it does not drink");
+                            double way = animal.position().distanceTo(place[0]);
+                            helper.assertTrue(
+                                    way < WALK_BLOCKS, "it went " + way + " blocks in its drink");
+                        })
                 .thenSucceed();
     }
 

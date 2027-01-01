@@ -160,6 +160,7 @@ import net.tslat.smartbrainlib.api.core.sensor.ExtendedSensor;
 import net.tslat.smartbrainlib.api.core.sensor.custom.NearbyBlocksSensor;
 import net.tslat.smartbrainlib.api.core.sensor.vanilla.NearbyLivingEntitySensor;
 import net.tslat.smartbrainlib.api.core.sensor.vanilla.NearestItemSensor;
+import net.tslat.smartbrainlib.api.internal.SmartBrain;
 import net.tslat.smartbrainlib.util.BrainUtil;
 import net.tslat.smartbrainlib.util.SensoryUtil;
 import org.jetbrains.annotations.NotNull;
@@ -2804,7 +2805,15 @@ public abstract class Dinosaur extends TamableAnimal
      * meal holds and the walk of anything else stay.
      */
     private void endStrollToItsOwnPlace() {
-        WalkTarget walk = BrainUtil.getMemory(this, MemoryModuleType.WALK_TARGET);
+        // The walker runs: it ends its walk itself.
+        if (BrainUtil.hasMemory(this, MemoryModuleType.PATH)) {
+            return;
+        }
+        // This runs in each tick, and a read through the brain makes an Optional each time.
+        WalkTarget walk =
+                ((SmartBrain<Dinosaur>) this.getBrain())
+                        .getMemorySlotIfPresent(MemoryModuleType.WALK_TARGET)
+                        .value();
         Owner walker = walk == null ? null : this.ledger.ownerOf(Slot.WALK, walk);
         boolean hasNoGoal =
                 walker != null

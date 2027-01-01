@@ -656,7 +656,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("anormalstrollthatarrivesstillpausesasbefore"),
                     environment("atargetthatanotherbehavioursetstays"),
                     environment("aheldplaceofamealstays"),
-                    environment("atargetsetafterthecorepassiserasedinthatticktoo"));
+                    environment("atargetsetafterthecorepassiserasedinthatticktoo"),
+                    environment("ahuntthatendstakesitsrequestforapathalonginthattick"),
+                    environment("awaderthatstartstodrinkbeforeablockedgedoesnotwalkon"));
 
     /**
      * The environments of the tests that move the world border or turn the leaf rule off: both are
@@ -4080,7 +4082,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("anormalstrollthatarrivesstillpausesasbefore", 1200),
             ownGrowthTest("atargetthatanotherbehavioursetstays", 200),
             ownGrowthTest("aheldplaceofamealstays", 300),
-            ownGrowthTest("atargetsetafterthecorepassiserasedinthatticktoo", 100));
+            ownGrowthTest("atargetsetafterthecorepassiserasedinthatticktoo", 100),
+            ownGrowthTest("ahuntthatendstakesitsrequestforapathalonginthattick", 200),
+            ownGrowthTest("awaderthatstartstodrinkbeforeablockedgedoesnotwalkon", 300));
 
     /** The shared environment of the vehicle tests that drive nowhere and change no config. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> VEHICLES =

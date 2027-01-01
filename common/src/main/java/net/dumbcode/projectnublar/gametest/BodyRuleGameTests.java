@@ -1810,7 +1810,7 @@ public final class BodyRuleGameTests {
                     hunter.step(
                             At.BRAIN,
                             () -> {
-                                hunter.waitsForAPath();
+                                hunter.waitsForAPathTo(hunter.goal);
                                 hunter.setsItsWalk();
                                 scene.hunterGetsItsPrey();
                             });
@@ -1849,7 +1849,7 @@ public final class BodyRuleGameTests {
                     hunter.step(
                             At.BRAIN,
                             () -> {
-                                hunter.waitsForAPath();
+                                hunter.waitsForAPathTo(hunter.goal);
                                 hunter.losesItsWalk();
                                 scene.hunterGetsItsPrey();
                             });
@@ -2003,6 +2003,44 @@ public final class BodyRuleGameTests {
                 .thenSucceed();
     }
 
+    /** The prey is gone when its hunter lets go, and the hunter waits for a path to it. */
+    public static void aHuntThatEndsTakesItsRequestForAPathAlongInThatTick(GameTestHelper helper) {
+        TwoStrolls scene = new TwoStrolls(helper);
+        Stroller hunter = scene.hunter;
+        helper.startSequence()
+                .thenExecuteAfter(LandPathGameTests.STAND_TICKS, scene::hunterGetsItsPrey)
+                .thenWaitUntil(() -> {
+                    hunter.assertHasWalked();
+                    hunter.assertFights();
+                    helper.assertTrue(runsAt(hunter.animal, scene.cow), "it does not run at it");
+                })
+                .thenExecute(() -> {
+                    hunter.step(
+                            At.BRAIN,
+                            () -> {
+                                hunter.waitsForAPathTo(STROLL_COW);
+                                BrainUtil.setTargetOfEntity(hunter.animal, null);
+                            });
+                    hunter.step(
+                            At.PICK,
+                            () -> {
+                                hunter.assertFights();
+                                hunter.assertWaits();
+                            });
+                    hunter.step(
+                            At.MOVE,
+                            () -> {
+                                helper.assertTrue(
+                                        hunter.animal.getBrain().isActive(Activity.IDLE),
+                                        "its brain is still in its fight");
+                                hunter.assertWalksTo(null);
+                                hunter.assertMovementEnded();
+                            });
+                })
+                .thenExecuteAfter(1, hunter::assertDroppedItsStep)
+                .thenSucceed();
+    }
+
     /** The writer of a walk to food or water, which no activity takes along when it is left. */
     private static Owner newOwnerOfNeed() {
         return new Owner(Activity.CORE, Kind.NEED_WALK);
@@ -2116,7 +2154,7 @@ public final class BodyRuleGameTests {
         }
 
         /** Takes all places for a path search in this tick, so its next request has to wait. */
-        private void waitsForAPath() {
+        private void waitsForAPathTo(BlockPos goal) {
             ServerLevel level = this.helper.getLevel();
             SearchAdmission gate = SearchAdmission.of(level, TravelKeys.pathBudgetPerTick());
             UUID other = UUID.randomUUID();
@@ -2125,7 +2163,7 @@ public final class BodyRuleGameTests {
                 isOpen = gate.admit(other, level.getGameTime());
             }
             gate.withdraw(other);
-            BlockPos place = this.helper.absolutePos(this.goal);
+            BlockPos place = this.helper.absolutePos(goal);
             this.animal.ownNavigation().searchAvoiding(place, place.north(2));
         }
 
@@ -2141,11 +2179,23 @@ public final class BodyRuleGameTests {
             return this.animal.getNavigation().getPath();
         }
 
-        /** It is on its way, and its speed does not change any more. */
-        void assertStrolls() {
+        private void assertHasWalked() {
             this.helper.assertTrue(
                     this.walkedTicks >= DrinkGameTests.WALKED_TICKS,
                     "it has walked for only " + this.walkedTicks + " ticks");
+        }
+
+        /** Its next step takes it into the next block of its lane, with a tenth of it to spare. */
+        void assertIsBeforeABlockEdge() {
+            double x = this.animal.getX();
+            this.helper.assertTrue(
+                    Mth.floor(x + 0.9 * this.blocks) > Mth.floor(x),
+                    "its next step ends in its block");
+        }
+
+        /** It is on its way, and its speed does not change any more. */
+        void assertStrolls() {
+            this.assertHasWalked();
             this.assertWalksTo(this.stroll);
             this.assertHasOrderOf(this.stroll);
             this.assertPathLeadsTo(this.stroll);
