@@ -4890,26 +4890,29 @@ Both loaders.
 
 ### F2.3: Behaviour model and gene effects
 
-F2.3 builds one brain for every dinosaur: an activity ladder, need and stress bands, idle acts and the readers that turn genes into behaviour. The later M2 packages fill the ladder.
+F2.3 builds one brain for every dinosaur: an activity ladder, need bands, acts with a reason, looks that search, and the readers that turn genes into behaviour. The later M2 packages fill the ladder.
 
-- **Size:** L
+- **Size:** XL
 - **Depends on:** F2.1, F2.2
 - **Takes from them:** the status bytes and the Debug Stick readout of F2.1, the walking of F2.2, and `GenomeEffects` of F1.5 (done).
+- **Task plan:** `docs/superpowers/plans/2026-12-31-f2.3-behaviour-model.md` (29 tasks, approved by the lead on 2026-12-31). Claude 2 builds it on `m1/f2.3`.
 - **Specs:** feature spec "Dinosaur behaviour", with its section "How genes change behaviour". Codebase analysis sections 11.6, 11.9, 11.10, 11.12, 11.16, 7.3.
 - **Research designs:** `BD-<n>` is design D<n> in `reports/Book of Dragons and FAUNA Engine designs.md`. The task plan takes the detail from there.
-- **Touches:** `J/entity/dinosaur/Dinosaur` (brain activity registration), `J/entity/dinosaur/animation/AnimationChoice`, `DinoOneShots`, `OneShotAction`, `StartleWatch`, `J/api/gene/GenomeEffects` (reads only), new package `J/entity/dinosaur/behaviour/` (`NeedBands`, `IdlePool`, `BehaviourGenes`), species data files, `docs/config-reference.md`.
+- **Touches:** `J/entity/dinosaur/Dinosaur` (brain activity registration), `J/entity/dinosaur/animation/AnimationChoice`, `DinoOneShots`, `OneShotAction`, `StartleWatch`, `J/entity/dinosaur/GenomeEffects` and `J/api/dinosaur/GeneFactors` (percent without variation), new leaf package `J/entity/dinosaur/behaviour/` (`NeedBands`, `BehaviourGenes`, `GeneTuning`, `WriteLedger`, `ActRules`, `StrollRules`, `Familiarity` and others), `LadderGates`, `FoodFinds`, `LookSearch`, `IdleActs`, species data files, `docs/config-reference.md`.
 
-**In game:** each dinosaur does one thing at a time, and the most urgent thing wins. It fills spare time with its own idle acts, and its genes change how it behaves.
+**In game:** each dinosaur does one thing at a time, and the most urgent thing wins. In calm time it walks and stands in the rhythm of its species, and its small acts have a reason. Its genes change how it behaves.
 
 #### At a glance
 
-- **Body and voice.** Content animals sit, sniff and call softly. Hungry, thirsty, lonely or stressed animals pace, call more and sit less.
+- **Small acts have a reason.** A dinosaur may look at who walks by, shake its head after a drink or yawn near its bedtime. It does not do so every time.
+- **Looks find things.** Near by it smells food and water. Farther off it finds only what it looks at and can see.
+- **Strolls per species.** Each species has its own walks and stands.
 - **Genes.** Genes change all of this. A wolf-DNA raptor needs a bigger pack.
 
 #### Scope
 
 - [ ] **Activity ladder.** Register the SmartBrainLib 2 activities in this priority order: CORE (always), AVOID, FIGHT, HUNT, FEED, REST, HERD_TRAVEL, BREED, SOCIAL, IDLE.
-  - Each activity has a start condition and a stop condition built on memories, with no per-tick polling.
+  - Each rung but FIGHT and IDLE has one gate memory (`AVOID_DUE`, `HUNT_DUE`, `FEED_DUE`, `REST_DUE`, `HERD_TRAVEL_DUE`, `BREED_DUE`, `SOCIAL_DUE`). `LadderGates` writes the gates of HUNT, FEED and REST inside the brain tick, after the sensors: when one of their inputs changes, and every 5 ticks.
   - Owner packages add their behaviours to the activity. A missing behaviour leaves the activity empty, and the next rung runs.
   - The map below links the 2024 board AI card to the activities.
 
@@ -4935,31 +4938,32 @@ F2.3 builds one brain for every dinosaur: an activity ladder, need and stress ba
   - Socialising is in. Loneliness is a stress cause, not a need of its own.
   - Play is in: content young chase each other with existing clips, with no damage.
 - [ ] **Rules across the ladder.** Each rule is a start condition with its own GameTest. A rule about a behaviour that does not exist yet uses a test behaviour.
-  - REST does not start while hunger or thirst is urgent.
+  - REST is not due in the sleep window while hunger or thirst is urgent. An animal whose stamina is below the tired line, or that is water-tired, may rest all the same when it is down or has nothing to go to, and gets up as soon as it is at the line. A standing animal that knows its food or water goes there.
   - HUNT does not start while the animal knows a stocked feeder of its diet that it can reach. FEED runs, and the animal eats there (D979). F2.19 and F3.5 add the exceptions (audit 880).
+  - HUNT is due only with prey in sight or for a search that nothing nearer serves. In its sleep window it is due only for prey within 12 blocks or with urgent hunger. A hunter with no prey in sight searches as every animal with a need does.
   - IDLE holds the F2.21 noise check, `InvestigateNoise`, below flee, fight, hunt and sleep (D713).
-  - AVOID and FIGHT ignore the REST schedule.
-- [ ] **An interrupted behaviour lets go (BD-33, row M1b).** One ledger per animal records which behaviour wrote each shared slot: walk and look targets, food and water targets, pose flags (eating, drinking, attacking, roaring) and feeding claims. When an activity leaves the active set, each slot that its behaviours still own is cleared in that tick, and a walk path stops. A normal end clears nothing, so a walk handed to the path walker goes on. Only a walk target that is already within reach and that this walk still owns is cleared at once, so the animal goes on to its next spot (audit 73).
-- [ ] **Ladder per species (BD-33, row M6b).** A Java capability set per entity type (hunt, hunt styles, spit, cornered defence) decides which ladder behaviours a brain gets. A Gallimimus brain holds no hunt behaviour. Each left-out behaviour is logged once per species load. Data can narrow a capability, never add one.
+  - No schedule exists. AVOID and FIGHT stand above REST in the ladder, so the sleep window cannot stop them.
+- [ ] **An interrupted behaviour lets go (BD-33, row M1b).** One ledger per animal records which behaviour wrote each shared slot: walk and look targets and pose flags (eating, drinking, attacking, roaring). When an activity leaves the active set, each slot that its behaviours still own is released before the animal's next movement, and a walk path stops. A walk that replaced the old one is kept. A drink or a meal that is cut gives what it had earned until the cut, once. The step that the old walk asked for in that tick is dropped. A normal end clears nothing, so a walk handed to the path walker goes on. Only a reached walk target that a stroll or a search still owns is cleared at once (audit 73). The slots for food targets and feeding claims come with F2.9.
+- [ ] **Ladder per species (BD-33, row M6b).** A Java capability set per entity type (hunt, hunt styles, spit, cornered defence: Gallimimus and Parasaurolophus) decides which ladder behaviours a brain gets. A Gallimimus brain holds no hunt behaviour. Each left-out behaviour is logged once per species load. Data can narrow a capability, never add one.
 - [ ] **Activity ids (BD-33, row M10a).** Each ladder activity has a fixed debug byte and name: CORE 0, AVOID 1, FIGHT 2, HUNT 3, FEED 4, REST 5, HERD_TRAVEL 6, BREED 7, SOCIAL 8, IDLE 9. The F2.1 debug byte is this id. A check at start fails on a duplicate id, a blank name or an activity with no entry. The client shows an unknown byte as "unknown (n)".
 - [ ] **Line tests never load a chunk (BD-33, row G132a).** One loaded-line test serves every dinosaur sight and aim line: the `hasLineOfSight` override and every direct clip caller. It walks vanilla's block traversal and stops at the first chunk that is not loaded. A line into such a chunk counts as blocked from there.
 - [ ] **Spin log in development runs (BD-33, row G133d).** An animal on the ground that turns 720° or more in 100 ticks and moves less than 1.5 blocks writes one log line: activity, behaviours, walk target, path. Then it waits 600 ticks. A release build does none of this.
 - [ ] **Need bands.** One pure function maps a need value to SATISFIED, WANTS, URGENT or HARMFUL from per-need lines in config.
-  - Hunger: 0.75, 0.25, 0. Thirst: the same. Stamina: 0.75, 0.33, 0.
-  - Company is not a need band of its own. From F2.10 on, the "alone" stress cause runs from the first step for an adult with no other adult of its species in its group (D271). Two or more adults together are never alone, even below `group_size_min`, so a cloned pair can breed up to a pack or herd. It shows as urgent once stress reaches the uneasy band.
+  - Hunger: 0.75, 0.25, 0. Thirst: wants from the species key `uncomfortable_threshold`, urgent 0.25. Stamina: 0.75, 0.33, 0.
+  - The bands stand beside `IS_HUNGRY`, `IS_THIRSTY` and `IS_TIRED` and never replace them.
+  - F2.5 decides whether company has a band. From F2.10 on, the "alone" stress cause runs from the first step for an adult with no other adult of its species in its group (D271). Two or more adults together are never alone, even below `group_size_min`, so a cloned pair can breed up to a pack or herd. It shows as urgent once stress reaches the uneasy band.
   - Young do not count toward the group size until they are adult.
-  - A band change is an event. It writes or clears the need memories that a later package registers once, never each tick.
-  - The band and the stress band reach the client only on change, inside the F2.1 debug-status bytes.
+  - The bands reach the client in a third status byte, `NEED_BANDS`, on a change only. It has room for the stress band of F2.5.
 - [ ] **Species behaviour profile in species data.** M0.B00 adds the record. F2.3 adds these keys, each with a `_basis` note:
   - `activity_window`: diurnal, nocturnal or cathemeral. Tyrannosaurus, Velociraptor and Dilophosaurus are cathemeral. Triceratops, Brachiosaurus and Gallimimus are diurnal. Today each species config sets `activity_window` (M0.P2). Only the three cathemeral configs also set `sleep_windows`. A diurnal species uses the built-in window, 16,000 to 24,000 ticks.
   - `sleep_windows`: two windows per cathemeral species, in ticks (config defaults, tuned in playtest). See the table below.
-  - `idle_pool`: the list of idle acts and clips the species has (table below), with weights.
+  - `behaviour.idle`: the daily life of a species. It holds `strolls` (kinds with a walk and a stand), `looks`, `act_chances`, `relaxed_after_ticks`, `used_to_ticks` and `shallows`.
   - `call_interval_ticks`: see the table below. Babies use half the interval.
-  - `look_at_player`: true for herbivores, false for carnivores until F2.21 detection fires.
   - Temperament: computed from `flee_or_stand`, diet and the aggression gene. No new key unless the mapping needs one.
     - Gallimimus scared. Brachiosaurus neutral (it defends). Triceratops neutral.
     - The three carnivores are aggressive when hungry or by gene, else neutral.
     - An aggression gene of +50 % or more makes a fed neutral species aggressive.
+    - A neutral or aggressive plant eater fights back. A scared one fights only when cornered (D711, D1238).
 
   | Species | Cathemeral sleep windows (ticks) | Call interval (ticks) |
   | --- | --- | --- |
@@ -4969,57 +4973,65 @@ F2.3 builds one brain for every dinosaur: an activity ladder, need and stress ba
   | Triceratops | n/a (diurnal) | 3,000 (2 to 3 minutes) |
   | Brachiosaurus | n/a (diurnal) | 3,000 (2 to 3 minutes) |
   | Gallimimus | n/a (diurnal) | 1,200 (about 1 minute) |
+  | Parasaurolophus | n/a (diurnal) | 1,800 |
 
   | Temperament | Hunts | Fights back and alerts | Panics when hurt |
   | --- | --- | --- | --- |
   | aggressive | when hungry, or by the aggression gene | yes | no |
   | neutral | when hungry | yes | no |
-  | passive | never | no | yes |
   | scared | never | no | yes |
 
   - Only a species whose diet includes meat hunts (D390). A herbivore with any temperament or aggression gene fights back, defends and alerts, but never starts a hunt.
 - [ ] **Species examples in the data tests (BD-33, row M7b).** Two test files: a minimal species file with the required keys only, and a full file with every optional key and every nested record. A test fails when a codec reads a key that the full file lacks. So each package that adds a species key adds it to the full file in the same commit.
-- [ ] **Sleep windows.** REST switches by `SmartBrainSchedule.byDaytime` per `activity_window`. The F2.5 sleep behaviour reads the window from here.
+- [ ] **Sleep hours.** Each animal has its own windows: the window of its species, moved by its genes, its age and its own offset. `LadderGates` writes `REST_DUE` from them. The eating and drinking hours move with them.
   - Diurnal: 16,000 to 24,000.
   - Nocturnal: 4,000 to 12,000 (10:00 to 18:00, 8 h).
   - Cathemeral: the species' own `sleep_windows`.
   - Each animal rolls a fixed offset of up to ±500 ticks at hatch and saves it.
-  - A baby takes one extra nap each day and a longer night sleep (values in the task plan).
-  - A diurnal herbivore that the nocturnal gene moves to cathemeral gets windows of its own, `shifted_sleep_windows`: Triceratops 18,000 to 22,000 and 5,000 to 7,000. Brachiosaurus 19,000 to 22,000 and 9,000 to 10,000. Gallimimus 17,000 to 21,000 and 3,500 to 5,000.
+  - A baby takes a nap of 3,000 ticks (2 minutes 30 seconds), round midday for a day animal. Its longest sleep is 1,500 ticks longer.
+  - Below +50 % the Nocturnal gene moves bed and waking by the same time, up to 2,000 ticks. From +50 % on the window steps once. Flipped day and night moves it by 12,000 ticks.
+  - A diurnal herbivore that the nocturnal gene moves to cathemeral gets windows of its own, `shifted_sleep_windows`: Triceratops 18,000 to 22,000 and 5,000 to 7,000. Brachiosaurus 19,000 to 22,000 and 9,000 to 10,000. Gallimimus 17,000 to 21,000 and 3,500 to 5,000. Parasaurolophus 17,500 to 21,500 and 4,000 to 6,000.
   - An animal with a shifted window keeps its own window. F2.10 tests it inside a herd.
-- [ ] **Idle pool per species.** IDLE runs one SBL `OneRandomBehaviour` over the species' `idle_pool`.
-  - Each act runs for its clip length or its duration, then the pool picks again. Rare acts have cooldowns.
-  - The pool never picks the same clip variant twice in a row while another act is free. The server picks, as before (D411, AzureLib review AZ12).
-  - Acts with a missing clip drop out of the pool until the Art list row is Done. Never play another species' clip.
-  - Start weights are below (proposal, lead decides).
+- [ ] **Strolls per species.** A calm animal walks and stands by the kinds of its species (D1247). The walk and stand times stand in the task plan, "The numbers".
+  - The genes for energy, aggression and stress tolerance change them by up to a third.
+  - On land with a shallow pond near, it sometimes stands in the water for 10 to 30 s. The Velociraptor never does.
+- [ ] **Acts with a reason (D1248).** No pool, no weights, no timer. With no reason an animal stands and breathes. A reason gives a chance below 1, never a certain act.
+  - Somebody near comes first, then a need, then the rest. Players, animals of other species, strangers and vehicles count; its own group counts seldom. After about 2 minutes an animal is used to somebody who stays.
+  - The check look of a calm animal comes about every 30 s, twice as often for the Gallimimus and the Parasaurolophus. Its time is drawn anew each time, from half to one and a half times that.
+  - The same act never comes twice in a row while another has a reason (D411). The server picks each act, and every client shows the same one.
+  - An act needs a clip of the drawn model. Never play another species' clip. No sit (D176).
+  - The greet is built and off until F2.15 brings its sound. Idle grazing comes with F2.9 as one more relaxed act.
+  - An animal of its own species startles another only when it comes running.
 
-  | Act | Weight | Duration or cooldown | Notes |
-  | --- | --- | --- | --- |
-  | Stand with main idle and code sway | 6 | 40 to 120 ticks | The sway of F2.2 stays on |
-  | One clip variant (each) | 1 | clip length | See species table |
-  | Look at an animal of its species, or a still player, within 8 blocks | 2 | 45 to 90 ticks | It faces it. F2.13 adds the head look |
-  | Short wander | 2 | until arrival | Every adult until F2.10, which sets who wanders in a group |
-  | Sit briefly | 1 | 200 to 400 ticks, cooldown 3,600 | Sit clip. Off for a species with no sit clip of its own (D176) |
-  | Greet an animal of its species within 8 blocks | 1 | clip length, cooldown 1,200 | Speak clip, species that have it |
-  | Sentry | none until F2.10 | clip length | F2.10 sets who stands watch and when |
-  | Idle graze | 2 | clip length | Herbivores only. Off until F2.9 brings "Idle grazing" |
+  | Key | Chance | Rex | Trike | Brachio | Galli | Raptor | Dilo | Para | Reason |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | `look_around` | 0.5 | yes | yes | yes | yes | yes | yes | yes | after a startle when the danger is gone |
+  | `sniff_air` | 0.5 | yes | yes | yes | yes | yes | yes | yes | somebody new within 16 blocks; at a stop of a search when it fits into the stop |
+  | `sniff_ground` | 0.5 | yes | yes | yes | - | yes | yes | yes | a plant eater on grass; a hungry meat eater that searches |
+  | `sneeze` | 0.125 | yes | - | yes | - | yes | yes | yes | right after a ground sniff |
+  | `shake_head` | 0.33 | yes | yes | yes | - | yes | yes | yes | after a drink or a meal; in rain one draw in 1,200 ticks |
+  | `shake_body` | 0.5 | yes | yes | yes | - | yes | yes | yes | after it gets up from sleep. After a swim the chance is 0.75 |
+  | `yawn` | 0.33 | yes | - | yes | - | yes | yes | yes | one draw for each of three moments: once in the 2,400 ticks before bed while it is still up, once in the 600 ticks after it got up, once when its stamina has fallen below the line |
+  | `scratch` | 0.33 | yes | - | yes | - | yes | yes | - | relaxed act |
+  | `second_pose` | 0.5 | - | - | yes | - | yes | - | - | relaxed act |
+  | `claw_tap` | 0.5 | - | - | - | - | yes | - | - | it watched somebody for 100 ticks after a look at them, and it is hungry or they are inside its personal space |
+  | `peek` | 0.67 | - | - | - | - | yes | - | - | the one it watched is in range and a block or leaves are between them |
+  | `head_tilt` | 0.67 | - | - | - | - | yes | yes | - | somebody stands within 8 blocks, not seen for 2,400 ticks |
+  | `snort` | 0.5 | yes | - | - | - | - | - | - | a warning, one draw for each visit |
+  | `two_legs` | 0.33 | - | - | - | - | - | - | yes | somebody arrives 12 to 24 blocks away; arrival at a new place |
+  | `greet` | 0.0 | yes | yes | yes | - | yes | yes | yes | built and switched off until F2.15 |
 
-  Idle clips per species (clip status lives in the Art list):
-
-  | Species | Idle clip variants in the pool |
-  | --- | --- |
-  | Tyrannosaurus | look left, look right, sniff air, sniff ground, shake head, shake body, scratch, speak, startled, yawn, sneeze |
-  | Velociraptor | idle 2, look left, look right, sniff air, sniff ground, shake head, shake body, scratch, speak, startled, sneeze, yawn |
-  | Dilophosaurus | idle 2, curious, speak, look left, look right, sniff air, sniff ground, head shake, shake body, scratch, startled, call 2, yawn, sneeze |
-  | Triceratops | idle 2, look left, look right, sniff air, sniff ground, head shake, shake body, scratch, startled, speak, yawn, sneeze |
-  | Brachiosaurus | idle 2, look left, look right, sniff air, sniff ground, shake head, shake body, scratch, startled, speak, yawn, sneeze |
-  | Gallimimus | idle 2, ground peck, look left, look right, sniff air, sniff ground, head shake, shake body, scratch, speak, startled, yawn, sneeze |
+- [ ] **A look is a real search (D1249).** Within 10 blocks an animal smells food and water, also through a wall. Up to 32 blocks it finds only what lies on the side it looks at and is in plain sight.
+  - An animal that knows no food or water for its need searches: it stands half as long, walks at a brisk pace, and only sniffs and looks. Below 25 % it stops for one look only, to one side at this stop and to the other side at the next.
+  - At a new place it looks both ways and walks toward the best place that it saw. On known ground it does so for about half of its walks.
+  - At a blocked way the route search decides. The animal looks toward the way that was found and then walks it. With no way it looks to both sides and backs out.
+- [ ] **Wet shake.** After a swim an animal shakes itself, three times in four. The drops are F2.14.
 
 #### Scope: behaviour genes
 
 Feature spec "Dinosaur behaviour", section "How genes change behaviour".
 
-- [ ] **`BehaviourGenes`.** One reader turns the `GenomeEffects` values (F1.5) into behaviour parameters. Each owner package calls it. No behaviour code reads the raw genome.
+- [ ] **`BehaviourGenes`.** One reader, with the per-animal `GeneTuning`, turns the gene percents without the clone variation into behaviour parameters. Each owner package calls it. No behaviour code reads the raw genome.
 
   | Gene | Behaviour parameter | Owner |
   | --- | --- | --- |
@@ -5027,26 +5039,28 @@ Feature spec "Dinosaur behaviour", section "How genes change behaviour".
   | Intelligence | See notes below | F2.9, F2.19, F2.21 |
   | Social | `group_size_min` and `group_size_max` × (1 + gene %), rounded, at least 1 | F2.10 |
   | Tamability | Trust threshold ÷ (1 + gene %), floor a quarter. No effect before Release 1 | R03 |
-  | Nocturnal | Window step at ±50 %. Edge shift up to 2 hours below that | F2.5 |
+  | Nocturnal | Window step at ±50 %. Bed and waking move by up to 2 hours below that | F2.3 |
   | Stomach capacity, eat rate, thirst, energy | Need maximum, drain, bite time, stamina maximum | F2.5, F2.9 (bite time) |
   | Size | Dominance input, reach band, fit-box width (feeding spots, spacing) | F2.1, F2.2, F2.9, F2.10, F2.18 |
   | Speed, strength, defense | Chase speed, prey threat, retreat at a threat ratio of 2 | F2.19, F2.21 |
   | Jump, underwater capacity, heat resistance | Step and jump height (a strong edit clears the 3-block fence, stays below the 8-block fence), water path cost, fire path cost | F2.1, F2.2 |
-  | Agility | Body turn rate × (1 + `genes.agility.turn_rate_spread` × u) (D757, BD-16) | F2.1 |
+  | Agility | Body turn rate × (1 + `genes.agility.turn_rate_spread` × u) (D757, BD-16). It reads the percent without variation (F2.3) | F2.1 |
+  | Energy, Aggression, Stress Tolerance | Stand and walk times of a calm animal, each by up to a third at ±100 % (D1247) | F2.3 |
   | Special genes, diet genes, quirks | As F2.20 builds them, with the behaviour rows of the spec | F2.20 |
-  | Abnormal behaviour | One `risk_behaviours` entry at hatch | F1.5, F2.3 |
+  | Abnormal behaviour | One `risk_behaviours` entry at hatch (F1.5). Flipped day and night, and "more aggressive" (+30 points, not for the hunt shift), are read here | F1.5, F2.3 |
   | Stress Tolerance (design doc name: Lower Threshold Stress) | `stress_threshold` ± 15 points (D724). Drowsy chance × 0.75 to × 1.25, so 1/40 to 1/24 per second. Retreat threat ratio 1.5 to 2.5 around 2, also in the D523 re-check (D722) | F2.5, F2.21 |
   | Heredity | See notes below | F2.22 |
 
   - **Intelligence (I):** I = clamp(m × (1 + gene %) × 1.15 with hyper intelligence, 0, 10), m = the middle of the species' intelligence rating range. No roll at hatch and no clone variation. One rating reader serves every user of I (D726, BD-4). Search radius and retry factor 0.75 + 0.05 × I. Failed-target time × (1 + 0.05 × I). Detection + I points. Remembered food and water spots per need: 1, 2 or 3 (F2.9, D386).
   - **Heredity:** midpoint plus variation. Choice genes come from one parent. Quirks: 50 % per parent that has it. Risk behaviour: from one parent, with a 50 % chance.
   - **Gene effects (BD-5, row I3):** each approved effect keeps its gene and curve in Java (D30) and has one spread number in config. u = gene % ÷ 100, clamped to ± 1. The value is base × (1 + spread × u), or base + spread × u for the stress threshold and the retreat ratio. The warning cooldown takes the sign the other way, base × (1 − spread × u), so more aggression warns sooner. An unedited animal (u = 0) gets the base exactly. Clone variation and hyper intelligence do not enter u. A config reload rebuilds each animal's cached factors once, at its next read. The Debug Stick (creative or operator) shows one effect per sneak-use: value, gene and base.
+  - The spread keys of Aggression and Stress Tolerance are built here. Their callers come with F2.5 and F2.21.
   - **Hunt shifts (D709, BD-4):** `BehaviourGenes` also gives the aggression shift = clamp(aggression gene fraction, −1, 1) and the intelligence shift = clamp(intelligence gene fraction + 0.15 for hyper intelligence not carried from hatch, −1, 1). Both come from edits and heredity only, never from clone variation. F2.19 reads them for the hunt.
 - [ ] Each mapping that has no primary value carries a `_basis` note in the config reference.
 
 #### Scope: from the audit of 2026-12-22
 
-- [ ] An animal stops staring at a player who walked away. A look target ends when the animal no longer sees it. Only a behaviour with a set look time, such as the look toward a sound, keeps it for that time. (audit 77)
+- [ ] An animal stops staring at a player who walked away. A look target ends when the animal no longer sees it. Only a behaviour with a set look time, such as the look toward a sound, keeps it for that time. Before F2.13 a calm look is a clip and sets no look target. (audit 77)
 - [ ] A far or slowed dinosaur still drinks and eats. Every delayed act happens on the first tick at or after its time, and only once. An act that is interrupted before its time never happens. The bite, the strike and the laying of later packages use the same base. An animal can miss the exact tick at the edge of the ticking area or with a speed mod. (audit 246)
 - [ ] A tester sees why an animal changed its mind. The Debug Stick shows the last change, for example "stopped eating, saw T. rex, 3 seconds ago". (audit 872)
 
@@ -5055,46 +5069,52 @@ Feature spec "Dinosaur behaviour", section "How genes change behaviour".
 | Key | Default |
 | --- | --- |
 | `needs.band.hunger.wants`, `.urgent` | 0.75, 0.25 |
-| `needs.band.thirst.wants`, `.urgent` | 0.75, 0.25 |
+| `needs.band.thirst.urgent` | 0.25 |
 | `needs.band.stamina.wants`, `.urgent` | 0.75, 0.33 |
-| `behaviour.idle.weight.<act>` | 6, 1, 2, 2, 1, 1, 2 (idle graze) (proposal, lead decides) |
-| `behaviour.idle.sit_cooldown_ticks` | 3,600 (proposal, lead decides) |
-| `behaviour.idle.greet_cooldown_ticks` | 1,200 (proposal, lead decides) |
+| `behaviour.idle.greet_cooldown_ticks` | 1,200 |
 | `behaviour.look_at_player_radius` | 8 |
-| Species data `sleep_windows` | per species, see F2.3 "Species behaviour profile" |
+| `behaviour.look.smell_blocks`, `.far_blocks`, `.sector_degrees` | 10, 32, 120 |
+| `behaviour.look.columns_per_tick` | 4,096 |
+| `behaviour.look.walk_by_look_share` | 0.5 |
+| `behaviour.search.pace_wish` | 0.7 |
+| `behaviour.hunt.sleep_prey_blocks` | 12 |
 | `sleep.offset_max_ticks` | 500 |
-| Species data `activity_window`, `call_interval_ticks`, `idle_pool`, `look_at_player` | see "Species behaviour profile" |
-| `genes.aggression.temperament_line` | +50 % |
+| `sleep.baby_nap_ticks`, `sleep.baby_night_extra_ticks` | 3,000, 1,500 |
+| `genes.aggression.temperament_line` | 50 |
 | `genes.nocturnal.edge_shift_hours_max` | 2 |
+| `genes.aggression.warning_cooldown_spread`, `.notice_range_spread` | 1/3, 0.15 |
+| `genes.stress_tolerance.threshold_spread`, `.drowsy_spread`, `.retreat_ratio_spread` | 15, 0.25, 0.5 |
+| `genes.stroll.energy_spread`, `.aggression_spread`, `.stress_tolerance_spread` | 1/3 each |
+| Species data `behaviour.idle`, `activity_window`, `sleep_windows`, `call_interval_ticks` | per species, see "Species behaviour profile" |
 | `genes.agility.turn_rate_spread` | 0.3, range 0 to 0.6 (D757) |
 
 #### Produces
 
 - The registered activity ladder with start and stop conditions.
-- `NeedBands` (pure), the stress band edges.
-- `IdlePool` with per-species data.
-- `BehaviourGenes`, the extended debug-status bytes.
+- `NeedBands` and `StressBands` (pure), `ActRules` and `IdleActs`, `BehaviourGenes` and `GeneTuning`, `WriteLedger`, `LookSearch`.
+- The status bytes `ACTIVITY` and `NEED_BANDS`.
 
 #### Art
 
 See Art list → each species. Shared with F2.12.
 
 - Idle clips: idle 1, idle 2, yawn, sneeze, sit, curious, ground peck, sentry, startled, shake body, scratch, speak.
-- A species whose idle clips are missing plays a shorter pool until those clips land. The rows are a gate of F2.12 and the M2 exit gate, not of this package.
+- The Gallimimus `yawn`, `sneeze` and `speak` clips are imported from the asset repository by Claude 1.
+- A species whose clips are missing plays fewer acts until those clips land. The rows are a gate of F2.12 and the M2 exit gate, not of this package.
 
 #### Acceptance (both loaders)
 
 - Unit tests: `NeedBands` at 0.751, 0.749, 0.251, 0.249 and 0 for hunger. Stress band edges with hysteresis.
 - GameTest: when two activities can start, the higher rung runs, for each adjacent pair of rungs. A rung with no behaviour yet gets a test behaviour.
-- Over 2,400 ticks a calm animal plays at least 3 different idle acts, and plays no clip of another species (log check).
-- Unit test: an idle pool with two or more free acts never returns the same clip variant twice in a row (D411).
-- Unit test, one quiet animal over 1,200 ticks (BD-33, row B114b): a fixture pool with a rare act (cooldown 3,600) and two filler acts, and a random source that draws them in turn. The rare act plays once, each pick waits for the last act to end, and no act plays twice in a row. The shipped Gallimimus pool holds no sit act.
-- GameTest, no reroll (BD-33, row B13c): a data reload that changes a Velociraptor's health and speed, adds a skin and changes its idle pool, then a save and load, then a client resource reload. Its genome, colour layers, clone variation draws and skin stay equal. The derived stats follow the new data, and its missing health stays.
+- GameTest: a Tyrannosaurus that a player passes and that then drinks shows at least 3 different acts, each with its reason. Alone and content it does only the acts of "nobody near". Every act is a clip of the drawn model.
+- Unit test: no act is picked twice in a row while another has a reason (D411). A quiet stand has at most one relaxed act: one when its draw passes, none when every draw fails. No shipped species has a sit act.
+- Unit test: every chance of a small act in the shipped species files is below 1.
+- GameTest, no reroll (BD-33, row B13c): a data reload that changes a Velociraptor's health and speed, adds a skin and changes its daily life, then a save and load, then a client resource reload. Its genome, colour layers, clone variation draws and skin stay equal. The derived stats follow the new data, and its missing health stays.
 - Unit tests, `BehaviourGenes`: wolf DNA at full effect gives a Velociraptor pack minimum 5 and maximum 11 (3 and 6 × 1.75, rounded). Intelligence 7 gives a search factor of 1.10. No reader takes the raw genome.
   - An unedited Velociraptor reads intelligence 8.05 and an unedited Dilophosaurus 3, also with clone variation draws of −8 % and +8 % (D726).
   - At gene 0 each gene effect returns its base. Stress Tolerance +12 % on a threshold of 50 gives 52. The drowsy chance at ± 100 % is 1/24 and 1/40. With every spread at 0, ± 100 % gives the base. A config reload rebuilds each animal once (BD-5).
-- Give a lone Triceratops a walk target that it already stands on: the target is gone in the same tick, and a new one comes within 200 ticks. A target that another behaviour set stays. F2.9 repeats it after a drink 3 blocks from the water. (audit 73)
-- A player whom a Triceratops looks at walks behind a wall: the look memory is gone within 40 ticks. When he comes back, the animal looks again. A timed look at an empty spot runs to its end. (audit 77)
+- Give a lone Triceratops a walk target that it already stands on: the target is gone in the same tick, and a new one comes within 200 ticks when its stand is over. A target that another behaviour set stays. F2.9 repeats it after a drink 3 blocks from the water. (audit 73)
+- A player whom a Triceratops looks at walks behind a wall: the look memory is gone within 40 ticks. When he comes back, the animal looks again with its look clip. A timed look at an empty spot runs to its end. (audit 77)
 - A brain runs on every 2nd, 3rd, 7th or 20th tick, and then on 101 ticks in a row: one delayed act counts exactly once in each case. Interrupted, it counts zero times. F2.9 repeats it with a drink and a meal, F2.11 with a strike and F2.22 with a laying. (audit 246)
 - An animal whose FEED ends because another activity starts: the stick shows both names, the cause and the time since then. (audit 872)
 
@@ -5432,10 +5452,10 @@ F2.5 gives each dinosaur hunger, thirst, stamina, sleep and stress, and makes ea
   - STRESSED at `stress_threshold` and above: default 50, one value per species, no gender split.
   - UNEASY starts `needs.stress_uneasy_margin` (20) below it.
   - The F2.5 hysteresis applies to each edge.
-- [ ] **Band shifts the pool.** Weights scale by the stress band (config).
-  - UNEASY: sit × 0.5 and calls × 2.
-  - STRESSED: sit × 0 and calls × 3.
-  - A WANTS hunger band raises sniff acts × 2. A WANTS stamina band raises yawn × 2 (proposal, lead decides).
+- [ ] **The band changes the reasons (proposal, lead decides).** F2.3 has no pool and no weights.
+  - UNEASY: check looks twice as often, and no relaxed act.
+  - STRESSED: check looks three times as often, no relaxed act and no yawn.
+  - A WANTS hunger band lets the animal sniff the air at each stop.
 - [ ] **Debug Stick.** The F2.1 readout adds the stress band and the band of the most urgent need, for example "Velociraptor · FEED · thirsty (wants) · calm".
   - Creative or operators only. Every player gets the hover box (F2.17).
 
@@ -5574,8 +5594,8 @@ Stress start values for playtest (proposal, lead decides):
 | --- | --- |
 | `needs.stress_uneasy_margin` | 20 |
 | `behaviour.stress_idle_scale.uneasy`, `.stressed` | sit 0.5, call 2 and sit 0, call 3 |
-| `genes.stress_tolerance.threshold_spread` | 15 points (D724) |
-| `genes.stress_tolerance.drowsy_spread` | 0.25 (D722) |
+| `genes.stress_tolerance.threshold_spread` | 15 points (D724). The key exists since F2.3 |
+| `genes.stress_tolerance.drowsy_spread` | 0.25 (D722). The key exists since F2.3 |
 | `needs.starvation_damage` | 1 |
 | `needs.starvation_interval_ticks` | 80 (4 s), the vanilla player rate |
 | `needs.cooldown_seconds.<need>` | 300 (6,000 ticks) after eating or drinking |
@@ -5688,6 +5708,7 @@ F2.6 gives the server and every client the same clip at the same tick, and bakes
   - The server sends a death clip again after a chunk reload.
   - It also carries the logical action id of a server-owned action: one byte, an explicit id per lower-case action name, never the enum ordinal, saved with the running action. A clip alias needs it (D744, BD-22 rule 1).
 - [ ] A player who arrives late sees what the animal does now: a roar in its middle, a body that already lies, a sleeper that does not lie down a second time. The client starts every clip from the synced pose state and catches up to the time since its start. The server sends no GeckoLib trigger packet: it holds no start time. (audit 12)
+- [ ] Two dinosaurs do not yawn at exactly the same speed. Each animal plays its small acts (the acts of F2.3: looks, sniffs, yawn, shakes, scratch and the like) a little slower or faster than the clip, by up to 5 % (start value). The factor comes from the saved UUID, so an animal keeps it. The server and every client use the same factor, so an act has one length for all, and F2.3 tests with that length whether an act fits into a stand. Attacks, hurt, death and lie-down clips and the walk keep their speed: a hit stays readable, and the feet do not slide (D1246).
 - [ ] Each attack clip has one hit tick.
   - A `hit` marker in the clip file sets the tick. The bake reads it. An attack clip with no marker fails the bake (D335). The one exception is the Triceratops ram, which hits on contact (D992, F2.21). For the ram the bake gives a contact box around the horns. It only tests the ram and is not a body part that takes hits.
 - [ ] A bite hurts you in the tick in which the jaw shuts. GeckoLib plays the blend into a clip before the first frame of the clip. So a server event is due at start tick + blend + marker tick, and an action lasts blend + clip length. The synced pose state holds the blend length. The ram has no marker and hits on contact (D992). (audit 169)
@@ -5730,6 +5751,7 @@ F2.6 gives the server and every client the same clip at the same tick, and bakes
 
 - The bake golden test passes within 0.1 blocks. A client with a different bake hash cannot join.
 - A late player sees a roar at its elapsed time.
+- Two Tyrannosaurus with different factors yawn at the same time: their yawns end at different ticks, each at the same tick on the server and on two clients, and after a reload each keeps its factor. Their attacks have the same length (D1246).
 - A look-around request during a T. rex roar fails, and the roar plays to its end.
 - A client that joins during a roar sees it at the synced tick. How it hears the rest is a test of F2.15.
 - Unit test: a fixture model with no `neck3` bone gets that part on `neck2` with one report line; with no `head` bone the bake fails (BD-34, row B168b).
@@ -6082,7 +6104,7 @@ Feature spec "Dinosaur behaviour", section "Feeding together".
   - Each idle graze adds `needs.idle_graze_hunger` (0.01 of the hunger maximum, proposal, lead decides), up to the maximum.
   - By default the block stays (`needs.idle_graze_removes_block` false), so a content herd does not strip its pasture.
   - A hungry animal in FEED still eats and removes the block, or one growth stage of a crop.
-  - Idle grazing is an IDLE act, so any higher rung stops it.
+  - Idle grazing is one more relaxed act of F2.3's `ActRules`: once per stand, after its relaxed time. Any higher rung stops it.
 - [ ] **Omnivore.** The Gallimimus eats plants and small meat (dropped meat, eggs). It queues at herbivore and carnivore feeders alike.
 - [ ] **Carcasses.** The F2.1 carcass uses the same spot model: its body box gives its edge, and the spot model sets how many eat at once.
   - The carnivore rules stay: scavenging, and from F2.10 on the rank order.
@@ -6107,7 +6129,7 @@ Feature spec "Dinosaur behaviour", section "Feeding together".
 
 ##### Carnivores
 
-- Scavenge carcasses and dropped meat. The item sensor looks for dropped meat only while hungry, within 16 blocks.
+- Scavenge carcasses and dropped meat. A hungry carnivore smells dropped meat within 10 blocks. Farther off, up to 32 blocks, it finds it only by a look to that side, in plain sight (F2.3). It smells a carcass at 20 blocks.
 
 ##### Herbivores and grazing
 
@@ -6122,7 +6144,7 @@ Feature spec "Dinosaur behaviour", section "Feeding together".
   - Brachiosaurus takes the high leaves, smaller animals the low plants. F2.9 owns the claim map and the rule.
 - [ ] **Stand and strip (D866):** a Brachiosaurus eats every leaf block that it can reach from its stand point before it walks to the next one. It claims one block at a time, so mates still find food.
 - **Idle grazing:** a herbivore in IDLE grazes a grass or plant block in its reach, as above.
-  - The F2.3 idle pool starts it. This search finds the block, and F2.9 `FoodClaims` claims it.
+  - The act rules of F2.3 start it. This search finds the block, and F2.9 `FoodClaims` claims it.
   - Each idle graze adds `needs.idle_graze_hunger`: 0.01 of the hunger maximum (proposal, lead decides).
   - By default it does not remove the block (`needs.idle_graze_removes_block` false), so a content herd does not strip its pasture.
   - A hungry animal still eats and removes the block, or one growth stage of a crop.
@@ -6142,9 +6164,10 @@ Feature spec "Dinosaur behaviour", section "Feeding together".
 
 ##### Thirst and drinking
 
-- Below the seek threshold, set `IS_THIRSTY`. The water sensor runs only then.
-- It searches every 60 ticks, outward in cubes of 16 blocks up to the follow range. It asks the block list of each cube first and skips a cube with no water. It stops at the first shore block that it can reach; water behind a fence does not end the search (audit 290).
-- A found shore block goes into `HAS_FOUND_WATER` for 6,000 ticks.
+- Below the seek threshold, set `IS_THIRSTY`. A thirsty animal smells water within 10 blocks, through walls.
+- Farther off, up to 32 blocks, it finds water only by its looks while it searches (F2.3 `LookSearch`): on the side it looks at, in plain sight, as the top block of a column. A hunter with no prey in sight searches in the same way. No search in cubes exists.
+- This package adds the search factor of intelligence on the far distance of a look, the remembered spots, and the trek to one.
+- A found shore block stays in `HAS_FOUND_WATER` while it holds water.
 - The animal walks there, plays its drink clip and refills bit by bit until it is full (audit 855). Then the cooldown starts.
 - Seek below 75 %, run below 25 %.
 - **Facing the water:** it turns at most 15° per tick, slides to the edge with a 0.35-block final approach, and drinks under 20° of error. It gives up after 60 ticks.
@@ -6213,7 +6236,7 @@ Feature spec "Dinosaur behaviour", section "Feeding together".
 
 ##### Remembered food and water spots
 
-- Each animal saves the spot of its last meal and its last drink (D385).
+- Each animal saves the spot of its last meal and its last drink (D385). A spot is one that it smelled or that a look found (F2.3).
   - Spots per need by intelligence I (0 to 10 scale): 1 below 4, 2 from 4, 3 from 7 (D386, start values). It uses the nearest live spot.
   - A spot that the animal has not visited for 3 in-game days goes (D386, start value, tuned in game).
   - A spot within 8 blocks that gave nothing goes.
@@ -6727,7 +6750,7 @@ Each species has every clip of its 2020 board list, plus every clip that a Beta 
 
 ##### Clips that Beta behaviours add
 
-The per-species lists in feature spec "Animations, sounds and visual effects per species" ("Added by a Beta behaviour", one list per species) are the master. This package does not repeat them, and the Art list derives its clip rows from the spec. Every species also gets the T. rex card extras: startled, shake body, scratch, speak. The idle pool of F2.3 plays only clips that the spec lists for that species.
+The per-species lists in feature spec "Animations, sounds and visual effects per species" ("Added by a Beta behaviour", one list per species) are the master. This package does not repeat them, and the Art list derives its clip rows from the spec. Every species also gets the T. rex card extras: startled, shake body, scratch, speak. The act rules of F2.3 play only clips that the spec lists for that species.
 
 What needs each added clip:
 
@@ -6772,7 +6795,7 @@ What needs each added clip:
   - Each species needs its own limp clip.
 - [ ] Clip aliases (D744): a species file may point an action at another clip of the same species, for example `"animation_aliases": {"call": "roar"}`.
   - The file fails (D436: the built-in file is used) when a key is not an action id, when no model of the species has the clip, or when no model that has the clip passes the bake rules of the action. Each other model uses its normal clip choice. An attack alias needs a `hit` marker and a striking bone (D335). A ram alias needs the horn bones and no marker (D992). A value is never read as a key, so no chain or loop can exist.
-  - Each model resolves the alias on its own, and the result is cached. A server-owned action keeps its clip from start to end, also across a reload. The client resolves its own loops (walk, run, swim, main idle). An `idle` alias replaces the main idle only, not the idle pool.
+  - Each model resolves the alias on its own, and the result is cached. A server-owned action keeps its clip from start to end, also across a reload. The client resolves its own loops (walk, run, swim, main idle). An `idle` alias replaces the main idle only, not the small acts.
   - The server sends the alias maps at login, and after a reload only for the species that changed. An unknown action id installs nothing. A client whose resources lack the clip plays the action's own clip, visual only (BD-22).
 
 ##### Art checks
@@ -7694,7 +7717,7 @@ Feature spec "Dinosaur behaviour", section "Contentment".
 - **Lost sleep.** A raptor kept awake through one window shows the tired icon. Its rest part stays at 50 or lower until its next full sleep. Its stress does not rise from the lost sleep.
 - A raptor pack of 3 (need 1,728) in a closed pen of 1,727 cells shows "Needs more room" and gets exactly one cramped step per in-game day. A pen of 1,728 cells gives none, and a lone raptor in the 1,727-cell pen none. An opened gate ends the line. No fence block is damaged (D774).
 - A raptor pack that grows past its pen shows the line from each member's next daily check; a pack that shrinks loses it at the next stress step. Chicks do not raise the need. A Gallimimus herd of 20 adults (test-only group maximum) needs 3,200, the same as 13. A closed pen of 12,799 floor cells reads closed, not open (D774).
-- **Performance.** 20 animals in one paddock keep the server tick under 25 ms on the reference setup, with the idle pool, the call scheduler, feeding claims and contentment on (F2.9 budget).
+- **Performance.** 20 animals in one paddock keep the server tick under 25 ms on the reference setup, with the small acts, the call scheduler, feeding claims and contentment on (F2.9 budget).
 - Look at a Triceratops at 23 blocks through a glass wall: the box shows on the 5th tick and not before. At 25 blocks and behind stone it does not show. With two animals in line, the nearer one shows. (audit 385)
 - Move the look off a Brachiosaurus for 10 ticks: the box stays on. At 11 ticks it goes. A look at another animal shows the new box after 5 ticks, and the old one is gone at once. Behind a wall it goes at once. (audit 387)
 - Four female raptors that pass the other gates read "No male near". A young male or an adult Dilophosaurus male changes nothing. An adult male at 16 blocks changes the line within 100 ticks, and at 17 blocks he does not. With `features.breeding` off, the line says "Breeding is off on this server". (audit 858)
@@ -8379,6 +8402,7 @@ Connect `ThreatDisplay`:
   - Young of every species never do this. Species key `behaviour.cornered_defence`: true only in the files of the Gallimimus and the Parasaurolophus; true in any other file fails that file (BD-2).
 - **Parasaurolophus (D1238):** the first one that sees a hunter calls. The others look up, then the herd runs. With young in danger the nearest adult stands up and hits the hunter, then runs after the herd. The call also puts Gallimimus and Triceratops nearby on alert.
 - **Display at a remembered attacker (D706):** a standing species that is awake and in no fight, hunt or flight faces a remembered attacker (F2.21 "Attacker memory") that it sees inside that reaction distance. It plays its Done display clip once per warning cooldown, one cooldown shared with the player warning. No attack target, fight record, bluff, herd alarm or stress step comes from it. Only a played display is aimed at the attacker, and the attacker gives way (F2.18, D765). A species with no Done display clip faces only, and that asks nothing of the attacker (BD-1 part M).
+- **Its own species:** an animal startles another of its species only when it comes running. F2.3 built it in `DinoOneShots` (D1248).
 - **Startle by size (D706):** a player startles an animal at 6 blocks, only by the F2.21 surprise and familiarity checks (D704). A non-player predator startles it only when it is a danger (F2.18, audit 593), once per predator: when a predator it saw walks inside the startle distance, or when a predator is first seen inside it. Startle distance = `ai.startle.predator_base_blocks` (6) × (predator height ÷ the animal's own height), held to `ai.startle.predator_min_blocks` (3) to `ai.startle.predator_max_blocks` (12) blocks. Heights come from F2.1 `BodyMass.heightBlocks`; a vanilla mob uses its box height. One 400-tick cooldown. The first meeting counts, so no memory is read (D706, BD-1).
 
 #### Herd while its leader fights
@@ -8473,9 +8497,9 @@ Connect `ThreatDisplay`:
 | --- | --- |
 | `genes.intelligence.detection_per_point` | 1 point |
 | `genes.retreat_threat_ratio` | 2 |
-| `genes.aggression.warning_cooldown_spread` | 1/3 (D724) |
-| `genes.aggression.notice_range_spread` | 0.15 (D724) |
-| `genes.stress_tolerance.retreat_ratio_spread` | 0.5 (D722) |
+| `genes.aggression.warning_cooldown_spread` | 1/3 (D724). The key exists since F2.3 |
+| `genes.aggression.notice_range_spread` | 0.15 (D724). The key exists since F2.3 |
+| `genes.stress_tolerance.retreat_ratio_spread` | 0.5 (D722). The key exists since F2.3 |
 | `herd.bunch.calm_ticks`, `.player_fear` (D859) | 200, 50 |
 | `keeper_memory.witness_share`, `.witness_young_factor`, `.witness_checks_per_tick` (D703) | 0.25, 2, 512 |
 | `threat_memory.max_rows`, `.effect`, `.prior_cap`, `.prior_per_drop` (D706) | 8, 1.0, 20, 5 |
@@ -13973,6 +13997,10 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1243 | F2.1, F2.4, F2.15, F2.20, F3.2 | What did the build of the Parasaurolophus leave open? | Answered 2026-12-29 (lead): defense 7, hunger 70, thirst 61, 20 % of the nest eggs hatch and 85 % in the lab, a pale olive egg. Each species has an eyeshine of its own: pale lemon for the Parasaurolophus, and mustard for the Dilophosaurus, which had the colour of the Tyrannosaurus. It breaks any unpowered fence. Its herd call is heard 96 blocks away. Its other calls and its attack sounds wait for the sounds package. The full name follows the crest. The neck patch of the JP female can be recoloured. The glow marks of the JW set belong to the bioluminescence gene | Answered |
 | D1244 | F2.2, F2.10 | May the bodies of dinosaurs overlap in a crowd? | Answered 2026-12-30 (lead): yes, for moments. In a crowd in open ground (at least two other walking animals within 8 blocks round its body) an animal that waited 5 ticks walks on against the others for up to 20 seconds, and the push by weight parts the bodies. Two that meet alone, and all animals in a lane, keep the old rule: no trunk enters another one | Answered |
 | D1245 | F2.1, F2.4 | How tall is the Brachiosaurus? | Answered 2026-12-31 (lead): "a rough size range of 12-15m". Start values: 13.5 blocks on average, both sexes and both looks alike, and the size roll gives 11.7 to 15.3 blocks, so about one in seven is outside | Answered |
+| D1246 | F2.6 | Should small acts play at a slightly different speed for each dinosaur? | Answered 2026-12-31 (lead): "okay add it to F2.6". Attacks are left out. The 5 % is a start value of ours. Breathing and idle sway differ by D360 (F2.13) | Answered |
+| D1247 | F2.3 | How does each species stroll, and which genes change it? | Answered 2026-12-31 (lead): walk and stand times for all seven species, several kinds each; energy, aggression and stress tolerance change them by up to a third at ±100 %. All seven but the Velociraptor sometimes stand in the shallows. A baby naps 2 minutes 30 seconds and sleeps 2 minutes 30 seconds longer. Below +50 % the Nocturnal gene moves bed and waking by the same time | Answered |
+| D1248 | F2.3, F2.15, F2.21 | When does a dinosaur do a small act? | Answered 2026-12-31 (lead): each act has a reason and no timer, and a reason gives only a chance: "The idea was so that small acts wouldn't occur randomly without a reason. But not to have them play 100% of the time." Yawn 1 of 3, shake after a swim 3 of 4, Tyrannosaurus snort 1 of 2 per visit, look at a passer-by 3 of 4 for Gallimimus, Parasaurolophus and Velociraptor. The greet waits for its sound. Its own species startles an animal only when it comes running | Answered |
+| D1249 | F2.3, F2.9 | What does a look do? | Answered 2026-12-31 (lead): "a dinosaur actually attempts to look for the right path/target". Near by it smells, far off it finds what it looks at and sees. At a new place it looks both ways. At a blocked way the route search decides and the animal looks toward the way that was found. Below 25 % it looks to one side per stop | Answered |
 
 ## Change log
 
@@ -14175,3 +14203,5 @@ An entry before 2026-12-22 that says "old" before a package number means the old
 - **2026-12-29 (lead: Parasaurolophus):** D1236, D1238, D1239 and D1243. It is the seventh Beta species and is in `m1/fossil-to-egg`. It is no package of its own: its lines stand in F2.1, F2.4, F2.12 and F2.21. Release 1 keeps four new species.
 - **2026-12-30 (lead: F2.2 is done):** D1244. In a crowd in open ground the bodies of dinosaurs may overlap for moments. The search for water farther away stays in F2.9.
 - **2026-12-31 (lead: Brachiosaurus):** D1245. Adults are roughly 12 to 15 blocks tall.
+- **2026-12-31 (lead: animation rhythm):** D1246. Each dinosaur plays its small acts at its own speed, a little slower or faster (F2.6).
+- **2026-12-31 (lead: F2.3 approved):** D1247 to D1249. Strolls per species, small acts with a reason and a chance, and looks that search. The task plan has 29 tasks, and Claude 2 builds it.

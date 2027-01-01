@@ -1684,7 +1684,10 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 | Resting (lying down awake) | Tired, or a herd rest pause | Stamina recovers, or the leader gets up |
 | Idling | Nothing else applies | Any other activity starts |
 
-- Idling means standing, looking, sniffing, scratching and short sits. Herbivores also graze (see "Feeding together", idle grazing).
+- Idling means strolls and stands in the rhythm of the species, and small acts: looking, sniffing, scratching. Herbivores also graze (see "Feeding together", idle grazing).
+- **Small acts have a reason, and a reason gives only a chance (D1248).** A dinosaur may look at who walks by, shake its head after a drink, yawn near its bedtime or shake itself after a swim. At other times it does not. With no reason it stands and breathes. After about 2 minutes it is used to somebody who stays near.
+- **A look is a real search (D1249).** Near by, within 10 blocks, an animal smells food and water. Up to 32 blocks it finds only what it looks at and can see. At a new place it looks both ways before it walks on. At a blocked way the route search decides, and the animal looks toward the way that it found before it walks it.
+- **Searching.** A hungry or thirsty animal that knows no food or water stands half as long, walks briskly, and only sniffs and looks.
 
 ##### Conflict and moods
 
@@ -1746,7 +1749,7 @@ Rules that cut across the ladder:
 
 - **Journeys.** When the leader's thirst falls below 75 %, the herd's next journey goes to water, and all drink together ("Groups: herds, packs, leaders, breeding, nests", Herd travel). A herd member leaves the journey line only for an urgent need: hunger or thirst below 25 %. It eats or drinks, then rejoins. Fight chases are the other exception.
 - **Rest on a journey.** A follower rests on a roaming journey only at critical stamina. On an urgent trip it rests whenever tired.
-- **Sleep.** An animal that is starving or very thirsty (below 25 %) does not sleep. A threat in reach stops sleep and wakes a sleeper. A noise close by wakes it too ("The player: threat displays, detection, keeper memory", D857). Groups of 3 or more take turns on watch ("Needs: hunger, thirst, stamina, sleep, stress and company", D858).
+- **Sleep.** An animal that is starving or very thirsty (below 25 %) does not sleep. An exhausted one that lies down first rests until it can walk again. A threat in reach stops sleep and wakes a sleeper. A noise close by wakes it too ("The player: threat displays, detection, keeper memory", D857). Groups of 3 or more take turns on watch ("Needs: hunger, thirst, stamina, sleep, stress and company", D858).
 - **Lost target.** A lone predator first checks where its lost target was heading, then searches the last seen spot. A pack and a pair search the last seen spot (D712).
 - **Alarms.** A startled herd member writes a herd alarm, so the herd flees as one. Alarm calls cross species: any herbivore that hears one becomes alert and reacts by its own rule. Groups never mix.
 
@@ -2027,7 +2030,7 @@ Each need has four bands: satisfied, wants, urgent, harmful. A need that the par
 
 | Band | Range | Behaviour change | Visible signal |
 | --- | --- | --- | --- |
-| Satisfied | 75 to 100 % | No food search. After a meal, a 5-minute cooldown (6,000 ticks, config) with no search. An urgent need skips it | Normal idle pool. Plant bits or a bloody mouth fade after the meal |
+| Satisfied | 75 to 100 % | No food search. After a meal, a 5-minute cooldown (6,000 ticks, config) with no search. An urgent need skips it | Normal small acts. Plant bits or a bloody mouth fade after the meal |
 | Wants | 25 to 75 % | Seeks food. A carnivore hunts if its hunt cooldown is over and stamina is above a third. Stress +2 per step | Sniffs air and ground more. Walks to the feeder. A carnivore stalks |
 | Urgent | Below 25 % | Runs to food. Does not sleep. Natural healing stops (D771). Leaves the herd line on a journey | Running gait toward food. More calls and growls (proposal, lead decides) |
 | Harmful | 0 % | Loses 1 health each 4 s (config). Turns aggressive. Never attacks a fence | Hurt flash and its own hurt sound at each loss. Limp below 30 % health |
@@ -2086,7 +2089,7 @@ Loneliness has no bar of its own. It is part of stress:
 
 | Band | Range (threshold 50, default) | Behaviour change | Visible signal |
 | --- | --- | --- | --- |
-| Calm | 0 to 29 | Neutral mood. Can breed | Full idle pool, sits and rests often, soft calls |
+| Calm | 0 to 29 | Neutral mood. Can breed | Small acts and strolls of a calm animal, rests often, soft calls |
 | Uneasy | 30 to 49 | Can still breed | Sits half as often, calls twice as often, looks around and sniffs more |
 | Stressed | 50 to 99 | Aggressive. No breeding | Growls and warning calls, three times as many calls, paces, never sits |
 | Harmful | 100 | Stress itself does no damage. Hunger and thirst cause the damage | As stressed |
@@ -2176,7 +2179,7 @@ The hover box names the problem. The animal's body and voice show it without a l
 
 | State | All species |
 | --- | --- |
-| Content | Idle pool with sits and rests, grazing or feeding at a calm pace, soft calls, sleep at night with Zzz and bubbles |
+| Content | Small acts and rests, grazing or feeding at a calm pace, soft calls, sleep at night with Zzz and bubbles |
 | Hungry | Sniffs air and ground, heads for food, carnivores stalk. Short-tempered: it warns a player in its space sooner and attacks if the player stays (D492). After a meal: plant bits, blood drips, bloody mouth |
 | Thirsty | Walks to water, drinks, water drips |
 | Tired | Yawns, lies down, slow walk. A predator gives up its chase |
@@ -2234,7 +2237,8 @@ Genetic editing while cloning changes the dinosaur's behaviour. Each gene group 
 - A gene holds a percent change from the species base. The donor table supplies the percents, and it wins over the code (section 11.6).
 - Each clone's stats also vary a little at hatch, even with no edits (F1.5). Intelligence and the gene effects on behaviour read the genes only, not this variation. So two unedited raptors have the same intelligence, warning cooldown and sight range (D726).
 - F1.5 turns the genome into the animal's values: base × (1 + gene %).
-- The behaviour code reads those values only: need rates, group sizes, dominance, reach, the sleep window. It never reads the genome directly.
+- The behaviour code reads those values only: need rates, group sizes, dominance, reach, the sleep hours. It never reads the genome directly.
+- Energy, Aggression and Stress Tolerance also change how long a calm animal walks and stands, by up to a third at ±100 % (D1247).
 - Contentment reads the state that results (see "Contentment").
 
 A percent in the "Range or limit" column is a donor value from the donor table, unless the cell says otherwise. Playtests tune the effect sizes. An effect size that is still open is marked "proposal, lead decides".
@@ -2384,9 +2388,9 @@ See Art list → each species, Dinosaur effects, Dinosaur hover box. Shared with
 - Stress and social do nothing. No contentment score and no hover box for dinosaurs exist.
 - No animal swims. An animal in deep water sinks to the bottom and drowns if it cannot climb out.
 
-**Engineering:** backlog F2.3, F2.5, F2.9, F2.17, F2.18 and F2.22 (new package). Scope owned here: the activity ladder and the idle pool (F2.3), the stress-band idle shift (F2.5), the temperament mapping (from F2.21). It adds feeding together (with "Needs: hunger, thirst, stamina, sleep, stress and company", F2.9, F2.10 and F3.5), contentment, and the behaviour gene readers (with F1.5).
+**Engineering:** backlog F2.3, F2.5, F2.9, F2.17, F2.18 and F2.22 (new package). Scope owned here: the activity ladder, the strolls, the small acts and the looks (F2.3), what stress changes in them (F2.5), the temperament mapping (from F2.21). It adds feeding together (with "Needs: hunger, thirst, stamina, sleep, stress and company", F2.9, F2.10 and F3.5), contentment, and the behaviour gene readers (with F1.5).
 
-**Changed since last review:** A lone predator first checks where its lost prey was heading (D712). The hover box adds one reason line (D715). Stress Tolerance also moves drowsiness and the retreat line, and the aggression and Stress Tolerance effects have sizes (D722, D724). Intelligence is the middle of the species range moved by the genes, with no roll (D726). Up to 8 danger places, also from harm it saw (D734). No healing while starving (D771). Lost sleep builds up: 30 % stamina regeneration after two missed windows (D756). A young calms faster when it rejoins its herd (D751). A pen too small for the species and the herd size adds stress (D774). Bluff charges and circling in a fight are in Beta (D528, D529). Hunters prefer young, hurt and stray prey (D520). A stalk ends when the prey's group notices the hunter (D521). Hungry members make the leader hunt (D522). A fight is weighed again while it runs (D523). Fights move rank (D524). Speed builds up and falls off by body size, and a tired animal does not sprint (D525). Animals wade up to about half their height, long necks deeper, cross shallow rivers a little slower and climb out at ledges (D382 to D384). Intelligence sets how many food and water spots an animal remembers (D386). Pairs count as company: only a lone adult gets the alone stress. Herd water trips. No scent trails. No home territory. Brachiosaurus defends. Carnivores stand or retreat by threat. Raptors hatch hyper-intelligent. Gallimimus is an omnivore. Loneliness is part of stress. Lost sleep gives no stress. Nest from vanilla blocks. Animals wade, then swim, by water depth against body height, with no vanilla bobbing. Triceratops horn set and horn colour come from one parent.
+**Changed since last review:** A lone predator first checks where its lost prey was heading (D712). The hover box adds one reason line (D715). Stress Tolerance also moves drowsiness and the retreat line, and the aggression and Stress Tolerance effects have sizes (D722, D724). Intelligence is the middle of the species range moved by the genes, with no roll (D726). Up to 8 danger places, also from harm it saw (D734). No healing while starving (D771). Lost sleep builds up: 30 % stamina regeneration after two missed windows (D756). A young calms faster when it rejoins its herd (D751). A pen too small for the species and the herd size adds stress (D774). Bluff charges and circling in a fight are in Beta (D528, D529). Hunters prefer young, hurt and stray prey (D520). A stalk ends when the prey's group notices the hunter (D521). Hungry members make the leader hunt (D522). A fight is weighed again while it runs (D523). Fights move rank (D524). Speed builds up and falls off by body size, and a tired animal does not sprint (D525). Animals wade up to about half their height, long necks deeper, cross shallow rivers a little slower and climb out at ledges (D382 to D384). Intelligence sets how many food and water spots an animal remembers (D386). Pairs count as company: only a lone adult gets the alone stress. Herd water trips. No scent trails. No home territory. Brachiosaurus defends. Carnivores stand or retreat by threat. Raptors hatch hyper-intelligent. Gallimimus is an omnivore. Loneliness is part of stress. Lost sleep gives no stress. Nest from vanilla blocks. Animals wade, then swim, by water depth against body height, with no vanilla bobbing. Triceratops horn set and horn colour come from one parent. Small acts have a reason and a chance, strolls differ by species, and looks find food, water and the way (D1247 to D1249).
 ### Species core
 
 **Built by:** F2.1, F2.2, F2.6, F2.7, F2.8, F2.11, F2.16 and F2.26.
