@@ -994,9 +994,9 @@ public class ModLangProvider extends LanguageProvider {
         add(DebugRouteCommand.NO_ANIMAL_KEY, "Look at a dinosaur at most %s blocks away");
     }
 
-    /** The name of a constant in lower case. */
+    /** The name of a constant in lower case, with a space between its words. */
     private static String wordsOf(Enum<?> constant) {
-        return constant.name().toLowerCase(Locale.ROOT);
+        return constant.name().toLowerCase(Locale.ROOT).replace('_', ' ');
     }
 
     /** The names of the genes and of their groups, which the Sequencer's gene views show. */

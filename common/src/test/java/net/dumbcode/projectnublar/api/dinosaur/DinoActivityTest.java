@@ -1,7 +1,9 @@
 package net.dumbcode.projectnublar.api.dinosaur;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -19,7 +21,7 @@ class DinoActivityTest {
     private static final byte UNKNOWN_BYTE = (byte) 200;
 
     @Test
-    void everyIdReadsBack() {
+    void eachConstantReadsBackThroughItsByte() {
         for (DinoActivity activity : DinoActivity.values()) {
             assertEquals(activity, DinoActivity.byId(activity.id()));
             assertEquals(
@@ -38,15 +40,30 @@ class DinoActivityTest {
     }
 
     @Test
-    void theIdsAndNamesAreUnique() {
-        Set<Byte> ids = new HashSet<>();
-        Set<String> keys = new HashSet<>();
-        for (DinoActivity activity : DinoActivity.values()) {
-            ids.add(activity.id());
-            keys.add(activity.translationKey());
-        }
-        assertEquals(9, ids.size());
-        assertEquals(9, keys.size());
+    void theTableHasTenRowsWithHerdTravelAtSix() {
+        assertEquals(10, DinoActivity.values().length);
+        assertEquals(6, DinoActivity.HERD_TRAVEL.id());
+        assertEquals(
+                "debug.projectnublar.activity.herd_travel",
+                DinoActivity.HERD_TRAVEL.translationKey());
+        assertDoesNotThrow(() -> DinoActivity.checkTable());
+    }
+
+    @Test
+    void aDoubleIdAndABlankNameFailTheTableCheck() {
+        List<DinoActivity.Row> doubleId =
+                List.of(row("SWIM", 1, "key.swim"), row("DIG", 1, "key.dig"));
+        assertEquals(
+                "The ladder of the dinosaur activities is wrong: SWIM and DIG share the id 1",
+                messageOf(doubleId));
+
+        // The second table has the other fault of a name too: two rows with one key.
+        List<DinoActivity.Row> wrongNames =
+                List.of(row("SWIM", 1, " "), row("DIG", 2, "key.dig"), row("ROLL", 3, "key.dig"));
+        assertEquals(
+                "The ladder of the dinosaur activities is wrong: SWIM has a blank translation key;"
+                        + " DIG and ROLL share the key key.dig",
+                messageOf(wrongNames));
     }
 
     @Test
@@ -74,12 +91,22 @@ class DinoActivityTest {
     }
 
     @Test
-    void byte200ReadsAsUnknown() {
+    void byte200ReadsAsUnknown200() {
         Component unknown = Component.translatable("debug.projectnublar.unknown", 200);
         assertEquals(DinoActivity.IDLE, DinoActivity.byId(200));
         assertEquals(unknown, DinoActivity.textOf(UNKNOWN_BYTE));
         assertEquals(UrgentNeed.NONE, UrgentNeed.byId(200));
         assertEquals(unknown, UrgentNeed.textOf(UNKNOWN_BYTE));
+    }
+
+    private static DinoActivity.Row row(String name, int id, String translationKey) {
+        return new DinoActivity.Row(name, id, translationKey);
+    }
+
+    /** Returns the message with which the table check refuses the rows. */
+    private static String messageOf(List<DinoActivity.Row> rows) {
+        return assertThrows(IllegalStateException.class, () -> DinoActivity.checkTable(rows))
+                .getMessage();
     }
 
     private static List<String> fixtureRows() throws IOException {

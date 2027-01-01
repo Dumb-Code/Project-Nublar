@@ -5,6 +5,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +43,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchResult;
 import net.dumbcode.projectnublar.gametest.machine.MachineFrameworkGameTests;
 import net.dumbcode.projectnublar.item.DebugStick;
 import net.dumbcode.projectnublar.platform.Services;
+import net.dumbcode.projectnublar.registry.ActivityInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -73,6 +75,7 @@ import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.TickRateManager;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
@@ -87,12 +90,13 @@ import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * GameTests of the Debug Stick (F2.1, F2.2), of {@code /projectnublar debug spawn}, {@code watch},
- * {@code preset} (F2.1) and {@code route} (F2.2), and of the {@code /data merge} line of the
- * playtest checklist (F1.15). Run a test with {@code /test run projectnublar:<name>}, where the
- * name is the method name in lower case. The preset tests replace the species records in one tick
- * and put them back, so each has an environment of its own; the test with growth off needs {@code
- * growth.enabled} at false for its batch. The room tests need an open sky.
+ * GameTests of the Debug Stick (F2.1, F2.2), of the activities of the ladder that it names (F2.3),
+ * of {@code /projectnublar debug spawn}, {@code watch}, {@code preset} (F2.1) and {@code route}
+ * (F2.2), and of the {@code /data merge} line of the playtest checklist (F1.15). Run a test with
+ * {@code /test run projectnublar:<name>}, where the name is the method name in lower case. The
+ * preset tests replace the species records in one tick and put them back, so each has an
+ * environment of its own; the test with growth off needs {@code growth.enabled} at false for its
+ * batch. The room tests need an open sky.
  *
  * <p>The tests of the path and the pins have an environment each, because they watch that no chunk
  * loads or fill the pins of the level.
@@ -232,6 +236,53 @@ public final class DebugToolGameTests {
                     List.of(status("need.thirst", "activity.rest")),
                     "the lines above the hotbar");
         });
+    }
+
+    /**
+     * Each of the ten activities of the ladder belongs to one constant, which gives it back. The
+     * names of the five own ones carry the mod's namespace, so the "hunt" of another mod has no
+     * constant, and a vanilla activity that is not on the ladder has none.
+     */
+    public static void eachLadderActivityHasExactlyOneConstantAndReadsBack(GameTestHelper helper) {
+        Map<DinoActivity, Activity> ladder = new EnumMap<>(DinoActivity.class);
+        ladder.put(DinoActivity.CORE, Activity.CORE);
+        ladder.put(DinoActivity.AVOID, Activity.AVOID);
+        ladder.put(DinoActivity.FIGHT, Activity.FIGHT);
+        ladder.put(DinoActivity.HUNT, ActivityInit.HUNT.get());
+        ladder.put(DinoActivity.FEED, ActivityInit.FEED.get());
+        ladder.put(DinoActivity.REST, Activity.REST);
+        ladder.put(DinoActivity.HERD_TRAVEL, ActivityInit.HERD_TRAVEL.get());
+        ladder.put(DinoActivity.BREED, ActivityInit.BREED.get());
+        ladder.put(DinoActivity.SOCIAL, ActivityInit.SOCIAL.get());
+        ladder.put(DinoActivity.IDLE, Activity.IDLE);
+        helper.assertValueEqual(ladder.size(), DinoActivity.values().length, "the activities");
+
+        ladder.forEach((constant, activity) -> {
+            helper.assertTrue(
+                    DinoActivity.of(activity) == constant,
+                    activity + " reads as " + DinoActivity.of(activity) + ", not " + constant);
+            helper.assertValueEqual(constant.activity(), activity, "the activity of " + constant);
+        });
+        helper.assertValueEqual(
+                ladder.values().stream().map(Activity::getName).toList(),
+                List.of(
+                        "core",
+                        "avoid",
+                        "fight",
+                        "projectnublar:hunt",
+                        "projectnublar:feed",
+                        "rest",
+                        "projectnublar:herd_travel",
+                        "projectnublar:breed",
+                        "projectnublar:social",
+                        "idle"),
+                "the names of the activities");
+        for (Activity strange : List.of(new Activity("hunt"), Activity.PANIC)) {
+            helper.assertTrue(
+                    DinoActivity.of(strange) == null,
+                    strange + " reads as " + DinoActivity.of(strange));
+        }
+        helper.succeed();
     }
 
     private static void makeThirstyAndResting(Dinosaur animal) {

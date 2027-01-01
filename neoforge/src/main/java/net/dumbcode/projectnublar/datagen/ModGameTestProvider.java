@@ -2537,6 +2537,7 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             growthTest("thestickshowsneedandactivitytoitsholderonly", 20),
             growthTest("asurvivalplayerwithnopermissiongetsnothing", 20),
             growthTest("athirstyrestinganimalshowsthirstandrest", 100),
+            growthTest("eachladderactivityhasexactlyoneconstantandreadsback", 20),
             growthTest("spawnmakesoneadultwiththegenesofthetag", 40),
             new TestEntry("spawnwithgrowthoffisstillanadult",
                     WalkScenes.ARENA, 40, GROWTH_OFF, true, true),

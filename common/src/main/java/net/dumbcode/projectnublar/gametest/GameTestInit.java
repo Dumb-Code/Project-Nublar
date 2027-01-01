@@ -2475,6 +2475,8 @@ public final class GameTestInit {
                 () -> DebugToolGameTests::aSurvivalPlayerWithNoPermissionGetsNothing);
         TEST_FUNCTIONS.register("athirstyrestinganimalshowsthirstandrest",
                 () -> DebugToolGameTests::aThirstyRestingAnimalShowsThirstAndRest);
+        TEST_FUNCTIONS.register("eachladderactivityhasexactlyoneconstantandreadsback",
+                () -> DebugToolGameTests::eachLadderActivityHasExactlyOneConstantAndReadsBack);
         TEST_FUNCTIONS.register("spawnmakesoneadultwiththegenesofthetag",
                 () -> DebugToolGameTests::spawnMakesOneAdultWithTheGenesOfTheTag);
         TEST_FUNCTIONS.register("spawnwithgrowthoffisstillanadult",
