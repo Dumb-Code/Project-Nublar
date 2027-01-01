@@ -18,7 +18,7 @@ import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The walk of a dinosaur to its walk target. It is the library's walk with four more rules.
+ * The walk of a dinosaur to its walk target. It is the library's walk with five more rules.
  *
  * <ul>
  *   <li>A hunter that comes near the end of its path plans the next one as soon as its prey has
@@ -32,6 +32,8 @@ import org.jetbrains.annotations.Nullable;
  *       ({@link #attemptNewPath}).
  *   <li>A walk to food, to water, to prey or to an adult arrives where the animal can do what it
  *       came for ({@link #isThere}).
+ *   <li>It ends its own walk only. A walk that took the place of that one stays when this one
+ *       stops, and the walker begins it at its next start ({@link #leaveTo}).
  * </ul>
  *
  * <p>The library plans a new path only when the target is more than 2 blocks from the place of the
@@ -130,21 +132,51 @@ public final class ChaseWalk extends MoveToWalkTarget<Dinosaur> {
     }
 
     /**
-     * The library's end of a walk, but for the time since which the animal finds no way. The
-     * library forgets it with a walk target that is gone, and "no way" takes the walk target away.
+     * The library's end of a walk, but for two things. The library ends any walk target: here only
+     * that of the order goes, and another one is a walk that has not begun. And it forgets the time
+     * since which the animal finds no way with a walk target that is gone, while "no way" takes the
+     * walk target away.
      */
     @Override
     protected void stop(Dinosaur animal) {
         DinoMoveControl control = animal.ownMoveControl();
         WalkTarget walk = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
-        if (walk != null && this.hasReachedTarget(animal, walk)) {
-            control.endOrderThere();
-        }
+        boolean isThere = walk != null && this.hasReachedTarget(animal, walk);
         Long since = BrainUtil.getMemory(animal, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
-        super.stop(animal);
+        if (walk != null && !control.isOrderOf(walk)) {
+            this.leaveTo(animal, isThere);
+        } else {
+            if (isThere) {
+                control.endOrderThere();
+            }
+            super.stop(animal);
+        }
         if (control.hasNoWay(null) && since != null) {
             BrainUtil.setMemory(animal, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE, since);
         }
+    }
+
+    /**
+     * Ends the run and leaves the animal to a walk that took the place of its own: that walk stays,
+     * and so does the path, which can be one to the new goal already. The walker may begin it in
+     * the next brain tick.
+     *
+     * <p>The path ends all the same when nothing walks on: the animal is at the end of that walk,
+     * as with the place that a meal holds, or it drinks, eats or rests.
+     *
+     * @param isThere whether the animal is at the end of that walk
+     */
+    private void leaveTo(Dinosaur animal, boolean isThere) {
+        if (isThere) {
+            BrainUtil.clearMemory(animal, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE);
+        }
+        if (isThere || this.stopCondition.test(animal)) {
+            animal.getNavigation().stop();
+        }
+        // The library's note that a walker runs: with it in the memory none can begin.
+        BrainUtil.clearMemory(animal, MemoryModuleType.PATH);
+        this.path = null;
+        this.cooldownFinishedAt = 0;
     }
 
     /**

@@ -639,7 +639,24 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("theattackwalkownswhatitwroteanderasesnowalkofanother"),
                     environment("thebiteownsitsattackposefromitsstartanditsstopleavesaposethatthefencebreaktook"),
                     environment("thestockstrollownsitswalktargetwiththekindstroll"),
-                    environment("thewaybacktoitsyoungisownedandthestopofadrinkleavesit"));
+                    environment("thewaybacktoitsyoungisownedandthestopofadrinkleavesit"),
+                    environment("afightthatstartsinastrolldropsthestepofthattick"),
+                    environment("anewwalkthatwassetbeforethereleasesurvives"),
+                    environment("awalkwhosetargetitswritersetagaininthetickoftheswitchendswithitsorderanditsstep"),
+                    environment("awalkthatwaserasedinthetickoftheswitchstilllosesitsorderanditsstep"),
+                    environment("areplacementtoanothergoalinthetickoftheswitchkeepsitswalkandtheoldstepisdropped"),
+                    environment("areplacementthathastakenoverisnottouched"),
+                    environment("areplacementatthesameblockinthetickoftheswitchkeepsitsorderitspathanditsstep"),
+                    environment("thechasewalkthatstartsinticknplus1isstillthereinnplus2andtheanimalrunsonit"),
+                    environment("anewwalktothesameblockastheoldonesurvivestoo"),
+                    environment("afightthatstartsinamealleavesnoeatingposeandgivesnobiteafterit"),
+                    environment("ahuntthatstartsinadrinkleavesnodrinkposeandnowalktothewaterbeforethenextmove"),
+                    environment("alonetriceratopsonitsownwalktargetlosesitinthesametick"),
+                    environment("getsanewonewithin200ticks"),
+                    environment("anormalstrollthatarrivesstillpausesasbefore"),
+                    environment("atargetthatanotherbehavioursetstays"),
+                    environment("aheldplaceofamealstays"),
+                    environment("atargetsetafterthecorepassiserasedinthatticktoo"));
 
     /**
      * The environments of the tests that move the world border or turn the leaf rule off: both are
@@ -4045,7 +4062,25 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("theattackwalkownswhatitwroteanderasesnowalkofanother", 300),
             ownGrowthTest("thebiteownsitsattackposefromitsstartanditsstopleavesaposethatthefencebreaktook", 300),
             ownGrowthTest("thestockstrollownsitswalktargetwiththekindstroll", 1000),
-            ownGrowthTest("thewaybacktoitsyoungisownedandthestopofadrinkleavesit", 900));
+            ownGrowthTest("thewaybacktoitsyoungisownedandthestopofadrinkleavesit", 900),
+            // An interruption lets go before the next step (F2.3).
+            ownGrowthTest("afightthatstartsinastrolldropsthestepofthattick", 200),
+            ownGrowthTest("anewwalkthatwassetbeforethereleasesurvives", 200),
+            ownGrowthTest("awalkwhosetargetitswritersetagaininthetickoftheswitchendswithitsorderanditsstep", 200),
+            ownGrowthTest("awalkthatwaserasedinthetickoftheswitchstilllosesitsorderanditsstep", 200),
+            ownGrowthTest("areplacementtoanothergoalinthetickoftheswitchkeepsitswalkandtheoldstepisdropped", 200),
+            ownGrowthTest("areplacementthathastakenoverisnottouched", 200),
+            ownGrowthTest("areplacementatthesameblockinthetickoftheswitchkeepsitsorderitspathanditsstep", 200),
+            ownGrowthTest("thechasewalkthatstartsinticknplus1isstillthereinnplus2andtheanimalrunsonit", 300),
+            ownGrowthTest("anewwalktothesameblockastheoldonesurvivestoo", 300),
+            ownGrowthTest("afightthatstartsinamealleavesnoeatingposeandgivesnobiteafterit", 800),
+            ownGrowthTest("ahuntthatstartsinadrinkleavesnodrinkposeandnowalktothewaterbeforethenextmove", 600),
+            ownGrowthTest("alonetriceratopsonitsownwalktargetlosesitinthesametick", 100),
+            ownGrowthTest("getsanewonewithin200ticks", 400),
+            ownGrowthTest("anormalstrollthatarrivesstillpausesasbefore", 1200),
+            ownGrowthTest("atargetthatanotherbehavioursetstays", 200),
+            ownGrowthTest("aheldplaceofamealstays", 300),
+            ownGrowthTest("atargetsetafterthecorepassiserasedinthatticktoo", 100));
 
     /** The shared environment of the vehicle tests that drive nowhere and change no config. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> VEHICLES =

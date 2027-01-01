@@ -1,11 +1,14 @@
 package net.dumbcode.projectnublar.gametest;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
 import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
@@ -18,11 +21,16 @@ import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
+import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.NeedState;
+import net.dumbcode.projectnublar.entity.dinosaur.TravelKeys;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.BiteAttack;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.BreakFenceBehaviour;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.ThreatDisplay;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
 import net.dumbcode.projectnublar.gametest.GrowthGameTests.RecordChange;
 import net.dumbcode.projectnublar.gametest.RecordingRaptor.SoundPlayed;
 import net.dumbcode.projectnublar.registry.BlockInit;
@@ -31,17 +39,21 @@ import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.registry.SoundInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
+import net.dumbcode.projectnublar.world.SearchAdmission;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -59,20 +71,25 @@ import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.pattern.BlockInWorld;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.tslat.smartbrainlib.registry.SBLMemoryTypes;
 import net.tslat.smartbrainlib.util.BrainUtil;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * GameTests of the rules that every dinosaur body has (F2.1): its turn rate, berry bushes, its
@@ -166,6 +183,19 @@ public final class BodyRuleGameTests {
 
     /** The place of a feeder, 8 blocks from the hunter in the middle. */
     private static final BlockPos FEEDER_POS = new BlockPos(20, FLOOR_Y, 12);
+
+    // The strolls that are interrupted: two lanes 12 blocks apart, and the cow between them.
+    private static final BlockPos HUNTER_LANE = new BlockPos(4, FLOOR_Y, 6);
+
+    private static final BlockPos CONTROL_LANE = new BlockPos(4, FLOOR_Y, 18);
+    private static final BlockPos STROLL_COW = new BlockPos(20, FLOOR_Y, 12);
+    private static final int STROLL_BLOCKS = 16;
+
+    /** How far a walk leads that takes the place of a stroll. */
+    private static final int WALK_ON_BLOCKS = 10;
+
+    /** Two steps at one speed differ by no more. A tick of the brake takes 0.039 blocks away. */
+    private static final double SAME_STEP_BLOCKS = 0.005;
 
     private static final List<Need> NEEDS =
             List.of(
@@ -1702,6 +1732,608 @@ public final class BodyRuleGameTests {
                 villager.getDeltaMovement().horizontalDistance() > 0,
                 "the push of an awake villager does nothing");
         helper.succeed();
+    }
+
+    // An interruption lets go before the next step.
+
+    /** The body brakes in the tick in which the cow becomes its prey. */
+    public static void aFightThatStartsInAStrollDropsTheStepOfThatTick(GameTestHelper helper) {
+        TwoStrolls scene = new TwoStrolls(helper);
+        Stroller hunter = scene.hunter;
+        scene.untilBothStroll()
+                .thenExecute(() -> {
+                    hunter.step(At.BRAIN, scene::hunterGetsItsPrey);
+                    hunter.step(
+                            At.MOVE,
+                            () -> {
+                                hunter.assertFights();
+                                hunter.assertWalksTo(null);
+                                hunter.assertMovementEnded();
+                            });
+                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            hunter.assertDroppedItsStep();
+                            scene.control.assertMadeItsStep();
+                        })
+                .thenSucceed();
+    }
+
+    /** Both hunters get a prey. Only one of them gets a new walk after its behaviours ran. */
+    public static void aNewWalkThatWasSetBeforeTheReleaseSurvives(GameTestHelper helper) {
+        TwoStrolls scene = new TwoStrolls(helper);
+        Stroller hunter = scene.hunter;
+        Stroller control = scene.control;
+        scene.untilBothStroll()
+                .thenExecute(() -> {
+                    WalkTarget other = hunter.walkOn();
+                    hunter.step(At.BRAIN, scene::hunterGetsItsPrey);
+                    hunter.step(At.PICK, () -> hunter.animal.setWalk(newOwnerOfNeed(), other));
+                    hunter.step(
+                            At.MOVE,
+                            () -> {
+                                hunter.assertFights();
+                                hunter.assertWalksTo(other);
+                                hunter.assertMovementEnded();
+                            });
+                    control.step(
+                            At.BRAIN, () -> BrainUtil.setTargetOfEntity(control.animal, scene.cow));
+                    control.step(
+                            At.MOVE,
+                            () -> {
+                                control.assertFights();
+                                control.assertWalksTo(null);
+                            });
+                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            hunter.assertDroppedItsStep();
+                            control.assertDroppedItsStep();
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * A writer can set its walk again for the same block. Its order still has the old one then. The
+     * hunter also waits for a path.
+     */
+    public static void
+            aWalkWhoseTargetItsWriterSetAgainInTheTickOfTheSwitchEndsWithItsOrderAndItsStep(
+                    GameTestHelper helper) {
+        TwoStrolls scene = new TwoStrolls(helper);
+        Stroller hunter = scene.hunter;
+        scene.untilBothStroll()
+                .thenExecute(() -> {
+                    WalkTarget old = hunter.stroll;
+                    hunter.step(
+                            At.BRAIN,
+                            () -> {
+                                hunter.waitsForAPath();
+                                hunter.setsItsWalk();
+                                scene.hunterGetsItsPrey();
+                            });
+                    hunter.step(
+                            At.PICK,
+                            () -> {
+                                hunter.assertWalksTo(hunter.stroll);
+                                hunter.assertHasOrderOf(old);
+                                hunter.assertWaits();
+                            });
+                    hunter.step(
+                            At.MOVE,
+                            () -> {
+                                hunter.assertFights();
+                                hunter.assertWalksTo(null);
+                                hunter.assertMovementEnded();
+                            });
+                    scene.control.step(At.BRAIN, scene.control::setsItsWalk);
+                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            hunter.assertDroppedItsStep();
+                            scene.control.assertMadeItsStep();
+                        })
+                .thenSucceed();
+    }
+
+    /** As when a sensor finds the water dried up. The walk of both ends before the brain runs. */
+    public static void aWalkThatWasErasedInTheTickOfTheSwitchStillLosesItsOrderAndItsStep(
+            GameTestHelper helper) {
+        TwoStrolls scene = new TwoStrolls(helper);
+        Stroller hunter = scene.hunter;
+        scene.untilBothStroll()
+                .thenExecute(() -> {
+                    hunter.step(
+                            At.BRAIN,
+                            () -> {
+                                hunter.waitsForAPath();
+                                hunter.losesItsWalk();
+                                scene.hunterGetsItsPrey();
+                            });
+                    hunter.step(
+                            At.PICK,
+                            () -> {
+                                hunter.assertWalksTo(null);
+                                hunter.assertHasOrderOf(hunter.stroll);
+                                hunter.assertWaits();
+                            });
+                    hunter.step(
+                            At.MOVE,
+                            () -> {
+                                hunter.assertFights();
+                                hunter.assertMovementEnded();
+                            });
+                    scene.control.step(At.BRAIN, scene.control::losesItsWalk);
+                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            hunter.assertDroppedItsStep();
+                            scene.control.assertMadeItsStep();
+                        })
+                .thenSucceed();
+    }
+
+    /** The walker plans the way to the new goal in this tick. The step is still one to the old. */
+    public static void
+            aReplacementToAnotherGoalInTheTickOfTheSwitchKeepsItsWalkAndTheOldStepIsDropped(
+                    GameTestHelper helper) {
+        TwoStrolls scene = new TwoStrolls(helper);
+        Stroller hunter = scene.hunter;
+        Stroller control = scene.control;
+        Path[] planned = new Path[1];
+        scene.untilBothStroll()
+                .thenExecute(() -> {
+                    WalkTarget other = hunter.walkOn();
+                    int oldOrder = hunter.order().order();
+                    hunter.step(
+                            At.BRAIN,
+                            () -> {
+                                hunter.animal.setWalk(newOwnerOfNeed(), other);
+                                scene.hunterGetsItsPrey();
+                            });
+                    hunter.step(
+                            At.PICK,
+                            () -> {
+                                planned[0] = hunter.path();
+                                hunter.assertPathLeadsTo(other);
+                            });
+                    hunter.step(
+                            At.MOVE,
+                            () -> {
+                                hunter.assertFights();
+                                hunter.assertWalksTo(other);
+                                hunter.assertHasOrderOf(other);
+                                helper.assertTrue(
+                                        hunter.order().order() != oldOrder,
+                                        "the old order goes on");
+                                helper.assertTrue(
+                                        hunter.path() == planned[0],
+                                        "its path to the new goal is gone");
+                            });
+                    WalkTarget same = control.walkOn();
+                    control.step(At.BRAIN, () -> control.animal.setWalk(newOwnerOfNeed(), same));
+                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            hunter.assertDroppedItsStep();
+                            control.assertMadeItsStep();
+                        })
+                .thenSucceed();
+    }
+
+    /** Both get the new walk one tick before the hunter gets its prey. */
+    public static void aReplacementThatHasTakenOverIsNotTouched(GameTestHelper helper) {
+        TwoStrolls scene = new TwoStrolls(helper);
+        Stroller hunter = scene.hunter;
+        Stroller control = scene.control;
+        WalkTarget[] other = new WalkTarget[1];
+        scene.untilBothStroll()
+                .thenExecute(() -> {
+                    other[0] = hunter.walkOn();
+                    WalkTarget same = control.walkOn();
+                    hunter.step(At.BRAIN, () -> hunter.animal.setWalk(newOwnerOfNeed(), other[0]));
+                    control.step(At.BRAIN, () -> control.animal.setWalk(newOwnerOfNeed(), same));
+                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            hunter.animal.assertSteps(helper);
+                            hunter.assertHasOrderOf(other[0]);
+                            hunter.assertPathLeadsTo(other[0]);
+                            int order = hunter.order().order();
+                            Path path = hunter.path();
+                            hunter.step(At.BRAIN, scene::hunterGetsItsPrey);
+                            hunter.step(
+                                    At.MOVE,
+                                    () -> {
+                                        hunter.assertFights();
+                                        hunter.assertWalksTo(other[0]);
+                                        hunter.assertKeeps(other[0], order, path);
+                                    });
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            hunter.assertMadeItsStep();
+                            control.assertMadeItsStep();
+                        })
+                .thenSucceed();
+    }
+
+    /** The path and the step lead to the block of the new walk too. */
+    public static void aReplacementAtTheSameBlockInTheTickOfTheSwitchKeepsItsOrderItsPathAndItsStep(
+            GameTestHelper helper) {
+        TwoStrolls scene = new TwoStrolls(helper);
+        Stroller hunter = scene.hunter;
+        WalkTarget[] other = new WalkTarget[1];
+        int[] order = new int[1];
+        scene.untilBothStroll()
+                .thenExecute(() -> {
+                    other[0] = hunter.walkTo(hunter.goal);
+                    order[0] = hunter.order().order();
+                    Path path = hunter.path();
+                    hunter.step(
+                            At.BRAIN,
+                            () -> {
+                                hunter.animal.setWalk(newOwnerOfNeed(), other[0]);
+                                scene.hunterGetsItsPrey();
+                            });
+                    hunter.step(
+                            At.MOVE,
+                            () -> {
+                                hunter.assertFights();
+                                hunter.assertWalksTo(other[0]);
+                                hunter.assertKeeps(hunter.stroll, order[0], path);
+                            });
+                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            hunter.assertMadeItsStep();
+                            scene.control.assertMadeItsStep();
+                            hunter.assertHasOrderOf(other[0]);
+                            helper.assertValueEqual(
+                                    hunter.order().order(), order[0], "the number of its order");
+                        })
+                .thenSucceed();
+    }
+
+    /** The writer of a walk to food or water, which no activity takes along when it is left. */
+    private static Owner newOwnerOfNeed() {
+        return new Owner(Activity.CORE, Kind.NEED_WALK);
+    }
+
+    /**
+     * Two Velociraptors that stroll side by side, 12 blocks apart, and a cow far from both. The
+     * hunter is interrupted, and the control shows what that tick is without it.
+     */
+    private static final class TwoStrolls {
+        private final Stroller hunter;
+        private final Stroller control;
+        private final Mob cow;
+        private final GameTestHelper helper;
+
+        TwoStrolls(GameTestHelper helper) {
+            this.helper = helper;
+            SteppedRaptor.prepare(helper);
+            this.hunter = new Stroller(helper, HUNTER_LANE, HUNTER_LANE.east(STROLL_BLOCKS));
+            this.control = new Stroller(helper, CONTROL_LANE, CONTROL_LANE.east(STROLL_BLOCKS));
+            this.cow = helper.spawnWithNoFreeWill(EntityTypes.COW, STROLL_COW);
+            this.cow.setNoAi(true);
+        }
+
+        /** Both go at full speed then, and the next tick is the one of the interruption. */
+        GameTestSequence untilBothStroll() {
+            return this.helper
+                    .startSequence()
+                    .thenExecuteAfter(
+                            LandPathGameTests.STAND_TICKS,
+                            () -> {
+                                this.hunter.strolls();
+                                this.control.strolls();
+                            })
+                    .thenWaitUntil(() -> {
+                        this.hunter.assertStrolls();
+                        this.control.assertStrolls();
+                    });
+        }
+
+        void hunterGetsItsPrey() {
+            BrainUtil.setTargetOfEntity(this.hunter.animal, this.cow);
+        }
+    }
+
+    /** A Velociraptor on a stroll that the test gave it, straight along a lane to the east. */
+    static final class Stroller {
+        /** At the speed of a stroll the body brakes by 0.039 blocks per tick in a tick. */
+        private static final double BRAKE_BLOCKS = 0.02;
+
+        final SteppedRaptor animal;
+        private final GameTestHelper helper;
+        private final BlockPos goal;
+        private final Owner owner = new Owner(Activity.IDLE, Kind.STROLL);
+        private @Nullable WalkTarget stroll;
+        private Vec3 last;
+        private int walkedTicks;
+
+        /** How far it came in the last tick, and in the one before. */
+        private double blocks;
+
+        private double blocksBefore;
+
+        Stroller(GameTestHelper helper, BlockPos start, BlockPos goal) {
+            this.helper = helper;
+            this.goal = goal;
+            this.animal =
+                    SteppedRaptor.spawn(
+                            helper, DrinkGameTests.savedNeeds(DrinkGameTests.FULL_PERCENT), start);
+            this.last = this.animal.position();
+            helper.onEachTick(this::watch);
+        }
+
+        /** One tick, after the tick of the animal. */
+        private void watch() {
+            Vec3 now = this.animal.position();
+            this.blocksBefore = this.blocks;
+            this.blocks = now.subtract(this.last).horizontalDistance();
+            this.last = now;
+            boolean walks =
+                    this.animal.ownMoveControl().isWalking()
+                            && this.animal.getNavigation().isInProgress();
+            this.walkedTicks = walks ? this.walkedTicks + 1 : 0;
+        }
+
+        void strolls() {
+            this.owner.begin();
+            this.setsItsWalk();
+        }
+
+        /** Each call makes a new walk to the same block. */
+        private void setsItsWalk() {
+            this.stroll = this.walkTo(this.goal);
+            this.animal.setWalk(this.owner, this.stroll);
+        }
+
+        private void losesItsWalk() {
+            BrainUtil.clearMemory(this.animal, MemoryModuleType.WALK_TARGET);
+        }
+
+        /** A walk at the pace of a stroll to a place of the test. */
+        private WalkTarget walkTo(BlockPos place) {
+            float pace = this.animal.paceModifier(Dinosaur.STROLL);
+            return new WalkTarget(this.helper.absolutePos(place), pace, 0);
+        }
+
+        /** A walk 10 blocks straight on. That is short of the goal of its stroll. */
+        private WalkTarget walkOn() {
+            BlockPos here = this.helper.relativePos(this.animal.blockPosition());
+            return this.walkTo(here.east(WALK_ON_BLOCKS));
+        }
+
+        /** Takes all places for a path search in this tick, so its next request has to wait. */
+        private void waitsForAPath() {
+            ServerLevel level = this.helper.getLevel();
+            SearchAdmission gate = SearchAdmission.of(level, TravelKeys.pathBudgetPerTick());
+            UUID other = UUID.randomUUID();
+            boolean isOpen = true;
+            while (isOpen) {
+                isOpen = gate.admit(other, level.getGameTime());
+            }
+            gate.withdraw(other);
+            BlockPos place = this.helper.absolutePos(this.goal);
+            this.animal.ownNavigation().searchAvoiding(place, place.north(2));
+        }
+
+        private void step(At at, Runnable step) {
+            this.animal.inNextTick(at, step);
+        }
+
+        private OrderProgress order() {
+            return this.animal.orderProgress();
+        }
+
+        private @Nullable Path path() {
+            return this.animal.getNavigation().getPath();
+        }
+
+        /** It is on its way, and its speed does not change any more. */
+        void assertStrolls() {
+            this.helper.assertTrue(
+                    this.walkedTicks >= DrinkGameTests.WALKED_TICKS,
+                    "it has walked for only " + this.walkedTicks + " ticks");
+            this.assertWalksTo(this.stroll);
+            this.assertHasOrderOf(this.stroll);
+            this.assertPathLeadsTo(this.stroll);
+            GrowthGameTests.assertNear(
+                    this.helper,
+                    this.blocks,
+                    this.blocksBefore,
+                    SAME_STEP_BLOCKS,
+                    "the blocks of a tick of its stroll");
+        }
+
+        private void assertFights() {
+            this.helper.assertTrue(
+                    this.animal.getBrain().isActive(Activity.FIGHT), "its brain is in no fight");
+        }
+
+        private void assertWalksTo(@Nullable WalkTarget expected) {
+            WalkTarget walk = BrainUtil.getMemory(this.animal, MemoryModuleType.WALK_TARGET);
+            this.helper.assertTrue(
+                    walk == expected, "its walk is " + walk + " and not " + expected);
+        }
+
+        private void assertHasOrderOf(WalkTarget walk) {
+            this.helper.assertTrue(
+                    this.order().isRunning() && this.order().owner() == walk,
+                    "its order is not that of " + walk);
+        }
+
+        private void assertPathLeadsTo(WalkTarget walk) {
+            Path path = this.path();
+            BlockPos goal = walk.getTarget().currentBlockPosition();
+            this.helper.assertTrue(
+                    path != null && !path.isDone() && path.getTarget().distChessboard(goal) <= 1,
+                    "its path " + path + " does not lead to " + goal);
+        }
+
+        private void assertWaits() {
+            this.helper.assertTrue(
+                    this.animal.ownNavigation().isWaitingForSearch(), "it waits for no path");
+        }
+
+        /** Nothing leads it on: no order, no path, and no request for one. */
+        private void assertMovementEnded() {
+            this.helper.assertFalse(this.order().isRunning(), "its order goes on");
+            this.helper.assertTrue(this.path() == null, "it still has its path");
+            this.helper.assertFalse(
+                    this.animal.ownNavigation().isWaitingForSearch(), "it still waits for a path");
+        }
+
+        private void assertKeeps(WalkTarget orderedWalk, int order, Path path) {
+            this.assertHasOrderOf(orderedWalk);
+            this.helper.assertValueEqual(this.order().order(), order, "the number of its order");
+            this.helper.assertTrue(this.path() == path, "its path is another one");
+        }
+
+        private void assertDroppedItsStep() {
+            this.animal.assertSteps(this.helper);
+            this.helper.assertFalse(
+                    this.animal.ownMoveControl().isWalking(), "it makes the step of its old walk");
+            this.helper.assertTrue(
+                    this.blocks <= this.blocksBefore - BRAKE_BLOCKS,
+                    "it does not brake: %.3f blocks after %.3f"
+                            .formatted(this.blocks, this.blocksBefore));
+        }
+
+        private void assertMadeItsStep() {
+            this.animal.assertSteps(this.helper);
+            this.helper.assertTrue(
+                    this.animal.ownMoveControl().isWalking(), "it makes no step of its walk");
+            GrowthGameTests.assertNear(
+                    this.helper,
+                    this.blocks,
+                    this.blocksBefore,
+                    SAME_STEP_BLOCKS,
+                    "the blocks of its step");
+        }
+    }
+
+    /** Where a step of a test comes in the tick of a {@link SteppedRaptor}. */
+    enum At {
+        /** The navigation has asked for the step of this tick, and the brain has not run yet. */
+        BRAIN,
+        /** The behaviours of this tick have run. The brain now picks its activity. */
+        PICK,
+        /** The activity that was left has let go, and the body has not moved yet. */
+        MOVE
+    }
+
+    /**
+     * An adult Velociraptor whose tick a test can step into. What a step asserts comes out in
+     * {@link #assertSteps}: thrown in the tick of an entity it would stop the server.
+     */
+    static final class SteppedRaptor extends CarnivoreDinosaur {
+        private final Map<At, Runnable> steps = new EnumMap<>(At.class);
+        private boolean hasPicked;
+        private @Nullable GameTestAssertException failure;
+
+        private SteppedRaptor(Level level) {
+            super(EntityInit.VELOCIRAPTOR.get(), level, 1);
+        }
+
+        /** An empty arena on the morning that {@link DrinkGameTests#savedNeeds} is for. */
+        static void prepare(GameTestHelper helper) {
+            WalkScenes.requireClockChangeAllowed(helper);
+            WalkScenes.removeLeftoverDinosaurs(helper);
+            helper.setTime(DrinkGameTests.MORNING);
+        }
+
+        /**
+         * Loads one with its AI, which looks east.
+         *
+         * @param saved its save data, as that of {@link DrinkGameTests#savedNeeds}
+         */
+        static SteppedRaptor spawn(GameTestHelper helper, CompoundTag saved, BlockPos pos) {
+            ServerLevel level = helper.getLevel();
+            SteppedRaptor raptor = new SteppedRaptor(level);
+            raptor.load(
+                    TagValueInput.create(
+                            ProblemReporter.DISCARDING, level.registryAccess(), saved));
+            raptor.setPos(helper.absoluteVec(Vec3.atBottomCenterOf(pos)));
+            WalkScenes.face(raptor, EAST_YAW);
+            level.addFreshEntity(raptor);
+            return raptor;
+        }
+
+        /** Runs a step once, in its next tick. */
+        void inNextTick(At at, Runnable step) {
+            this.steps.put(at, step);
+        }
+
+        /** Fails when a step has not run, or with what the first failed step asserted. */
+        void assertSteps(GameTestHelper helper) {
+            if (this.failure != null) {
+                throw this.failure;
+            }
+            helper.assertTrue(this.steps.isEmpty(), "it had no tick for " + this.steps.keySet());
+        }
+
+        private void run(At at) {
+            Runnable step = this.steps.remove(at);
+            if (step == null || this.failure != null) {
+                return;
+            }
+            try {
+                step.run();
+            } catch (GameTestAssertException thrown) {
+                this.failure = thrown;
+            }
+        }
+
+        @Override
+        protected void customServerAiStep(ServerLevel level) {
+            this.hasPicked = false;
+            super.customServerAiStep(level);
+            this.run(At.BRAIN);
+        }
+
+        @Override
+        public Optional<Activity> getCurrentRelevantActivity(Predicate<Activity> canRunActivity) {
+            this.run(At.PICK);
+            this.hasPicked = true;
+            return super.getCurrentRelevantActivity(canRunActivity);
+        }
+
+        /** The move control asks for it first, right after the activity that was left let go. */
+        @Override
+        public double swimFactor() {
+            if (this.hasPicked) {
+                this.hasPicked = false;
+                this.run(At.MOVE);
+            }
+            return super.swimFactor();
+        }
+
+        @Override
+        public float adultScaleOffset() {
+            return 0.6F;
+        }
+
+        @Override
+        public EntityDimensions correctedBaseBox() {
+            return EntityDimensions.scalable(0.67F, 2.1F);
+        }
+
+        @Override
+        public EntityDimensions modelBounds() {
+            return EntityDimensions.scalable(10.35F, 3.49F);
+        }
     }
 
     // Set-up.

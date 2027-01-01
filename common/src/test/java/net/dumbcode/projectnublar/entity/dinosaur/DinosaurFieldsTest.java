@@ -198,6 +198,10 @@ class DinosaurFieldsTest {
                             "who wrote the walk, the look and the poses of now: no behaviour runs"
                                     + " through a load"),
                     notSaved(
+                            "Dinosaur.lastActivity",
+                            "after a load the brain begins idle, and there is no activity that it"
+                                    + " left"),
+                    notSaved(
                             "Dinosaur.oneShots",
                             "a one-shot clip and the waits between two of them start anew after a"
                                     + " load"),

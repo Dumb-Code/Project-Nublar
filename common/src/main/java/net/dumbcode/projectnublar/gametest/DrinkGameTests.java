@@ -5,7 +5,13 @@ import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.ChaseWalk;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.Drink;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Slot;
+import net.dumbcode.projectnublar.gametest.BodyRuleGameTests.At;
+import net.dumbcode.projectnublar.gametest.BodyRuleGameTests.SteppedRaptor;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -18,8 +24,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.behavior.Behavior;
 import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
+import net.minecraft.world.entity.ai.behavior.EntityTracker;
 import net.minecraft.world.entity.ai.behavior.PositionTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
@@ -684,6 +693,102 @@ public final class DrinkGameTests {
                     before.assertRoseBy(0, 0);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * It walks to the pool and drinks, and half of its clip has played when it gets a prey. In that
+     * tick, before its body moves, all of the drink is gone, and its water is paid. In the next
+     * tick the library stops the drink itself. That changes nothing more.
+     */
+    public static void aHuntThatStartsInADrinkLeavesNoDrinkPoseAndNoWalkToTheWaterBeforeTheNextMove(
+            GameTestHelper helper) {
+        SteppedRaptor.prepare(helper);
+        PlacedBlocks pool = new PlacedBlocks(helper).water(POOL.getX(), POOL.getZ());
+        SteppedRaptor animal =
+                SteppedRaptor.spawn(helper, savedNeeds(VERY_THIRSTY_PERCENT), ON_ITS_WAY);
+        Mob cow = helper.spawnWithNoFreeWill(EntityTypes.COW, BEYOND_POOL);
+        cow.setNoAi(true);
+        int[] walkedTicks = new int[1];
+        float[] bar = new float[1];
+        pool.startSequence()
+                .thenWaitUntil(() -> {
+                    boolean walks =
+                            walksTo(helper, animal, POOL)
+                                    && animal.getNavigation().isInProgress()
+                                    && animal.ownMoveControl().isWalking();
+                    walkedTicks[0] += walks ? 1 : 0;
+                    helper.assertTrue(
+                            walkedTicks[0] >= WALKED_TICKS,
+                            "it walked only " + walkedTicks[0] + " ticks to the water");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(animal.isDrinking(), "it does not drink"))
+                .thenExecute(() -> bar[0] = DinoNeedsUtils.getCurrentThirst(animal))
+                .thenExecuteAfter(
+                        MID_ROUND_TICKS - 1,
+                        () -> {
+                            helper.assertTrue(
+                                    animal.isDrinking() && walksTo(helper, animal, POOL),
+                                    "its drink does not hold its place");
+                            helper.assertTrue(
+                                    DinoNeedsUtils.getCurrentThirst(animal) == bar[0],
+                                    "it has had a sip already");
+                            animal.inNextTick(
+                                    At.BRAIN, () -> BrainUtil.setTargetOfEntity(animal, cow));
+                            animal.inNextTick(
+                                    At.MOVE,
+                                    () -> {
+                                        assertLeftItsDrink(helper, animal);
+                                        double points =
+                                                DinoNeedsUtils.getMaxThirst(animal)
+                                                        / (20 * VELOCIRAPTOR.secondsToFull);
+                                        float now = DinoNeedsUtils.getCurrentThirst(animal);
+                                        GrowthGameTests.assertNear(
+                                                helper,
+                                                now - bar[0],
+                                                (MID_ROUND_TICKS - BLEND_TICKS) * points,
+                                                1.5 * points,
+                                                "the water of its broken drink");
+                                        bar[0] = now;
+                                    });
+                        })
+                .thenExecuteAfter(1, () -> animal.assertSteps(helper))
+                .thenExecuteAfter(1, () -> assertFightsOn(helper, animal, cow, bar[0]))
+                .thenSucceed();
+    }
+
+    /** At the first line of its move control, in the tick in which its activity was left. */
+    private static void assertLeftItsDrink(GameTestHelper helper, Dinosaur animal) {
+        helper.assertTrue(animal.getBrain().isActive(Activity.FIGHT), "its brain is in no fight");
+        helper.assertFalse(animal.isDrinking(), "it still has its drinking pose");
+        helper.assertFalse(isDrinking(animal), "its brain still drinks");
+        helper.assertFalse(
+                BrainUtil.hasMemory(animal, MemoryModuleType.WALK_TARGET),
+                "it still walks to the water");
+        helper.assertTrue(animal.getNavigation().getPath() == null, "it still has a path");
+        helper.assertFalse(animal.orderProgress().isRunning(), "its order goes on");
+    }
+
+    /** One tick later: the fight has begun its walk, and the drink has stopped. */
+    private static void assertFightsOn(
+            GameTestHelper helper, Dinosaur animal, Mob prey, float bar) {
+        helper.assertTrue(
+                DinoNeedsUtils.getCurrentThirst(animal) == bar,
+                "its drink was paid again: " + DinoNeedsUtils.getCurrentThirst(animal));
+        helper.assertFalse(animal.isDrinking() || isDrinking(animal), "it drinks again");
+        helper.assertTrue(
+                helper.absolutePos(POOL).equals(foundWater(animal)), "it has forgotten its water");
+        WalkTarget walk = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
+        PositionTracker look = BrainUtil.getMemory(animal, MemoryModuleType.LOOK_TARGET);
+        helper.assertTrue(ChaseWalk.follows(animal, prey), "it does not walk to its prey");
+        helper.assertTrue(
+                look instanceof EntityTracker tracker && tracker.getEntity() == prey,
+                "it looks at " + look);
+        Owner fighter = animal.ledger().ownerOf(Slot.WALK, walk);
+        helper.assertTrue(
+                fighter != null
+                        && fighter.kind() == Kind.FIGHT
+                        && animal.ledger().ownerOf(Slot.LOOK, look) == fighter,
+                "its walk and its look are not those of the fight");
     }
 
     /** Runs the steps for one species after the other, each at a new pool. */

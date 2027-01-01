@@ -93,6 +93,28 @@ class LingerTest {
         assertTrue(linger.mayStroll(900, random));
     }
 
+    /** The stroll was over before its first step. The pause of the one after it is as ever. */
+    @Test
+    void aSkippedPauseIsForOneStrollOnly() {
+        linger.skipPause();
+        assertTrue(linger.mayStroll(5, random), "the ask after the stroll that led nowhere");
+
+        int walked = 50;
+        int pause = pauseOf(SEED);
+        assertFalse(linger.mayStroll(walked, random), "the ask after the next stroll");
+        assertFalse(linger.mayStroll(walked + pause - 1, random));
+        assertTrue(linger.mayStroll(walked + pause, random));
+    }
+
+    @Test
+    void aStayGoesOnWhenThePauseIsSkipped() {
+        linger.stayFor(0, 100);
+        linger.skipPause();
+
+        assertFalse(linger.mayStroll(99, random));
+        assertTrue(linger.mayStroll(100, random));
+    }
+
     /** The first pause that an animal with this random source draws, in ticks. */
     private static int pauseOf(long seed) {
         return draw(RandomSource.create(seed));

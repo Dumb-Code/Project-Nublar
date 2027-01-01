@@ -4748,6 +4748,41 @@ public final class GameTestInit {
                 () -> LoneAnimalGameTests::theStockStrollOwnsItsWalkTargetWithTheKindStroll);
         TEST_FUNCTIONS.register("thewaybacktoitsyoungisownedandthestopofadrinkleavesit",
                 () -> BabyGameTests::theWayBackToItsYoungIsOwnedAndTheStopOfADrinkLeavesIt);
+        // F2.3 L3: an interruption lets go before the next step.
+        TEST_FUNCTIONS.register("afightthatstartsinastrolldropsthestepofthattick",
+                () -> BodyRuleGameTests::aFightThatStartsInAStrollDropsTheStepOfThatTick);
+        TEST_FUNCTIONS.register("anewwalkthatwassetbeforethereleasesurvives",
+                () -> BodyRuleGameTests::aNewWalkThatWasSetBeforeTheReleaseSurvives);
+        TEST_FUNCTIONS.register("awalkwhosetargetitswritersetagaininthetickoftheswitchendswithitsorderanditsstep",
+                () -> BodyRuleGameTests::aWalkWhoseTargetItsWriterSetAgainInTheTickOfTheSwitchEndsWithItsOrderAndItsStep);
+        TEST_FUNCTIONS.register("awalkthatwaserasedinthetickoftheswitchstilllosesitsorderanditsstep",
+                () -> BodyRuleGameTests::aWalkThatWasErasedInTheTickOfTheSwitchStillLosesItsOrderAndItsStep);
+        TEST_FUNCTIONS.register("areplacementtoanothergoalinthetickoftheswitchkeepsitswalkandtheoldstepisdropped",
+                () -> BodyRuleGameTests::aReplacementToAnotherGoalInTheTickOfTheSwitchKeepsItsWalkAndTheOldStepIsDropped);
+        TEST_FUNCTIONS.register("areplacementthathastakenoverisnottouched",
+                () -> BodyRuleGameTests::aReplacementThatHasTakenOverIsNotTouched);
+        TEST_FUNCTIONS.register("areplacementatthesameblockinthetickoftheswitchkeepsitsorderitspathanditsstep",
+                () -> BodyRuleGameTests::aReplacementAtTheSameBlockInTheTickOfTheSwitchKeepsItsOrderItsPathAndItsStep);
+        TEST_FUNCTIONS.register("thechasewalkthatstartsinticknplus1isstillthereinnplus2andtheanimalrunsonit",
+                () -> TargetGameTests::theChaseWalkThatStartsInTickNPlus1IsStillThereInNPlus2AndTheAnimalRunsOnIt);
+        TEST_FUNCTIONS.register("anewwalktothesameblockastheoldonesurvivestoo",
+                () -> TargetGameTests::aNewWalkToTheSameBlockAsTheOldOneSurvivesToo);
+        TEST_FUNCTIONS.register("afightthatstartsinamealleavesnoeatingposeandgivesnobiteafterit",
+                () -> TargetGameTests::aFightThatStartsInAMealLeavesNoEatingPoseAndGivesNoBiteAfterIt);
+        TEST_FUNCTIONS.register("ahuntthatstartsinadrinkleavesnodrinkposeandnowalktothewaterbeforethenextmove",
+                () -> DrinkGameTests::aHuntThatStartsInADrinkLeavesNoDrinkPoseAndNoWalkToTheWaterBeforeTheNextMove);
+        TEST_FUNCTIONS.register("alonetriceratopsonitsownwalktargetlosesitinthesametick",
+                () -> LoneAnimalGameTests::aLoneTriceratopsOnItsOwnWalkTargetLosesItInTheSameTick);
+        TEST_FUNCTIONS.register("getsanewonewithin200ticks",
+                () -> LoneAnimalGameTests::getsANewOneWithin200Ticks);
+        TEST_FUNCTIONS.register("anormalstrollthatarrivesstillpausesasbefore",
+                () -> LoneAnimalGameTests::aNormalStrollThatArrivesStillPausesAsBefore);
+        TEST_FUNCTIONS.register("atargetthatanotherbehavioursetstays",
+                () -> LoneAnimalGameTests::aTargetThatAnotherBehaviourSetStays);
+        TEST_FUNCTIONS.register("aheldplaceofamealstays",
+                () -> LoneAnimalGameTests::aHeldPlaceOfAMealStays);
+        TEST_FUNCTIONS.register("atargetsetafterthecorepassiserasedinthatticktoo",
+                () -> LoneAnimalGameTests::aTargetSetAfterTheCorePassIsErasedInThatTickToo);
     }
 
     /**

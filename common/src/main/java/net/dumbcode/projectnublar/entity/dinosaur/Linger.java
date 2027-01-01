@@ -52,6 +52,15 @@ public final class Linger {
     }
 
     /**
+     * Lets the next stroll start with no pause, because the last one led nowhere: it was over
+     * before its first step. A stay at food or water goes on.
+     */
+    public void skipPause() {
+        // It counts as drawn, and no time is added for it.
+        this.isPauseDrawn = true;
+    }
+
+    /**
      * Returns whether a stroll may start now. Ask it only when the animal has no walk target and
      * nothing else stops a stroll: the first ask after a stroll starts the pause and says no. An
      * ask in the tick after a yes is no new stroll: the animal found no place to go to, which is

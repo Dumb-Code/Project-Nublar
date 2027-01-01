@@ -16,6 +16,8 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.util.MoveOperation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.OrderProgress.Answer;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.SweptBody;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Slot;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
@@ -30,6 +32,7 @@ import net.minecraft.world.entity.ai.behavior.EntityTracker;
 import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
@@ -43,6 +46,8 @@ import org.jetbrains.annotations.Nullable;
  * step of {@link CurveStep}. It chooses no place and no way. The order of one tick:
  *
  * <ol>
+ *   <li>the walk of an activity that the brain has just left lets go of the body ({@link
+ *       #letGoOf});
  *   <li>a running operation ({@link BodyOperations}) gives the motion, and nothing else runs;
  *   <li>the edge of the home of a lab hatchling, and the climb out of the water on a path;
  *   <li>an animal that sits down or rests stands at once;
@@ -87,6 +92,11 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
      * bite that has started still lands ({@code BiteAttack}).
      */
     private static final double BESIDE_PREY_BLOCKS = 1.0;
+
+    /**
+     * A walk to a goal this near to the last one is the same walk ({@link OrderProgress#begin}).
+     */
+    private static final int SAME_GOAL_BLOCKS = 1;
 
     /** No animal goes backward toward a threat that is this near, in blocks (start value). */
     private static final double THREAT_BLOCKS = 16;
@@ -162,6 +172,18 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
 
     /** The last speed modifier above 0 that a walk asked for. */
     private double wantedModifier = 1;
+
+    /**
+     * Whose walk the body follows: the writer of {@link #drivenWalk}. Null while no order runs, for
+     * a path with no walk target, and for a walk that nobody has written down.
+     */
+    private @Nullable Owner driver;
+
+    /**
+     * The walk of the order at the end of the last tick. The path, its requests and the step that
+     * the planner asks for before the next brain tick are for this one, whatever the memory holds.
+     */
+    private @Nullable WalkTarget drivenWalk;
 
     /** How far a stuck animal has come in its tries to get free ({@link StuckLadder}). */
     public enum StuckRung {
@@ -665,6 +687,11 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
         return this.mob.orderProgress().isRunning();
     }
 
+    /** Returns whether the last order is that of this very walk. */
+    public boolean isOrderOf(WalkTarget walk) {
+        return this.mob.orderProgress().owner() == walk;
+    }
+
     /** Ends the order: the animal is at the goal of its walk. */
     public void endOrderThere() {
         this.mob.orderProgress().end(Answer.ARRIVED);
@@ -683,6 +710,72 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
     public boolean hasNoWay(@Nullable WalkTarget walk) {
         OrderProgress order = this.mob.orderProgress();
         return order.answer() == Answer.NO_WAY && (walk == null || order.owner() == walk);
+    }
+
+    /**
+     * Ends the movement of a walk whose activity the brain has just left: its order, its path and
+     * the step that the planner asked for in this tick. So the body brakes in this tick already.
+     * Call it after the walk target of that walk is gone. A walk of anything else goes on:
+     *
+     * <ul>
+     *   <li>One that the body follows already, and a path with no walk target, keep all.
+     *   <li>One that has just come and goes to the same goal takes the order, the path and the step
+     *       over.
+     *   <li>One that has just come and goes elsewhere keeps its own order, and its path if it has
+     *       one already.
+     * </ul>
+     *
+     * @param left the activity that was left
+     */
+    void letGoOf(Activity left) {
+        if (this.driver == null || !this.driver.home().equals(left)) {
+            return;
+        }
+        WalkTarget next = BrainUtil.getMemory(this.mob, MemoryModuleType.WALK_TARGET);
+        BlockPos nextGoal = next == null ? null : next.getTarget().currentBlockPosition();
+        BlockPos goal = this.drivenWalk.getTarget().currentBlockPosition();
+        if (nextGoal != null && nextGoal.distChessboard(goal) <= SAME_GOAL_BLOCKS) {
+            return;
+        }
+
+        this.dropStep();
+        OrderProgress order = this.mob.orderProgress();
+        // The walker can have begun the order of the next walk in this brain tick.
+        if (order.isRunning() && (next == null || order.owner() != next)) {
+            order.end(Answer.NONE);
+        }
+        FenceAwareNavigation navigation = this.mob.ownNavigation();
+        navigation.withdrawRequestTo(goal);
+        if (nextGoal == null || !leadsTo(navigation.getPath(), nextGoal)) {
+            navigation.stop();
+        }
+    }
+
+    /** Whether a path goes to a goal. The game can move the end of a path up or down. */
+    private static boolean leadsTo(@Nullable Path path, BlockPos goal) {
+        if (path == null) {
+            return false;
+        }
+        BlockPos end = path.getTarget();
+        return Math.abs(end.getX() - goal.getX()) <= SAME_GOAL_BLOCKS
+                && Math.abs(end.getZ() - goal.getZ()) <= SAME_GOAL_BLOCKS;
+    }
+
+    /** Takes back the step that the planner asked for in this tick: the body brakes on its bend. */
+    private void dropStep() {
+        this.isDriven = false;
+    }
+
+    /** Notes at the end of a tick whose walk the body follows until the next one. */
+    private void noteDriver() {
+        OrderProgress order = this.mob.orderProgress();
+        // The order of a path with no walk target, as of a climb out of water, has the path.
+        this.drivenWalk =
+                order.isRunning() && order.owner() instanceof WalkTarget walk ? walk : null;
+        this.driver =
+                this.drivenWalk == null
+                        ? null
+                        : this.mob.ledger().ownerOf(Slot.WALK, this.drivenWalk);
     }
 
     // Its tries.
@@ -724,7 +817,9 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
     @Override
     public void tick() {
         BrainCount.brainEnds();
+        this.mob.afterBrainTick();
         this.chooseMotion();
+        this.noteDriver();
         BrainCount.moveEnds();
     }
 
@@ -786,7 +881,7 @@ public class DinoMoveControl extends MoveControl<Dinosaur> implements LedgeSwimm
         return Math.abs(one - other) < SWIM_FACTOR_STEP;
     }
 
-    /** Steps 3 and 4 of the tick. */
+    /** Steps 4 and 5 of the tick. */
     private void chooseStep(boolean isDriven) {
         Pose pose = this.pose();
         this.isWalking = false;

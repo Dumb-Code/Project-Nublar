@@ -5,10 +5,14 @@ import java.util.List;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.HerdYoung;
+import net.dumbcode.projectnublar.entity.dinosaur.Linger;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.ChaseWalk;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.Rest;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Slot;
+import net.dumbcode.projectnublar.gametest.BodyRuleGameTests.At;
+import net.dumbcode.projectnublar.gametest.BodyRuleGameTests.SteppedRaptor;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
@@ -24,8 +28,10 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -89,6 +95,14 @@ public final class LoneAnimalGameTests {
 
     /** The effect level at which no bite kills the prey. */
     private static final int PREY_RESISTANCE = 4;
+
+    /** A wide animal that strolled 8 blocks stands this far from its start, or farther. */
+    private static final double ARRIVED_BLOCKS = 4;
+
+    /** How long a test watches that a walk stays, in ticks. */
+    private static final int KEPT_WALK_TICKS = 40;
+
+    private static final int BEEF_PIECES = 16;
 
     /**
      * A species, what it eats in {@link #eachSpeciesLivesADayAlone} and its pen there.
@@ -249,6 +263,188 @@ public final class LoneAnimalGameTests {
                             "the stroll owns the walk of the test");
                 })
                 .thenSucceed();
+    }
+
+    // A stroll that leads nowhere.
+
+    /** The walker never begins a walk that is over before its first step. */
+    public static void aLoneTriceratopsOnItsOwnWalkTargetLosesItInTheSameTick(
+            GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        Dinosaur animal = loneTriceratops(helper);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            assertWalkIs(helper, animal, null);
+                            strollTo(animal, animal.blockPosition());
+                            helper.assertTrue(
+                                    BrainUtil.hasMemory(animal, MemoryModuleType.WALK_TARGET),
+                                    "it got no walk");
+                        })
+                .thenExecuteAfter(1, () -> assertWalkIs(helper, animal, null))
+                .thenSucceed();
+    }
+
+    /**
+     * It gets the walk to its own block before its first tick, so no pause runs yet. The shortest
+     * pause is as long as this test waits.
+     */
+    public static void getsANewOneWithin200Ticks(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        Dinosaur animal = loneTriceratops(helper);
+        strollTo(animal, animal.blockPosition());
+        long[] end = new long[1];
+        helper.startSequence()
+                .thenWaitUntil(() -> assertWalkIs(helper, animal, null))
+                .thenExecute(() -> end[0] = helper.getTick())
+                .thenWaitUntil(() -> assertStrollsAgain(helper, animal))
+                .thenExecute(() -> {
+                    long ticks = helper.getTick() - end[0];
+                    helper.assertTrue(
+                            ticks < Linger.PAUSE_MIN_TICKS, "it stood for " + ticks + " ticks");
+                })
+                .thenSucceed();
+    }
+
+    /** It walks 8 blocks. Then it stands for its pause, and after that it strolls again. */
+    public static void aNormalStrollThatArrivesStillPausesAsBefore(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        Dinosaur animal = loneTriceratops(helper);
+        WalkTarget stroll = strollTo(animal, animal.blockPosition().east(8));
+        Vec3 start = animal.position();
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS, () -> assertWalkIs(helper, animal, stroll))
+                .thenWaitUntil(() -> assertWalkIs(helper, animal, null))
+                .thenExecute(() ->
+                        helper.assertTrue(
+                                animal.position().distanceTo(start) >= ARRIVED_BLOCKS,
+                                "its stroll ended at "
+                                        + LandPathGameTests.relative(helper, animal)))
+                .thenExecuteFor(Linger.PAUSE_MIN_TICKS, () -> assertWalkIs(helper, animal, null))
+                .thenWaitUntil(() -> assertStrollsAgain(helper, animal))
+                .thenSucceed();
+    }
+
+    /**
+     * Three animals have a walk to the block on which they stand. The one of a stroll goes. That of
+     * another behaviour and the one that nobody wrote down stay.
+     */
+    public static void aTargetThatAnotherBehaviourSetStays(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
+        Dinosaur stroller = BabyGameTests.awake(helper, type, 1, BabyGameTests.at(4.5, 12.5));
+        Dinosaur other = BabyGameTests.awake(helper, type, 1, BabyGameTests.at(12.5, 12.5));
+        Dinosaur unknown = BabyGameTests.awake(helper, type, 1, BabyGameTests.at(20.5, 12.5));
+        WalkTarget ofOther = new WalkTarget(other.blockPosition(), 1, 1);
+        WalkTarget ofNobody = new WalkTarget(unknown.blockPosition(), 1, 1);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            strollTo(stroller, stroller.blockPosition());
+                            other.setWalk(new Owner(Activity.IDLE, Kind.OTHER), ofOther);
+                            BrainUtil.setMemory(unknown, MemoryModuleType.WALK_TARGET, ofNobody);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            assertWalkIs(helper, stroller, null);
+                            stroller.discard();
+                        })
+                .thenExecuteFor(
+                        KEPT_WALK_TICKS,
+                        () -> {
+                            assertWalkIs(helper, other, ofOther);
+                            assertWalkIs(helper, unknown, ofNobody);
+                        })
+                .thenSucceed();
+    }
+
+    /** The place of a meal is a walk that is over already, as a stroll to the own block is. */
+    public static void aHeldPlaceOfAMealStays(GameTestHelper helper) {
+        SteppedRaptor.prepare(helper);
+        CompoundTag needs = DrinkGameTests.savedNeeds(DrinkGameTests.FULL_PERCENT);
+        needs.putFloat(MealGameTests.HUNGER_BAR_KEY, HALF_PERCENT);
+        BlockPos place = new BlockPos(8, FLOOR_Y, 12);
+        Dinosaur eater = SteppedRaptor.spawn(helper, needs, place);
+        ItemEntity beef = helper.spawnItem(Items.BEEF, Vec3.atBottomCenterOf(place.east(2)));
+        beef.setItem(new ItemStack(Items.BEEF, BEEF_PIECES));
+        beef.setDeltaMovement(Vec3.ZERO);
+        // Spares the wait for the sensor, in which a hungry hunter looks for prey.
+        BrainUtil.setMemory(eater, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM, beef);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(eater.isEating(), "it does not eat"))
+                .thenExecuteFor(
+                        KEPT_WALK_TICKS,
+                        () -> {
+                            helper.assertTrue(eater.isEating(), "its meal is over");
+                            WalkTarget held =
+                                    BrainUtil.getMemory(eater, MemoryModuleType.WALK_TARGET);
+                            helper.assertTrue(held != null, "its meal does not hold its place");
+                            helper.assertTrue(
+                                    ChaseWalk.isThere(eater, held), "it still has to walk there");
+                            Owner holder = eater.ledger().ownerOf(Slot.WALK, held);
+                            helper.assertTrue(
+                                    holder != null && holder.kind() == Kind.MEAL,
+                                    "its place is not that of its meal");
+                        })
+                .thenSucceed();
+    }
+
+    /** As the stock stroll does: it runs after the walker, which is one of the core behaviours. */
+    public static void aTargetSetAfterTheCorePassIsErasedInThatTickToo(GameTestHelper helper) {
+        SteppedRaptor.prepare(helper);
+        SteppedRaptor animal =
+                SteppedRaptor.spawn(
+                        helper,
+                        DrinkGameTests.savedNeeds(DrinkGameTests.FULL_PERCENT),
+                        GrowthGameTests.MIDDLE);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> {
+                            animal.inNextTick(
+                                    At.PICK,
+                                    () -> {
+                                        assertWalkIs(helper, animal, null);
+                                        strollTo(animal, animal.blockPosition());
+                                    });
+                            animal.inNextTick(At.MOVE, () -> assertWalkIs(helper, animal, null));
+                        })
+                .thenExecuteAfter(1, () -> animal.assertSteps(helper))
+                .thenSucceed();
+    }
+
+    /** An adult with its AI that wants neither food nor water. */
+    private static Dinosaur loneTriceratops(GameTestHelper helper) {
+        return BabyGameTests.awake(
+                helper, EntityInit.TRICERATOPS.get(), 1, BabyGameTests.at(8.5, 12.5));
+    }
+
+    /** Gives an animal a stroll to a block of the world, as the stock stroll does. */
+    private static WalkTarget strollTo(Dinosaur animal, BlockPos goal) {
+        WalkTarget walk = new WalkTarget(goal, animal.paceModifier(Dinosaur.STROLL), 0);
+        animal.setWalk(new Owner(Activity.IDLE, Kind.STROLL), walk);
+        return walk;
+    }
+
+    private static void assertWalkIs(
+            GameTestHelper helper, Dinosaur animal, @Nullable WalkTarget expected) {
+        WalkTarget walk = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
+        helper.assertTrue(walk == expected, "its walk is " + walk + " and not " + expected);
+    }
+
+    /** It has a stroll, and that leads to another block. */
+    private static void assertStrollsAgain(GameTestHelper helper, Dinosaur animal) {
+        WalkTarget walk = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
+        Owner walker = walk == null ? null : animal.ledger().ownerOf(Slot.WALK, walk);
+        helper.assertTrue(
+                walker != null
+                        && walker.kind() == Kind.STROLL
+                        && !walk.getTarget().currentBlockPosition().equals(animal.blockPosition()),
+                "it has no new stroll yet");
     }
 
     /** The adult is no parent of it. It walks 12 blocks, and the young stops beside it. */

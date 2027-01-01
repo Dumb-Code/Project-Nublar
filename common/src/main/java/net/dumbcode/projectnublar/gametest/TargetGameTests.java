@@ -14,6 +14,9 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.OwnedAttack
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Slot;
+import net.dumbcode.projectnublar.gametest.BodyRuleGameTests.At;
+import net.dumbcode.projectnublar.gametest.BodyRuleGameTests.SteppedRaptor;
+import net.dumbcode.projectnublar.gametest.BodyRuleGameTests.Stroller;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -126,6 +129,27 @@ public final class TargetGameTests {
 
     /** The ticks in which a sprinting target moves 33.6 blocks. */
     private static final int RUN_TICKS = 120;
+
+    // A hunter that strolls: its way, and a cow that stands 8 blocks beside that.
+    private static final BlockPos STROLL_START = new BlockPos(4, FLOOR_Y, 12);
+    private static final BlockPos FAR_GOAL = new BlockPos(20, FLOOR_Y, 12);
+    private static final BlockPos BESIDE_THE_LANE = new BlockPos(14, FLOOR_Y, 20);
+
+    /** A hunter that got its prey is so far off after these ticks. */
+    private static final double RUN_OFF_BLOCKS = 3;
+
+    private static final int RUN_OFF_TICKS = 40;
+
+    // Two hunters that walk to their food, 14 blocks apart.
+    private static final BlockPos MEAT_LANE = new BlockPos(3, FLOOR_Y, 5);
+    private static final BlockPos SECOND_MEAT_LANE = new BlockPos(3, FLOOR_Y, 19);
+    private static final int MEAT_BLOCKS = 8;
+
+    /** More pieces than a meal eats in the time of its test. */
+    private static final int MEAT_PIECES = 16;
+
+    /** A meal that goes on gives a bite in each 60 ticks of its clip. */
+    private static final int TWO_BITES_TICKS = 130;
 
     private static final int BITE_TICKS = 20;
     private static final int BITE_COOLDOWN_TICKS = 20;
@@ -868,11 +892,8 @@ public final class TargetGameTests {
         WalkTarget other = new WalkTarget(helper.absolutePos(LATE_PREY_POS), 1, 1);
         BrainUtil.setMemory(hunter, MemoryModuleType.WALK_TARGET, other);
 
-        act.tryStart(level, hunter, now);
+        helper.assertFalse(act.tryStart(level, hunter, now), "it starts with no target");
         helper.assertTrue(walkOf(hunter) == other, "with no target it takes a walk away");
-        helper.assertTrue(lookOf(hunter) == null, "with no target it looks at somebody");
-        helper.assertTrue(
-                hunter.ledger().ownerOf(Slot.WALK, other) == null, "with no target it owns a walk");
 
         BrainUtil.setTargetOfEntity(hunter, prey);
         helper.assertTrue(act.tryStart(level, hunter, now), "it does not start");
@@ -978,6 +999,189 @@ public final class TargetGameTests {
 
     private static @Nullable PositionTracker lookOf(Dinosaur animal) {
         return BrainUtil.getMemory(animal, MemoryModuleType.LOOK_TARGET);
+    }
+
+    // A fight that starts lets go of what the hunter did.
+
+    /** The walker of its stroll stops in the tick in which the fight sets its walk. */
+    public static void theChaseWalkThatStartsInTickNPlus1IsStillThereInNPlus2AndTheAnimalRunsOnIt(
+            GameTestHelper helper) {
+        strollsAndThenRunsAt(helper, FAR_GOAL, BESIDE_THE_LANE);
+    }
+
+    /** The cow stands on the block to which the hunter strolls. */
+    public static void aNewWalkToTheSameBlockAsTheOldOneSurvivesToo(GameTestHelper helper) {
+        strollsAndThenRunsAt(helper, FAR_GOAL, FAR_GOAL);
+    }
+
+    private static void strollsAndThenRunsAt(
+            GameTestHelper helper, BlockPos goal, BlockPos preyPlace) {
+        SteppedRaptor.prepare(helper);
+        Stroller stroller = new Stroller(helper, STROLL_START, goal);
+        Dinosaur hunter = stroller.animal;
+        Mob cow = spawnStillCow(helper, preyPlace);
+        Vec3[] start = new Vec3[1];
+        helper.startSequence()
+                .thenExecuteAfter(LandPathGameTests.STAND_TICKS, stroller::strolls)
+                .thenWaitUntil(stroller::assertStrolls)
+                .thenExecute(() -> {
+                    start[0] = hunter.position();
+                    BrainUtil.setTargetOfEntity(hunter, cow);
+                })
+                // Tick N: its brain leaves the stroll.
+                .thenExecuteAfter(
+                        1, () -> helper.assertTrue(walkOf(hunter) == null, "its stroll goes on"))
+                // N + 1: the fight sets its walk, and the walker of the stroll stops after that.
+                .thenExecuteAfter(
+                        1,
+                        () ->
+                                helper.assertTrue(
+                                        ChaseWalk.follows(hunter, cow),
+                                        "the walk of the fight is gone: " + walkOf(hunter)))
+                // N + 2: the walker begins that walk.
+                .thenExecuteAfter(
+                        1,
+                        () ->
+                                helper.assertTrue(
+                                        ChaseWalk.follows(hunter, cow)
+                                                && hunter.getNavigation().isInProgress(),
+                                        "it has no path to its prey"))
+                .thenExecuteAfter(RUN_OFF_TICKS - 2, () -> assertRanOff(helper, hunter, start[0]))
+                .thenSucceed();
+    }
+
+    private static void assertRanOff(GameTestHelper helper, Dinosaur hunter, Vec3 start) {
+        double blocks = hunter.position().distanceTo(start);
+        helper.assertTrue(blocks >= RUN_OFF_BLOCKS, "it ran only " + blocks + " blocks");
+    }
+
+    /**
+     * Two hungry hunters eat from a stack of meat. One of them gets a prey after its first bite.
+     * The other one goes on with its meal.
+     */
+    public static void aFightThatStartsInAMealLeavesNoEatingPoseAndGivesNoBiteAfterIt(
+            GameTestHelper helper) {
+        SteppedRaptor.prepare(helper);
+        MeatEater hunter = new MeatEater(helper, MEAT_LANE);
+        MeatEater control = new MeatEater(helper, SECOND_MEAT_LANE);
+        Vec3[] start = new Vec3[1];
+        helper.startSequence()
+                .thenWaitUntil(hunter::assertHasWalked)
+                .thenWaitUntil(() -> {
+                    hunter.assertHasBitten();
+                    control.assertHasBitten();
+                })
+                .thenExecute(() -> {
+                    Mob cow = spawnStillCow(helper, PREY_POS);
+                    cow.addEffect(
+                            new MobEffectInstance(
+                                    MobEffects.RESISTANCE,
+                                    MobEffectInstance.INFINITE_DURATION,
+                                    PREY_RESISTANCE));
+                    hunter.animal.inNextTick(
+                            At.BRAIN, () -> BrainUtil.setTargetOfEntity(hunter.animal, cow));
+                    hunter.animal.inNextTick(
+                            At.MOVE,
+                            () -> {
+                                helper.assertTrue(
+                                        hunter.animal.getBrain().isActive(Activity.FIGHT),
+                                        "its brain is in no fight");
+                                helper.assertTrue(
+                                        walkOf(hunter.animal) == null,
+                                        "its meal still holds its place");
+                                hunter.notesItsMeal();
+                                hunter.assertEatsNoMore();
+                            });
+                    control.notesItsMeal();
+                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            hunter.animal.assertSteps(helper);
+                            start[0] = hunter.animal.position();
+                        })
+                .thenExecuteFor(TWO_BITES_TICKS, hunter::assertEatsNoMore)
+                .thenExecute(() -> {
+                    assertRanOff(helper, hunter.animal, start[0]);
+                    helper.assertTrue(
+                            control.pieces() < control.notedPieces,
+                            "the meal of the control gave no bite");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A hungry Velociraptor that walks to a stack of meat 8 blocks before it, and eats. Chicken has
+     * the fewest points of its foods: five bites fill the bar.
+     */
+    private static final class MeatEater {
+        private final GameTestHelper helper;
+        private final SteppedRaptor animal;
+        private final ItemEntity meat;
+        private int walkedTicks;
+        private int notedPieces;
+        private float notedHunger;
+
+        MeatEater(GameTestHelper helper, BlockPos start) {
+            this.helper = helper;
+            CompoundTag needs = DrinkGameTests.savedNeeds(DrinkGameTests.FULL_PERCENT);
+            needs.putFloat(MealGameTests.HUNGER_BAR_KEY, HUNGRY);
+            this.animal = SteppedRaptor.spawn(helper, needs, start);
+            Vec3 place = Vec3.atBottomCenterOf(start.east(MEAT_BLOCKS));
+            this.meat = helper.spawnItem(Items.CHICKEN, place);
+            this.meat.setItem(new ItemStack(Items.CHICKEN, MEAT_PIECES));
+            this.meat.setDeltaMovement(Vec3.ZERO);
+            // Spares the wait for the sensor, in which a hungry hunter looks for prey.
+            BrainUtil.setMemory(
+                    this.animal, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM, this.meat);
+            helper.onEachTick(this::watch);
+        }
+
+        /** One tick, after the tick of the animal. */
+        private void watch() {
+            WalkTarget walk = walkOf(this.animal);
+            boolean walksToMeat =
+                    walk != null
+                            && walk.getTarget()
+                                    .currentBlockPosition()
+                                    .equals(this.meat.blockPosition())
+                            && this.animal.getNavigation().isInProgress()
+                            && this.animal.ownMoveControl().isWalking();
+            this.walkedTicks += walksToMeat ? 1 : 0;
+        }
+
+        private int pieces() {
+            return this.meat.getItem().getCount();
+        }
+
+        private void notesItsMeal() {
+            this.notedPieces = this.pieces();
+            this.notedHunger = DinoNeedsUtils.getCurrentHunger(this.animal);
+        }
+
+        void assertHasWalked() {
+            this.helper.assertTrue(
+                    this.walkedTicks >= DrinkGameTests.WALKED_TICKS,
+                    "it walked only " + this.walkedTicks + " ticks to its food");
+        }
+
+        void assertHasBitten() {
+            this.helper.assertTrue(
+                    this.animal.isEating() && this.pieces() < MEAT_PIECES, "it has not bitten yet");
+        }
+
+        /** No pose, no meal in its brain, and no bite since {@link #notesItsMeal}. */
+        void assertEatsNoMore() {
+            this.helper.assertFalse(this.animal.isEating(), "it still has its eating pose");
+            this.helper.assertFalse(
+                    BrainUtil.hasMemory(this.animal, MemoryModuleTypeInit.IS_EATING.get()),
+                    "its brain still eats");
+            this.helper.assertValueEqual(
+                    this.pieces(), this.notedPieces, "the pieces of its meat that are left");
+            this.helper.assertTrue(
+                    DinoNeedsUtils.getCurrentHunger(this.animal) <= this.notedHunger,
+                    "its hunger bar rose after its meal");
+        }
     }
 
     // The fence and the scan.

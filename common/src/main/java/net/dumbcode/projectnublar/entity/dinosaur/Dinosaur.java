@@ -474,6 +474,8 @@ public abstract class Dinosaur extends TamableAnimal
     private final Linger linger = new Linger();
     /** Server: who wrote the walk, the look and the poses of this animal ({@link #ledger}). */
     private final WriteLedger ledger = new WriteLedger();
+    /** Server: the activity of the brain after its last tick ({@link #afterBrainTick}). */
+    private Activity lastActivity = Activity.IDLE;
     /** Server: the goals that this animal could not get to ({@link #failedGoals}). Not saved. */
     private final FailedGoals failedGoals = new FailedGoals();
     /** Server: the little food that this animal gets where it stands on grass. It is not saved. */
@@ -2744,6 +2746,72 @@ public abstract class Dinosaur extends TamableAnimal
         PositionTracker look = BrainUtil.getMemory(this, MemoryModuleType.LOOK_TARGET);
         if (this.ledger.owns(Slot.LOOK, owner, look)) {
             BrainUtil.clearMemory(this, MemoryModuleType.LOOK_TARGET);
+        }
+    }
+
+    /**
+     * Server: runs after each tick of the brain, before the body moves. When the brain has picked
+     * another activity, all that the left one wrote ends now: its walk with the step of this tick,
+     * its look and its poses. The library stops the behaviours themselves one brain tick later.
+     */
+    void afterBrainTick() {
+        Brain<Dinosaur> brain = this.getBrain();
+        if (!brain.isActive(this.lastActivity)) {
+            Activity left = this.lastActivity;
+            this.lastActivity = brain.getActiveNonCoreActivity().orElse(Activity.IDLE);
+            this.ledger.release(left, this.level().getGameTime(), this::endWritten);
+            this.ownMoveControl().letGoOf(left);
+        }
+        this.endStrollToItsOwnPlace();
+    }
+
+    /**
+     * Ends what a behaviour of the left activity wrote, if it is still there. It stops no
+     * behaviour, and it leaves what another one has written meanwhile.
+     */
+    private void endWritten(Slot slot, @Nullable Object value) {
+        switch (slot) {
+            case WALK -> this.clearIfHeld(MemoryModuleType.WALK_TARGET, value);
+            case LOOK -> this.clearIfHeld(MemoryModuleType.LOOK_TARGET, value);
+            // A drink or a meal whose clip has not begun has the memory and no pose yet.
+            case EATING -> {
+                BrainUtil.clearMemory(this, MemoryModuleTypeInit.IS_EATING.get());
+                DinoAnimationUtils.setAnimationState(this, "eat", false);
+            }
+            case DRINKING -> {
+                BrainUtil.clearMemory(this, MemoryModuleTypeInit.IS_DRINKING.get());
+                DinoAnimationUtils.setAnimationState(this, "drink", false);
+            }
+            case ATTACKING -> DinoAnimationUtils.setAnimationState(this, "attack", false);
+            case ROARING -> DinoAnimationUtils.setAnimationState(this, "roar", false);
+            case ACT -> {
+                // No behaviour writes this slot yet.
+            }
+        }
+    }
+
+    /** Erases a memory that still holds this very object. */
+    private void clearIfHeld(MemoryModuleType<?> type, @Nullable Object value) {
+        if (BrainUtil.getMemory(this, type) == value) {
+            BrainUtil.clearMemory(this, type);
+        }
+    }
+
+    /**
+     * Ends a stroll, or a search for prey, to the place where the animal is already. The walker
+     * ends each walk on which it arrives, but it never begins one that is over before its first
+     * step, so the animal stood there for ever. The next stroll needs no pause. The place that a
+     * meal holds and the walk of anything else stay.
+     */
+    private void endStrollToItsOwnPlace() {
+        WalkTarget walk = BrainUtil.getMemory(this, MemoryModuleType.WALK_TARGET);
+        Owner walker = walk == null ? null : this.ledger.ownerOf(Slot.WALK, walk);
+        boolean hasNoGoal =
+                walker != null
+                        && (walker.kind() == Kind.STROLL || walker.kind() == Kind.SEARCH);
+        if (hasNoGoal && ChaseWalk.isThere(this, walk)) {
+            BrainUtil.clearMemory(this, MemoryModuleType.WALK_TARGET);
+            this.linger.skipPause();
         }
     }
 
