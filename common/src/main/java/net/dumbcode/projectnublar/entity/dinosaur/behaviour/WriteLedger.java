@@ -74,7 +74,14 @@ public final class WriteLedger {
         OTHER
     }
 
-    /** Gives a run that is cut what it has earned until the cut. */
+    /**
+     * Gives a run that is cut what it has earned until the cut. A release also calls it for an
+     * owner whose run has ended normally, when a record of that run is left. So the action itself
+     * tests that its run is open, and does nothing when it is not.
+     *
+     * <p>The action may write slots for its own owner: the same release takes them away too. It
+     * does not begin a new run.
+     */
     @FunctionalInterface
     public interface Settle {
         /**
@@ -123,7 +130,9 @@ public final class WriteLedger {
          *
          * @param home the activity that the writer belongs to
          * @param kind what it writes for
-         * @param settle gives what a cut run has earned. A release calls it once for a run
+         * @param settle gives what a cut run has earned. A release calls it once for a run, also
+         *     when the run has ended normally and left a record: the action itself tests that its
+         *     run is open
          */
         public Owner(Activity home, Kind kind, Settle settle) {
             this.home = Objects.requireNonNull(home, "home");
@@ -147,7 +156,11 @@ public final class WriteLedger {
             return this.kind;
         }
 
-        /** Returns the game time at which this run was released, or -1 when it was not. */
+        /**
+         * Returns the game time at which this run was released, or -1 when it was not. It is set
+         * right before the settle action of this owner is called, so a stop that comes at any time
+         * after the cut sees it.
+         */
         public long releasedAt() {
             return this.releasedAt;
         }
@@ -217,8 +230,10 @@ public final class WriteLedger {
     }
 
     /**
-     * Takes away each record of an activity that was left. Each owner first gets its settle action,
-     * once for a run. {@link Activity#CORE} is never left, so its records stay.
+     * Takes away each record of an activity that was left. First the settle action of each owner of
+     * such a record is called, once for a run. Then the releaser is called for each record, with
+     * those that a settle action wrote, and the record goes. {@link Activity#CORE} is never left,
+     * so its records stay.
      *
      * @param left the activity that was left
      * @param now the game time
@@ -229,6 +244,14 @@ public final class WriteLedger {
             return;
         }
 
+        // All settle actions come first: one can write a slot that a single pass had left behind.
+        for (Slot slot : slots) {
+            Owner owner = this.entries.get(slot).owner;
+            if (owner != null && owner.home.equals(left)) {
+                owner.noteRelease(now);
+            }
+        }
+
         for (Slot slot : slots) {
             Entry entry = this.entries.get(slot);
             Owner owner = entry.owner;
@@ -236,6 +259,7 @@ public final class WriteLedger {
                 continue;
             }
 
+            // Changes nothing, unless the settle action of another owner wrote this record.
             owner.noteRelease(now);
             Object value = entry.value;
             entry.clear();

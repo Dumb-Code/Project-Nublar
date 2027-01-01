@@ -180,6 +180,11 @@ class WriteLedgerTest {
         assertSame(owner, this.ledger.ownerOf(Slot.WALK, "walk"));
         assertNull(this.ledger.ownerOf(Slot.WALK, "another walk"));
         assertNull(this.ledger.ownerOf(Slot.WALK, null));
+
+        BlockPos look = new BlockPos(1, 2, 3);
+        this.ledger.write(Slot.LOOK, owner, look);
+        assertSame(owner, this.ledger.ownerOf(Slot.LOOK, look));
+        assertNull(this.ledger.ownerOf(Slot.LOOK, new BlockPos(1, 2, 3)));
     }
 
     @Test
@@ -196,6 +201,26 @@ class WriteLedgerTest {
         this.release(Activity.IDLE);
 
         assertEquals(List.of("settle 1200", "LOOK look", "DRINKING null"), this.calls);
+    }
+
+    @Test
+    void aSlotThatASettleWritesIsReleasedToo() {
+        // The look comes before the eating pose, so a single pass has left it behind by then.
+        Owner[] meal = new Owner[1];
+        meal[0] =
+                new Owner(
+                        Activity.IDLE,
+                        Kind.MEAL,
+                        now -> this.ledger.write(Slot.LOOK, meal[0], "next plant"));
+        meal[0].begin();
+        this.ledger.write(Slot.EATING, meal[0], null);
+
+        this.release(Activity.IDLE);
+
+        assertEquals(List.of("LOOK next plant", "EATING null"), this.calls);
+        assertNull(this.ledger.ownerOf(Slot.LOOK, "next plant"));
+        assertFalse(this.ledger.owns(Slot.EATING, meal[0], null));
+        assertEquals(NOW, meal[0].releasedAt());
     }
 
     private static Owner begun(Activity home, Kind kind) {
