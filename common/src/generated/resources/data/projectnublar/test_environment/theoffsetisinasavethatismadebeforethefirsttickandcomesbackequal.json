@@ -1,0 +1,5 @@
+{
+  "type": "projectnublar:server_config",
+  "path": "sleep.offset_max_ticks",
+  "value": "500"
+}

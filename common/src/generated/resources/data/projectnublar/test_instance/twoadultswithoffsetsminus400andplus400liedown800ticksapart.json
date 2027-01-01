@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:twoadultswithoffsetsminus400andplus400liedown800ticksapart",
+  "function": "projectnublar:twoadultswithoffsetsminus400andplus400liedown800ticksapart",
+  "max_ticks": 1000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

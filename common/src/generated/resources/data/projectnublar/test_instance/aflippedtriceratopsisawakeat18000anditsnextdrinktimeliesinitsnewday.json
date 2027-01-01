@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:aflippedtriceratopsisawakeat18000anditsnextdrinktimeliesinitsnewday",
+  "function": "projectnublar:aflippedtriceratopsisawakeat18000anditsnextdrinktimeliesinitsnewday",
+  "max_ticks": 1000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}
