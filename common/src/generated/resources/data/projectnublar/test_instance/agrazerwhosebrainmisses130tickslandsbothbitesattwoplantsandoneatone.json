@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:agrazerwhosebrainmisses130tickslandsbothbitesattwoplantsandoneatone",
+  "function": "projectnublar:agrazerwhosebrainmisses130tickslandsbothbitesattwoplantsandoneatone",
+  "max_ticks": 300,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}
