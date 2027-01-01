@@ -143,6 +143,7 @@
   "debug.projectnublar.activity.core": "core",
   "debug.projectnublar.activity.feed": "feed",
   "debug.projectnublar.activity.fight": "fight",
+  "debug.projectnublar.activity.herd_travel": "herd travel",
   "debug.projectnublar.activity.hunt": "hunt",
   "debug.projectnublar.activity.idle": "idle",
   "debug.projectnublar.activity.rest": "rest",
