@@ -5,10 +5,16 @@ import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
+import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.EatFromMeatFeeder;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.GrazePlant;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.WalkToPlant;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Slot;
+import net.dumbcode.projectnublar.gametest.DrinkGameTests.DrivenDrinker;
+import net.dumbcode.projectnublar.gametest.DrinkGameTests.WalkOfAnother;
 import net.dumbcode.projectnublar.gametest.GrowthGameTests.RecordChange;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
@@ -24,7 +30,9 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.behavior.Behavior;
 import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -108,6 +116,30 @@ public final class MealGameTests {
 
     /** In drinking reach of an animal that stands to the west of the feeder. */
     private static final BlockPos POOL_AT_FEEDER = new BlockPos(11, 0, 14);
+
+    /** The pools of two animals that drink beside the two that eat. */
+    private static final BlockPos POOL = new BlockPos(20, 0, 12);
+
+    private static final BlockPos SECOND_POOL = new BlockPos(20, 0, 18);
+
+    /** One bite of a meal has fallen due since its clip began, and the second one has not. */
+    private static final int ONE_BITE_DUE_TICKS = BLEND_TICKS + BITE_TICKS + BEFORE_A_BITE_TICKS;
+
+    /** The blocks round the middle of the arena with no plant. */
+    private static final int BARE_BLOCKS = 8;
+
+    private static final BlockPos MIDDLE = new BlockPos(12, 1, 12);
+
+    /** The whole floor inside the walls of the arena. */
+    private static final BlockPos FIRST_CORNER = new BlockPos(1, 1, 1);
+
+    private static final BlockPos LAST_CORNER = new BlockPos(22, 1, 22);
+
+    /** A meal that leaves its animal hungry ends its own walk so long after it. */
+    private static final int HOLD_TICKS = 40;
+
+    /** An animal that walked on to the feeder is this near to it, 8 blocks from its start. */
+    private static final double AT_FEEDER_BLOCKS = 3.5;
 
     /** An animal that is held back trembles by up to this much, in blocks. */
     private static final double TREMBLE_BLOCKS = 0.1;
@@ -552,6 +584,306 @@ public final class MealGameTests {
                 .thenSucceed();
     }
 
+    // A meal and a walk to food end what is their own.
+
+    /**
+     * Each animal walks to its food and eats. Meanwhile it gets a walk to another place. That one
+     * is still there when the meal is over, and the animal goes. The first one is still hungry
+     * then: a meal ends its own walk a little later, but not this one.
+     */
+    public static void aMealThatEndsKeepsTheWalkOfAnother(GameTestHelper helper) {
+        WalkScenes.requireClockChangeAllowed(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        // It is no food, and no grass spreads on it.
+        PlacedBlocks blocks = new PlacedBlocks(helper).floor(Blocks.COARSE_DIRT);
+        PlacedBlocks.Steps steps = blocks.startSequence();
+        keepsTheWalkOfAnother(
+                helper,
+                steps,
+                new Diner(VELOCIRAPTOR, ON_ITS_WAY, DrinkGameTests.BEYOND_POOL, true),
+                () ->
+                        helper.spawnItem(Items.BEEF, Vec3.atBottomCenterOf(FEEDER))
+                                .setDeltaMovement(Vec3.ZERO));
+        keepsTheWalkOfAnother(
+                helper,
+                steps,
+                new Diner(GALLIMIMUS, MIDDLE, MIDDLE, false),
+                () ->
+                        blocks.fill(FIRST_CORNER, LAST_CORNER, Blocks.SHORT_GRASS)
+                                .fill(
+                                        MIDDLE.offset(-BARE_BLOCKS, 0, -BARE_BLOCKS),
+                                        MIDDLE.offset(BARE_BLOCKS, 0, BARE_BLOCKS),
+                                        Blocks.AIR));
+        keepsTheWalkOfAnother(
+                helper,
+                steps,
+                new Diner(VELOCIRAPTOR, ON_ITS_WAY, DrinkGameTests.BEYOND_POOL, false),
+                () -> {
+                    blocks.fill(FIRST_CORNER, LAST_CORNER, Blocks.AIR);
+                    Vec3 place = Vec3.atBottomCenterOf(FEEDER);
+                    Dinosaur dead =
+                            BabyGameTests.still(helper, EntityInit.TRICERATOPS.get(), 1, place);
+                    CarcassEntity.spawnFrom(dead);
+                    dead.discard();
+                });
+        // Last: an animal that knows a feeder looks for no plant.
+        keepsTheWalkOfAnother(
+                helper,
+                steps,
+                new Diner(VELOCIRAPTOR, ON_ITS_WAY, DrinkGameTests.BEYOND_POOL, false),
+                () -> blocks.openFeeder(FEEDER, Items.BEEF));
+        steps.thenSucceed();
+    }
+
+    /**
+     * An animal that walks to its food.
+     *
+     * @param numbers its species
+     * @param start where it starts
+     * @param goal where something else sends it while it eats
+     * @param staysHungry whether its meal leaves it hungry
+     */
+    private record Diner(Numbers numbers, BlockPos start, BlockPos goal, boolean staysHungry) {}
+
+    /** Adds the steps for one animal. They take it and a carcass away at the end. */
+    private static void keepsTheWalkOfAnother(
+            GameTestHelper helper, PlacedBlocks.Steps steps, Diner diner, Runnable placeFood) {
+        Eater eater = new Eater(helper, diner.numbers);
+        WalkOfAnother other = new WalkOfAnother(helper, diner.goal);
+        steps.thenExecute(
+                        () -> {
+                            placeFood.run();
+                            eater.appears(diner.start, VERY_HUNGRY_SHARE);
+                            other.comesFor(eater.animal);
+                        })
+                .thenWaitUntil(() -> eater.assertEatsFor(1))
+                .thenExecute(() -> {
+                    if (!diner.staysHungry) {
+                        // Then the meal ends with the round of its first bite.
+                        float full = FULL_SHARE * DinoNeedsUtils.getMaxHunger(eater.animal);
+                        DinoNeedsUtils.setCurrentHunger(eater.animal, full);
+                        DinoNeedsUtils.updateHungryFlag(eater.animal);
+                    }
+                })
+                .thenWaitUntil(eater::assertMealIsOver)
+                .thenExecute(() -> {
+                    other.assertWasKept();
+                    helper.assertValueEqual(
+                            DinoNeedsUtils.isHungry(eater.animal),
+                            diner.staysHungry,
+                            "whether it is hungry after its meal");
+                })
+                .thenWaitUntil(() -> other.assertIsWalked(diner.staysHungry ? HOLD_TICKS + 2 : 0))
+                .thenExecute(() -> WalkScenes.removeLeftoverDinosaurs(helper));
+    }
+
+    /**
+     * On their way to the feeder the animals are no longer hungry. The walk of the first one ends
+     * with that. The second one has just got another walk to the same block, and it goes on.
+     */
+    public static void aFeederWalkDoesNotEraseAnotherWalkToTheSameBlock(GameTestHelper helper) {
+        PlacedBlocks.Steps steps = prepare(helper).startSequence();
+        for (boolean hasOther : new boolean[] {false, true}) {
+            Eater eater = new Eater(helper, VELOCIRAPTOR);
+            WalkTarget[] other = new WalkTarget[1];
+            int[] walkTicks = new int[1];
+            steps.thenExecute(
+                            () -> {
+                                fill(helper, PIECES);
+                                eater.walksToTheFeeder(VERY_HUNGRY_SHARE);
+                            })
+                    .thenWaitUntil(() -> {
+                        boolean walks = eater.wantsToWalk() && !eater.animal.stoodInLastTick();
+                        walkTicks[0] += walks ? 1 : 0;
+                        helper.assertTrue(
+                                walkTicks[0] >= DrinkGameTests.WALKED_TICKS, "it does not walk");
+                    })
+                    .thenExecute(() -> {
+                        WalkTarget own = eater.walk();
+                        Owner walker = eater.animal.ledger().ownerOf(Slot.WALK, own);
+                        helper.assertTrue(
+                                walker != null && walker.kind() == Kind.NEED_WALK,
+                                "its walk is not the one to the feeder");
+                        if (hasOther) {
+                            BlockPos spot = own.getTarget().currentBlockPosition();
+                            other[0] = new WalkTarget(spot, own.getSpeedModifier(), 0);
+                            BrainUtil.setMemory(
+                                    eater.animal, MemoryModuleType.WALK_TARGET, other[0]);
+                        }
+                        float full = FULL_SHARE * DinoNeedsUtils.getMaxHunger(eater.animal);
+                        DinoNeedsUtils.setCurrentHunger(eater.animal, full);
+                        DinoNeedsUtils.updateHungryFlag(eater.animal);
+                    })
+                    .thenExecuteAfter(
+                            1,
+                            () -> {
+                                helper.assertFalse(
+                                        BrainUtil.hasMemory(
+                                                eater.animal,
+                                                MemoryModuleTypeInit.HAS_FOUND_FEEDER.get()),
+                                        "the walk to the feeder goes on");
+                                helper.assertTrue(
+                                        eater.walk() == other[0],
+                                        "it has the walk " + eater.walk() + ", not " + other[0]);
+                            });
+            if (hasOther) {
+                steps.thenWaitUntil(() -> {
+                    Vec3 food = helper.absoluteVec(Vec3.atBottomCenterOf(FEEDER));
+                    double away = eater.animal.position().distanceTo(food);
+                    helper.assertTrue(
+                            away <= AT_FEEDER_BLOCKS, "it is " + away + " blocks from the feeder");
+                });
+            }
+            steps.thenExecute(() -> eater.animal.discard());
+        }
+        steps.thenSucceed();
+    }
+
+    /**
+     * Four animals drink and eat at the same time. The ledger of one drinker and of one eater hears
+     * that their activity is left: each gets what it earned. Then something else gives all four a
+     * walk, a clip and their source anew, and then each behaviour stops. The stop of a behaviour
+     * that was let go changes none of these. The stop of the two others forgets the source, as
+     * before.
+     */
+    public static void theStopOfARunThatWasReleasedLeavesANewerWalkSourceAndVariantAlone(
+            GameTestHelper helper) {
+        PlacedBlocks blocks =
+                prepareTwoFeeders(helper)
+                        .water(POOL.getX(), POOL.getZ())
+                        .water(SECOND_POOL.getX(), SECOND_POOL.getZ());
+        DrivenDrinker cutDrinker = new DrivenDrinker(helper, POOL);
+        DrivenDrinker drinker = new DrivenDrinker(helper, SECOND_POOL);
+        SkippingEater cutEater = new SkippingEater(helper, FEEDER, 1);
+        SkippingEater eater = new SkippingEater(helper, SECOND_FEEDER, 1);
+        NewThings[] things = new NewThings[4];
+        blocks.startSequence()
+                .thenExecute(() -> {
+                    cutDrinker.appears();
+                    drinker.appears();
+                    cutEater.appears(PIECES, VERY_HUNGRY_SHARE);
+                    eater.appears(PIECES, VERY_HUNGRY_SHARE);
+                })
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            cutDrinker.begins();
+                            drinker.begins();
+                            cutEater.begins();
+                            eater.begins();
+                        })
+                .thenWaitUntil(() -> {
+                    cutDrinker.runBrain();
+                    drinker.runBrain();
+                    cutEater.brainTick();
+                    eater.brainTick();
+                    cutDrinker.assertDrinks();
+                    drinker.assertDrinks();
+                    cutEater.assertEats();
+                    eater.assertEats();
+                })
+                .thenExecuteAfter(
+                        ONE_BITE_DUE_TICKS,
+                        () -> {
+                            double drunk = drinker.pointsOf(ONE_BITE_DUE_TICKS - BLEND_TICKS);
+                            double tick = drinker.pointsOf(1);
+                            cutDrinker.assertRoseBy(0, 0);
+                            cutEater.assertAte(0);
+                            cutDrinker.leavesItsActivity();
+                            cutEater.leavesItsActivity();
+                            cutDrinker.assertRoseBy(drunk, tick);
+                            cutEater.assertAte(1);
+
+                            MemoryModuleType<BlockPos> water =
+                                    MemoryModuleTypeInit.HAS_FOUND_WATER.get();
+                            MemoryModuleType<BlockPos> feeder =
+                                    MemoryModuleTypeInit.HAS_FOUND_FEEDER.get();
+                            things[0] = new NewThings(helper, cutDrinker.animal(), water, POOL);
+                            things[1] = new NewThings(helper, drinker.animal(), water, SECOND_POOL);
+                            things[2] = new NewThings(helper, cutEater.animal, feeder, FEEDER);
+                            things[3] = new NewThings(helper, eater.animal, feeder, SECOND_FEEDER);
+                            cutDrinker.stops();
+                            drinker.stops();
+                            cutEater.isCut();
+                            eater.isCut();
+                            things[0].assertAreLeft();
+                            things[2].assertAreLeft();
+                            cutDrinker.assertRoseBy(drunk, tick);
+                            cutEater.assertAte(1);
+
+                            things[1].assertOnlyTheWalkIsLeft();
+                            things[3].assertOnlyTheWalkIsLeft();
+                            drinker.assertRoseBy(drunk, tick);
+                            eater.assertAte(0);
+                        })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            cutDrinker.leavesItsActivity();
+                            cutEater.leavesItsActivity();
+                            drinker.leavesItsActivity();
+                            eater.leavesItsActivity();
+                            double drunk = drinker.pointsOf(ONE_BITE_DUE_TICKS - BLEND_TICKS);
+                            cutDrinker.assertRoseBy(drunk, drinker.pointsOf(1));
+                            drinker.assertRoseBy(drunk, drinker.pointsOf(1));
+                            cutEater.assertAte(1);
+                            eater.assertAte(0);
+                        })
+                .thenSucceed();
+    }
+
+    /** A walk, a clip and a source that an animal gets while its drink or its meal still runs. */
+    private static final class NewThings {
+        /** No drink and no meal of these animals has this clip. */
+        private static final byte CLIP = 9;
+
+        private final GameTestHelper helper;
+        private final Dinosaur animal;
+        private final MemoryModuleType<BlockPos> memory;
+        private final BlockPos source;
+        private final WalkTarget walk;
+
+        /** Gives the animal all three. */
+        NewThings(
+                GameTestHelper helper,
+                Dinosaur animal,
+                MemoryModuleType<BlockPos> memory,
+                BlockPos source) {
+            this.helper = helper;
+            this.animal = animal;
+            this.memory = memory;
+            this.source = helper.absolutePos(source);
+            this.walk = new WalkTarget(helper.absolutePos(MIDDLE), 1, 0);
+            BrainUtil.setMemory(animal, MemoryModuleType.WALK_TARGET, this.walk);
+            BrainUtil.setMemory(animal, memory, this.source);
+            animal.getEntityData().set(Dinosaur.ACTION_VARIANT, CLIP);
+        }
+
+        /** As the stop of a run that was let go leaves them. */
+        void assertAreLeft() {
+            this.assertWalkIsLeft();
+            this.helper.assertTrue(
+                    BrainUtil.getMemory(this.animal, this.memory) == this.source,
+                    "the stop took its source away");
+            this.helper.assertValueEqual(
+                    this.animal.getEntityData().get(Dinosaur.ACTION_VARIANT), CLIP, "its clip");
+        }
+
+        /** As the stop of any other run leaves them. */
+        void assertOnlyTheWalkIsLeft() {
+            this.assertWalkIsLeft();
+            this.helper.assertFalse(
+                    BrainUtil.hasMemory(this.animal, this.memory), "it still knows its source");
+            this.helper.assertValueEqual(this.animal.actionVariant(), -1, "its clip");
+        }
+
+        private void assertWalkIsLeft() {
+            this.helper.assertTrue(
+                    BrainUtil.getMemory(this.animal, MemoryModuleType.WALK_TARGET) == this.walk,
+                    "the stop took its walk away");
+        }
+    }
+
     // The body.
 
     /**
@@ -704,7 +1036,7 @@ public final class MealGameTests {
         private final GameTestHelper helper;
         private final BlockPos feederPos;
         private final int stride;
-        private final EatFromMeatFeeder<Dinosaur> meal = new EatFromMeatFeeder<>();
+        private final EatFromMeatFeeder<Dinosaur> meal = new EatFromMeatFeeder<>(Activity.IDLE);
         private @Nullable Dinosaur animal;
         private int pieces;
         private float firstBar;
@@ -769,6 +1101,12 @@ public final class MealGameTests {
             this.meal.doStop(level, this.animal, level.getGameTime());
         }
 
+        /** The ledger of the animal hears that the activity of the meal is left. */
+        void leavesItsActivity() {
+            long now = this.helper.getLevel().getGameTime();
+            this.animal.ledger().release(Activity.IDLE, now, (slot, value) -> {});
+        }
+
         /** The points that its bar rose by; 0 before the meal. */
         float rise() {
             return this.ticks == 0
@@ -826,8 +1164,9 @@ public final class MealGameTests {
 
         private final GameTestHelper helper;
         private final BlockPos pos;
-        private final GrazePlant<Dinosaur> meal = new GrazePlant<>();
-        private final WalkToPlant<Dinosaur> look = new WalkToPlant<>(this.meal);
+        private final GrazePlant<Dinosaur> meal = new GrazePlant<>(Activity.IDLE);
+        private final WalkToPlant<Dinosaur> look =
+                new WalkToPlant<>(this.meal, new Owner(Activity.IDLE, Kind.NEED_WALK));
         private @Nullable Dinosaur animal;
         private float firstBar;
 
@@ -1065,7 +1404,11 @@ public final class MealGameTests {
         }
 
         boolean wantsToWalk() {
-            return BrainUtil.hasMemory(this.animal, MemoryModuleType.WALK_TARGET);
+            return this.walk() != null;
+        }
+
+        private @Nullable WalkTarget walk() {
+            return BrainUtil.getMemory(this.animal, MemoryModuleType.WALK_TARGET);
         }
 
         void assertEatsFor(int ticks) {

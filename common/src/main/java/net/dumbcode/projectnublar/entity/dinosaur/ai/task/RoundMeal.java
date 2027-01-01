@@ -6,11 +6,15 @@ import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Reach;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Linger;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Slot;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.ActionClips;
 import net.dumbcode.projectnublar.util.DinoAnimationUtils;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
 import net.tslat.smartbrainlib.util.BrainUtil;
@@ -31,6 +35,10 @@ import org.jetbrains.annotations.Nullable;
  * <p>The memory {@code IS_EATING} holds from the start of the behaviour, the eat pose only while
  * the clip plays.
  *
+ * <p>When the activity of the meal is left, the ledger of the animal ends the meal in that tick and
+ * lands the bites that fell due until then ({@link #settle}). The stop that comes later then
+ * changes nothing.
+ *
  * @param <E> the animal
  */
 abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
@@ -44,7 +52,19 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
      */
     private static final double SLACK_BLOCKS = WalkToNearestFeeder.STILL_BLOCKS;
 
+    /** Whose the walk, the look and the pose of this meal are. */
+    final Owner owner;
+
     private final MealRounds rounds = new MealRounds();
+
+    /** The animal of the run, from its start to its stop; null while no meal runs. */
+    private @Nullable E eater;
+
+    /** The clip of this run has begun. */
+    private boolean hasClipBegun;
+
+    /** What this run has earned is given. */
+    private boolean isSettled;
 
     /** The game time from which the animal stood still for long enough to start its clip. */
     private long clipTime;
@@ -63,8 +83,19 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
     /** The food for an animal that eats: its reach is {@link #SLACK_BLOCKS} longer. */
     private @Nullable Aim mealAim;
 
-    RoundMeal() {
+    /**
+     * Makes the meal.
+     *
+     * @param home the activity that it belongs to
+     */
+    RoundMeal(Activity home) {
+        this.owner = new Owner(home, Kind.MEAL, this::settle);
         this.noTimeout();
+    }
+
+    /** Returns whether the clip of the run of now has begun: the animal eats. */
+    final boolean hasClipBegun() {
+        return this.hasClipBegun;
     }
 
     /** Returns whether the food is still there and in the diet of the animal. */
@@ -114,17 +145,21 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
     /** Feeds the animal one piece of the food, which it can eat where it stands. */
     abstract void eatPiece(E animal);
 
-    /** Ends the walk to the food and the look at it, after a meal that the clip had begun. */
+    /** Forgets the food and ends the walk to it, after a meal that the clip had begun. */
     abstract void leaveFood(E animal);
 
     @Override
     protected void start(E animal) {
+        this.owner.begin();
+        this.eater = animal;
+        this.hasClipBegun = false;
+        this.isSettled = false;
         this.hasHadEnough = false;
         this.spotTime = animal.level().getGameTime();
         this.spot = animal.position();
         this.clipTime = this.spotTime + MealRounds.SETTLE_TICKS;
         BrainUtil.setMemory(animal, MemoryModuleTypeInit.IS_EATING.get(), true);
-        NeedLook.endOther(animal, this.foodPos());
+        animal.ledger().write(Slot.EATING, this.owner, null);
     }
 
     /** This runs before each tick, the one of a bite included, so no bite feeds from elsewhere. */
@@ -133,20 +168,26 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
         if (animal.isInterrupted() || (!this.hasHadEnough && !this.canGoOn(animal))) {
             return false;
         }
-        return !animal.isEating() || !this.rounds.isOver(animal.level().getGameTime());
+        return !this.hasClipBegun || !this.rounds.isOver(animal.level().getGameTime());
     }
 
     @Override
     protected void tick(E animal) {
         long now = animal.level().getGameTime();
-        if (animal.isEating()) {
+        if (this.hasClipBegun) {
             this.takeBites(animal, now);
         } else if (this.hasSettled(animal, now)) {
-            ActionClips.Round round =
-                    ActionClips.startMeal(animal, this.isFoodHigh(), TICKS_WITHOUT_CLIP);
-            DinoAnimationUtils.setAnimationState(animal, "eat", true);
-            this.rounds.start(now, round.firstTicks(), round.clipTicks());
+            this.startClip(animal, now);
         }
+    }
+
+    private void startClip(E animal, long now) {
+        ActionClips.Round round =
+                ActionClips.startMeal(animal, this.isFoodHigh(), TICKS_WITHOUT_CLIP);
+        DinoAnimationUtils.setAnimationState(animal, "eat", true);
+        this.hasClipBegun = true;
+        this.rounds.start(now, round.firstTicks(), round.clipTicks());
+        NeedLook.takeOver(animal, this.owner, this.foodPos());
     }
 
     /**
@@ -186,11 +227,40 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
         this.rounds.finish(now);
     }
 
+    /**
+     * Lands the bites that fell due and did not land yet, once: for a meal whose activity is left,
+     * in that tick. An animal that is no longer at its food gets none. A run with no clip has
+     * earned none, and no run has earned any after its stop.
+     */
+    private void settle(long now) {
+        E animal = this.eater;
+        if (animal == null || !this.hasClipBegun || this.isSettled) {
+            return;
+        }
+        this.isSettled = true;
+        if (!this.hasHadEnough && this.canGoOn(animal)) {
+            this.takeBites(animal, now);
+        }
+        animal.getEntityData().set(Dinosaur.ACTION_VARIANT, (byte) 0);
+    }
+
+    /** A meal whose activity was left has ended already: what the animal does now stays. */
     @Override
     protected void stop(E animal) {
-        BrainUtil.clearMemory(animal, MemoryModuleTypeInit.IS_EATING.get());
-        if (!animal.isEating()) {
+        if (this.owner.releasedAt() < 0) {
+            this.end(animal);
+        }
+        this.eater = null;
+    }
+
+    private void end(E animal) {
+        if (animal.ledger().owns(Slot.EATING, this.owner, null)) {
+            BrainUtil.clearMemory(animal, MemoryModuleTypeInit.IS_EATING.get());
+            DinoAnimationUtils.setAnimationState(animal, "eat", false);
+        }
+        if (!this.hasClipBegun) {
             // No clip began, so its way to the food goes on.
+            animal.endWalk(this.owner);
             return;
         }
         long now = animal.level().getGameTime();
@@ -201,8 +271,8 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
                             animal.getSpeciesData().stats().stayAfterMealTicks(),
                             animal.getRandom());
         }
-        DinoAnimationUtils.setAnimationState(animal, "eat", false);
         animal.getEntityData().set(Dinosaur.ACTION_VARIANT, (byte) 0);
+        animal.endLook(this.owner);
         this.leaveFood(animal);
     }
 }

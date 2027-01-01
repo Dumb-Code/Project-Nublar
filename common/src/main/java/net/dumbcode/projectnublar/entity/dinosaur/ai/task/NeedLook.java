@@ -1,13 +1,13 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
-import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Slot;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
+import net.minecraft.world.entity.ai.behavior.PositionTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.tslat.smartbrainlib.util.BrainUtil;
-import org.jetbrains.annotations.Nullable;
 
 /** The look at food or water that a walk for a need sets, and that the meal or the drink ends. */
 final class NeedLook {
@@ -16,45 +16,29 @@ final class NeedLook {
     }
 
     /**
-     * Ends the look of an animal at a block. A look at another place stays: another behaviour set
-     * it.
+     * Hands the look of the walk to a food or a water over to the meal or the drink there, so that
+     * the look ends with it ({@link Dinosaur#endLook}). Call it when the clip begins: before that
+     * the way to the goal goes on.
+     *
+     * <p>The look of a walk to other food or water ends here. That walk can begin one tick before
+     * the meal, and the head would look there for the whole meal. A look that no walk for a need
+     * has set stays as it is, also one at the same block.
      *
      * @param animal the animal
-     * @param spot the block of the food or the water, null for none
+     * @param taker the meal or the drink
+     * @param own the block of its food or its water
      */
-    static void end(Dinosaur animal, @Nullable BlockPos spot) {
-        if (BrainUtil.getMemory(animal, MemoryModuleType.LOOK_TARGET)
-                        instanceof BlockPosTracker look
-                && look.currentBlockPosition().equals(spot)) {
-            BrainUtil.clearMemory(animal, MemoryModuleType.LOOK_TARGET);
+    static void takeOver(Dinosaur animal, Owner taker, BlockPos own) {
+        PositionTracker look = BrainUtil.getMemory(animal, MemoryModuleType.LOOK_TARGET);
+        Owner looker = animal.ledger().ownerOf(Slot.LOOK, look);
+        if (look == null || looker == null || looker.kind() != Kind.NEED_WALK) {
+            return;
         }
-    }
 
-    /**
-     * Ends the look of an animal at food or water that it knows, other than that at which it eats
-     * or drinks now. A walk to it can begin one tick before the meal, and the head would look there
-     * for the whole meal.
-     *
-     * @param animal the animal
-     * @param own the block of the food or the water at which it is, null for none
-     */
-    static void endOther(Dinosaur animal, @Nullable BlockPos own) {
-        ItemEntity item = BrainUtil.getMemory(animal, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM);
-        endOther(animal, item == null ? null : item.blockPosition(), own);
-        endOther(
-                animal,
-                BrainUtil.getMemory(animal, MemoryModuleTypeInit.HAS_FOUND_WATER.get()),
-                own);
-        endOther(
-                animal,
-                BrainUtil.getMemory(animal, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get()),
-                own);
-    }
-
-    private static void endOther(
-            Dinosaur animal, @Nullable BlockPos known, @Nullable BlockPos own) {
-        if (known != null && !known.equals(own)) {
-            end(animal, known);
+        if (look.currentBlockPosition().equals(own)) {
+            animal.ledger().write(Slot.LOOK, taker, look);
+        } else {
+            BrainUtil.clearMemory(animal, MemoryModuleType.LOOK_TARGET);
         }
     }
 }

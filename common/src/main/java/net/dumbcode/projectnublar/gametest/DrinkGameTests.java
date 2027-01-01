@@ -20,8 +20,10 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.behavior.Behavior;
 import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
+import net.minecraft.world.entity.ai.behavior.PositionTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -120,6 +122,9 @@ public final class DrinkGameTests {
     /** 10.6 blocks from {@link #BESIDE_POOL}. */
     private static final BlockPos TAKEN_AWAY = new BlockPos(5, 1, 4);
 
+    /** 8.5 blocks from the pool, ahead of an animal that came from the west. */
+    static final BlockPos BEYOND_POOL = new BlockPos(18, 1, 18);
+
     /** Where an animal starts that walks to the pool. */
     private static final BlockPos ON_ITS_WAY = new BlockPos(5, 1, 12);
 
@@ -132,6 +137,14 @@ public final class DrinkGameTests {
                     new Numbers(EntityInit.BRACHIOSAURUS, 41, 4, 200, 400),
                     new Numbers(EntityInit.GALLIMIMUS, 10, 2, 60, 160),
                     new Numbers(EntityInit.PARASAUROLOPHUS, 21, 3, 100, 220));
+
+    private static final Numbers VELOCIRAPTOR = SPECIES.get(1);
+
+    /** The least ticks for which an animal is on its way before something else comes. */
+    static final int WALKED_TICKS = 10;
+
+    /** The clip of a Triceratops has played for some time, and its first round still runs. */
+    private static final int MID_ROUND_TICKS = 70;
 
     /**
      * The numbers of one species.
@@ -429,7 +442,7 @@ public final class DrinkGameTests {
     public static void aWadingAnimalDrinksWhereItStands(GameTestHelper helper) {
         WaterGameTests.Pond pond = WaterGameTests.Pond.pit(helper, 7, 17, 7, 17, 1);
         GameTestSequence steps = helper.startSequence();
-        for (Drinker drinker : drinkers(helper)) {
+        for (Drinker drinker : drinkers(helper, SPECIES)) {
             Vec3[] start = new Vec3[1];
             steps.thenExecute(
                             () -> {
@@ -524,12 +537,161 @@ public final class DrinkGameTests {
                 .thenSucceed();
     }
 
+    // A drink ends what is its own.
+
+    /**
+     * It walks to the pool and drinks. Meanwhile it gets a walk to another place. That one is still
+     * there when the drink is over, and the animal goes.
+     */
+    public static void theEndOfADrinkKeepsAWalkThatAnotherBehaviourSet(GameTestHelper helper) {
+        PlacedBlocks pool = new PlacedBlocks(helper).water(POOL.getX(), POOL.getZ());
+        Drinker drinker = drinkers(helper, List.of(VELOCIRAPTOR)).getFirst();
+        WalkOfAnother other = new WalkOfAnother(helper, BEYOND_POOL);
+        pool.startSequence()
+                .thenExecute(() -> {
+                    drinker.walksToThePool(ONE_ROUND_PERCENT);
+                    other.comesFor(drinker.animal);
+                })
+                .thenWaitUntil(drinker::assertHasDrunk)
+                .thenExecute(other::assertWasKept)
+                .thenWaitUntil(() -> other.assertIsWalked(0))
+                .thenExecute(drinker::leaves)
+                .thenSucceed();
+    }
+
+    /**
+     * It looks at the pool on its way, and no more after its drink. In the drink of a second animal
+     * something else sets a look at the same block, and that one stays.
+     */
+    public static void aLookAtWaterEndsWithItsWalkAndALookOfAnotherAtTheSameBlockStays(
+            GameTestHelper helper) {
+        PlacedBlocks pool = new PlacedBlocks(helper).water(POOL.getX(), POOL.getZ());
+        List<Drinker> both = drinkers(helper, List.of(VELOCIRAPTOR, VELOCIRAPTOR));
+        PlacedBlocks.Steps steps = pool.startSequence();
+        for (Drinker drinker : both) {
+            boolean isSecond = drinker == both.getLast();
+            PositionTracker[] own = new PositionTracker[1];
+            int[] lookTicks = new int[1];
+            PositionTracker other = new BlockPosTracker(helper.absolutePos(POOL));
+            steps.thenExecute(() -> drinker.walksToThePool(ONE_ROUND_PERCENT))
+                    .thenWaitUntil(() -> {
+                        own[0] = drinker.looksAt();
+                        lookTicks[0] += own[0] == null ? 0 : 1;
+                        helper.assertTrue(
+                                lookTicks[0] >= WALKED_TICKS
+                                        && own[0] != null
+                                        && own[0].currentBlockPosition()
+                                                .equals(other.currentBlockPosition()),
+                                "it does not look at the pool on its way");
+                    })
+                    .thenWaitUntil(drinker::assertIsInMidRound)
+                    .thenExecute(() -> {
+                        helper.assertTrue(own[0] != other, "the two looks are one object");
+                        if (isSecond) {
+                            BrainUtil.setMemory(
+                                    drinker.animal, MemoryModuleType.LOOK_TARGET, other);
+                        }
+                    })
+                    .thenWaitUntil(drinker::assertHasDrunk)
+                    .thenExecute(() -> {
+                        helper.assertTrue(
+                                drinker.looksAt() == (isSecond ? other : null),
+                                "after its drink it looks at " + drinker.looksAt());
+                        drinker.leaves();
+                    });
+        }
+        steps.thenSucceed();
+    }
+
+    /** What an animal drank counts once, also when its activity is left after the drink. */
+    public static void aDrinkThatStopsAfterItsClipBeganGivesItsPartialSipOnce(
+            GameTestHelper helper) {
+        WalkScenes.requireClockChangeAllowed(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        PlacedBlocks pool = new PlacedBlocks(helper).water(POOL.getX(), POOL.getZ());
+        DrivenDrinker drinker = new DrivenDrinker(helper, POOL);
+        double[] sip = new double[1];
+        pool.startSequence()
+                .thenExecute(drinker::appears)
+                .thenExecuteAfter(SETTLE_TICKS, drinker::begins)
+                .thenWaitUntil(() -> {
+                    drinker.runBrain();
+                    drinker.assertDrinks();
+                })
+                .thenExecuteFor(MID_ROUND_TICKS, drinker::runBrain)
+                .thenExecute(() -> {
+                    drinker.assertRoseBy(0, 0);
+                    drinker.stops();
+                    sip[0] = drinker.pointsOf(MID_ROUND_TICKS - BLEND_TICKS);
+                    drinker.assertRoseBy(sip[0], drinker.pointsOf(1));
+                    sip[0] = drinker.rise();
+                    drinker.assertKnowsItsWater(false);
+                    helper.assertFalse(drinker.animal.isDrinking(), "its pose stays");
+                    helper.assertFalse(isDrinking(drinker.animal), "its brain still drinks");
+                })
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            drinker.leavesItsActivity();
+                            drinker.assertRoseBy(sip[0], 0);
+                        })
+                .thenSucceed();
+    }
+
+    /**
+     * Two animals come to a stand at their water. One drink stops before its clip: it gives nothing
+     * and takes nothing away. The other one stops after that and gives what its animal drank.
+     */
+    public static void aDrinkThatStopsBeforeItsClipGivesNothing(GameTestHelper helper) {
+        WalkScenes.requireClockChangeAllowed(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        PlacedBlocks pools =
+                new PlacedBlocks(helper)
+                        .water(POOL.getX(), POOL.getZ())
+                        .water(SECOND_POOL.getX(), SECOND_POOL.getZ());
+        DrivenDrinker before = new DrivenDrinker(helper, POOL);
+        DrivenDrinker after = new DrivenDrinker(helper, SECOND_POOL);
+        pools.startSequence()
+                .thenExecute(() -> {
+                    before.appears();
+                    after.appears();
+                })
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            before.begins();
+                            after.begins();
+                            before.runBrain();
+                            after.runBrain();
+                            helper.assertTrue(
+                                    isDrinking(before.animal) && !before.animal.isDrinking(),
+                                    "its clip plays already");
+                            before.stops();
+                            helper.assertFalse(isDrinking(before.animal), "its brain still drinks");
+                            before.assertKnowsItsWater(true);
+                        })
+                .thenWaitUntil(() -> {
+                    after.runBrain();
+                    after.assertDrinks();
+                })
+                .thenExecuteFor(MID_ROUND_TICKS, after::runBrain)
+                .thenExecute(() -> {
+                    after.stops();
+                    after.assertRoseBy(
+                            after.pointsOf(MID_ROUND_TICKS - BLEND_TICKS), after.pointsOf(1));
+                    before.assertRoseBy(0, 0);
+                    before.leavesItsActivity();
+                    before.assertRoseBy(0, 0);
+                })
+                .thenSucceed();
+    }
+
     /** Runs the steps for one species after the other, each at a new pool. */
     private static void eachSpecies(
             GameTestHelper helper, BiConsumer<GameTestSequence, Drinker> scene) {
         PlacedBlocks pool = new PlacedBlocks(helper).water(POOL.getX(), POOL.getZ());
         GameTestSequence steps = helper.startSequence();
-        for (Drinker drinker : drinkers(helper)) {
+        for (Drinker drinker : drinkers(helper, SPECIES)) {
             steps.thenExecute(() -> helper.setBlock(POOL, Blocks.WATER));
             scene.accept(steps, drinker);
             steps.thenExecute(drinker::leaves);
@@ -537,11 +699,11 @@ public final class DrinkGameTests {
         steps.thenExecute(pool::remove).thenSucceed();
     }
 
-    private static List<Drinker> drinkers(GameTestHelper helper) {
+    private static List<Drinker> drinkers(GameTestHelper helper, List<Numbers> species) {
         WalkScenes.requireClockChangeAllowed(helper);
         WalkScenes.removeLeftoverDinosaurs(helper);
         List<Drinker> drinkers =
-                SPECIES.stream().map(numbers -> new Drinker(helper, numbers)).toList();
+                species.stream().map(numbers -> new Drinker(helper, numbers)).toList();
         helper.onEachTick(() -> drinkers.forEach(Drinker::watch));
         return drinkers;
     }
@@ -770,14 +932,15 @@ public final class DrinkGameTests {
      * A thirsty Triceratops at a pool of its own, whose brain runs when the test says so. It has no
      * AI, so its drink is all that it does.
      */
-    private static final class DrivenDrinker {
+    static final class DrivenDrinker {
         /** The clip time that fills an empty bar. */
         private static final double SECONDS_TO_FULL = 21;
 
         private final GameTestHelper helper;
         private final BlockPos pool;
-        private final Drink<Dinosaur> drink = new Drink<>();
+        private final Drink<Dinosaur> drink = new Drink<>(Activity.IDLE);
         private @Nullable Dinosaur animal;
+        private float firstBar;
 
         DrivenDrinker(GameTestHelper helper, BlockPos pool) {
             this.helper = helper;
@@ -796,8 +959,13 @@ public final class DrinkGameTests {
             WalkScenes.face(this.animal, Direction.EAST.toYRot());
         }
 
+        Dinosaur animal() {
+            return this.animal;
+        }
+
         /** Starts the drink. The first tick of the animal has set its bars. */
         void begins() {
+            this.firstBar = this.bar();
             BrainUtil.setMemory(
                     this.animal,
                     MemoryModuleTypeInit.HAS_FOUND_WATER.get(),
@@ -815,8 +983,37 @@ public final class DrinkGameTests {
             }
         }
 
+        /** As when the animal leaves the activity of the drink and nothing let go of it before. */
+        void stops() {
+            ServerLevel level = this.helper.getLevel();
+            this.drink.doStop(level, this.animal, level.getGameTime());
+        }
+
+        /** The ledger of the animal hears that the activity of the drink is left. */
+        void leavesItsActivity() {
+            long now = this.helper.getLevel().getGameTime();
+            this.animal.ledger().release(Activity.IDLE, now, (slot, value) -> {});
+        }
+
         float bar() {
             return DinoNeedsUtils.getCurrentThirst(this.animal);
+        }
+
+        /** The points that its bar rose by since the start of the drink. */
+        double rise() {
+            return this.bar() - this.firstBar;
+        }
+
+        void assertRoseBy(double points, double tolerance) {
+            GrowthGameTests.assertNear(
+                    this.helper, this.rise(), points, 0.01 + tolerance, "the water in its bar");
+        }
+
+        void assertKnowsItsWater(boolean expected) {
+            this.helper.assertValueEqual(
+                    BrainUtil.hasMemory(this.animal, MemoryModuleTypeInit.HAS_FOUND_WATER.get()),
+                    expected,
+                    "whether it knows its water");
         }
 
         /** The thirst points for so many ticks of the clip. */
@@ -832,6 +1029,93 @@ public final class DrinkGameTests {
             this.helper.assertTrue(
                     DinoNeedsUtils.isThirstFull(this.animal), "its bar is at " + this.bar());
             this.helper.assertFalse(this.animal.isDrinking(), "it drinks on");
+        }
+    }
+
+    /**
+     * A walk that something else gives an animal while it drinks or eats. A drink and a meal hold
+     * their place in each tick, so the animal gets the walk after each tick of its clip, always the
+     * same object. In the tick in which the pose ends it gets none, so what its brain holds then is
+     * what the stop has left.
+     */
+    static final class WalkOfAnother {
+        /** An animal that went this much nearer to the goal walks there, in blocks. */
+        private static final double NEARER_BLOCKS = 3;
+
+        private final GameTestHelper helper;
+        private final WalkTarget walk;
+        private @Nullable Dinosaur animal;
+
+        /** The last walk of the animal to its water or its food. */
+        private @Nullable WalkTarget own;
+
+        private Vec3 last = Vec3.ZERO;
+        private int walkedTicks;
+        private boolean isSet;
+        private int ticksAfter;
+
+        /** How far it is to the goal when the pose ends, in blocks. */
+        private double blocksAtEnd;
+
+        WalkOfAnother(GameTestHelper helper, BlockPos goal) {
+            this.helper = helper;
+            this.walk = new WalkTarget(helper.absolutePos(goal), 1, 1);
+            helper.onEachTick(this::watch);
+        }
+
+        /** The animal still has to walk to its water or its food. */
+        void comesFor(Dinosaur newAnimal) {
+            this.animal = newAnimal;
+            this.last = newAnimal.position();
+        }
+
+        /** One tick, after the tick of the animal. */
+        private void watch() {
+            if (this.animal == null || this.animal.isRemoved()) {
+                return;
+            }
+            WalkTarget now = BrainUtil.getMemory(this.animal, MemoryModuleType.WALK_TARGET);
+            if (this.animal.isDrinking() || this.animal.isEating()) {
+                this.isSet = true;
+                BrainUtil.setMemory(this.animal, MemoryModuleType.WALK_TARGET, this.walk);
+            } else if (this.isSet) {
+                this.watchAfter(now);
+            } else if (now != null && this.animal.position().distanceTo(this.last) >= WALK_BLOCKS) {
+                this.own = now;
+                this.walkedTicks++;
+            }
+            this.last = this.animal.position();
+        }
+
+        private void watchAfter(@Nullable WalkTarget now) {
+            if (this.ticksAfter == 0) {
+                this.helper.assertTrue(now == this.walk, "the stop left the walk " + now);
+                this.blocksAtEnd = this.blocksToGoal();
+            }
+            this.ticksAfter++;
+        }
+
+        private double blocksToGoal() {
+            return this.animal.position().distanceTo(this.walk.getTarget().currentPosition());
+        }
+
+        /** Its drink or its meal is over, and the walk was there then. */
+        void assertWasKept() {
+            this.helper.assertTrue(
+                    this.walkedTicks >= WALKED_TICKS && this.own != this.walk,
+                    "it walked only " + this.walkedTicks + " ticks to its water or its food");
+            this.helper.assertTrue(this.ticksAfter > 0, "it still drinks or eats");
+        }
+
+        /** The animal is on that walk so many ticks after its drink or its meal. */
+        void assertIsWalked(int leastTicks) {
+            double nearer = this.blocksAtEnd - this.blocksToGoal();
+            this.helper.assertTrue(
+                    this.ticksAfter >= leastTicks && nearer >= NEARER_BLOCKS,
+                    "it went only " + nearer + " blocks in " + this.ticksAfter + " ticks");
+            this.helper.assertTrue(
+                    BrainUtil.getMemory(this.animal, MemoryModuleType.WALK_TARGET) == this.walk,
+                    "it goes to another place");
         }
     }
 
@@ -959,6 +1243,10 @@ public final class DrinkGameTests {
                     && BrainUtil.hasMemory(this.animal, MemoryModuleType.WALK_TARGET)) {
                 this.standsTicks = this.ticksAfter - 1;
             }
+        }
+
+        private @Nullable PositionTracker looksAt() {
+            return BrainUtil.getMemory(this.animal, MemoryModuleType.LOOK_TARGET);
         }
 
         void assertHasStarted() {

@@ -6,6 +6,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.SwimEffort;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.LedgeSwimmer;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
@@ -73,6 +74,8 @@ public class SeekBank<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     private static int searchesInTick;
 
+    private final Owner owner;
+
     /**
      * The places with no way to them. Empty again when the animal got out, or when all have none.
      */
@@ -112,8 +115,13 @@ public class SeekBank<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     private long lastPlaceTime;
 
-    /** Creates the behaviour of one animal. */
-    public SeekBank() {
+    /**
+     * Creates the behaviour of one animal.
+     *
+     * @param owner whose the walk to the bank is
+     */
+    public SeekBank(Owner owner) {
+        this.owner = owner;
         this.runFor(RUN_TICKS);
         this.cooldownFor(animal -> stillNeedsBank(animal) ? SwimEffort.bankRetryTicks() : 0);
     }
@@ -132,6 +140,7 @@ public class SeekBank<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     @Override
     protected void start(E animal) {
+        this.owner.begin();
         animal.setWaterTired(true);
         animal.setSeeksBank(true);
         long now = animal.level().getGameTime();
@@ -201,7 +210,7 @@ public class SeekBank<E extends Dinosaur> extends ExtendedBehaviour<E> {
             float speed = animal.paceModifier(Dinosaur.STROLL);
             this.walk = new WalkTarget(this.way.getTarget(), speed, 0);
             animal.getNavigation().moveTo(this.way, speed);
-            BrainUtil.setMemory(animal, MemoryModuleType.WALK_TARGET, this.walk);
+            animal.setWalk(this.owner, this.walk);
         }
     }
 
@@ -210,8 +219,8 @@ public class SeekBank<E extends Dinosaur> extends ExtendedBehaviour<E> {
     protected void stop(E animal) {
         if (!SwimEffort.swims(animal)) {
             this.closedBanks.clear();
-        } else if (this.holdsWalk(animal)) {
-            BrainUtil.clearMemory(animal, MemoryModuleType.WALK_TARGET);
+        } else {
+            animal.endWalk(this.owner);
         }
         animal.setSeeksBank(false);
         this.endSearch();

@@ -1,10 +1,11 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need;
 
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
@@ -22,7 +23,7 @@ import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
-public class SoloHuntRoamBehaviour <E extends PathfinderMob> extends ExtendedBehaviour<E> {
+public class SoloHuntRoamBehaviour <E extends Dinosaur> extends ExtendedBehaviour<E> {
     /** So many blocks round each place of a chunk that ticks are loaded: vanilla keeps 2 chunks on each side of it. */
     static final int LOADED_BLOCKS = 32;
 
@@ -38,10 +39,20 @@ public class SoloHuntRoamBehaviour <E extends PathfinderMob> extends ExtendedBeh
     private static final MemoryTest MEMORY_REQUIREMENTS = MemoryTest.builder(2).noMemory(MemoryModuleType.WALK_TARGET)
             .hasMemory(MemoryModuleTypeInit.HUNTING.get());
 
+    private final Owner owner;
     protected BiFunction<E, Vec3, Float> speedModifier = (entity, targetPos) -> 1f;
     protected Predicate<E> avoidWaterPredicate = entity -> true;
     protected SquareRadius radius = new SquareRadius(10, 7);
     protected BiPredicate<E, Vec3> positionPredicate = (entity, pos) -> true;
+
+    /**
+     * Makes the walk of a hunter that looks for prey.
+     *
+     * @param owner whose the walk is
+     */
+    public SoloHuntRoamBehaviour(Owner owner) {
+        this.owner = owner;
+    }
 
     @Override
     public Set<MemoryCondition<?, ?>> getMemoryRequirements() {
@@ -98,18 +109,14 @@ public class SoloHuntRoamBehaviour <E extends PathfinderMob> extends ExtendedBeh
                 && !BrainUtil.hasMemory(entity, MemoryModuleType.ATTACK_TARGET);
     }
 
+    /** With no place to go to, it gives no walk. It starts only without one. */
     @Override
     protected void start(E entity) {
+        this.owner.begin();
         Vec3 targetPos = getTargetPos(entity);
-
-        if (!this.positionPredicate.test(entity, targetPos))
-            targetPos = null;
-
-        if (targetPos == null) {
-            BrainUtil.clearMemory(entity, MemoryModuleType.WALK_TARGET);
-        }
-        else {
-            BrainUtil.setMemory(entity, MemoryModuleType.WALK_TARGET, new WalkTarget(targetPos, this.speedModifier.apply(entity, targetPos), 0));
+        if (targetPos != null && this.positionPredicate.test(entity, targetPos)) {
+            float speed = this.speedModifier.apply(entity, targetPos);
+            entity.setWalk(this.owner, new WalkTarget(targetPos, speed, 0));
         }
     }
 

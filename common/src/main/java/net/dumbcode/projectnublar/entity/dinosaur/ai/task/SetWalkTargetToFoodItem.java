@@ -4,6 +4,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -36,7 +37,18 @@ public class SetWalkTargetToFoodItem<E extends Dinosaur> extends ExtendedBehavio
     private @Nullable Aim aim;
     /** The item of {@link #aim}. */
     private @Nullable ItemEntity aimedItem;
-    private final WalkTry walkTry = new WalkTry();
+    private final Owner owner;
+    private final WalkTry walkTry;
+
+    /**
+     * Makes the walk to food on the ground.
+     *
+     * @param owner whose the walk and the look at the food are
+     */
+    public SetWalkTargetToFoodItem(Owner owner) {
+        this.owner = owner;
+        this.walkTry = new WalkTry(owner);
+    }
 
     @Override
     public Set<MemoryCondition<?, ?>> getMemoryRequirements() {
@@ -73,7 +85,7 @@ public class SetWalkTargetToFoodItem<E extends Dinosaur> extends ExtendedBehavio
         }
         if (this.walkTry.hasFailed(entity, this.target)) {
             entity.failedGoals().addItem(this.target, level.getGameTime());
-            NeedLook.end(entity, this.target.blockPosition());
+            entity.endLook(this.owner);
             // It holds a hunt back no longer, and the sensor's next scan finds other food.
             BrainUtil.clearMemory(entity, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM);
             return false;
@@ -81,13 +93,17 @@ public class SetWalkTargetToFoodItem<E extends Dinosaur> extends ExtendedBehavio
         return this.walkTry.mayWalk(entity);
     }
 
+    /**
+     * The behaviour ends in this tick. Its walk and its look stay its own: the look ends with the
+     * meal to which it leads ({@link NeedLook}), or when the walk has failed.
+     */
     @Override
     protected void start(E entity) {
+        this.owner.begin();
         BlockPos place = this.target.blockPosition();
         this.walkTry.walk(entity, this.target,
                 new WalkTarget(this.target, this.speedMod.apply(entity, place), 0), this.aim);
-        BrainUtil.setMemory(
-                entity, MemoryModuleType.LOOK_TARGET, new BlockPosTracker(this.aim.place()));
+        entity.setLook(this.owner, new BlockPosTracker(this.aim.place()));
     }
 
     @Override

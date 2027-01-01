@@ -6,12 +6,17 @@ import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.PlacedEggEntity;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.task.Drink;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.SetHunting;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Slot;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
@@ -23,6 +28,7 @@ import net.minecraft.world.entity.ai.behavior.EntityTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -624,6 +630,99 @@ public final class BabyGameTests {
                                 helper.assertTrue(
                                         tries[0] >= 1 && tries[0] <= 7,
                                         "it tried " + tries[0] + " times"))
+                .thenSucceed();
+    }
+
+    /**
+     * A Brachiosaurus takes a step of 2 blocks, and its young stays behind. The test makes the
+     * step, so the ground is flat. The adult sets out to its young. Then it drinks: the test runs
+     * the drink, and it gives the adult its way back again in the clip. The stop of the drink
+     * leaves that way, and the adult goes on.
+     */
+    public static void theWayBackToItsYoungIsOwnedAndTheStopOfADrinkLeavesIt(
+            GameTestHelper helper) {
+        prepare(helper);
+        BlockPos pool = new BlockPos(13, FLOOR_Y - 1, 16);
+        PlacedBlocks blocks = new PlacedBlocks(helper);
+        Dinosaur adult = parentAt(helper, EntityInit.BRACHIOSAURUS.get(), at(9.5, 12.5));
+        Dinosaur young = calfOf(helper, adult, 0.3, at(3.5, 12.5));
+        Drink<Dinosaur> drink = new Drink<>(Activity.IDLE);
+        ServerLevel level = helper.getLevel();
+        int[] walkTicks = new int[1];
+        WalkTarget[] wayBack = new WalkTarget[1];
+        Owner[] guard = new Owner[1];
+        double[] away = new double[1];
+        blocks.startSequence()
+                .thenWaitUntil(() -> LoneAnimalGameTests.assertAdult(helper, young, adult))
+                .thenExecute(() -> {
+                    young.setNoAi(true);
+                    young.setPos(helper.absoluteVec(at(3.5, 12.5)));
+                    adult.youngGuard().tickAlone(level, adult);
+                    adult.setPos(adult.position().add(1, 2, 0));
+                    adult.youngGuard().tickAlone(level, adult);
+                    adult.setPos(helper.absoluteVec(at(18.5, 12.5)));
+                    WalkScenes.turnTo(adult, Direction.WEST.toYRot());
+                    adult.setNoAi(false);
+                })
+                .thenWaitUntil(() -> {
+                    boolean walks = follows(adult, young) && !adult.stoodInLastTick();
+                    walkTicks[0] += walks ? 1 : 0;
+                    helper.assertTrue(
+                            walkTicks[0] >= DrinkGameTests.WALKED_TICKS,
+                            "it does not go back to its young");
+                })
+                .thenExecute(() -> {
+                    wayBack[0] = BrainUtil.getMemory(adult, MemoryModuleType.WALK_TARGET);
+                    guard[0] = adult.ledger().ownerOf(Slot.WALK, wayBack[0]);
+                    helper.assertTrue(
+                            guard[0] != null
+                                    && guard[0].kind() == Kind.OTHER
+                                    && guard[0].home().equals(Activity.CORE),
+                            "its way back has no owner");
+
+                    adult.getBrain().stopAll(level, adult);
+                    adult.getNavigation().stop();
+                    adult.setNoAi(true);
+                    blocks.water(pool.getX(), pool.getZ());
+                    adult.setPos(helper.absoluteVec(Vec3.atBottomCenterOf(pool.offset(1, 1, 0))));
+                    WalkScenes.turnTo(adult, Direction.WEST.toYRot());
+                    makeThirsty(adult);
+                    BrainUtil.setMemory(
+                            adult,
+                            MemoryModuleTypeInit.HAS_FOUND_WATER.get(),
+                            helper.absolutePos(pool));
+                })
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () ->
+                                helper.assertTrue(
+                                        drink.tryStart(level, adult, level.getGameTime()),
+                                        "the drink does not start"))
+                .thenWaitUntil(() -> {
+                    drink.tickOrStop(level, adult, level.getGameTime());
+                    helper.assertTrue(adult.isDrinking(), "its clip does not play yet");
+                })
+                .thenExecute(() -> {
+                    WalkTarget held = BrainUtil.getMemory(adult, MemoryModuleType.WALK_TARGET);
+                    helper.assertTrue(
+                            held != null && held != wayBack[0], "the drink holds no place");
+                    adult.setWalk(guard[0], wayBack[0]);
+                    drink.doStop(level, adult, level.getGameTime());
+                    helper.assertFalse(adult.isDrinking(), "the drink goes on");
+                    helper.assertTrue(
+                            BrainUtil.getMemory(adult, MemoryModuleType.WALK_TARGET) == wayBack[0],
+                            "the stop of the drink took the way back away");
+
+                    DinoNeedsUtils.setCurrentThirst(adult, DinoNeedsUtils.getMaxThirst(adult));
+                    BrainUtil.clearMemory(adult, MemoryModuleTypeInit.IS_THIRSTY.get());
+                    blocks.remove();
+                    away[0] = adult.distanceTo(young);
+                    adult.setNoAi(false);
+                })
+                .thenWaitUntil(() -> {
+                    double nearer = away[0] - adult.distanceTo(young);
+                    helper.assertTrue(nearer >= 2, "it went only " + nearer + " blocks back");
+                })
                 .thenSucceed();
     }
 

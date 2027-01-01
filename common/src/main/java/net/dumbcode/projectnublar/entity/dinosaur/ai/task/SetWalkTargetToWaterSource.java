@@ -4,6 +4,8 @@ import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -11,6 +13,7 @@ import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.schedule.Activity;
 import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
 import net.tslat.smartbrainlib.util.BrainUtil;
@@ -38,13 +41,23 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
     protected BlockPos target = null;
     /** The water that it walked to last. */
     private @Nullable Aim aim;
-    private final WalkTry walkTry = new WalkTry();
+    private final Owner owner;
+    private final WalkTry walkTry;
+
+    /** Makes the walk to water of the core activity. */
+    public SetWalkTargetToWaterSource() {
+        this(new Owner(Activity.CORE, Kind.NEED_WALK));
+    }
 
     /**
      * Makes the behaviour with its wait: without it, an animal at water behind a wall plans a path
      * every few ticks.
+     *
+     * @param owner whose the walk and the look at the water are
      */
-    public SetWalkTargetToWaterSource() {
+    public SetWalkTargetToWaterSource(Owner owner) {
+        this.owner = owner;
+        this.walkTry = new WalkTry(owner);
         cooldownFor(entity ->
                 BrainUtil.hasMemory(entity, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE)
                         ? NO_WAY_COOLDOWN_TICKS
@@ -82,7 +95,7 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
         }
         if (this.walkTry.hasFailed(entity, this.target)) {
             entity.failedGoals().addWater(level, this.target, level.getGameTime());
-            NeedLook.end(entity, this.target);
+            entity.endLook(this.owner);
             // The sensor's next scan finds another water.
             BrainUtil.clearMemory(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
             return false;
@@ -90,11 +103,16 @@ public class SetWalkTargetToWaterSource<E extends Dinosaur> extends ExtendedBeha
         return this.walkTry.mayWalk(entity);
     }
 
+    /**
+     * The behaviour ends in this tick. Its walk and its look stay its own: the look ends with the
+     * drink to which it leads ({@link NeedLook}), or when the walk has failed.
+     */
     @Override
     protected void start(E entity) {
+        this.owner.begin();
         this.walkTry.walk(entity, this.target,
                 new WalkTarget(this.target, this.speedMod.apply(entity, this.target), 0), this.aim);
-        BrainUtil.setMemory(entity, MemoryModuleType.LOOK_TARGET, new BlockPosTracker(this.target));
+        entity.setLook(this.owner, new BlockPosTracker(this.target));
     }
 
     @Override

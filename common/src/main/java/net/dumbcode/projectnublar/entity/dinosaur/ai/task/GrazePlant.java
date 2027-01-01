@@ -10,7 +10,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
-import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LevelEvent;
@@ -49,6 +49,15 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
      */
     private int emptyScans;
 
+    /**
+     * Makes the meal.
+     *
+     * @param home the activity that it belongs to
+     */
+    public GrazePlant(Activity home) {
+        super(home);
+    }
+
     @Override
     public Set<MemoryCondition<?, ?>> getMemoryRequirements() {
         return WalkToPlant.MEMORY_REQUIREMENTS;
@@ -60,7 +69,7 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
         this.plant = plant;
         this.seeksNext = false;
         this.setAim(Vec3.atCenterOf(plant), slack -> GrazeScan.reachTo(food, plant, slack));
-        BrainUtil.setMemory(animal, MemoryModuleType.LOOK_TARGET, new BlockPosTracker(plant));
+        animal.setLook(this.owner, new BlockPosTracker(plant));
     }
 
     /**
@@ -78,7 +87,7 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
 
     /** Forgets the plant, and the look at it ends. */
     void forgetPlant(E animal) {
-        NeedLook.end(animal, this.plant);
+        animal.endLook(this.owner);
         this.food = null;
         this.plant = null;
         this.seeksNext = false;
@@ -105,6 +114,13 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
         }
         this.forgetPlant(animal);
         return false;
+    }
+
+    /** The look at the plant is from before this run. From now on it is a look of this run. */
+    @Override
+    protected void start(E animal) {
+        super.start(animal);
+        animal.setLook(this.owner, new BlockPosTracker(this.plant));
     }
 
     /** Food whose reach does not begin at the ground hangs on a tree. */
@@ -168,13 +184,10 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
             this.seekNext((ServerLevel) animal.level(), animal);
         }
         super.tick(animal);
-        if (animal.isEating()) {
+        if (this.hasClipBegun()) {
             BrainUtil.clearMemory(animal, MemoryModuleType.WALK_TARGET);
         } else {
-            BrainUtil.setMemory(
-                    animal,
-                    MemoryModuleType.WALK_TARGET,
-                    new WalkTarget(animal.blockPosition(), 1F, 0));
+            HeldPlace.hold(animal, this.owner, new BlockPosTracker(animal.blockPosition()));
         }
     }
 
@@ -219,11 +232,10 @@ public class GrazePlant<E extends Dinosaur> extends RoundMeal<E> {
     protected void stop(E animal) {
         super.stop(animal);
         this.forgetPlant(animal);
-        BrainUtil.clearMemory(animal, MemoryModuleType.WALK_TARGET);
     }
 
     @Override
     void leaveFood(E animal) {
-        this.forgetPlant(animal);
+        animal.endWalk(this.owner);
     }
 }

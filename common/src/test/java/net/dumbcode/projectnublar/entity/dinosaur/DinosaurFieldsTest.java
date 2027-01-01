@@ -194,6 +194,10 @@ class DinosaurFieldsTest {
                             "after a load the animal starts a new pause of 30 seconds at most, and"
                                     + " it need not stay where it drank or ate"),
                     notSaved(
+                            "Dinosaur.ledger",
+                            "who wrote the walk, the look and the poses of now: no behaviour runs"
+                                    + " through a load"),
+                    notSaved(
                             "Dinosaur.oneShots",
                             "a one-shot clip and the waits between two of them start anew after a"
                                     + " load"),

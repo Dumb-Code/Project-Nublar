@@ -1,9 +1,10 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
 import net.dumbcode.projectnublar.entity.dinosaur.ai.FailedGoals;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
-import net.tslat.smartbrainlib.util.BrainUtil;
+import net.minecraft.world.entity.schedule.Activity;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -15,6 +16,9 @@ import org.jetbrains.annotations.Nullable;
  * <p>One object per animal. It is not saved. Times are game times. For the server thread only.
  */
 final class WayBack {
+    /** It is no behaviour: no activity ends its walk. */
+    private final Owner owner = new Owner(Activity.CORE, Kind.OTHER);
+
     private @Nullable WalkTarget walk;
 
     /** The time at which the animal may set out again. */
@@ -25,7 +29,8 @@ final class WayBack {
     /** Sends the animal on its way. */
     void walk(Dinosaur animal, WalkTarget goal) {
         this.walk = goal;
-        BrainUtil.setMemory(animal, MemoryModuleType.WALK_TARGET, goal);
+        this.owner.begin();
+        animal.setWalk(this.owner, goal);
     }
 
     /**

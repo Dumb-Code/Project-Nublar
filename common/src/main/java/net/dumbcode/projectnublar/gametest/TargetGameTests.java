@@ -7,6 +7,13 @@ import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFence;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.BiteAttack;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.BreakFenceBehaviour;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.ChaseWalk;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.OwnedAttackWalk;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Slot;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.ItemInit;
@@ -21,6 +28,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -30,13 +39,16 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.behavior.PositionTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.NearestVisibleLivingEntities;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -117,6 +129,15 @@ public final class TargetGameTests {
 
     private static final int BITE_TICKS = 20;
     private static final int BITE_COOLDOWN_TICKS = 20;
+
+    /**
+     * From the start of one bite to that of the next one: the damage after 20 ticks, the stop in
+     * the tick after that, and the cooldown of 20 ticks.
+     */
+    private static final int BITE_PERIOD_TICKS = BITE_TICKS + 1 + BITE_COOLDOWN_TICKS;
+
+    /** The effect level at which no bite hurts the prey. */
+    private static final int PREY_RESISTANCE = 4;
 
     /** The place of a still cow from the hunter: the reach is 2.2 blocks. */
     private static final double STILL_BLOCKS = 1.5;
@@ -710,13 +731,7 @@ public final class TargetGameTests {
          * @param secondHalf what happens to the cow from tick 10 of the bite on
          */
         GameTestSequence untilItsDamage(Runnable secondHalf) {
-            return this.helper
-                    .startSequence()
-                    .thenExecuteAfter(
-                            LandPathGameTests.STAND_TICKS,
-                            () -> BrainUtil.setTargetOfEntity(this.hunter, this.prey))
-                    .thenWaitUntil(
-                            () -> this.helper.assertTrue(this.hunter.isAttacking(), "no bite yet"))
+            return this.untilItsStart()
                     .thenExecuteFor(
                             BITE_TICKS,
                             () -> {
@@ -726,6 +741,17 @@ public final class TargetGameTests {
                                 }
                                 this.tick++;
                             });
+        }
+
+        /** Starts the bite. */
+        GameTestSequence untilItsStart() {
+            return this.helper
+                    .startSequence()
+                    .thenExecuteAfter(
+                            LandPathGameTests.STAND_TICKS,
+                            () -> BrainUtil.setTargetOfEntity(this.hunter, this.prey))
+                    .thenWaitUntil(
+                            () -> this.helper.assertTrue(this.hunter.isAttacking(), "no bite yet"));
         }
 
         void placePrey(double distance) {
@@ -763,6 +789,195 @@ public final class TargetGameTests {
                             == expected,
                     "the bite cools down: " + !expected);
         }
+    }
+
+    // Whose the walk, the look and the pose of a fight are.
+
+    /** It roars in the middle of its bite, as no animal does by itself yet. */
+    public static void theStopOfABiteLeavesARoarPoseThatAnotherBehaviourSet(GameTestHelper helper) {
+        prepareMorning(helper);
+        Bite bite = new Bite(helper);
+        Dinosaur hunter = bite.hunter;
+        helper.startSequence()
+                // A roar needs a living body in sight.
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                BrainUtil.hasMemory(
+                                        hunter, MemoryModuleType.NEAREST_LIVING_ENTITIES),
+                                "it sees nobody"))
+                .thenExecute(() -> BrainUtil.setTargetOfEntity(hunter, bite.prey))
+                .thenWaitUntil(() -> helper.assertTrue(hunter.isAttacking(), "no bite yet"))
+                .thenExecute(() ->
+                        BrainUtil.setMemory(hunter, MemoryModuleTypeInit.IS_ROARING.get(), true))
+                .thenExecuteAfter(
+                        2,
+                        () ->
+                                helper.assertTrue(
+                                        hunter.isAttacking() && hunter.isRoaring(),
+                                        "it does not roar in its bite"))
+                .thenWaitUntil(() -> helper.assertFalse(hunter.isAttacking(), "the bite goes on"))
+                .thenExecute(() ->
+                        helper.assertTrue(hunter.isRoaring(), "the stop of the bite ends the roar"))
+                .thenWaitUntil(() -> helper.assertFalse(hunter.isRoaring(), "the roar goes on"))
+                .thenSucceed();
+    }
+
+    /**
+     * A hunter runs at a cow: the walk and the look are those of its attack walk. Then the test
+     * starts the attack walk of a second hunter, which has no AI.
+     */
+    public static void theAttackWalkOwnsWhatItWroteAndErasesNoWalkOfAnother(GameTestHelper helper) {
+        prepareMorning(helper);
+        Dinosaur runner = spawnAwake(helper, EntityInit.VELOCIRAPTOR.get(), HUNTER_POS.west(4), 1);
+        Mob cow = spawnStillCow(helper, PREY_POS);
+        helper.startSequence()
+                .thenExecuteAfter(
+                        LandPathGameTests.STAND_TICKS,
+                        () -> BrainUtil.setTargetOfEntity(runner, cow))
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                ChaseWalk.follows(runner, cow) && !runner.stoodInLastTick(),
+                                "it does not run at the cow"))
+                .thenExecute(() -> {
+                    Owner walker = runner.ledger().ownerOf(Slot.WALK, walkOf(runner));
+                    helper.assertTrue(
+                            walker != null
+                                    && walker.kind() == Kind.FIGHT
+                                    && walker.home().equals(Activity.FIGHT),
+                            "its walk is not that of a fight");
+                    helper.assertTrue(
+                            runner.ledger().ownerOf(Slot.LOOK, lookOf(runner)) == walker,
+                            "its look is not that of the same walk");
+                    runner.discard();
+                    cow.discard();
+                })
+                .thenExecute(() -> assertEndsItsOwnWalkOnly(helper))
+                .thenSucceed();
+    }
+
+    /** The prey stands 6 blocks before the hunter, and then in the reach of its bite. */
+    private static void assertEndsItsOwnWalkOnly(GameTestHelper helper) {
+        Dinosaur hunter =
+                GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), HUNTER_POS, 1);
+        WalkScenes.face(hunter, Direction.EAST.toYRot());
+        Mob prey = spawnStillCow(helper, PREY_POS);
+        Owner owner = new Owner(Activity.FIGHT, Kind.FIGHT);
+        OwnedAttackWalk act = new OwnedAttackWalk(owner);
+        ServerLevel level = helper.getLevel();
+        long now = level.getGameTime();
+        WalkTarget other = new WalkTarget(helper.absolutePos(LATE_PREY_POS), 1, 1);
+        BrainUtil.setMemory(hunter, MemoryModuleType.WALK_TARGET, other);
+
+        act.tryStart(level, hunter, now);
+        helper.assertTrue(walkOf(hunter) == other, "with no target it takes a walk away");
+        helper.assertTrue(lookOf(hunter) == null, "with no target it looks at somebody");
+        helper.assertTrue(
+                hunter.ledger().ownerOf(Slot.WALK, other) == null, "with no target it owns a walk");
+
+        BrainUtil.setTargetOfEntity(hunter, prey);
+        helper.assertTrue(act.tryStart(level, hunter, now), "it does not start");
+        helper.assertTrue(ChaseWalk.follows(hunter, prey), "it does not walk to its prey");
+        helper.assertTrue(
+                hunter.ledger().owns(Slot.WALK, owner, walkOf(hunter))
+                        && hunter.ledger().owns(Slot.LOOK, owner, lookOf(hunter)),
+                "its walk or its look is not its own");
+
+        prey.setPos(hunter.position().add(STILL_BLOCKS, 0, 0));
+        helper.assertTrue(hunter.isWithinMeleeAttackRange(prey), "the prey is out of its reach");
+        act.tryStart(level, hunter, now);
+        helper.assertTrue(walkOf(hunter) == null, "beside its prey its own walk goes on");
+
+        BrainUtil.setMemory(hunter, MemoryModuleType.WALK_TARGET, other);
+        act.tryStart(level, hunter, now);
+        helper.assertTrue(walkOf(hunter) == other, "beside its prey it takes a walk away");
+        helper.assertTrue(
+                hunter.ledger().ownerOf(Slot.WALK, other) == null, "it owns the walk of another");
+    }
+
+    /**
+     * A hunter bites a cow that nothing hurts, and then again after the time of today. The test
+     * runs the bite and the fence break of a second hunter, which has no AI.
+     */
+    public static void
+            theBiteOwnsItsAttackPoseFromItsStartAndItsStopLeavesAPoseThatTheFenceBreakTook(
+                    GameTestHelper helper) {
+        prepareMorning(helper);
+        Bite bite = new Bite(helper);
+        bite.prey.addEffect(
+                new MobEffectInstance(
+                        MobEffects.RESISTANCE,
+                        MobEffectInstance.INFINITE_DURATION,
+                        PREY_RESISTANCE));
+        long[] start = new long[1];
+        bite.untilItsStart()
+                .thenExecute(() -> {
+                    start[0] = helper.getTick();
+                    Owner biter = bite.hunter.ledger().ownerOf(Slot.ATTACKING, null);
+                    helper.assertTrue(
+                            biter != null && biter.kind() == Kind.FIGHT, "nobody owns the pose");
+                })
+                .thenWaitUntil(
+                        () -> helper.assertFalse(bite.hunter.isAttacking(), "the bite goes on"))
+                .thenWaitUntil(
+                        () -> helper.assertTrue(bite.hunter.isAttacking(), "no second bite yet"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(
+                            (int) (helper.getTick() - start[0]),
+                            BITE_PERIOD_TICKS,
+                            "the ticks from one bite to the next");
+                    bite.hunter.discard();
+                    bite.prey.discard();
+                    assertLeavesThePoseOfTheFenceBreak(helper);
+                })
+                .thenSucceed();
+    }
+
+    /** The hunter stands at the wires, and its prey stands beside it, before its mouth. */
+    private static void assertLeavesThePoseOfTheFenceBreak(GameTestHelper helper) {
+        placeElectricFence(helper);
+        Dinosaur hunter =
+                GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), HUNTER_POS, 1);
+        hunter.setPos(helper.absoluteVec(Vec3.atBottomCenterOf(WIRE_POS)).add(-1.1, 0, 0));
+        WalkScenes.face(hunter, Direction.WEST.toYRot());
+        Mob cow = spawnStillCow(helper, HUNTER_POS);
+        cow.setPos(hunter.position().add(-STILL_BLOCKS, 0, 0));
+        Owner biter = new Owner(Activity.FIGHT, Kind.FIGHT);
+        Owner breaker = new Owner(Activity.FIGHT, Kind.FIGHT);
+        BiteAttack bite = new BiteAttack(BITE_TICKS, biter);
+        BreakFenceBehaviour<Dinosaur> fenceBreak = new BreakFenceBehaviour<>(BITE_TICKS, breaker);
+        ServerLevel level = helper.getLevel();
+        long now = level.getGameTime();
+
+        sendAtWire(helper, hunter, cow);
+        helper.assertTrue(bite.tryStart(level, hunter, now), "the bite does not start");
+        assertPoseOf(helper, hunter, biter);
+        helper.assertTrue(fenceBreak.tryStart(level, hunter, now), "it breaks no fence");
+        assertPoseOf(helper, hunter, breaker);
+        bite.doStop(level, hunter, now);
+        assertPoseOf(helper, hunter, breaker);
+        fenceBreak.doStop(level, hunter, now);
+        helper.assertFalse(hunter.isAttacking(), "the pose stays after the fence break");
+
+        BrainUtil.clearMemory(hunter, MemoryModuleType.ATTACK_COOLING_DOWN);
+        helper.assertTrue(bite.tryStart(level, hunter, now), "the second bite does not start");
+        assertPoseOf(helper, hunter, biter);
+        bite.doStop(level, hunter, now);
+        helper.assertFalse(hunter.isAttacking(), "the pose stays after the bite");
+    }
+
+    private static void assertPoseOf(GameTestHelper helper, Dinosaur animal, Owner expected) {
+        helper.assertTrue(animal.isAttacking(), "it has no attack pose");
+        helper.assertTrue(
+                animal.ledger().ownerOf(Slot.ATTACKING, null) == expected,
+                "the attack pose is not that of the last one that took it");
+    }
+
+    private static @Nullable WalkTarget walkOf(Dinosaur animal) {
+        return BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
+    }
+
+    private static @Nullable PositionTracker lookOf(Dinosaur animal) {
+        return BrainUtil.getMemory(animal, MemoryModuleType.LOOK_TARGET);
     }
 
     // The fence and the scan.

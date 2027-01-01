@@ -8,9 +8,11 @@ import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
@@ -30,6 +32,15 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends RoundMeal<E> {
                     .hasMemory(MemoryModuleTypeInit.IS_HUNGRY.get());
 
     private DinosaurFeederBlockEntity feeder;
+
+    /**
+     * Makes the meal.
+     *
+     * @param home the activity that it belongs to
+     */
+    public EatFromMeatFeeder(Activity home) {
+        super(home);
+    }
 
     @Override
     public Set<MemoryCondition<?, ?>> getMemoryRequirements() {
@@ -130,25 +141,18 @@ public class EatFromMeatFeeder<E extends Dinosaur> extends RoundMeal<E> {
     @Override
     protected void tick(E dinosaur) {
         super.tick(dinosaur);
-        if (dinosaur.isEating()) {
+        if (this.hasClipBegun()) {
             BrainUtil.clearMemory(dinosaur, MemoryModuleType.WALK_TARGET);
             return;
         }
         BlockPos spot = WalkToNearestFeeder.standingSpot(this.feeder.getBlockPos(), dinosaur);
-        BrainUtil.setMemory(dinosaur, MemoryModuleType.WALK_TARGET,
-                new WalkTarget(spot, 1F, spot.distManhattan(dinosaur.blockPosition())));
-    }
-
-    @Override
-    protected void stop(E dinosaur) {
-        super.stop(dinosaur);
-        BrainUtil.clearMemory(dinosaur, MemoryModuleType.WALK_TARGET);
+        HeldPlace.hold(dinosaur, this.owner, new BlockPosTracker(spot));
     }
 
     @Override
     void leaveFood(E dinosaur) {
         BrainUtil.clearMemory(dinosaur, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
-        NeedLook.end(dinosaur, this.feeder.getBlockPos());
+        dinosaur.endWalk(this.owner);
     }
 
 }

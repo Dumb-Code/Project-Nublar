@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Slot;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.server.level.ServerLevel;
@@ -10,6 +11,7 @@ import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -36,8 +38,21 @@ public class Eat<E extends Dinosaur> extends RoundMeal<E> {
     /** Two scans of the sensor that finds food on the ground, one in each 20 ticks. */
     private static final int NEXT_BITE_TICKS = 40;
 
-    private final HeldPlace place = new HeldPlace();
     private ItemEntity foodItem;
+
+    /** Makes the meal of the idle activity ({@link #Eat(Activity)}). */
+    public Eat() {
+        this(Activity.IDLE);
+    }
+
+    /**
+     * Makes the meal.
+     *
+     * @param home the activity that it belongs to
+     */
+    public Eat(Activity home) {
+        super(home);
+    }
 
     @Override
     public Set<MemoryCondition<?, ?>> getMemoryRequirements() {
@@ -104,16 +119,7 @@ public class Eat<E extends Dinosaur> extends RoundMeal<E> {
     @Override
     protected void tick(E dinosaur) {
         super.tick(dinosaur);
-        this.place.hold(dinosaur, new EntityTracker(this.foodItem, false));
-    }
-
-    /** Without a clip the walk to the item goes on, and it sets its target again. */
-    @Override
-    protected void stop(E dinosaur) {
-        if (!dinosaur.isEating()) {
-            this.place.leave(dinosaur);
-        }
-        super.stop(dinosaur);
+        HeldPlace.hold(dinosaur, this.owner, new EntityTracker(this.foodItem, false));
     }
 
     @Override
@@ -126,23 +132,23 @@ public class Eat<E extends Dinosaur> extends RoundMeal<E> {
     @Override
     void leaveFood(E dinosaur) {
         BrainUtil.clearMemory(dinosaur, MemoryModuleType.NEAREST_VISIBLE_WANTED_ITEM);
-        NeedLook.end(dinosaur, this.foodItem.blockPosition());
         // One meal eats from one stack. A hungry animal goes on with the next one, or looks for more.
         if (DinoNeedsUtils.isHungry(dinosaur)) {
-            waitForNextBite(dinosaur);
+            this.waitForNextBite(dinosaur);
             return;
         }
         // The walk to the item is over. Else the animal stands where its food was.
-        BrainUtil.clearMemory(dinosaur, MemoryModuleType.WALK_TARGET);
+        dinosaur.endWalk(this.owner);
     }
 
     /**
      * Lets the walk to the eaten item end a little later. With no walk target the animal strolls
      * off before it sees the next bite. With one that stays it stands there when no food is left.
+     * A walk of another has its own end.
      */
-    private static void waitForNextBite(Dinosaur dinosaur) {
+    private void waitForNextBite(Dinosaur dinosaur) {
         WalkTarget walk = BrainUtil.getMemory(dinosaur, MemoryModuleType.WALK_TARGET);
-        if (walk != null) {
+        if (walk != null && dinosaur.ledger().owns(Slot.WALK, this.owner, walk)) {
             BrainUtil.setForgettableMemory(
                     dinosaur, MemoryModuleType.WALK_TARGET, walk, NEXT_BITE_TICKS);
         }

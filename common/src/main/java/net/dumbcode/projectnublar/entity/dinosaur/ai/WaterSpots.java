@@ -1,5 +1,9 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai;
 
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Slot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.LivingEntity;
@@ -16,6 +20,15 @@ public final class WaterSpots {
         throw new AssertionError("no instances");
     }
 
+    /**
+     * An animal that drinks. It knows who wrote its walk. A dinosaur is one; this package cannot
+     * name that class without a package cycle.
+     */
+    public interface Drinker {
+        /** Returns who wrote the walk, the look and the poses of this animal last. */
+        WriteLedger ledger();
+    }
+
     /** Returns whether the block holds water, also as a waterlogged block; lava never counts. */
     public static boolean isWater(BlockState state) {
         return state.getFluidState().is(FluidTags.WATER);
@@ -28,10 +41,13 @@ public final class WaterSpots {
 
     /**
      * Returns the spot in {@code memory} if it still holds water. Otherwise forgets the spot, ends
-     * the walk that leads to it, if there is one, and returns null. Any other walk goes on.
+     * the walk for water that leads to it, if there is one, and returns null. Any other walk goes
+     * on, also one that leads to the same block for another reason.
+     *
+     * @param <E> the animal
      */
-    public static @Nullable BlockPos keepIfWater(
-            LivingEntity entity, MemoryModuleType<BlockPos> memory) {
+    public static <E extends LivingEntity & Drinker> @Nullable BlockPos keepIfWater(
+            E entity, MemoryModuleType<BlockPos> memory) {
         BlockPos spot = BrainUtil.getMemory(entity, memory);
         if (spot == null || isWater(entity.level(), spot)) {
             return spot;
@@ -40,7 +56,11 @@ public final class WaterSpots {
         BrainUtil.clearMemory(entity, memory);
         // The walk to water has this very block as its target, so the two positions are equal.
         WalkTarget walk = BrainUtil.getMemory(entity, MemoryModuleType.WALK_TARGET);
-        if (walk != null && walk.getTarget().currentBlockPosition().equals(spot)) {
+        Owner walker = entity.ledger().ownerOf(Slot.WALK, walk);
+        if (walk != null
+                && walk.getTarget().currentBlockPosition().equals(spot)
+                && walker != null
+                && walker.kind() == Kind.NEED_WALK) {
             BrainUtil.clearMemory(entity, MemoryModuleType.WALK_TARGET);
         }
         return null;

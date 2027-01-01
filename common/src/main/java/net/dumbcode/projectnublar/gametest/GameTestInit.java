@@ -4719,6 +4719,35 @@ public final class GameTestInit {
                 () -> StepSoundGameTests::theStepStateIsWrittenOnAChangeAndNotPerTick);
         TEST_FUNCTIONS.register("awalkafteradrinkbeginsatthestartphase",
                 () -> StepSoundGameTests::aWalkAfterADrinkBeginsAtTheStartPhase);
+        // F2.3 L2: every stop checks what it owns.
+        TEST_FUNCTIONS.register("theendofadrinkkeepsawalkthatanotherbehaviourset",
+                () -> DrinkGameTests::theEndOfADrinkKeepsAWalkThatAnotherBehaviourSet);
+        TEST_FUNCTIONS.register("alookatwaterendswithitswalkandalookofanotheratthesameblockstays",
+                () -> DrinkGameTests::aLookAtWaterEndsWithItsWalkAndALookOfAnotherAtTheSameBlockStays);
+        TEST_FUNCTIONS.register("adrinkthatstopsafteritsclipbegangivesitspartialsiponce",
+                () -> DrinkGameTests::aDrinkThatStopsAfterItsClipBeganGivesItsPartialSipOnce);
+        TEST_FUNCTIONS.register("adrinkthatstopsbeforeitsclipgivesnothing",
+                () -> DrinkGameTests::aDrinkThatStopsBeforeItsClipGivesNothing);
+        TEST_FUNCTIONS.register("amealthatendskeepsthewalkofanother",
+                () -> MealGameTests::aMealThatEndsKeepsTheWalkOfAnother);
+        TEST_FUNCTIONS.register("afeederwalkdoesnoteraseanotherwalktothesameblock",
+                () -> MealGameTests::aFeederWalkDoesNotEraseAnotherWalkToTheSameBlock);
+        TEST_FUNCTIONS.register("thestopofarunthatwasreleasedleavesanewerwalksourceandvariantalone",
+                () -> MealGameTests::theStopOfARunThatWasReleasedLeavesANewerWalkSourceAndVariantAlone);
+        TEST_FUNCTIONS.register("waterthatdriesdoesnoteraseastrolltothesameblock",
+                () -> WaterGameTests::waterThatDriesDoesNotEraseAStrollToTheSameBlock);
+        TEST_FUNCTIONS.register("itdoeserasethewalktothatwater",
+                () -> WaterGameTests::itDoesEraseTheWalkToThatWater);
+        TEST_FUNCTIONS.register("thestopofabiteleavesaroarposethatanotherbehaviourset",
+                () -> TargetGameTests::theStopOfABiteLeavesARoarPoseThatAnotherBehaviourSet);
+        TEST_FUNCTIONS.register("theattackwalkownswhatitwroteanderasesnowalkofanother",
+                () -> TargetGameTests::theAttackWalkOwnsWhatItWroteAndErasesNoWalkOfAnother);
+        TEST_FUNCTIONS.register("thebiteownsitsattackposefromitsstartanditsstopleavesaposethatthefencebreaktook",
+                () -> TargetGameTests::theBiteOwnsItsAttackPoseFromItsStartAndItsStopLeavesAPoseThatTheFenceBreakTook);
+        TEST_FUNCTIONS.register("thestockstrollownsitswalktargetwiththekindstroll",
+                () -> LoneAnimalGameTests::theStockStrollOwnsItsWalkTargetWithTheKindStroll);
+        TEST_FUNCTIONS.register("thewaybacktoitsyoungisownedandthestopofadrinkleavesit",
+                () -> BabyGameTests::theWayBackToItsYoungIsOwnedAndTheStopOfADrinkLeavesIt);
     }
 
     /**

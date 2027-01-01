@@ -4,6 +4,7 @@ import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
@@ -56,9 +57,17 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
     /** Where the animal was when it last left a spot, and how many ticks ago that was. */
     private Vec3 lastPlace = Vec3.ZERO;
     private int stillTicks;
-    private final WalkTry walkTry = new WalkTry();
+    private final Owner owner;
+    private final WalkTry walkTry;
 
-    public WalkToNearestFeeder() {
+    /**
+     * Makes the walk to the feeder.
+     *
+     * @param owner whose the walk and the look at the feeder are
+     */
+    public WalkToNearestFeeder(Owner owner) {
+        this.owner = owner;
+        this.walkTry = new WalkTry(owner);
         // It runs for the whole walk and ends by shouldKeepRunning, however long the walk takes.
         noTimeout();
     }
@@ -98,12 +107,13 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
 
     @Override
     protected void start(E entity) {
+        this.owner.begin();
         this.spot = standingSpot(this.target, entity);
         this.lastPlace = entity.position();
         this.stillTicks = 0;
         this.walkTry.walk(entity, this.target,
                 new WalkTarget(this.spot, this.speedMod.apply(entity, this.target), 0), this.aim);
-        BrainUtil.setMemory(entity, MemoryModuleType.LOOK_TARGET, new BlockPosTracker(this.target));
+        entity.setLook(this.owner, new BlockPosTracker(this.target));
     }
 
     @Override
@@ -139,23 +149,29 @@ public class WalkToNearestFeeder<E extends Dinosaur> extends ExtendedBehaviour<E
      * took over, the path ended away from the feeder, or the animal is no longer hungry) forgets the feeder too, so a
      * new walk waits for the sensor's next scan instead of starting again on the next tick. A feeder to which there is
      * no way is no goal for a while ({@link WalkTry}).
+     *
+     * <p>Another walk stays, also one to the same block. A walk whose activity was left has ended
+     * already, and the animal still knows its feeder.
      */
     @Override
     protected void stop(E entity) {
         this.walkTry.note(entity);
-        WalkTarget walkTarget = BrainUtil.getMemory(entity, MemoryModuleType.WALK_TARGET);
-        if (walkTarget != null && walkTarget.getTarget().currentBlockPosition().equals(this.spot)) {
-            BrainUtil.clearMemory(entity, MemoryModuleType.WALK_TARGET);
-        }
-        if (!ActReach.canAct(entity, this.aim)) {
-            if (this.walkTry.hasFailed(entity, this.target)) {
-                entity.failedGoals().addFeeder(this.target, entity.level().getGameTime());
+        if (this.owner.releasedAt() < 0) {
+            entity.endWalk(this.owner);
+            if (!ActReach.canAct(entity, this.aim)) {
+                this.forgetFeeder(entity);
             }
-            NeedLook.end(entity, this.target);
-            BrainUtil.clearMemory(entity, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
         }
         this.target = null;
         this.spot = null;
+    }
+
+    private void forgetFeeder(E entity) {
+        if (this.walkTry.hasFailed(entity, this.target)) {
+            entity.failedGoals().addFeeder(this.target, entity.level().getGameTime());
+        }
+        entity.endLook(this.owner);
+        BrainUtil.clearMemory(entity, MemoryModuleTypeInit.HAS_FOUND_FEEDER.get());
     }
 
     /** The block beside the feeder on the animal's side. */

@@ -6,6 +6,9 @@ import java.util.function.Supplier;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.HerdYoung;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.Rest;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Slot;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
@@ -19,12 +22,16 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
+import net.tslat.smartbrainlib.util.BrainUtil;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -214,6 +221,34 @@ public final class LoneAnimalGameTests {
                                     this.hasRested,
                                     this.hasGotUp));
         }
+    }
+
+    /** It strolls by itself after its first pause. A walk that the test sets is nobody's. */
+    public static void theStockStrollOwnsItsWalkTargetWithTheKindStroll(GameTestHelper helper) {
+        BabyGameTests.prepare(helper);
+        Dinosaur animal =
+                BabyGameTests.awake(
+                        helper, EntityInit.GALLIMIMUS.get(), 1, BabyGameTests.at(12.5, 12.5));
+        helper.startSequence()
+                .thenWaitUntil(() ->
+                        helper.assertTrue(
+                                BrainUtil.hasMemory(animal, MemoryModuleType.WALK_TARGET),
+                                "it does not stroll"))
+                .thenExecute(() -> {
+                    WalkTarget stroll = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
+                    Owner stroller = animal.ledger().ownerOf(Slot.WALK, stroll);
+                    helper.assertTrue(
+                            stroller != null
+                                    && stroller.kind() == Kind.STROLL
+                                    && stroller.home().equals(Activity.IDLE),
+                            "its walk is not that of a stroll");
+                    WalkTarget other = new WalkTarget(stroll.getTarget(), 1, 1);
+                    BrainUtil.setMemory(animal, MemoryModuleType.WALK_TARGET, other);
+                    helper.assertTrue(
+                            animal.ledger().ownerOf(Slot.WALK, other) == null,
+                            "the stroll owns the walk of the test");
+                })
+                .thenSucceed();
     }
 
     /** The adult is no parent of it. It walks 12 blocks, and the young stops beside it. */

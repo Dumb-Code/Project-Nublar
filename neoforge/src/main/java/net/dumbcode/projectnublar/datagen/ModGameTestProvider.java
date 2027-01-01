@@ -625,7 +625,21 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("achangeofdirectioncountseachcontactonce"),
                     environment("ateleportmakesnone"),
                     environment("thestepstateiswrittenonachangeandnotpertick"),
-                    environment("awalkafteradrinkbeginsatthestartphase"));
+                    environment("awalkafteradrinkbeginsatthestartphase"),
+                    environment("theendofadrinkkeepsawalkthatanotherbehaviourset"),
+                    environment("alookatwaterendswithitswalkandalookofanotheratthesameblockstays"),
+                    environment("adrinkthatstopsafteritsclipbegangivesitspartialsiponce"),
+                    environment("adrinkthatstopsbeforeitsclipgivesnothing"),
+                    environment("amealthatendskeepsthewalkofanother"),
+                    environment("afeederwalkdoesnoteraseanotherwalktothesameblock"),
+                    environment("thestopofarunthatwasreleasedleavesanewerwalksourceandvariantalone"),
+                    environment("waterthatdriesdoesnoteraseastrolltothesameblock"),
+                    environment("itdoeserasethewalktothatwater"),
+                    environment("thestopofabiteleavesaroarposethatanotherbehaviourset"),
+                    environment("theattackwalkownswhatitwroteanderasesnowalkofanother"),
+                    environment("thebiteownsitsattackposefromitsstartanditsstopleavesaposethatthefencebreaktook"),
+                    environment("thestockstrollownsitswalktargetwiththekindstroll"),
+                    environment("thewaybacktoitsyoungisownedandthestopofadrinkleavesit"));
 
     /**
      * The environments of the tests that move the world border or turn the leaf rule off: both are
@@ -4016,7 +4030,22 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("themalesornasethasthequillrowandthefemalehasnot", 20),
             ownGrowthTest("eachoftheeightmaleraptorlookspassesthelayercheck", 20),
             configuredMachineTest("apigmentpickandatippickhatchaspickedandsurvivesaveandload", 200),
-            ownGrowthTest("asetwithitsownmodelplaysonlytheclipsofitsfile", 120));
+            ownGrowthTest("asetwithitsownmodelplaysonlytheclipsofitsfile", 120),
+            // Every stop checks what it owns (F2.3).
+            ownGrowthTest("theendofadrinkkeepsawalkthatanotherbehaviourset", 800),
+            ownGrowthTest("alookatwaterendswithitswalkandalookofanotheratthesameblockstays", 1200),
+            ownGrowthTest("adrinkthatstopsafteritsclipbegangivesitspartialsiponce", 200),
+            ownGrowthTest("adrinkthatstopsbeforeitsclipgivesnothing", 200),
+            ownGrowthTest("amealthatendskeepsthewalkofanother", 4000),
+            ownGrowthTest("afeederwalkdoesnoteraseanotherwalktothesameblock", 800),
+            ownGrowthTest("thestopofarunthatwasreleasedleavesanewerwalksourceandvariantalone", 300),
+            ownGrowthTest("waterthatdriesdoesnoteraseastrolltothesameblock", 400),
+            ownGrowthTest("itdoeserasethewalktothatwater", 400),
+            ownGrowthTest("thestopofabiteleavesaroarposethatanotherbehaviourset", 300),
+            ownGrowthTest("theattackwalkownswhatitwroteanderasesnowalkofanother", 300),
+            ownGrowthTest("thebiteownsitsattackposefromitsstartanditsstopleavesaposethatthefencebreaktook", 300),
+            ownGrowthTest("thestockstrollownsitswalktargetwiththekindstroll", 1000),
+            ownGrowthTest("thewaybacktoitsyoungisownedandthestopofadrinkleavesit", 900));
 
     /** The shared environment of the vehicle tests that drive nowhere and change no config. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> VEHICLES =

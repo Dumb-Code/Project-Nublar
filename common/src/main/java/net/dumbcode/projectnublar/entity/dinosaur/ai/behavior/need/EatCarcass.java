@@ -10,6 +10,9 @@ import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Slot;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.ActionClips;
 import net.dumbcode.projectnublar.util.DinoAnimationUtils;
@@ -19,6 +22,7 @@ import net.minecraft.world.entity.ai.behavior.EntityTracker;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.phys.AABB;
 import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
@@ -39,6 +43,10 @@ import org.jetbrains.annotations.Nullable;
  * where it stands ({@link ActReach#canAct}), and when a hit or a startle takes its place. After a
  * hit the animal begins a new meal. A brain that does not run in every tick takes the shares that
  * fell due since its last tick, as in the other meals.
+ *
+ * <p>When the activity of the meal is left, the ledger of the animal ends the walk and the meal in
+ * that tick and lands the bites that fell due until then ({@link #settle}). The stop that comes
+ * later then changes nothing.
  *
  * <p>Cost: one entity query per hungry meat eater per second, so it grows in a straight line with
  * their number. The searches spread over the ticks as the animals got hungry, and after a load by
@@ -96,6 +104,8 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
      */
     private static final int AVOID_TICKS = 1_200;
 
+    private final Owner owner;
+
     private final CarcassEntity.MeatDiet diet = new CarcassEntity.MeatDiet();
 
     /** The ids of the carcasses that a walk did not reach, until {@link #avoidEndTime}. */
@@ -108,13 +118,20 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
     /** Where {@link #carcass} is, and the reach to it; null before the first carcass. */
     private @Nullable Aim aim;
 
-    private @Nullable WalkTarget walk;
-
     private long walkEndTime;
     private long nextWalkTime;
 
     /** The animal reached the carcass and has not left it: it settles there, or it eats. */
     private boolean atCarcass;
+
+    /** The animal of the run, from its start to its stop; null while none runs. */
+    private @Nullable E eater;
+
+    /** The clip has begun since the animal reached the carcass. */
+    private boolean hasClipBegun;
+
+    /** What this run has earned is given. */
+    private boolean isSettled;
 
     /** The game time at which the eat clip starts if the animal is ready for it until then. */
     private long clipTime;
@@ -127,8 +144,13 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     private long nextBiteTime;
 
-    /** Creates the behaviour of one animal. */
-    public EatCarcass() {
+    /**
+     * Creates the behaviour of one animal.
+     *
+     * @param home the activity that it belongs to
+     */
+    public EatCarcass(Activity home) {
+        this.owner = new Owner(home, Kind.MEAL, this::settle);
         // It ends by shouldKeepRunning, however long the meal takes.
         this.noTimeout();
         this.cooldownFor(animal -> this.walkFailed(animal) ? RETRY_TICKS : 0);
@@ -170,6 +192,10 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     @Override
     protected void start(E animal) {
+        this.owner.begin();
+        this.eater = animal;
+        this.hasClipBegun = false;
+        this.isSettled = false;
         if (this.carcass == null) {
             return;
         }
@@ -194,7 +220,7 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
         if (this.atCarcass && animal.isInterrupted()) {
             return false;
         }
-        if (animal.isEating() && this.diet.hasMeat(animal) && !isTakenAway(this.carcass)) {
+        if (this.hasClipBegun && this.diet.hasMeat(animal) && !isTakenAway(this.carcass)) {
             return this.canEat(animal) || animal.level().getGameTime() < this.roundEndTime;
         }
         return this.canEat(animal) && !this.walkFailed(animal);
@@ -225,7 +251,7 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
         if (!this.atCarcass) {
             this.arrive(animal, now);
         }
-        if (animal.isEating()) {
+        if (this.hasClipBegun) {
             this.eat(animal, now);
             return;
         }
@@ -239,15 +265,37 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
         }
     }
 
+    /**
+     * Lands the bites that fell due and did not land yet, once: for a meal whose activity is left,
+     * in that tick. An animal that is no longer at its carcass gets none. A run with no clip has
+     * earned none, and no run has earned any after its stop.
+     */
+    private void settle(long now) {
+        E animal = this.eater;
+        if (animal == null || !this.hasClipBegun || this.isSettled) {
+            return;
+        }
+        this.isSettled = true;
+        if (ActReach.canAct(animal, this.aim.at(this.carcass.position()))) {
+            this.takeShares(animal, now);
+        }
+        animal.getEntityData().set(Dinosaur.ACTION_VARIANT, (byte) 0);
+    }
+
+    /** A run whose activity was left has ended already: what the animal does now stays. */
     @Override
     protected void stop(E animal) {
-        if (this.walkFailed(animal)) {
-            this.avoided.add(this.carcass.getId());
-            this.avoidEndTime = animal.level().getGameTime() + AVOID_TICKS;
+        if (this.owner.releasedAt() < 0) {
+            if (this.walkFailed(animal)) {
+                this.avoided.add(this.carcass.getId());
+                this.avoidEndTime = animal.level().getGameTime() + AVOID_TICKS;
+            }
+            this.leaveCarcass(animal);
+            animal.endWalk(this.owner);
+            animal.endLook(this.owner);
         }
-        this.leaveCarcass(animal);
-        this.clearWalk(animal);
-        this.endLook(animal);
+        this.atCarcass = false;
+        this.eater = null;
         this.carcass = null;
     }
 
@@ -261,27 +309,29 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     /**
      * Whether the walk to a carcass that the animal still wants failed: another behaviour sent the
-     * animal elsewhere, its last path ended and could not reach the carcass, or it took too long.
+     * animal elsewhere, its last path ended and could not reach the carcass, or it took too long. A
+     * walk whose activity was left has not failed.
      */
     private boolean walkFailed(E animal) {
-        if (this.atCarcass || !this.canEat(animal) || ActReach.canAct(animal, this.aim)) {
+        if (this.atCarcass
+                || this.owner.releasedAt() >= 0
+                || !this.canEat(animal)
+                || ActReach.canAct(animal, this.aim)) {
             return false;
         }
         WalkTarget target = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
         boolean isFailed =
                 target == null
                         ? BrainUtil.hasMemory(animal, MemoryModuleType.CANT_REACH_WALK_TARGET_SINCE)
-                        : target != this.walk;
+                        : !animal.ledger().owns(Slot.WALK, this.owner, target);
         return isFailed || animal.level().getGameTime() > this.walkEndTime;
     }
 
     private void startWalk(E animal) {
-        this.walk = this.walkTo(animal, 0);
         this.nextWalkTime = animal.level().getGameTime() + NEXT_WALK_TICKS;
-        BrainUtil.setMemory(animal, MemoryModuleType.WALK_TARGET, this.walk);
+        animal.setWalk(this.owner, this.walkTo(animal, 0));
         animal.aimWalkAt(this.aim);
-        BrainUtil.setMemory(
-                animal, MemoryModuleType.LOOK_TARGET, new EntityTracker(this.carcass, false));
+        animal.setLook(this.owner, new EntityTracker(this.carcass, false));
     }
 
     private WalkTarget walkTo(E animal, int closeEnough) {
@@ -293,32 +343,13 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
         return this.carcass.blockPosition().distManhattan(animal.blockPosition());
     }
 
-    /** Clears the walk target, but only the one of this walk. */
-    private void clearWalk(E animal) {
-        if (this.walk != null
-                && BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET) == this.walk) {
-            BrainUtil.clearMemory(animal, MemoryModuleType.WALK_TARGET);
-        }
-        this.walk = null;
-    }
-
-    /** Ends the look at the carcass. One at another place stays: another behaviour set it. */
-    private void endLook(E animal) {
-        if (this.carcass != null
-                && BrainUtil.getMemory(animal, MemoryModuleType.LOOK_TARGET)
-                        instanceof EntityTracker look
-                && look.getEntity() == this.carcass) {
-            BrainUtil.clearMemory(animal, MemoryModuleType.LOOK_TARGET);
-        }
-    }
-
     private void arrive(E animal, long now) {
         this.atCarcass = true;
         this.clipTime = now + SETTLE_TICKS;
-        BrainUtil.setMemory(
-                animal, MemoryModuleType.LOOK_TARGET, new EntityTracker(this.carcass, false));
+        animal.setLook(this.owner, new EntityTracker(this.carcass, false));
         // As the other meals: no hunt starts while the animal eats.
         BrainUtil.setMemory(animal, MemoryModuleTypeInit.IS_EATING.get(), true);
+        animal.ledger().write(Slot.EATING, this.owner, null);
     }
 
     /**
@@ -327,50 +358,58 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
      * draw it off before it eats.
      */
     private void holdPlace(E animal) {
-        this.walk = this.walkTo(animal, this.steps(animal));
-        BrainUtil.setMemory(animal, MemoryModuleType.WALK_TARGET, this.walk);
+        animal.setWalk(this.owner, this.walkTo(animal, this.steps(animal)));
     }
 
     private void startEating(E animal, long now) {
         // Also a walk of another behaviour: while it eats, the animal has no walk.
         BrainUtil.clearMemory(animal, MemoryModuleType.WALK_TARGET);
-        this.walk = null;
         this.nextBiteTime = now + BITE_TICKS;
         // The clip before the state: then both reach a client in one packet.
         ActionClips.Round round = ActionClips.startMeal(animal, TICKS_WITHOUT_CLIP);
         DinoAnimationUtils.setAnimationState(animal, "eat", true);
+        this.hasClipBegun = true;
         this.roundEndTime = now + round.firstTicks();
         this.clipTicks = round.clipTicks();
     }
 
-    /**
-     * Takes each share that fell due, one after the other. With enough, or with no meat left, it
-     * takes none and no new round begins.
-     */
+    /** With enough, or with no meat left, no new round begins. */
     private void eat(E animal, long now) {
         // A tick after the end of a round is in the next one: else the meal would have ended.
         while (now > this.roundEndTime) {
             this.roundEndTime += this.clipTicks;
         }
-        while (now >= this.nextBiteTime) {
-            this.nextBiteTime += BITE_TICKS;
-            if (this.canEat(animal)) {
-                DinoNeedsUtils.feedAmount(animal, this.carcass.takeShare());
-            }
-        }
+        this.takeShares(animal, now);
         // After the bite: the last one can come in the last tick of a round.
         if (now >= this.roundEndTime && this.canEat(animal)) {
             this.roundEndTime += this.clipTicks;
         }
     }
 
+    /**
+     * Takes each share that fell due, one after the other. With enough, or with no meat left, it
+     * takes none.
+     */
+    private void takeShares(E animal, long now) {
+        while (now >= this.nextBiteTime) {
+            this.nextBiteTime += BITE_TICKS;
+            if (this.canEat(animal)) {
+                DinoNeedsUtils.feedAmount(animal, this.carcass.takeShare());
+            }
+        }
+    }
+
+    /** Ends the meal, if there is one. */
     private void leaveCarcass(E animal) {
-        if (this.atCarcass) {
-            this.atCarcass = false;
+        if (this.atCarcass && animal.ledger().owns(Slot.EATING, this.owner, null)) {
             BrainUtil.clearMemory(animal, MemoryModuleTypeInit.IS_EATING.get());
             DinoAnimationUtils.setAnimationState(animal, "eat", false);
+        }
+        if (this.hasClipBegun) {
             animal.getEntityData().set(Dinosaur.ACTION_VARIANT, (byte) 0);
         }
+        this.atCarcass = false;
+        this.hasClipBegun = false;
     }
 
     /**

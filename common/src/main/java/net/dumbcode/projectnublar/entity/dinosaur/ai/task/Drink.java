@@ -5,6 +5,9 @@ import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
 import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.WaterSpots;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Slot;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.ActionClips;
 import net.dumbcode.projectnublar.util.DinoAnimationUtils;
@@ -12,7 +15,7 @@ import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
@@ -32,6 +35,9 @@ import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
  * #canDrink}).
  *
  * <p>An animal that drank enough stays at the water for a while ({@link Dinosaur#linger}).
+ *
+ * <p>When the activity of the drink is left, the ledger of the animal ends the drink in that tick
+ * and has the water paid ({@link #settle}). The stop that comes later then changes nothing.
  */
 public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
     // The found water is not required: an animal that stands in water needs no search.
@@ -52,14 +58,25 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
     /** The water of the last drink. */
     private @Nullable Aim aim;
     private final DrinkRounds rounds = new DrinkRounds();
-    private final HeldPlace place = new HeldPlace();
+    private final Owner owner;
+    /** The animal of the run, from its start to its stop; null while no drink runs. */
+    private @Nullable E drinker;
+    /** The clip of this run has begun, so the run has earned water. */
+    private boolean hasClipBegun;
+    /** What this run has earned is given. */
+    private boolean isSettled;
     /** The game time at which the clip starts if the animal stands still until then. */
     private long clipTime;
     /** The last round filled the bar, so the drink is over. */
     private boolean isFull;
 
-    /** Makes the behaviour with no time limit: the drink ends with a round of its clip. */
-    public Drink() {
+    /**
+     * Makes the behaviour with no time limit: the drink ends with a round of its clip.
+     *
+     * @param home the activity that it belongs to
+     */
+    public Drink(Activity home) {
+        this.owner = new Owner(home, Kind.MEAL, this::settle);
         this.noTimeout();
     }
 
@@ -151,32 +168,39 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
     /** From its arrival on the animal counts as one that drinks, so no stroll moves it off. */
     @Override
     protected void start(E dinosaur) {
+        this.owner.begin();
+        this.drinker = dinosaur;
+        this.hasClipBegun = false;
+        this.isSettled = false;
         this.isFull = false;
         this.clipTime = dinosaur.level().getGameTime() + MealRounds.SETTLE_TICKS;
         BrainUtil.setMemory(dinosaur, MemoryModuleTypeInit.IS_DRINKING.get(), true);
-        // The walk looks at the water that the sensor holds, which can be another block.
-        NeedLook.endOther(
-                dinosaur,
-                BrainUtil.getMemory(dinosaur, MemoryModuleTypeInit.HAS_FOUND_WATER.get()));
+        dinosaur.ledger().write(Slot.DRINKING, this.owner, null);
     }
 
     /** No walk to the water is set while the animal drinks, so the drink holds its place itself. */
     @Override
     protected void tick(E dinosaur) {
-        this.place.hold(dinosaur, new BlockPosTracker(this.drinkSpot));
+        HeldPlace.hold(dinosaur, this.owner, new BlockPosTracker(this.drinkSpot));
         long now = dinosaur.level().getGameTime();
-        if (!dinosaur.isDrinking()) {
+        if (!this.hasClipBegun) {
             if (!dinosaur.standsOrIsInWater()) {
                 this.clipTime = now + MealRounds.SETTLE_TICKS;
             } else if (now >= this.clipTime) {
-                ActionClips.Round round = ActionClips.startDrink(dinosaur, TICKS_WITHOUT_CLIP);
-                DinoAnimationUtils.setAnimationState(dinosaur, "drink", true);
-                this.rounds.start(now, round.firstTicks(), round.clipTicks());
+                this.startClip(dinosaur, now);
             }
         } else if (this.rounds.isRoundEnd(now)) {
             this.sip(dinosaur, now);
             this.isFull = DinoNeedsUtils.isThirstFull(dinosaur);
         }
+    }
+
+    private void startClip(E dinosaur, long now) {
+        ActionClips.Round round = ActionClips.startDrink(dinosaur, TICKS_WITHOUT_CLIP);
+        DinoAnimationUtils.setAnimationState(dinosaur, "drink", true);
+        this.hasClipBegun = true;
+        this.rounds.start(now, round.firstTicks(), round.clipTicks());
+        NeedLook.takeOver(dinosaur, this.owner, this.drinkSpot);
     }
 
     /** Pays for the ticks that the clip played in the round that runs, and starts the next one. */
@@ -189,12 +213,40 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
         }
     }
 
+    /**
+     * Gives the water that this run has earned since its last sip, once: for a drink that stops,
+     * and for one whose activity is left, in that tick. An animal that is no longer at its water
+     * gets none. A run with no clip has earned none, and no run has earned any after its stop.
+     */
+    private void settle(long now) {
+        E animal = this.drinker;
+        if (animal == null || !this.hasClipBegun || this.isSettled) {
+            return;
+        }
+        this.isSettled = true;
+        if (!this.isFull && this.canStillDrink(animal)) {
+            this.sip(animal, now);
+        }
+        animal.getEntityData().set(Dinosaur.ACTION_VARIANT, (byte) 0);
+    }
+
+    /** A drink whose activity was left has ended already: what the animal does now stays. */
     @Override
     protected void stop(E entity) {
-        BrainUtil.clearMemory(entity, MemoryModuleTypeInit.IS_DRINKING.get());
-        if (!entity.isDrinking()) {
+        if (this.owner.releasedAt() < 0) {
+            this.end(entity);
+        }
+        this.drinker = null;
+    }
+
+    private void end(E entity) {
+        if (entity.ledger().owns(Slot.DRINKING, this.owner, null)) {
+            BrainUtil.clearMemory(entity, MemoryModuleTypeInit.IS_DRINKING.get());
+            DinoAnimationUtils.setAnimationState(entity, "drink", false);
+        }
+        entity.endWalk(this.owner);
+        if (!this.hasClipBegun) {
             // It only stood still for a moment: no drink began, and its way to the water goes on.
-            this.place.leave(entity);
             return;
         }
         long now = entity.level().getGameTime();
@@ -204,12 +256,10 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
                             now,
                             entity.getSpeciesData().stats().stayAfterDrinkTicks(),
                             entity.getRandom());
-        } else if (this.canStillDrink(entity)) {
-            this.sip(entity, now);
         }
-        DinoAnimationUtils.setAnimationState(entity, "drink", false);
-        entity.getEntityData().set(Dinosaur.ACTION_VARIANT, (byte) 0);
-        this.forgetWater(entity);
+        this.settle(now);
+        entity.endLook(this.owner);
+        BrainUtil.clearMemory(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
     }
 
     /** Whether the animal can drink from the spot of its drink, or from the water around it. */
@@ -217,15 +267,5 @@ public class Drink<E extends Dinosaur> extends ExtendedBehaviour<E> {
         return waterAround(entity) != null
                 || (WaterSpots.isWater(entity.level(), this.drinkSpot)
                         && ActReach.canAct(entity, this.aim));
-    }
-
-    /** Ends the walk to the water and the look at it. A look that another behaviour set stays. */
-    private void forgetWater(E entity) {
-        // The walk looks at the water that the sensor holds, which can be another block by now.
-        NeedLook.end(
-                entity, BrainUtil.getMemory(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get()));
-        NeedLook.end(entity, this.drinkSpot);
-        BrainUtil.clearMemory(entity, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
-        BrainUtil.clearMemory(entity, MemoryModuleType.WALK_TARGET);
     }
 }

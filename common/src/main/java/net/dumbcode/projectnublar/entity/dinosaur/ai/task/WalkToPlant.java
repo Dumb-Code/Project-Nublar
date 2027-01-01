@@ -7,6 +7,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ActReach;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.LabHatchling;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -57,7 +58,8 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
     private static final int MOST_IDLE_TICKS = 40;
 
     private final GrazePlant<E> meal;
-    private final WalkTry walkTry = new WalkTry();
+    private final Owner owner;
+    private final WalkTry walkTry;
 
     /** The time for a look has come, and the level had no room for it yet. */
     private boolean isLookDue;
@@ -75,10 +77,13 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
     /**
      * Makes the walk to the plants of a meal.
      *
-     * @param meal the meal of the same animal
+     * @param meal the meal of the same animal, which looks at its plant from the start of the walk
+     * @param owner whose the walk is
      */
-    public WalkToPlant(GrazePlant<E> meal) {
+    public WalkToPlant(GrazePlant<E> meal, Owner owner) {
         this.meal = meal;
+        this.owner = owner;
+        this.walkTry = new WalkTry(owner);
         // It ends by shouldKeepRunning, however long the walk takes.
         this.noTimeout();
     }
@@ -162,6 +167,7 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     @Override
     protected void start(E animal) {
+        this.owner.begin();
         this.walks = 0;
         this.startedAt = animal.level().getGameTime();
         if (!this.meal.canBegin(animal)) {
@@ -196,7 +202,7 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
             if (now != this.walk || !this.isWalkOver(animal)) {
                 return now == this.walk;
             }
-            BrainUtil.clearMemory(animal, MemoryModuleType.WALK_TARGET);
+            animal.endWalk(this.owner);
         }
         this.walkTry.note(animal);
         return !this.hasTriedEnough(animal) && this.walkTry.mayWalk(animal);
@@ -226,14 +232,16 @@ public class WalkToPlant<E extends Dinosaur> extends ExtendedBehaviour<E> {
         }
     }
 
+    /** A walk whose activity was left has not failed: the plant stays a goal. */
     @Override
     protected void stop(E animal) {
-        WalkTarget now = BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
-        if (now == this.walk) {
-            BrainUtil.clearMemory(animal, MemoryModuleType.WALK_TARGET);
-        }
+        boolean hasNoWalk = !BrainUtil.hasMemory(animal, MemoryModuleType.WALK_TARGET);
+        animal.endWalk(this.owner);
         if (!this.meal.canBegin(animal)) {
-            if (now == null && this.meal.isFoodThere(animal) && this.hasTriedEnough(animal)) {
+            if (hasNoWalk
+                    && this.owner.releasedAt() < 0
+                    && this.meal.isFoodThere(animal)
+                    && this.hasTriedEnough(animal)) {
                 long time = animal.level().getGameTime();
                 animal.failedGoals().addPlant(this.plant, time);
                 this.meal.countEmptyScans(GrazeScan.looksInAWalk(time - this.startedAt));

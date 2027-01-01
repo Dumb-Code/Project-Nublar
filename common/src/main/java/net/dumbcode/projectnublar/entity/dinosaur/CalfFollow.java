@@ -5,6 +5,8 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.Rest;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CalfDistance;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveStep;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -12,10 +14,12 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.behavior.EntityTracker;
+import net.minecraft.world.entity.ai.behavior.PositionTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.NearestVisibleLivingEntities;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.AABB;
 import net.tslat.smartbrainlib.api.core.behaviour.custom.move.FollowParent;
@@ -64,14 +68,26 @@ public final class CalfFollow extends FollowParent<Dinosaur> {
     /** The wait between two runs of a calf that finds no way to its goal (start value). */
     private static final int NO_WAY_COOLDOWN_TICKS = 40;
 
+    private final Owner owner;
+
     /** The parent of the last look, while the calf can still go to it. */
     private @Nullable Dinosaur lastParent;
 
     /** The adult of this run: a calf that is near enough to it on any side has arrived. */
     private ActReach.@Nullable Aim aim;
 
-    /** Makes the behaviour with its whole rule; it needs no setter. */
+    /** Makes the follow rule of the core activity ({@link #CalfFollow(Owner)}). */
     public CalfFollow() {
+        this(new Owner(Activity.CORE, Kind.FOLLOW));
+    }
+
+    /**
+     * Makes the behaviour with its whole rule; it needs no setter.
+     *
+     * @param owner whose the walk and the look at the adult are
+     */
+    public CalfFollow(Owner owner) {
+        this.owner = owner;
         parentPredicate(CalfFollow::isParentNear);
         closeEnoughDist(
                 (calf, parent) -> CalfDistance.stop(parent.getBbWidth(), calf.getBbWidth()));
@@ -102,12 +118,17 @@ public final class CalfFollow extends FollowParent<Dinosaur> {
 
     /**
      * The library sets the price of water in a path to 0 for the run. A calf keeps its own price:
-     * else it would swim to its parent where it can walk.
+     * else it would swim to its parent where it can walk. The library sets the walk and the look.
      */
     @Override
     protected void start(Dinosaur calf) {
+        this.owner.begin();
+        WalkTarget walk = BrainUtil.getMemory(calf, MemoryModuleType.WALK_TARGET);
+        PositionTracker look = BrainUtil.getMemory(calf, MemoryModuleType.LOOK_TARGET);
         float price = calf.getPathfindingMalus(PathType.WATER);
         super.start(calf);
+        calf.noteWalk(this.owner, walk);
+        calf.noteLook(this.owner, look);
         calf.setPathfindingMalus(PathType.WATER, price);
         LivingEntity adult = this.followingEntity;
         double stop = CalfDistance.stop(adult.getBbWidth(), calf.getBbWidth());
@@ -129,7 +150,10 @@ public final class CalfFollow extends FollowParent<Dinosaur> {
         }
     }
 
-    /** The library writes the price from before the run, which can be an old one by now. */
+    /**
+     * The library writes the price from before the run, which can be an old one by now. It ends the
+     * very walk and the very look that it set, and no other.
+     */
     @Override
     protected void stop(Dinosaur calf) {
         float price = calf.getPathfindingMalus(PathType.WATER);

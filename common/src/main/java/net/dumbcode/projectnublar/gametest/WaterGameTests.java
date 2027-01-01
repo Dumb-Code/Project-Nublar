@@ -20,6 +20,8 @@ import net.dumbcode.projectnublar.entity.dinosaur.ThinCover;
 import net.dumbcode.projectnublar.entity.dinosaur.WaterProbe;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.MealRounds;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.util.MoveOperation;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -35,8 +37,11 @@ import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.entity.vehicle.boat.ChestBoat;
 import net.minecraft.world.item.ItemStack;
@@ -1103,6 +1108,74 @@ public final class WaterGameTests {
                     pond.end(animal);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * It walks to its water, and then it strolls to the same block. In that tick the water dries.
+     */
+    public static void waterThatDriesDoesNotEraseAStrollToTheSameBlock(GameTestHelper helper) {
+        driesOnTheWay(helper, true);
+    }
+
+    /** The control: it has only the walk to its water when that dries. */
+    public static void itDoesEraseTheWalkToThatWater(GameTestHelper helper) {
+        driesOnTheWay(helper, false);
+    }
+
+    private static void driesOnTheWay(GameTestHelper helper, boolean strolls) {
+        LandPathGameTests.setMorning(helper);
+        BlockPos place = new BlockPos(19, FLOOR_Y - 1, 12);
+        Pond pond = Pond.pit(helper, place.getX(), place.getX(), place.getZ(), place.getZ(), 1);
+        BlockPos water = helper.absolutePos(place);
+        Dinosaur animal =
+                GrowthGameTests.spawn(
+                        helper, EntityInit.VELOCIRAPTOR.get(), new BlockPos(3, FLOOR_Y, 12), 1);
+        animal.setNoAi(false);
+        int[] walkTicks = new int[1];
+        WalkTarget[] walk = new WalkTarget[1];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        BabyGameTests.SETTLE_TICKS, () -> BabyGameTests.makeThirsty(animal))
+                .thenWaitUntil(() -> {
+                    boolean walks = TestSwimmer.walksTo(animal, water) && !animal.stoodInLastTick();
+                    walkTicks[0] += walks ? 1 : 0;
+                    helper.assertTrue(
+                            walkTicks[0] >= DrinkGameTests.WALKED_TICKS,
+                            "it does not walk to its water");
+                })
+                .thenExecute(() -> {
+                    walk[0] = walkOf(animal);
+                    if (strolls) {
+                        float speed = walk[0].getSpeedModifier();
+                        walk[0] = new WalkTarget(water, speed, 0);
+                        animal.setWalk(new Owner(Activity.IDLE, Kind.STROLL), walk[0]);
+                    }
+                    pond.drain();
+                })
+                .thenExecuteAfter(
+                        1,
+                        () -> {
+                            helper.assertFalse(
+                                    BrainUtil.hasMemory(
+                                            animal, MemoryModuleTypeInit.HAS_FOUND_WATER.get()),
+                                    "it still knows the water that dried");
+                            helper.assertValueEqual(
+                                    walkOf(animal) == walk[0], strolls, "whether its walk goes on");
+                        })
+                // The water sensor looks twice in this time.
+                .thenExecuteFor(
+                        SETTLE_TICKS,
+                        () ->
+                                helper.assertValueEqual(
+                                        walkOf(animal) == walk[0],
+                                        strolls,
+                                        "whether its walk goes on later"))
+                .thenExecute(() -> pond.end(animal))
+                .thenSucceed();
+    }
+
+    private static @Nullable WalkTarget walkOf(Dinosaur animal) {
+        return BrainUtil.getMemory(animal, MemoryModuleType.WALK_TARGET);
     }
 
     /** One write when the swim starts and one when the water is gone. */

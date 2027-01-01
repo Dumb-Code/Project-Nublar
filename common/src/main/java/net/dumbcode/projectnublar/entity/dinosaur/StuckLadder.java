@@ -972,7 +972,8 @@ final class StuckLadder {
 
     /**
      * Ends the order: its behaviour hears "no way" and leaves the goal for a while. It reads that
-     * from the order, or by the time since which the animal finds no way.
+     * from the order, or by the time since which the animal finds no way. Only the walk target of
+     * the order goes: another one is a walk that has not begun.
      */
     private void endWithNoWay(ServerLevel level) {
         logEpisode(this.dinosaur, "has no way to " + this.goal);
@@ -980,7 +981,8 @@ final class StuckLadder {
         this.isWayUseless |= this.hadWay;
         this.dinosaur.orderProgress().end(Answer.NO_WAY);
         this.navigation().stop();
-        if (this.walkTarget() == null) {
+        WalkTarget walk = this.walkTarget();
+        if (walk == null || walk != this.dinosaur.orderProgress().owner()) {
             // Whoever set it on that path sees that it is gone.
             return;
         }

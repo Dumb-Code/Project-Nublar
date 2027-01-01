@@ -3,6 +3,9 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action;
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFence;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.DelayedOnce;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Slot;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoAnimationUtils;
@@ -10,6 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.pattern.BlockInWorld;
 import net.minecraft.world.phys.Vec3;
@@ -24,11 +28,29 @@ import java.util.Set;
 public class BreakFenceBehaviour<E extends Dinosaur> extends DelayedOnce<E> {
     private static final MemoryTest MEMORY_REQUIREMENTS = MemoryTest.builder(1).hasMemory(MemoryModuleTypeInit.WANTS_TO_BREAK_FENCE.get());
 
+    private final Owner owner;
+
     @Nullable
     private BlockPos targetFencePos;
 
+    /**
+     * Makes the blow at a fence of the fight activity.
+     *
+     * @param delayTicks the ticks from the start to the blow
+     */
     public BreakFenceBehaviour(int delayTicks) {
+        this(delayTicks, new Owner(Activity.FIGHT, Kind.FIGHT));
+    }
+
+    /**
+     * Makes the blow at a fence.
+     *
+     * @param delayTicks the ticks from the start to the blow
+     * @param owner whose the attack pose is
+     */
+    public BreakFenceBehaviour(int delayTicks, Owner owner) {
         super(delayTicks);
+        this.owner = owner;
     }
 
     @Override
@@ -60,8 +82,9 @@ public class BreakFenceBehaviour<E extends Dinosaur> extends DelayedOnce<E> {
     protected void start(E entity) {
         BrainUtil.clearMemory(entity, MemoryModuleTypeInit.WANTS_TO_BREAK_FENCE.get());
         BrainUtil.clearMemory(entity,SBLMemoryTypes.NEARBY_BLOCKS.get());
+        this.owner.begin();
         DinoAnimationUtils.setAnimationState(entity,"attack", true);
-
+        entity.ledger().write(Slot.ATTACKING, this.owner, null);
     }
 
     @Override
@@ -81,11 +104,13 @@ public class BreakFenceBehaviour<E extends Dinosaur> extends DelayedOnce<E> {
 
     /**
      * Each end takes the attack pose away, also that of a fight that is over before the blow: then
-     * the fence stays whole.
+     * the fence stays whole. The pose of a bite that began meanwhile stays.
      */
     @Override
     protected void stop(E entity) {
-        DinoAnimationUtils.setAnimationState(entity, "attack", false);
+        if (entity.ledger().owns(Slot.ATTACKING, this.owner, null)) {
+            DinoAnimationUtils.setAnimationState(entity, "attack", false);
+        }
         this.targetFencePos = null;
     }
 

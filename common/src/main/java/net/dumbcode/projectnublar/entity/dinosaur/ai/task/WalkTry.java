@@ -4,6 +4,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.ActReach.Aim;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.FailedGoals;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.NeedWalkNavigation;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
@@ -19,10 +20,21 @@ final class WalkTry {
     /** A walk to the same goal so soon after the last one goes on with the same try. */
     private static final int PAUSE_TICKS = 100;
 
+    private final Owner owner;
+
     private @Nullable Object goal;
     private @Nullable WalkTarget walk;
     private long lastTime;
     private boolean hasNoWay;
+
+    /**
+     * Makes the record of one behaviour.
+     *
+     * @param owner whose walks these are
+     */
+    WalkTry(Owner owner) {
+        this.owner = owner;
+    }
 
     /**
      * Returns whether a walk to food or water may start now. A hunt, a fight, a rest and a ride go
@@ -68,7 +80,7 @@ final class WalkTry {
         }
         this.walk = walk;
         this.lastTime = now;
-        BrainUtil.setMemory(animal, MemoryModuleType.WALK_TARGET, walk);
+        animal.setWalk(this.owner, walk);
         NeedWalkNavigation.name(animal, walk.getTarget().currentBlockPosition());
         animal.aimWalkAt(aim);
     }
