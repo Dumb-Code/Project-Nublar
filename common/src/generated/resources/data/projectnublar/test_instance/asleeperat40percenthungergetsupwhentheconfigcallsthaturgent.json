@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:asleeperat40percenthungergetsupwhentheconfigcallsthaturgent",
+  "function": "projectnublar:asleeperat40percenthungergetsupwhentheconfigcallsthaturgent",
+  "max_ticks": 200,
+  "sky_access": true,
+  "structure": "projectnublar:herd_arena"
+}

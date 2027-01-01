@@ -5100,10 +5100,12 @@ net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aFarDirectPlace
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aFarGapInAWallIsNoLongLook
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aLastPlaceAtAnotherHeightFailsItsCorner
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aLineUpComesBeforeTheNearerPlaces
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aLookAfterAWayBackInDoubtFindsItsOwnWay
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aNearDirectPlaceThatTremblesIsWalkedTo
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aShortcutThroughALongGapIsTakenWhenAllOfItIsTested
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aTickNeverTakesMoreThanItsIntervalTests
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aWayBackInDoubtEndsInAStandWhateverItsGoalDoes
+net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aWayBackInDoubtIsKeptWhenOnlyItsExitLostItsRoom
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aWayBackInDoubtIsTestedUpToTheEndOfItsExit
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aWayBackTakesNoMoreThanTheTestsOfATick
 net.dumbcode.projectnublar.entity.dinosaur.ai.util.CurveLookTest#aWayOnThatIsClosedIsLookedForOnce
