@@ -445,6 +445,10 @@ public final class BabyGameTests {
     /**
      * Hungry, with the hunting memory set by hand and no stroll: the only walk left is the one that
      * looks for prey. Only an adult carnivore makes it.
+     *
+     * <p>An animal whose diet holds no meat loses the hunting memory at the end of each of its
+     * ticks, after its brain ran. Without it the Triceratops would walk to the grass of the arena
+     * to eat. So the test sets the memory again after each tick, and each brain tick finds it.
      */
     public static void aHungryHerbivoreDoesNotRoamOnAHunt(GameTestHelper helper) {
         prepare(helper);
@@ -457,6 +461,8 @@ public final class BabyGameTests {
                         () -> {
                             assertDoesNotWalk(helper, herbivore);
                             assertDoesNotWalk(helper, young);
+                            setHunting(herbivore);
+                            setHunting(young);
                         })
                 .thenExecute(() -> {
                     herbivore.discard();
@@ -475,8 +481,12 @@ public final class BabyGameTests {
         Dinosaur animal = awake(helper, type, fraction, at);
         stopStrolls(animal);
         makeHungry(animal);
-        BrainUtil.setMemory(animal, MemoryModuleTypeInit.HUNTING.get(), true);
+        setHunting(animal);
         return animal;
+    }
+
+    private static void setHunting(Dinosaur animal) {
+        BrainUtil.setMemory(animal, MemoryModuleTypeInit.HUNTING.get(), true);
     }
 
     private static void assertDoesNotWalk(GameTestHelper helper, Dinosaur animal) {
