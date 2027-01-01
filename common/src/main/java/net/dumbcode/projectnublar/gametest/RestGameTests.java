@@ -88,12 +88,12 @@ public final class RestGameTests {
                                             hunter, MemoryModuleTypeInit.HUNTING.get()),
                                     "it does not want to hunt");
                         })
+                        // Its rest ends in the tick after that, and then the hunt is due.
+                        .thenWaitUntil(() -> assertIsFullyRested(helper, hunter))
+                        .thenExecute(noHunt::end)
                         .thenWaitUntil(
                                 () -> helper.assertTrue(hunter.isRising(), "it does not get up"))
-                        .thenExecute(() -> {
-                            assertIsFullyRested(helper, hunter);
-                            noHunt.end();
-                        });
+                        .thenExecute(() -> assertIsFullyRested(helper, hunter));
         HuntRungGameTests.thenChases(helper, steps, () -> hunter, () -> pig).thenSucceed();
     }
 
@@ -397,6 +397,7 @@ public final class RestGameTests {
                 .thenExecuteAfter(
                         GrowthGameTests.SETTLE_TICKS,
                         () -> {
+                            LadderGameTests.setStamina(animal, WORN_OUT);
                             BrainUtil.setMemory(animal, MemoryModuleTypeInit.REST_DUE.get(), true);
                             ticks[0] = 0;
                         })
@@ -441,7 +442,7 @@ public final class RestGameTests {
     private static void assertIsFullyRested(GameTestHelper helper, Dinosaur animal) {
         helper.assertTrue(
                 DinoNeedsUtils.isStaminaFull(animal),
-                "it got up with the stamina " + LadderGameTests.staminaShare(animal));
+                "it has only the stamina " + LadderGameTests.staminaShare(animal));
     }
 
     /** The clock of the world, in ticks since its first day. */

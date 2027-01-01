@@ -26,8 +26,9 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>The feed rung is due when a need has its opportunity: a thirsty animal knows water, or a
  * hungry one knows food ({@link FoodFinds}). An animal that is down gets up for that only when the
- * need is urgent and it is not worn out ({@link Dinosaur#isWornOut}). While it eats or drinks the
- * rung stays due, so no round is cut.
+ * need is urgent and it is not worn out ({@link Dinosaur#isWornOut}). One that is tired from a swim
+ * goes to no food before it has rested. While an animal eats or drinks the rung stays due, so no
+ * round is cut.
  *
  * <p>The hunt rung is due for a hungry hunter that knows nothing to eat and to drink for its needs.
  * In its sleep window it is due only when its hunger is urgent, or when prey is close: then it gets
@@ -148,7 +149,17 @@ public final class LadderGates {
                         && finds.hasWaterSource(level)
                 || isHungry
                         && (!isDown || isUrgent(this.hungerBand()))
-                        && finds.hasFoodSource(level, now);
+                        && finds.hasFoodSource(level, now)
+                        // Last, because no rest begins before the first search for a carcass.
+                        && !this.hasToRestFromItsSwim();
+    }
+
+    /**
+     * Whether the animal is on land and may not swim again before it has rested. What it knows to
+     * eat can lie behind the water, so it rests first.
+     */
+    private boolean hasToRestFromItsSwim() {
+        return this.animal.isWaterTired() && !SwimEffort.swims(this.animal);
     }
 
     private boolean isAtItsMeal() {

@@ -5,6 +5,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.IntPredicate;
 import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
 import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
@@ -898,10 +899,15 @@ public final class LadderGameTests {
      * that is made takes the next id.
      */
     static void skipIdsTo(GameTestHelper helper, int phase) {
+        skipIdsUntil(helper, id -> Math.floorMod(id, REFRESH_TICKS) == phase);
+    }
+
+    /** Makes the next entity one whose id the test wants. */
+    static void skipIdsUntil(GameTestHelper helper, IntPredicate isWanted) {
         Entity spare;
         do {
             spare = EntityTypes.MARKER.create(helper.getLevel(), EntitySpawnReason.COMMAND);
-        } while (Math.floorMod(spare.getId() + 1, REFRESH_TICKS) != phase);
+        } while (!isWanted.test(spare.getId() + 1));
     }
 
     /**

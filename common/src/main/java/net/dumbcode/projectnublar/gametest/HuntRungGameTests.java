@@ -30,7 +30,6 @@ import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
@@ -454,8 +453,9 @@ public final class HuntRungGameTests {
      */
     public static void aSleeperThatEatsOrDrinksStartsNoHuntForPreyAt8Blocks(GameTestHelper helper) {
         prepare(helper, LadderGameTests.SLEEP_TIME);
-        BlockPos source = BED.east(4);
-        PlacedBlocks blocks = new PlacedBlocks(helper).openFeeder(source, Items.BEEF);
+        BlockPos feeder = BED.east(4);
+        BlockPos pool = BED.south(4);
+        PlacedBlocks blocks = new PlacedBlocks(helper).openFeeder(feeder, Items.BEEF);
         NoHunt noHunt = new NoHunt(helper);
         Dinosaur[] hunter = {fedHunter(helper, BED)};
         PlacedBlocks.Steps steps =
@@ -472,10 +472,11 @@ public final class HuntRungGameTests {
                         () ->
                                 hunter[0]
                                         .failedGoals()
-                                        .addFeeder(helper.absolutePos(source), now(helper)))
+                                        .addFeeder(helper.absolutePos(feeder), now(helper)))
                 .thenExecute(() -> {
                     hunter[0].discard();
-                    blocks.fill(source, source, Blocks.AIR).water(source.getX(), source.getZ());
+                    LadderGameTests.feederAt(helper, feeder).dispenseFood();
+                    blocks.water(pool.getX(), pool.getZ());
                     hunter[0] = fedHunter(helper, BED);
                 })
                 .thenWaitUntil(() -> assertSleeps(helper, hunter[0]))
@@ -483,7 +484,7 @@ public final class HuntRungGameTests {
                     LadderGameTests.setHunger(hunter[0], LadderGameTests.HALF);
                     makeUrgentlyThirsty(hunter[0]);
                 });
-        BlockPos water = helper.absolutePos(source.below());
+        BlockPos water = helper.absolutePos(pool.below());
         thenHuntsOnlyAfter(
                         helper,
                         steps,

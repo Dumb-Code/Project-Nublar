@@ -228,20 +228,27 @@ public final class DebugToolGameTests {
         helper.startSequence()
                 .thenExecuteAfter(SETTLE_TICKS, () -> LadderGameTests.setStamina(animal, 10))
                 .thenWaitUntil(() -> helper.assertTrue(animal.isResting(), "it does not rest"))
-                .thenExecute(() -> makeThirsty(animal))
-                .thenWaitUntil(() ->
-                        helper.assertValueEqual(
-                                DinoStatus.needOf(animal), UrgentNeed.THIRST, "the need"))
                 .thenExecute(() -> {
-                    helper.assertValueEqual(animal.activity(), DinoActivity.REST, "the activity");
-                    ServerPlayer holder =
-                            player(helper, GameType.CREATIVE, PermissionSet.NO_PERMISSIONS);
-                    useStick(holder, animal);
-                    helper.assertValueEqual(
-                            messages(holder, true),
-                            List.of(status("need.thirst", "activity.rest")),
-                            "the lines above the hotbar");
+                    makeThirsty(animal);
+                    // More than it has of water, so its rest is not the need that it shows.
+                    LadderGameTests.setStamina(animal, 50);
                 })
+                // Its next tick puts the need in the byte.
+                .thenExecuteAfter(
+                        2,
+                        () -> {
+                            helper.assertValueEqual(
+                                    DinoStatus.needOf(animal), UrgentNeed.THIRST, "the need");
+                            helper.assertValueEqual(
+                                    animal.activity(), DinoActivity.REST, "the activity");
+                            ServerPlayer holder =
+                                    player(helper, GameType.CREATIVE, PermissionSet.NO_PERMISSIONS);
+                            useStick(holder, animal);
+                            helper.assertValueEqual(
+                                    messages(holder, true),
+                                    List.of(status("need.thirst", "activity.rest")),
+                                    "the lines above the hotbar");
+                        })
                 .thenSucceed();
     }
 

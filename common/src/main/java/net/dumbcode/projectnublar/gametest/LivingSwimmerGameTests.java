@@ -5,6 +5,7 @@ import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.FoodFinds;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -71,18 +72,29 @@ public final class LivingSwimmerGameTests {
         chasesAtSprintPace(helper, EntityInit.DILOPHOSAURUS.get());
     }
 
+    /** Whether an animal with this id searches for a carcass in one of its first 10 ticks. */
+    private static boolean searchesEarly(int id) {
+        return Math.floorMod(-id, FoodFinds.CARCASS_TICKS) < 10;
+    }
+
     /**
      * The hunter finds its prey by itself, on an island. Its run speed on land must not count in
      * the water, neither in the sprint nor when it is too tired for one.
      *
      * <p>A hunter with no full path to its prey drops it after 200 ticks, stops for a moment and
      * takes it again. Both measurements are over before that.
+     *
+     * <p>A hungry hunter starts no hunt before its first search for a carcass, which comes up to 19
+     * ticks after its load, by its id. After 20 ticks a swimmer with no path climbs out first. So
+     * this hunter is one that searches early.
      */
     private static void chasesAtSprintPace(
             GameTestHelper helper, EntityType<? extends Dinosaur> type) {
         LandPathGameTests.setMorning(helper);
         SwimLake lake = SwimLake.pit(helper, 5, 60, 1, 22, DEEP);
+        LadderGameTests.skipIdsUntil(helper, LivingSwimmerGameTests::searchesEarly);
         Dinosaur hunter = lake.dinosaur(type, 1, 8, 6);
+        helper.assertTrue(searchesEarly(hunter.getId()), "its first search comes late");
         Dinosaur calm = lake.swimmer(type, 1, 8, 18);
         TestSwimmer.makeHungry(hunter);
         lake.removeOtherFood(hunter);
