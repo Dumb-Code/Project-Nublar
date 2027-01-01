@@ -15,13 +15,15 @@ import net.minecraft.world.entity.ai.behavior.BehaviorControl;
 import net.minecraft.world.entity.ai.behavior.EntityTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.level.Level;
 import net.tslat.smartbrainlib.api.core.sensor.ExtendedSensor;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
 /**
  * A Velociraptor with no sensors that has only the behaviours that run all the time, or only the
- * first of them, the way to the bank. It notes the tick of each start of that one.
+ * first of them, the way to the bank. Its rungs are empty. It notes the tick of each start of that
+ * one behaviour.
  */
 final class TestSwimmer extends CarnivoreDinosaur {
     private static final EntityDimensions BOX = EntityDimensions.scalable(0.67F, 2.1F);
@@ -66,6 +68,11 @@ final class TestSwimmer extends CarnivoreDinosaur {
 
     @Override
     public List<? extends BehaviorControl<?>> getIdleBehaviours(Dinosaur owner) {
+        return List.of();
+    }
+
+    @Override
+    protected List<BehaviorControl<? super Dinosaur>> rungBehaviours(Activity activity) {
         return List.of();
     }
 

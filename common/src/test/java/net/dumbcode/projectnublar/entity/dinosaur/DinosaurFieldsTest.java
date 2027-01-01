@@ -176,7 +176,10 @@ class DinosaurFieldsTest {
                     notSaved("Dinosaur.LOOKING_LEFT_STATE", NO_WRITER),
                     notSaved("Dinosaur.LOOKING_RIGHT_STATE", NO_WRITER),
                     notSaved("Dinosaur.URGENT_NEED", NEXT_TICK),
-                    notSaved("Dinosaur.ACTIVITY", NEXT_TICK),
+                    notSaved(
+                            "Dinosaur.ACTIVITY",
+                            "after a load the brain begins idle, which is the default, and the"
+                                    + " server sets it when the brain picks another rung"),
                     notSaved("Dinosaur.REVERSING", "a walk backward ends at a load"),
                     notSaved(
                             "Dinosaur.ACTION_VARIANT",
@@ -198,9 +201,9 @@ class DinosaurFieldsTest {
                             "who wrote the walk, the look and the poses of now: no behaviour runs"
                                     + " through a load"),
                     notSaved(
-                            "Dinosaur.lastActivity",
-                            "after a load the brain begins idle, and there is no activity that it"
-                                    + " left"),
+                            "Dinosaur.activity",
+                            "after a load the brain begins idle, and it picks its rung at the end of"
+                                    + " its first tick"),
                     notSaved(
                             "Dinosaur.oneShots",
                             "a one-shot clip and the waits between two of them start anew after a"

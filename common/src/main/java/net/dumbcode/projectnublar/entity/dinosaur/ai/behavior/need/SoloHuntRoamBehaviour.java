@@ -1,6 +1,5 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need;
 
-import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
@@ -23,6 +22,10 @@ import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 
+/**
+ * The walk of a hunter that looks for prey. Only the brain of a species that can hunt holds it
+ * ({@code SpeciesCapabilities}).
+ */
 public class SoloHuntRoamBehaviour <E extends Dinosaur> extends ExtendedBehaviour<E> {
     /** So many blocks round each place of a chunk that ticks are loaded: vanilla keeps 2 chunks on each side of it. */
     static final int LOADED_BLOCKS = 32;
@@ -104,9 +107,8 @@ public class SoloHuntRoamBehaviour <E extends Dinosaur> extends ExtendedBehaviou
 
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E entity) {
-        // Only an animal that hunts looks for prey: no herbivore, and no carnivore that is not adult.
-        return entity instanceof CarnivoreDinosaur hunter && hunter.isAdult()
-                && !BrainUtil.hasMemory(entity, MemoryModuleType.ATTACK_TARGET);
+        // Only an animal that hunts looks for prey: a young one does not.
+        return entity.isAdult() && !BrainUtil.hasMemory(entity, MemoryModuleType.ATTACK_TARGET);
     }
 
     /** With no place to go to, it gives no walk. It starts only without one. */

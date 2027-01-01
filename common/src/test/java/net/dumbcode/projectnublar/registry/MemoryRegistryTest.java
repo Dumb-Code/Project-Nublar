@@ -12,12 +12,12 @@ import org.junit.jupiter.api.Test;
 
 /** The brain memory types of the dinosaurs that {@link MemoryModuleTypeInit} registers. */
 class MemoryRegistryTest {
-    /** The 45 types of the 1.20.1 code without the 15 that no code read. */
+    /** The seven gates of the activity ladder, and 26 types of the 1.20.1 code that code reads. */
     @Test
-    void theRegistryHoldsTwentySixTypes() {
+    void theRegistryHoldsThirtyThreeTypes() {
         List<Identifier> ids = registeredIds();
 
-        assertEquals(26, ids.size(), ids.toString());
+        assertEquals(33, ids.size(), ids.toString());
     }
 
     @Test

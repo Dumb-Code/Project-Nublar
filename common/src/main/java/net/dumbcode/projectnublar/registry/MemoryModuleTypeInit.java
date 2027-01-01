@@ -72,6 +72,22 @@ public class MemoryModuleTypeInit {
     public static final DeferredSupplier<MemoryModuleType<Boolean>> WANTS_TO_BREAK_FENCE =
             MEMORIES.register("wants_to_break_fence", () -> new MemoryModuleType<>(Optional.empty()));
 
+    // The gates of the activity ladder. Present: the rung may run. None has a codec, so none is saved.
+    public static final DeferredSupplier<MemoryModuleType<Boolean>> AVOID_DUE =
+            MEMORIES.register("avoid_due", () -> new MemoryModuleType<>(Optional.empty()));
+    public static final DeferredSupplier<MemoryModuleType<Boolean>> HUNT_DUE =
+            MEMORIES.register("hunt_due", () -> new MemoryModuleType<>(Optional.empty()));
+    public static final DeferredSupplier<MemoryModuleType<Boolean>> FEED_DUE =
+            MEMORIES.register("feed_due", () -> new MemoryModuleType<>(Optional.empty()));
+    public static final DeferredSupplier<MemoryModuleType<Boolean>> REST_DUE =
+            MEMORIES.register("rest_due", () -> new MemoryModuleType<>(Optional.empty()));
+    public static final DeferredSupplier<MemoryModuleType<Boolean>> HERD_TRAVEL_DUE =
+            MEMORIES.register("herd_travel_due", () -> new MemoryModuleType<>(Optional.empty()));
+    public static final DeferredSupplier<MemoryModuleType<Boolean>> BREED_DUE =
+            MEMORIES.register("breed_due", () -> new MemoryModuleType<>(Optional.empty()));
+    public static final DeferredSupplier<MemoryModuleType<Boolean>> SOCIAL_DUE =
+            MEMORIES.register("social_due", () -> new MemoryModuleType<>(Optional.empty()));
+
     // TODO(DEAD): pre-existing note in the original source asked to remove this memory.
     public static final DeferredSupplier<MemoryModuleType<Boolean>> BRAIN_OVERRIDE =
             MEMORIES.register("is_brain_overridden", () -> new MemoryModuleType<>(Optional.empty()));

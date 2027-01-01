@@ -4787,6 +4787,21 @@ public final class GameTestInit {
                 () -> BodyRuleGameTests::aHuntThatEndsTakesItsRequestForAPathAlongInThatTick);
         TEST_FUNCTIONS.register("awaderthatstartstodrinkbeforeablockedgedoesnotwalkon",
                 () -> DrinkGameTests::aWaderThatStartsToDrinkBeforeABlockEdgeDoesNotWalkOn);
+        // F2.3 L4: the ladder of ten rungs.
+        TEST_FUNCTIONS.register("oftworungsthatareduethehigheroneruns",
+                () -> LadderGameTests::ofTwoRungsThatAreDueTheHigherOneRuns);
+        TEST_FUNCTIONS.register("corerunsbesideeachoftheninerungs",
+                () -> LadderGameTests::coreRunsBesideEachOfTheNineRungs);
+        TEST_FUNCTIONS.register("arungwithnobehaviourisneveractiveandthenextoneruns",
+                () -> LadderGameTests::aRungWithNoBehaviourIsNeverActiveAndTheNextOneRuns);
+        TEST_FUNCTIONS.register("atestavoidthatcutsarealfightleavesnoattackposeandkeepsitsownwalk",
+                () -> LadderGameTests::aTestAvoidThatCutsARealFightLeavesNoAttackPoseAndKeepsItsOwnWalk);
+        TEST_FUNCTIONS.register("astandinforthenoisecheckintheidlegrouprunsonlywhennohigherrungisdue",
+                () -> LadderGameTests::aStandInForTheNoiseCheckInTheIdleGroupRunsOnlyWhenNoHigherRungIsDue);
+        TEST_FUNCTIONS.register("agallimimusbrainholdsnohuntbehaviourandavelociraptorbraindoes",
+                () -> LadderGameTests::aGallimimusBrainHoldsNoHuntBehaviourAndAVelociraptorBrainDoes);
+        TEST_FUNCTIONS.register("theactivitybyteistherungofthebrain",
+                () -> LadderGameTests::theActivityByteIsTheRungOfTheBrain);
     }
 
     /**

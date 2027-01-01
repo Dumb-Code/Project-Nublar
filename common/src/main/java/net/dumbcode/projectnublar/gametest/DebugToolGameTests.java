@@ -215,20 +215,21 @@ public final class DebugToolGameTests {
     }
 
     /**
-     * The need with the lowest bar wins over another set flag. The animal's own server ticks put
-     * need and activity in the synced bytes that the stick shows.
+     * The need with the lowest bar wins over another set flag, and the activity is the rung that
+     * the brain runs. The animal's own server ticks put both in the synced bytes that the stick
+     * shows.
      */
     public static void aThirstyRestingAnimalShowsThirstAndRest(GameTestHelper helper) {
-        Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.TRICERATOPS.get(), 1);
+        TestRungs.Rungs rungs = TestRungs.withNothingElse();
+        rungs.putRecorder(DinoActivity.REST);
+        TestRungs animal = rungs.spawn(helper, GrowthGameTests.MIDDLE);
         helper.assertValueEqual(DinoStatus.needOf(animal), UrgentNeed.NONE, "the first need");
-        helper.assertValueEqual(
-                DinoStatus.activityOf(animal), DinoActivity.IDLE, "the first activity");
-        animal.setNoAi(false);
+        helper.assertValueEqual(animal.activity(), DinoActivity.IDLE, "the first activity");
+        animal.open(DinoActivity.REST);
         helper.succeedWhen(() -> {
-            makeThirstyAndResting(animal);
+            makeThirsty(animal);
             helper.assertValueEqual(DinoStatus.needOf(animal), UrgentNeed.THIRST, "the need");
-            helper.assertValueEqual(
-                    DinoStatus.activityOf(animal), DinoActivity.REST, "the activity");
+            helper.assertValueEqual(animal.activity(), DinoActivity.REST, "the activity");
             ServerPlayer holder = player(helper, GameType.CREATIVE, PermissionSet.NO_PERMISSIONS);
             useStick(holder, animal);
             helper.assertValueEqual(
@@ -285,12 +286,12 @@ public final class DebugToolGameTests {
         helper.succeed();
     }
 
-    private static void makeThirstyAndResting(Dinosaur animal) {
+    /** It is hungry too, and less than it is thirsty. */
+    private static void makeThirsty(Dinosaur animal) {
         BrainUtil.setMemory(animal, MemoryModuleTypeInit.IS_HUNGRY.get(), true);
         BrainUtil.setMemory(animal, MemoryModuleTypeInit.IS_THIRSTY.get(), true);
         DinoNeedsUtils.setCurrentHunger(animal, 0.6F * DinoNeedsUtils.getMaxHunger(animal));
         DinoNeedsUtils.setCurrentThirst(animal, 0.3F * DinoNeedsUtils.getMaxThirst(animal));
-        animal.getEntityData().set(Dinosaur.IS_RESTING_STATE, true);
     }
 
     private static void setStatus(Dinosaur animal, byte need, byte activity) {

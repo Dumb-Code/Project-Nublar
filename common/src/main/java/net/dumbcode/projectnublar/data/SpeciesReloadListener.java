@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -34,6 +35,7 @@ import net.dumbcode.projectnublar.api.dinosaur.Palette;
 import net.dumbcode.projectnublar.api.dinosaur.SkinProfile;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesCapabilities;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesValidation;
 import net.dumbcode.projectnublar.api.dinosaur.WeightClass;
@@ -117,7 +119,10 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Both loaders order this listener after fossil sets so the joined table uses one load, and
  * after {@link WeightClassReloadListener} so the body values use the weight classes of that load.
- * Vanilla scans the files on a worker thread and calls {@link #apply}
+ * Each load names the behaviours that the brain of a species goes without
+ * ({@link SpeciesCapabilities}), one info line for each.
+ *
+ * <p>Vanilla scans the files on a worker thread and calls {@link #apply}
  * on the thread that drives the load; {@link SpeciesRegistry#replace} is safe from any thread.
  */
 public final class SpeciesReloadListener extends SimpleJsonResourceReloadListener<JsonElement> {
@@ -211,6 +216,19 @@ public final class SpeciesReloadListener extends SimpleJsonResourceReloadListene
         SpeciesRegistry.replace(loaded);
         Constants.LOG.info("Loaded {} species records from {} species files", loaded.size(),
                 files.json().size());
+        logLeftOutBehaviours(loaded.keySet(), newLines(logged, INFO_LOG));
+    }
+
+    /**
+     * Names the behaviours that the brain of each species goes without ({@link
+     * SpeciesCapabilities}), sorted by species. Here and not at the build of a brain, so it is said
+     * once for a species and not for each animal.
+     */
+    private static void logLeftOutBehaviours(Set<EntityType<?>> species, Consumer<String> infoLog) {
+        species.stream()
+                .sorted(Comparator.comparing(EntityType::getKey))
+                .flatMap(type -> SpeciesCapabilities.leftOutLines(type).stream())
+                .forEach(infoLog);
     }
 
     private static Consumer<String> newLines(Set<String> logged, Consumer<String> log) {

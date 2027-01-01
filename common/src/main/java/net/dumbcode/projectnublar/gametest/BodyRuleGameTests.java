@@ -727,7 +727,10 @@ public final class BodyRuleGameTests {
         helper.succeed();
     }
 
-    /** The tired animal lies down, which writes the status; then it rests on. */
+    /**
+     * The tired animal has a need, which writes a status byte. It lies down in the idle rung, so
+     * the activity stays idle, and then it rests on.
+     */
     public static void theStatusBytesChangeOnlyWhenTheStatusChanges(GameTestHelper helper) {
         BabyGameTests.prepare(helper);
         RecordingRaptor raptor = spawnRecording(helper, MIDDLE, 1);
@@ -737,9 +740,9 @@ public final class BodyRuleGameTests {
                 .thenExecute(() -> {
                     helper.assertValueEqual(
                             raptor.getEntityData().get(Dinosaur.ACTIVITY),
-                            DinoActivity.REST.id(),
+                            DinoActivity.IDLE.id(),
                             "the activity of a resting animal");
-                    helper.assertTrue(raptor.statusWrites() > 0, "the rest wrote no status byte");
+                    helper.assertTrue(raptor.statusWrites() > 0, "its need wrote no status byte");
                     raptor.forgetWrites();
                 })
                 .thenIdle(WATCH_TICKS)
@@ -2286,14 +2289,15 @@ public final class BodyRuleGameTests {
 
     /**
      * An adult Velociraptor whose tick a test can step into. What a step asserts comes out in
-     * {@link #assertSteps}: thrown in the tick of an entity it would stop the server.
+     * {@link #assertSteps}: thrown in the tick of an entity it would stop the server. {@link
+     * TestRungs} is one whose rungs a test fills.
      */
-    static final class SteppedRaptor extends CarnivoreDinosaur {
+    static class SteppedRaptor extends CarnivoreDinosaur {
         private final Map<At, Runnable> steps = new EnumMap<>(At.class);
         private boolean hasPicked;
         private @Nullable GameTestAssertException failure;
 
-        private SteppedRaptor(Level level) {
+        SteppedRaptor(Level level) {
             super(EntityInit.VELOCIRAPTOR.get(), level, 1);
         }
 

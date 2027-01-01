@@ -165,9 +165,12 @@ public final class SpeciesValidation {
      */
     private static final List<Identifier> JUMPERS =
             List.of(Constants.modLoc("velociraptor"), Constants.modLoc("gallimimus"));
-    /** The species that may set {@code behaviour.cornered_defence} (D711), as {@link #JUMPERS}. */
+    /**
+     * The species that may set {@code behaviour.cornered_defence} (D711). A file of another species
+     * cannot give it that capability, and a file of one of these can take it away.
+     */
     private static final List<Identifier> CORNERED_DEFENDERS =
-            List.of(Constants.modLoc("gallimimus"), Constants.modLoc("parasaurolophus"));
+            SpeciesCapabilities.speciesWith(SpeciesCapabilities.Capability.CORNERED_DEFENCE);
 
     private SpeciesValidation() {
         throw new AssertionError("No instances");

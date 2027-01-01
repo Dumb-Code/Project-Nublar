@@ -658,7 +658,14 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("aheldplaceofamealstays"),
                     environment("atargetsetafterthecorepassiserasedinthatticktoo"),
                     environment("ahuntthatendstakesitsrequestforapathalonginthattick"),
-                    environment("awaderthatstartstodrinkbeforeablockedgedoesnotwalkon"));
+                    environment("awaderthatstartstodrinkbeforeablockedgedoesnotwalkon"),
+                    environment("oftworungsthatareduethehigheroneruns"),
+                    environment("corerunsbesideeachoftheninerungs"),
+                    environment("arungwithnobehaviourisneveractiveandthenextoneruns"),
+                    environment("atestavoidthatcutsarealfightleavesnoattackposeandkeepsitsownwalk"),
+                    environment("astandinforthenoisecheckintheidlegrouprunsonlywhennohigherrungisdue"),
+                    environment("agallimimusbrainholdsnohuntbehaviourandavelociraptorbraindoes"),
+                    environment("theactivitybyteistherungofthebrain"));
 
     /**
      * The environments of the tests that move the world border or turn the leaf rule off: both are
@@ -4084,7 +4091,15 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("aheldplaceofamealstays", 300),
             ownGrowthTest("atargetsetafterthecorepassiserasedinthatticktoo", 100),
             ownGrowthTest("ahuntthatendstakesitsrequestforapathalonginthattick", 200),
-            ownGrowthTest("awaderthatstartstodrinkbeforeablockedgedoesnotwalkon", 300));
+            ownGrowthTest("awaderthatstartstodrinkbeforeablockedgedoesnotwalkon", 300),
+            // The ladder of ten rungs (F2.3).
+            ownGrowthTest("oftworungsthatareduethehigheroneruns", 100),
+            ownGrowthTest("corerunsbesideeachoftheninerungs", 100),
+            ownGrowthTest("arungwithnobehaviourisneveractiveandthenextoneruns", 100),
+            ownGrowthTest("atestavoidthatcutsarealfightleavesnoattackposeandkeepsitsownwalk", 300),
+            ownGrowthTest("astandinforthenoisecheckintheidlegrouprunsonlywhennohigherrungisdue", 200),
+            ownGrowthTest("agallimimusbrainholdsnohuntbehaviourandavelociraptorbraindoes", 300),
+            ownGrowthTest("theactivitybyteistherungofthebrain", 400));
 
     /** The shared environment of the vehicle tests that drive nowhere and change no config. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> VEHICLES =

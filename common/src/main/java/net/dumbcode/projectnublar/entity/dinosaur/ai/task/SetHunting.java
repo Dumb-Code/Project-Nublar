@@ -1,7 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
 
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
-import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -15,6 +14,10 @@ import net.tslat.smartbrainlib.util.BrainUtil;
 import java.util.Set;
 import java.util.function.Predicate;
 
+/**
+ * Gives a hungry adult the wish to hunt. Only the brain of a species that can hunt holds it
+ * ({@code SpeciesCapabilities}).
+ */
 public class SetHunting<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     private static final MemoryTest MEMORY_REQUIREMENTS = MemoryTest.builder(3)
@@ -27,8 +30,8 @@ public class SetHunting<E extends Dinosaur> extends ExtendedBehaviour<E> {
         return MEMORY_REQUIREMENTS;
     }
 
-    protected Predicate<E> canStartHuntingPredicate = (dinosaur) -> dinosaur instanceof CarnivoreDinosaur
-            && dinosaur.eatsMeat() && DinoNeedsUtils.isHungry(dinosaur);
+    protected Predicate<E> canStartHuntingPredicate = (dinosaur) -> dinosaur.eatsMeat()
+            && DinoNeedsUtils.isHungry(dinosaur);
 
     public SetHunting<E> canStartHuntingPredicate(final Predicate<E> predicate){
         this.canStartHuntingPredicate = predicate;
@@ -38,7 +41,7 @@ public class SetHunting<E extends Dinosaur> extends ExtendedBehaviour<E> {
 
     @Override
     protected boolean checkExtraStartConditions(ServerLevel level, E entity) {
-        // Only a carnivore with meat in its diet that wants food (IS_HUNGRY, set below 75 % hunger) hunts.
+        // Only one with meat in its diet that wants food (IS_HUNGRY, set below 75 % hunger) hunts.
         if (!this.canStartHuntingPredicate.test(entity)) {
             return false;
         }

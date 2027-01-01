@@ -30,6 +30,8 @@ import net.dumbcode.projectnublar.api.dinosaur.SkinProfile;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSet;
 import net.dumbcode.projectnublar.api.dinosaur.SkinSets;
 import net.dumbcode.projectnublar.api.dinosaur.SpawnEggChoice;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesCapabilities;
+import net.dumbcode.projectnublar.api.dinosaur.SpeciesCapabilities.Capability;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesProjection;
 import net.dumbcode.projectnublar.api.dinosaur.Stat;
@@ -114,6 +116,7 @@ import net.minecraft.world.entity.ai.behavior.BehaviorControl;
 import net.minecraft.world.entity.ai.behavior.PositionTracker;
 import net.minecraft.world.entity.ai.control.BodyRotationControl;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.MemoryStatus;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.animal.Animal;
@@ -143,6 +146,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.tslat.smartbrainlib.api.SmartBrainOwner;
+import net.tslat.smartbrainlib.api.core.ActivityBuilder;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.ThreatDisplay;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.AnimationChoice;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.DinoAnimator;
@@ -154,6 +158,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Slot;
+import net.tslat.smartbrainlib.api.core.behaviour.base.ExtendedBehaviour;
 import net.tslat.smartbrainlib.api.core.behaviour.base.FirstApplicableBehaviour;
 import net.tslat.smartbrainlib.api.core.behaviour.custom.target.InvalidateAttackTarget;
 import net.tslat.smartbrainlib.api.core.sensor.ExtendedSensor;
@@ -174,6 +179,8 @@ import com.geckolib.cache.animation.Animation;
 import com.geckolib.util.GeckoLibUtil;
 
 import java.util.*;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import net.dumbcode.projectnublar.api.dinosaur.ScientificNames;
 import net.minecraft.network.chat.Component;
 
@@ -269,6 +276,12 @@ public abstract class Dinosaur extends TamableAnimal
 
     /** The ticks between two scans of an animal for water, a feeder, food on the ground and other animals. */
     private static final int SCAN_TICKS = 20;
+
+    /** The place of the first behaviour of a rung in a brain tick. The library gives its fight and idle group the same. */
+    private static final int RUNG_PRIORITY = 50;
+
+    /** The library asks for it in each tick. It counts only beside a schedule, and no dinosaur has one. */
+    private static final Set<Activity> SCHEDULE_IGNORING = Set.of(Activity.FIGHT);
 
     // Synced values. Every EntityDataAccessor of a dinosaur is defined in this class: NeoForge 26.2 refuses a
     // definition made in another class (it stops the game in development). The game numbers these values in the
@@ -392,7 +405,10 @@ public abstract class Dinosaur extends TamableAnimal
     // The status of the animal for a client's display (F2.1): all that a client learns of the needs (NeedState).
     /** The animal's most urgent need, an {@link UrgentNeed#id()}. The server writes it; it is sent when it changes. */
     public static final EntityDataAccessor<Byte> URGENT_NEED = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BYTE);
-    /** What the animal does now, a {@link DinoActivity#id()}. The server writes it; it is sent when it changes. */
+    /**
+     * The rung that the brain of the animal runs now ({@link #activity()}), a {@link DinoActivity#id()}. The server
+     * writes it when the brain picks another rung.
+     */
     public static final EntityDataAccessor<Byte> ACTIVITY = SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BYTE);
     /**
      * The animal walks backward now. The server writes it at the start and at the end ({@link
@@ -475,8 +491,8 @@ public abstract class Dinosaur extends TamableAnimal
     private final Linger linger = new Linger();
     /** Server: who wrote the walk, the look and the poses of this animal ({@link #ledger}). */
     private final WriteLedger ledger = new WriteLedger();
-    /** Server: the activity of the brain after its last tick ({@link #afterBrainTick}). */
-    private Activity lastActivity = Activity.IDLE;
+    /** Server: the rung that the brain runs since its last tick ({@link #activity()}). */
+    private DinoActivity activity = DinoActivity.IDLE;
     /** Server: the goals that this animal could not get to ({@link #failedGoals}). Not saved. */
     private final FailedGoals failedGoals = new FailedGoals();
     /** Server: the little food that this animal gets where it stands on grass. It is not saved. */
@@ -2751,15 +2767,26 @@ public abstract class Dinosaur extends TamableAnimal
     }
 
     /**
+     * Returns the rung that the brain runs now, never {@link DinoActivity#CORE}, which runs beside
+     * each of them. The brain picks it at the end of its tick, and its behaviours start in the next
+     * one. The server's only; a client reads {@link #ACTIVITY}.
+     */
+    public DinoActivity activity() {
+        return this.activity;
+    }
+
+    /**
      * Server: runs after each tick of the brain, before the body moves. When the brain has picked
-     * another activity, all that the left one wrote ends now: its walk with the step of this tick,
-     * its look and its poses. The library stops the behaviours themselves one brain tick later.
+     * another rung, the clients hear of it, and all that the left one wrote ends now: its walk with
+     * the step of this tick, its look and its poses. The library stops the behaviours themselves one
+     * brain tick later.
      */
     void afterBrainTick() {
         Brain<Dinosaur> brain = this.getBrain();
-        if (!brain.isActive(this.lastActivity)) {
-            Activity left = this.lastActivity;
-            this.lastActivity = brain.getActiveNonCoreActivity().orElse(Activity.IDLE);
+        if (!brain.isActive(this.activity.activity())) {
+            Activity left = this.activity.activity();
+            this.activity = Ladder.activeRung(brain);
+            this.entityData.set(ACTIVITY, this.activity.id());
             this.ledger.release(left, this.level().getGameTime(), this::endWritten);
             this.ownMoveControl().letGoOf(left);
         }
@@ -3232,9 +3259,8 @@ public abstract class Dinosaur extends TamableAnimal
         this.entityData.set(SHOULD_TICK_STAMINA, selfPropelled || SwimEffort.swims(this));
         this.youngGuard.tickAlone(level, this);
         LabHatchling.noteWayHome(level, this);
-        // Last, because the activity reads the flags above. A value is sent only when it changes.
+        // It is sent only when it changes. The other status byte follows the brain (afterBrainTick).
         this.entityData.set(URGENT_NEED, DinoStatus.needOf(this).id());
-        this.entityData.set(ACTIVITY, DinoStatus.activityOf(this).id());
         BrainCount.stepEnds();
     }
 
@@ -3300,10 +3326,81 @@ public abstract class Dinosaur extends TamableAnimal
         BrainCount.addScan();
     }
 
-    /** The core activity: always active, next to the idle or the fight activity. */
+    // The ladder: one rung runs at a time, the highest that is due, and the core beside it.
+
+    /**
+     * Returns the rungs in the order in which the brain asks them, in a new array. Only the library
+     * asks for it, when it builds a brain: {@link #getCurrentRelevantActivity} picks the rung.
+     */
+    @Override
+    public Activity[] getActivityActivationPriority() {
+        Activity[] order = new Activity[Ladder.RUNGS.length];
+        for (int i = 0; i < order.length; i++) {
+            order[i] = Ladder.RUNGS[i].activity();
+        }
+        return order;
+    }
+
+    /** Returns the highest rung that is due. It runs at the end of each brain tick and makes no object. */
+    @Override
+    public Optional<Activity> getCurrentRelevantActivity(Predicate<Activity> canRunActivity) {
+        for (Ladder.Rung rung : Ladder.RUNGS) {
+            if (canRunActivity.test(rung.activity())) {
+                return rung.answer();
+            }
+        }
+        return Optional.empty();
+    }
+
+    @Override
+    public Set<Activity> getScheduleIgnoringActivities() {
+        return SCHEDULE_IGNORING;
+    }
+
+    /**
+     * Returns the group of a rung with a gate: its behaviours ({@link #rungBehaviours}) and the gate
+     * memory that lets it run. A rung with no behaviour stays out of the brain, so it never runs.
+     * The library adds the fight and the idle group itself, so for these two it gets an empty one.
+     */
+    @Override
+    public ActivityBuilder<? extends Dinosaur> getActivityGroupFor(Activity activity) {
+        MemoryModuleType<Boolean> gate = Ladder.gateOf(activity);
+        if (gate == null) {
+            return SmartBrainOwner.super.getActivityGroupFor(activity);
+        }
+        return ActivityBuilder.<Dinosaur>create(activity)
+                .behaviourPriorityBase(RUNG_PRIORITY)
+                .behaviours(this.rungBehaviours(activity))
+                .addMemoryRequirement(gate, MemoryStatus.VALUE_PRESENT);
+    }
+
+    /**
+     * Returns the behaviours of a rung with a gate, in their order. No rung has one yet.
+     *
+     * @implSpec The brain is built in the constructor of {@code LivingEntity}, before the fields of
+     *     a dinosaur are set. So an override reads no instance field. A behaviour may, when it runs.
+     * @param activity the activity of the rung; never the core, the fight or the idle activity
+     */
+    protected List<BehaviorControl<? super Dinosaur>> rungBehaviours(Activity activity) {
+        return List.of();
+    }
+
+    /**
+     * Returns the behaviours of a rung that the species of an animal has: without those that need a
+     * capability which it lacks ({@link SpeciesCapabilities}).
+     */
+    private static <B extends BehaviorControl<?>> List<B> behavioursOfSpecies(
+            Dinosaur owner, DinoActivity rung, List<B> behaviours) {
+        List<B> own = new ArrayList<>(behaviours);
+        own.removeIf(behaviour ->
+                SpeciesCapabilities.leavesOut(owner.getType(), rung, behaviour.debugString()));
+        return own;
+    }
+
+    /** The core activity: always active, next to the rung that runs. */
     @Override
     public List<? extends BehaviorControl<?>> getAlwaysRunningBehaviours(Dinosaur owner) {
-        return List.of(
+        return behavioursOfSpecies(owner, DinoActivity.CORE, List.of(
                 // Before all others: the bank comes before the needs of a tired swimmer.
                 new SeekBank<>(new Owner(Activity.CORE, Kind.BANK)),
                 new DinosaurLookAtTarget<>().stopIf(dinosaur -> dinosaur.isDrinking() || dinosaur.isDeadOrDying()),
@@ -3321,7 +3418,7 @@ public abstract class Dinosaur extends TamableAnimal
                 new CalfFollow(new Owner(Activity.CORE, Kind.FOLLOW))
                         .startCondition(calf -> !calf.seeksBank()),
                 new ThreatDisplay<>(34, new Owner(Activity.CORE, Kind.OTHER))
-        );
+        ));
     }
 
     /** Whether a walk to water or food may start: the way of a tired swimmer to a bank comes first. */
@@ -3337,8 +3434,8 @@ public abstract class Dinosaur extends TamableAnimal
     @Override
     public List<? extends BehaviorControl<?>> getIdleBehaviours(Dinosaur owner) {
         GrazePlant<Dinosaur> plantMeal = new GrazePlant<>(Activity.IDLE);
-        return List.of(
-                new FirstApplicableBehaviour<Dinosaur>(
+        List<ExtendedBehaviour<? super Dinosaur>> habits = behavioursOfSpecies(owner, DinoActivity.IDLE,
+                List.of(
                         // Before all others: a swimmer with no path leaves the water first.
                         new ClimbOutOfWater<>(),
                         // TODO(DEAD): a Panic behaviour was commented out here; left unwired.
@@ -3374,8 +3471,8 @@ public abstract class Dinosaur extends TamableAnimal
                                 .whenStarting(dinosaur -> DinoAnimationUtils.setAnimationState(dinosaur,"getup",true))
                                 .whenStopping(dinosaur ->DinoAnimationUtils.setAnimationState(dinosaur,"getup",false)),
                        new SoloHuntingBehaviour<>(this::isHuntTarget)
-                                .startCondition(dinosaur -> dinosaur instanceof CarnivoreDinosaur
-                                        && !dinosaur.isInterrupted() && !Rest.isDue(dinosaur)),
+                                .startCondition(dinosaur ->
+                                        !dinosaur.isInterrupted() && !Rest.isDue(dinosaur)),
                         new SoloHuntRoamBehaviour<Dinosaur>(new Owner(Activity.IDLE, Kind.SEARCH))
                                 .dontAvoidWater()
                                 .setRadius(PREY_WALK_BLOCKS, PREY_WALK_BLOCKS_UP)
@@ -3393,6 +3490,9 @@ public abstract class Dinosaur extends TamableAnimal
                                 // Last: the pause between two strolls counts from the first tick in which all else allows one.
                                 && dinosaur.linger().mayStroll(dinosaur.level().getGameTime(), dinosaur.getRandom()))
                 ));
+        FirstApplicableBehaviour<Dinosaur> group = new FirstApplicableBehaviour<>(List.of());
+        habits.forEach(group::add);
+        return List.of(group);
     }
 
     /** Returns the walk of a hunter that looks for prey, with no start condition, for a GameTest. */
@@ -3479,11 +3579,12 @@ public abstract class Dinosaur extends TamableAnimal
             processHungerSchedule();
             // The hungry flag follows the bar (set below 75 %, cleared above 90 %, lead 2026-10-27), also for a bar
             // set by a command; a hunter that no longer wants food stops hunting, and so does one
-            // whose diet lost its meat at a reload.
+            // whose diet lost its meat at a reload. A species that cannot hunt keeps no flag either.
             DinoNeedsUtils.updateHungryFlag(this);
             // One with no prey goes to a feeder with its food as soon as it knows one; a fight goes on.
             if(BrainUtil.hasMemory(this, MemoryModuleTypeInit.HUNTING.get())
-                    && (!DinoNeedsUtils.isHungry(this) || !this.eatsMeat()
+                    && (!SpeciesCapabilities.of(this.getType()).contains(Capability.HUNT)
+                            || !DinoNeedsUtils.isHungry(this) || !this.eatsMeat()
                             || this.leavesHuntForFeeder())){
                 BrainUtil.clearMemory(this, MemoryModuleTypeInit.HUNTING.get());
             }
@@ -4459,5 +4560,72 @@ public abstract class Dinosaur extends TamableAnimal
         }
         super.actuallyHurt(level, damageSource, damageAmount);
 
+    }
+
+    /**
+     * The activity ladder of the brain: its rungs, the highest first. It is a class of its own, so
+     * that it reads the registries at the first brain and not when {@link Dinosaur} loads.
+     */
+    private static final class Ladder {
+        private static final Rung[] RUNGS = {
+            withGate(DinoActivity.AVOID, MemoryModuleTypeInit.AVOID_DUE),
+            // The library gives the fight its requirement, the attack target.
+            withoutGate(DinoActivity.FIGHT),
+            withGate(DinoActivity.HUNT, MemoryModuleTypeInit.HUNT_DUE),
+            withGate(DinoActivity.FEED, MemoryModuleTypeInit.FEED_DUE),
+            withGate(DinoActivity.REST, MemoryModuleTypeInit.REST_DUE),
+            withGate(DinoActivity.HERD_TRAVEL, MemoryModuleTypeInit.HERD_TRAVEL_DUE),
+            withGate(DinoActivity.BREED, MemoryModuleTypeInit.BREED_DUE),
+            withGate(DinoActivity.SOCIAL, MemoryModuleTypeInit.SOCIAL_DUE),
+            withoutGate(DinoActivity.IDLE)
+        };
+
+        private Ladder() {
+            throw new AssertionError("No instances");
+        }
+
+        private static Rung withGate(
+                DinoActivity name, Supplier<MemoryModuleType<Boolean>> gate) {
+            Activity activity = name.activity();
+            return new Rung(name, activity, Optional.of(activity), gate.get());
+        }
+
+        private static Rung withoutGate(DinoActivity name) {
+            Activity activity = name.activity();
+            return new Rung(name, activity, Optional.of(activity), null);
+        }
+
+        /** The first rung that is active; idle for an activity that is not on the ladder. */
+        private static DinoActivity activeRung(Brain<?> brain) {
+            for (Rung rung : RUNGS) {
+                if (brain.isActive(rung.activity())) {
+                    return rung.name();
+                }
+            }
+            return DinoActivity.IDLE;
+        }
+
+        private static @Nullable MemoryModuleType<Boolean> gateOf(Activity activity) {
+            for (Rung rung : RUNGS) {
+                if (rung.activity().equals(activity)) {
+                    return rung.gate();
+                }
+            }
+            return null;
+        }
+
+        /**
+         * One rung.
+         *
+         * @param name what the clients hear of it
+         * @param activity its activity in the brain
+         * @param answer the activity as the library wants it, made once: a pick makes no object
+         * @param gate the memory that lets it run, or null for the two groups of the library
+         */
+        private record Rung(
+                DinoActivity name,
+                Activity activity,
+                Optional<Activity> answer,
+                @Nullable MemoryModuleType<Boolean> gate) {}
     }
 }
