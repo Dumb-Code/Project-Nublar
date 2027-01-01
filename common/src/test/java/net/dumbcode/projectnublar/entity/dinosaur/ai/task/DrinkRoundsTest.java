@@ -75,6 +75,36 @@ class DrinkRoundsTest {
         assertEquals(0, sipAt(BLEND), "the first frame of the clip");
     }
 
+    /** Three clips of a drink that takes two times as long, so that they do not fill the bar. */
+    @Test
+    void aGapOfThreeClipsGivesTheWaterOfThreeClips() {
+        rounds.start(START, BLEND + CLIP, CLIP);
+
+        float sip = rounds.sip(START + BLEND + 3 * CLIP, MAX_THIRST, 2 * SECONDS_TO_FULL);
+
+        assertEquals(3 * ROUND_SIP / 2, sip, DELTA);
+        assertEquals(0, sipAt(BLEND + 3 * CLIP), DELTA, "the same ticks again");
+    }
+
+    @Test
+    void aDrinkNeverGivesMoreThanFull() {
+        rounds.start(START, BLEND + CLIP, CLIP);
+
+        assertEquals(MAX_THIRST, sipAt(BLEND + 10 * CLIP));
+    }
+
+    /** The clip goes on at a client, so the second round ends where it would have ended. */
+    @Test
+    void aLateSipDoesNotMoveTheEndOfTheNextRound() {
+        rounds.start(START, BLEND + CLIP, CLIP);
+
+        assertEquals(ROUND_SIP * 99 / 80, sipAt(BLEND + CLIP + 19), DELTA);
+
+        assertFalse(rounds.isRoundEnd(START + BLEND + 2 * CLIP - 1));
+        assertTrue(rounds.isRoundEnd(START + BLEND + 2 * CLIP));
+        assertEquals(ROUND_SIP * 61 / 80, sipAt(BLEND + 2 * CLIP), DELTA);
+    }
+
     private float sipAt(int tick) {
         return rounds.sip(START + tick, MAX_THIRST, SECONDS_TO_FULL);
     }

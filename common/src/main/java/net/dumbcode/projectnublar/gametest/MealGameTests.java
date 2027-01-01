@@ -6,6 +6,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.task.EatFromMeatFeeder;
 import net.dumbcode.projectnublar.gametest.GrowthGameTests.RecordChange;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
@@ -14,8 +15,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.behavior.Behavior;
 import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -39,6 +42,9 @@ import org.jetbrains.annotations.Nullable;
 public final class MealGameTests {
     private static final BlockPos FEEDER = new BlockPos(13, 1, 12);
 
+    /** The feeder of a second animal, which stands 6 blocks beside the first one. */
+    private static final BlockPos SECOND_FEEDER = new BlockPos(13, 1, 18);
+
     /** Where an animal starts that walks to the feeder. */
     private static final BlockPos ON_ITS_WAY = new BlockPos(5, 1, 12);
 
@@ -56,6 +62,9 @@ public final class MealGameTests {
 
     /** Several pieces of food fill the rest of this bar. */
     private static final float VERY_HUNGRY_SHARE = 0.5F;
+
+    /** Three pieces of beef leave a Velociraptor with this bar hungry. */
+    private static final float HUNGRY_AFTER_THREE_SHARE = 0.25F;
 
     /** The save key of the hunger bar. The data names no maximum, so it holds percents. */
     static final String HUNGER_BAR_KEY = "hunger_bar";
@@ -330,6 +339,116 @@ public final class MealGameTests {
                 .thenSucceed();
     }
 
+    // A brain that does not run in every tick.
+
+    /** The same food for two animals, and the same hunger: one brain runs in every tick. */
+    public static void aMealOnABrainOfEvery7thTickGivesTheHungerOfAMealOnEveryTick(
+            GameTestHelper helper) {
+        PlacedBlocks blocks = prepareTwoFeeders(helper);
+        SkippingEater onEach = new SkippingEater(helper, FEEDER, 1);
+        SkippingEater onEvery7th = new SkippingEater(helper, SECOND_FEEDER, 7);
+        float[] mostApart = new float[1];
+        helper.onEachTick(() -> {
+            onEach.brainTick();
+            onEvery7th.brainTick();
+            mostApart[0] = Math.max(mostApart[0], Math.abs(onEach.rise() - onEvery7th.rise()));
+        });
+        blocks.startSequence()
+                .thenExecute(() -> {
+                    onEach.appears(PIECES, VERY_HUNGRY_SHARE);
+                    onEvery7th.appears(PIECES, VERY_HUNGRY_SHARE);
+                })
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            onEach.begins();
+                            onEvery7th.begins();
+                        })
+                .thenWaitUntil(() -> {
+                    onEach.assertIsDone();
+                    onEvery7th.assertIsDone();
+                })
+                .thenExecute(() -> {
+                    helper.assertTrue(
+                            mostApart[0] <= BEEF_POINTS + 0.01F,
+                            "the two bars were " + mostApart[0] + " points apart");
+                    onEach.assertLeft(PIECES - 3);
+                    onEvery7th.assertLeft(PIECES - 3);
+                    onEvery7th.assertRoseBy(onEach.rise());
+                })
+                .thenSucceed();
+    }
+
+    /** Something ends one of two meals. The other one goes on, and its animal gets its bite. */
+    public static void aMealThatIsCutBeforeItsFirstBiteGivesNothing(GameTestHelper helper) {
+        PlacedBlocks blocks = prepareTwoFeeders(helper);
+        SkippingEater cut = new SkippingEater(helper, FEEDER, 7);
+        SkippingEater goesOn = new SkippingEater(helper, SECOND_FEEDER, 7);
+        helper.onEachTick(() -> {
+            cut.brainTick();
+            goesOn.brainTick();
+        });
+        blocks.startSequence()
+                .thenExecute(() -> {
+                    cut.appears(PIECES, VERY_HUNGRY_SHARE);
+                    goesOn.appears(PIECES, VERY_HUNGRY_SHARE);
+                })
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            cut.begins();
+                            goesOn.begins();
+                        })
+                .thenWaitUntil(() -> {
+                    cut.assertEats();
+                    goesOn.assertEats();
+                })
+                .thenExecuteAfter(BEFORE_A_BITE_TICKS, cut::isCut)
+                .thenExecuteAfter(
+                        NO_BITE_TICKS,
+                        () -> {
+                            cut.assertAte(0);
+                            goesOn.assertAte(1);
+                        })
+                .thenSucceed();
+    }
+
+    /** Both brains miss the ticks of three bites. One feeder holds one piece, the other three. */
+    public static void aLateBrainTickAtAFeederWithOnePieceLandsOneBiteAndNotASecond(
+            GameTestHelper helper) {
+        PlacedBlocks blocks = prepareTwoFeeders(helper);
+        SkippingEater atOnePiece = new SkippingEater(helper, FEEDER, 1);
+        SkippingEater atThree = new SkippingEater(helper, SECOND_FEEDER, 1);
+        blocks.startSequence()
+                .thenExecute(() -> {
+                    atOnePiece.appears(1, HUNGRY_AFTER_THREE_SHARE);
+                    atThree.appears(3, HUNGRY_AFTER_THREE_SHARE);
+                })
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            atOnePiece.begins();
+                            atThree.begins();
+                        })
+                .thenWaitUntil(() -> {
+                    atOnePiece.brainTick();
+                    atThree.brainTick();
+                    atOnePiece.assertEats();
+                    atThree.assertEats();
+                })
+                .thenExecuteAfter(
+                        BLEND_TICKS + 3 * BITE_TICKS + BEFORE_A_BITE_TICKS,
+                        () -> {
+                            atOnePiece.assertRoseBy(0);
+                            atThree.assertRoseBy(0);
+                            atOnePiece.brainTick();
+                            atThree.brainTick();
+                            atOnePiece.assertAte(1);
+                            atThree.assertAte(3);
+                        })
+                .thenSucceed();
+    }
+
     // The body.
 
     /**
@@ -437,6 +556,11 @@ public final class MealGameTests {
         return blocks;
     }
 
+    /** {@link #prepare} with a second feeder, for two animals that eat at the same time. */
+    private static PlacedBlocks prepareTwoFeeders(GameTestHelper helper) {
+        return prepare(helper).meatFeeder(SECOND_FEEDER);
+    }
+
     /** Runs the steps for one species after the other, each at a full feeder. */
     private static void eachSpecies(
             GameTestHelper helper, BiConsumer<PlacedBlocks.Steps, Eater> scene) {
@@ -467,6 +591,123 @@ public final class MealGameTests {
     private static void assertLeft(GameTestHelper helper, int pieces) {
         helper.assertValueEqual(
                 feeder(helper).getItem(0).getCount(), pieces, "the food in the feeder");
+    }
+
+    /**
+     * A Velociraptor at a feeder of its own, whose brain runs in each so many ticks. It has no AI,
+     * so the meal that the test drives is all that it does.
+     */
+    private static final class SkippingEater {
+        private final GameTestHelper helper;
+        private final BlockPos feederPos;
+        private final int stride;
+        private final EatFromMeatFeeder<Dinosaur> meal = new EatFromMeatFeeder<>();
+        private @Nullable Dinosaur animal;
+        private int pieces;
+        private float firstBar;
+
+        /** The ticks since the start of its meal. */
+        private int ticks;
+
+        SkippingEater(GameTestHelper helper, BlockPos feederPos, int stride) {
+            this.helper = helper;
+            this.feederPos = feederPos;
+            this.stride = stride;
+        }
+
+        /** It stands at its feeder, which holds so many pieces of beef. */
+        void appears(int beef, float hungerShare) {
+            this.helper.setTime(DrinkGameTests.MORNING);
+            this.pieces = beef;
+            this.box().clearContent();
+            this.box().setItem(0, new ItemStack(Items.BEEF, beef));
+            this.box().setTexture(true);
+
+            CompoundTag needs = DrinkGameTests.savedNeeds(DrinkGameTests.FULL_PERCENT);
+            needs.putFloat(HUNGER_BAR_KEY, 100 * hungerShare);
+            this.animal =
+                    WalkScenes.loadDinosaur(
+                            this.helper, VELOCIRAPTOR.type.get(), needs, this.feederPos.west(3));
+            this.animal.setNoAi(true);
+            WalkScenes.face(this.animal, Direction.EAST.toYRot());
+            double away = SIDE_BLOCKS + this.animal.bodyBox().width() / 2.0;
+            Vec3 food = Vec3.atBottomCenterOf(this.feederPos);
+            this.animal.setPos(this.helper.absoluteVec(food.subtract(away, 0, 0)));
+        }
+
+        /** Starts the meal. The first tick of the animal has set its bars. */
+        void begins() {
+            this.firstBar = DinoNeedsUtils.getCurrentHunger(this.animal);
+            BrainUtil.setMemory(
+                    this.animal,
+                    MemoryModuleTypeInit.HAS_FOUND_FEEDER.get(),
+                    this.helper.absolutePos(this.feederPos));
+            ServerLevel level = this.helper.getLevel();
+            this.helper.assertTrue(
+                    this.meal.tryStart(level, this.animal, level.getGameTime()),
+                    "the meal does not start");
+        }
+
+        /** One tick of the world. The brain runs in each {@link #stride}th of them. */
+        void brainTick() {
+            if (this.meal.getStatus() != Behavior.Status.RUNNING) {
+                return;
+            }
+            this.ticks++;
+            if (this.ticks % this.stride == 0) {
+                ServerLevel level = this.helper.getLevel();
+                this.meal.tickOrStop(level, this.animal, level.getGameTime());
+            }
+        }
+
+        /** As when the animal leaves the activity of the meal. */
+        void isCut() {
+            ServerLevel level = this.helper.getLevel();
+            this.meal.doStop(level, this.animal, level.getGameTime());
+        }
+
+        /** The points that its bar rose by; 0 before the meal. */
+        float rise() {
+            return this.ticks == 0
+                    ? 0
+                    : DinoNeedsUtils.getCurrentHunger(this.animal) - this.firstBar;
+        }
+
+        void assertEats() {
+            this.helper.assertTrue(this.animal.isEating(), "its clip does not play yet");
+        }
+
+        void assertIsDone() {
+            this.helper.assertTrue(
+                    this.ticks > 0 && this.meal.getStatus() == Behavior.Status.STOPPED,
+                    "the meal is not over");
+        }
+
+        /** So many pieces went from the feeder, and all of them into the bar. */
+        void assertAte(int eaten) {
+            this.assertLeft(this.pieces - eaten);
+            this.assertRoseBy(eaten * BEEF_POINTS);
+        }
+
+        void assertLeft(int beef) {
+            this.helper.assertValueEqual(
+                    this.box().getItem(0).getCount(),
+                    beef,
+                    "the beef at the brain of stride " + this.stride);
+        }
+
+        void assertRoseBy(float points) {
+            GrowthGameTests.assertNear(
+                    this.helper,
+                    this.rise(),
+                    points,
+                    0.01,
+                    "the food of the brain of stride " + this.stride);
+        }
+
+        private DinosaurFeederBlockEntity box() {
+            return this.helper.getBlockEntity(this.feederPos, DinosaurFeederBlockEntity.class);
+        }
     }
 
     /** An animal of one species at its meal, and what a client sees of it in each tick. */

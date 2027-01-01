@@ -7,8 +7,9 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.task;
  * <p>The bites are counted from the first frame of the clip and go on across the rounds, so a clip
  * of any length gives one bite each 3 seconds. The blend into the clip holds no bite.
  *
- * <p>A bite and a round end are true in one tick only, so a caller that needs each of them asks in
- * every tick. A clock that was never started is over. For the game thread only.
+ * <p>A caller need not ask in every tick: one that comes late gets each bite that fell due since it
+ * asked last, and it finds the end of a round that has passed. A clock that was never started is
+ * over. For the game thread only.
  */
 public final class MealRounds {
     /** The clip time from one bite to the next, in ticks. */
@@ -32,6 +33,9 @@ public final class MealRounds {
 
     private int clipTicks = 1;
 
+    /** The game time of the next bite. */
+    private long nextBite;
+
     private long endTick = ENDED;
 
     /**
@@ -50,12 +54,24 @@ public final class MealRounds {
 
         this.clipStart = now + firstTicks - clipTicks;
         this.clipTicks = clipTicks;
+        this.nextBite = this.clipStart + BITE_TICKS;
         this.endTick = NO_END;
     }
 
-    /** Returns whether a bite lands in this tick. None does after {@link #finish} or a stop. */
-    public boolean isBiteDue(long now) {
-        return this.endTick == NO_END && isWholeCount(now - this.clipStart, BITE_TICKS);
+    /**
+     * Returns how many bites fell due up to {@code now} that no earlier call returned. Each bite
+     * comes out once: the caller lands it, or it is lost. There is none after {@link #finish} or a
+     * stop.
+     *
+     * @param now the game time
+     */
+    public int bitesDue(long now) {
+        if (this.endTick != NO_END || now < this.nextBite) {
+            return 0;
+        }
+        int due = 1 + (int) ((now - this.nextBite) / BITE_TICKS);
+        this.nextBite += (long) due * BITE_TICKS;
+        return due;
     }
 
     /**
@@ -81,20 +97,11 @@ public final class MealRounds {
         this.endTick = ENDED;
     }
 
-    /** Returns whether this is the last tick of a round of the meal. A stopped meal has none. */
-    public boolean isRoundEnd(long now) {
-        return now <= this.endTick && isWholeCount(now - this.clipStart, this.clipTicks);
-    }
-
     /**
      * Returns whether the meal is over: after {@link #stop}, and from the end of the round in which
      * {@link #finish} was called.
      */
     public boolean isOver(long now) {
         return now >= this.endTick;
-    }
-
-    private static boolean isWholeCount(long clipTime, int period) {
-        return clipTime > 0 && clipTime % period == 0;
     }
 }

@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action;
 
 import net.dumbcode.projectnublar.block.entity.BlockEntityElectricFence;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.DelayedOnce;
 import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoAnimationUtils;
@@ -12,7 +13,6 @@ import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.pattern.BlockInWorld;
 import net.minecraft.world.phys.Vec3;
-import net.tslat.smartbrainlib.api.core.behaviour.base.DelayedBehaviour;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
 import net.tslat.smartbrainlib.registry.SBLMemoryTypes;
 import net.tslat.smartbrainlib.util.BrainUtil;
@@ -21,7 +21,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.Set;
 
-public class BreakFenceBehaviour<E extends Dinosaur> extends DelayedBehaviour<E> {
+public class BreakFenceBehaviour<E extends Dinosaur> extends DelayedOnce<E> {
     private static final MemoryTest MEMORY_REQUIREMENTS = MemoryTest.builder(1).hasMemory(MemoryModuleTypeInit.WANTS_TO_BREAK_FENCE.get());
 
     @Nullable
@@ -65,7 +65,7 @@ public class BreakFenceBehaviour<E extends Dinosaur> extends DelayedBehaviour<E>
     }
 
     @Override
-    protected void doDelayedAction(E entity) {
+    protected void actOnce(E entity) {
         if (entity.level() instanceof ServerLevel level && this.targetFencePos != null) {
             BlockEntity blockEntity = level.getBlockEntity(this.targetFencePos);
             if (blockEntity instanceof BlockEntityElectricFence fence
@@ -81,7 +81,7 @@ public class BreakFenceBehaviour<E extends Dinosaur> extends DelayedBehaviour<E>
 
     /**
      * Each end takes the attack pose away, also that of a fight that is over before the blow: then
-     * no delayed action runs.
+     * the fence stays whole.
      */
     @Override
     protected void stop(E entity) {

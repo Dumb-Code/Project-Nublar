@@ -1,13 +1,13 @@
 package net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action;
 
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.DelayedOnce;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.registry.SoundInit;
 import net.dumbcode.projectnublar.util.DinoAnimationUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.behavior.declarative.MemoryCondition;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
-import net.tslat.smartbrainlib.api.core.behaviour.base.DelayedBehaviour;
 import net.tslat.smartbrainlib.library.object.MemoryTest;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
@@ -15,7 +15,7 @@ import java.util.Set;
 
 // TODO(DEAD): commented out of Dinosaur.getCoreTasks() ("needs to be made more situational");
 // not wired into any activity group. Left unwired on purpose.
-public class ThreatDisplay<E extends Dinosaur> extends DelayedBehaviour<E> {
+public class ThreatDisplay<E extends Dinosaur> extends DelayedOnce<E> {
     private static final MemoryTest MEMORY_REQUIREMENTS = MemoryTest.builder(1).hasMemory(MemoryModuleType.NEAREST_LIVING_ENTITIES);
     /** The roar of an adult: 10 is heard 160 blocks away. A younger animal roars at its growth volume of it. */
     private static final float ADULT_ROAR_VOLUME = 10.0F;
@@ -44,7 +44,17 @@ public class ThreatDisplay<E extends Dinosaur> extends DelayedBehaviour<E> {
     }
 
     @Override
-    protected void doDelayedAction(E entity) {
+    protected void actOnce(E entity) {
+        endRoar(entity);
+    }
+
+    /** Also a roar that something cuts leaves no pose and no wish to roar. */
+    @Override
+    protected void stop(E entity) {
+        endRoar(entity);
+    }
+
+    private static void endRoar(Dinosaur entity) {
         DinoAnimationUtils.setAnimationState(entity, "roar", false);
         BrainUtil.clearMemory(entity, MemoryModuleTypeInit.IS_ROARING.get());
     }

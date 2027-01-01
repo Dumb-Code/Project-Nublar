@@ -19,7 +19,9 @@ import org.jetbrains.annotations.Nullable;
 /**
  * A meal of whole rounds of the eat clip, with one piece of food each 3 seconds ({@link
  * MealRounds}): the animal comes to a stand at its food, and then it eats until it is full or the
- * food is gone. The round of the last piece plays to its end.
+ * food is gone. The round of the last piece plays to its end. A brain that does not run in every
+ * tick takes the bites that fell due since its last tick one after the other, so the animal eats as
+ * much.
  *
  * <p>The meal ends at once when somebody takes the food away, when the animal cannot eat it any
  * more from where it stands ({@link ActReach#canAct}), and when a hit or a startle takes the place
@@ -138,9 +140,7 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
     protected void tick(E animal) {
         long now = animal.level().getGameTime();
         if (animal.isEating()) {
-            if (this.rounds.isBiteDue(now)) {
-                this.bite(animal, now);
-            }
+            this.takeBites(animal, now);
         } else if (this.hasSettled(animal, now)) {
             ActionClips.Round round =
                     ActionClips.startMeal(animal, this.isFoodHigh(), TICKS_WITHOUT_CLIP);
@@ -163,6 +163,14 @@ abstract class RoundMeal<E extends Dinosaur> extends ExtendedBehaviour<E> {
             this.spotTime = now;
         }
         return now >= this.clipTime || now - this.spotTime >= WalkToNearestFeeder.STILL_TICKS;
+    }
+
+    /** A bite that ends the meal is the last one: the others that fell due are lost. */
+    private void takeBites(E animal, long now) {
+        int due = this.rounds.bitesDue(now);
+        for (int taken = 0; taken < due && !this.hasHadEnough; taken++) {
+            this.bite(animal, now);
+        }
     }
 
     private void bite(E animal, long now) {

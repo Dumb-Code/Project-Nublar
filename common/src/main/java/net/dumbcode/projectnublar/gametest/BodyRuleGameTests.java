@@ -14,8 +14,12 @@ import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.NeedState;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.BiteAttack;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.BreakFenceBehaviour;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.action.ThreatDisplay;
 import net.dumbcode.projectnublar.gametest.GrowthGameTests.RecordChange;
 import net.dumbcode.projectnublar.gametest.RecordingRaptor.SoundPlayed;
+import net.dumbcode.projectnublar.registry.BlockInit;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
@@ -41,6 +45,8 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.behavior.Behavior;
+import net.minecraft.world.entity.ai.behavior.BehaviorControl;
 import net.minecraft.world.entity.ai.behavior.EntityTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
@@ -55,8 +61,10 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.pattern.BlockInWorld;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
+import net.tslat.smartbrainlib.registry.SBLMemoryTypes;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
 /**
@@ -956,6 +964,218 @@ public final class BodyRuleGameTests {
         void end() {
             this.hunter.discard();
             this.prey.discard();
+        }
+    }
+
+    // An act that comes a while after its start, on a brain that does not run in every tick.
+
+    /** The ticks between two runs of a brain: 1 for one that skips none. */
+    private static final int[] BRAIN_STRIDES = {1, 2, 3, 7, 20};
+
+    /** A stride that has neither the tick of the blow nor that of the end of a roar. */
+    private static final int ODD_STRIDE = 7;
+
+    /** The ticks from the start of a bite, or of the blow at a fence, to its damage. */
+    private static final int BLOW_TICKS = 20;
+
+    private static final int ROAR_TICKS = 34;
+
+    /** Longer than each of these acts. */
+    private static final int ACT_LIMIT_TICKS = 100;
+
+    /** From the feet of the hunter to those of the pig: in its reach, and far out of it. */
+    private static final double BITE_BLOCKS = 1.1;
+
+    private static final double NO_BITE_BLOCKS = 5;
+
+    /** From the middle of a wire to an animal beside it: near enough to break the wire. */
+    private static final double BESIDE_WIRE = 1.1;
+
+    /** On each stride the pig loses what one bite on a brain of every tick takes. */
+    public static void aBiteOnASkippingBrainLandsOnce(GameTestHelper helper) {
+        Dinosaur hunter = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        Pig pig = spawnToughPig(helper);
+        float oneBite = healthLostToABite(helper, hunter, pig, 1, BITE_BLOCKS);
+        helper.assertTrue(oneBite > 0, "a bite on a brain of every tick misses");
+        for (int stride : BRAIN_STRIDES) {
+            helper.assertValueEqual(
+                    healthLostToABite(helper, hunter, pig, stride, BITE_BLOCKS),
+                    oneBite,
+                    "the health that a bite takes, a brain run each " + stride + " ticks");
+        }
+        helper.succeed();
+    }
+
+    /** The pig is in reach at the start of each bite. Where it stays there, one bite hurts it. */
+    public static void aBiteAtPreyThatLeftItsReachInTheDelayDoesNoDamage(GameTestHelper helper) {
+        Dinosaur hunter = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        Pig pig = spawnToughPig(helper);
+        float oneBite = healthLostToABite(helper, hunter, pig, 1, BITE_BLOCKS);
+        helper.assertTrue(oneBite > 0, "a bite on a brain of every tick misses");
+        for (int stride : BRAIN_STRIDES) {
+            String who = ", a brain run each " + stride + " ticks";
+            helper.assertValueEqual(
+                    healthLostToABite(helper, hunter, pig, stride, NO_BITE_BLOCKS),
+                    0F,
+                    "the health of a pig that went away" + who);
+            helper.assertValueEqual(
+                    healthLostToABite(helper, hunter, pig, stride, BITE_BLOCKS),
+                    oneBite,
+                    "the health of a pig that stayed" + who);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Returns the health that the pig loses to one bite. It stands before the mouth at the start.
+     *
+     * @param stride the ticks between two runs of the brain of the hunter
+     * @param blocksInTheDelay how far away the pig is from the start of the bite on
+     */
+    private static float healthLostToABite(
+            GameTestHelper helper, Dinosaur hunter, Pig pig, int stride, double blocksInTheDelay) {
+        pig.setHealth(pig.getMaxHealth());
+        pig.setPos(hunter.position().add(BITE_BLOCKS, 0, 0));
+        BrainUtil.setTargetOfEntity(hunter, pig);
+        BrainUtil.clearMemory(hunter, MemoryModuleType.ATTACK_COOLING_DOWN);
+        SkippingBrain brain = new SkippingBrain(helper, hunter, new BiteAttack(BLOW_TICKS), stride);
+        pig.setPos(hunter.position().add(blocksInTheDelay, 0, 0));
+        while (brain.isBusy()) {
+            // Without this a second bite in the same tick of the server would not hurt.
+            pig.invulnerableTime = 0;
+            brain.run();
+            helper.assertTrue(
+                    brain.ticks >= BLOW_TICKS || pig.getHealth() == pig.getMaxHealth(),
+                    "the bite lands after " + brain.ticks + " ticks");
+        }
+        return pig.getMaxHealth() - pig.getHealth();
+    }
+
+    /** The hunter stands at the wires, and the test gives it the wish to break them. */
+    public static void aFenceBreakOnASkippingBrainBreaksOnce(GameTestHelper helper) {
+        BlockPos wire = TargetGameTests.WIRE_POS;
+        TargetGameTests.placeElectricFence(helper);
+        CompoundTag whole = TargetGameTests.saveWire(helper);
+        Dinosaur hunter = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1);
+        hunter.setPos(helper.absoluteVec(Vec3.atBottomCenterOf(wire)).add(-BESIDE_WIRE, 0, 0));
+        BrainUtil.setMemory(hunter, MemoryModuleTypeInit.WANTS_TO_BREAK_FENCE.get(), true);
+        BrainUtil.setMemory(
+                hunter,
+                SBLMemoryTypes.NEARBY_BLOCKS.get(),
+                List.of(new BlockInWorld(helper.getLevel(), helper.absolutePos(wire), true)));
+        CountedFenceBreak act = new CountedFenceBreak();
+        SkippingBrain brain = new SkippingBrain(helper, hunter, act, ODD_STRIDE);
+        while (brain.isBusy()) {
+            brain.run();
+            boolean isWhole =
+                    helper.getBlockState(wire).is(BlockInit.ELECTRIC_FENCE.get())
+                            && TargetGameTests.saveWire(helper).equals(whole);
+            helper.assertValueEqual(
+                    isWhole,
+                    brain.ticks < BLOW_TICKS,
+                    "the fence is whole after " + brain.ticks + " ticks");
+        }
+        helper.assertValueEqual(act.blows, 1, "the blows at the fence");
+        helper.succeed();
+    }
+
+    /** Counts its blows: the second one at a broken fence would change nothing that shows. */
+    private static final class CountedFenceBreak extends BreakFenceBehaviour<Dinosaur> {
+        private int blows;
+
+        CountedFenceBreak() {
+            super(BLOW_TICKS);
+        }
+
+        @Override
+        protected void actOnce(Dinosaur hunter) {
+            this.blows++;
+            super.actOnce(hunter);
+        }
+    }
+
+    /** Something cuts the first roar in its middle. The second one ends by itself. */
+    public static void aCutRoarLeavesNoPoseAndNoMemory(GameTestHelper helper) {
+        RecordingRaptor raptor = recording(helper, 1);
+        SkippingBrain cut = startRoar(helper, raptor);
+        while (cut.ticks < ROAR_TICKS / 2) {
+            cut.run();
+        }
+        assertRoars(helper, raptor, true, "before the cut");
+        cut.cut();
+        assertRoars(helper, raptor, false, "after the cut");
+
+        SkippingBrain whole = startRoar(helper, raptor);
+        while (whole.ticks + ODD_STRIDE < ROAR_TICKS) {
+            whole.run();
+            assertRoars(helper, raptor, true, "after " + whole.ticks + " ticks");
+        }
+        whole.run();
+        assertRoars(helper, raptor, false, "after " + whole.ticks + " ticks");
+        helper.succeed();
+    }
+
+    private static SkippingBrain startRoar(GameTestHelper helper, Dinosaur animal) {
+        BrainUtil.setMemory(animal, MemoryModuleTypeInit.IS_ROARING.get(), true);
+        // A roar needs a living body in sight. Who it is does not count.
+        BrainUtil.setMemory(animal, MemoryModuleType.NEAREST_LIVING_ENTITIES, List.of(animal));
+        return new SkippingBrain(helper, animal, new ThreatDisplay<>(ROAR_TICKS), ODD_STRIDE);
+    }
+
+    private static void assertRoars(
+            GameTestHelper helper, Dinosaur animal, boolean expected, String when) {
+        helper.assertValueEqual(animal.isRoaring(), expected, "the roar pose " + when);
+        helper.assertValueEqual(
+                BrainUtil.hasMemory(animal, MemoryModuleTypeInit.IS_ROARING.get()),
+                expected,
+                "the wish to roar " + when);
+    }
+
+    /**
+     * A brain with one behaviour, which it runs in each so many ticks. The test gives it the time,
+     * so a whole act fits into one tick of the server. The animal has no AI, so its own brain does
+     * nothing.
+     */
+    private static final class SkippingBrain {
+        private final GameTestHelper helper;
+        private final Dinosaur animal;
+        private final BehaviorControl<? super Dinosaur> act;
+        private final int stride;
+        private final long start;
+
+        /** The ticks since the start of the act. */
+        private int ticks;
+
+        /** Starts the act. */
+        SkippingBrain(
+                GameTestHelper helper,
+                Dinosaur animal,
+                BehaviorControl<? super Dinosaur> act,
+                int stride) {
+            this.helper = helper;
+            this.animal = animal;
+            this.act = act;
+            this.stride = stride;
+            this.start = helper.getLevel().getGameTime();
+            helper.assertTrue(
+                    act.tryStart(helper.getLevel(), animal, this.start), act + " does not start");
+        }
+
+        boolean isBusy() {
+            return this.act.getStatus() == Behavior.Status.RUNNING;
+        }
+
+        /** The next run of the brain. */
+        void run() {
+            this.ticks += this.stride;
+            this.helper.assertTrue(
+                    this.ticks <= ACT_LIMIT_TICKS + this.stride, this.act + " does not end");
+            this.act.tickOrStop(this.helper.getLevel(), this.animal, this.start + this.ticks);
+        }
+
+        /** As when the animal leaves the activity of the act. */
+        void cut() {
+            this.act.doStop(this.helper.getLevel(), this.animal, this.start + this.ticks);
         }
     }
 

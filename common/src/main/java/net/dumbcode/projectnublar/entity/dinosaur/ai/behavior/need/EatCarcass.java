@@ -37,7 +37,8 @@ import org.jetbrains.annotations.Nullable;
  * or the carcass is empty, it takes no more, and the round of the clip that runs plays to its end.
  * The clip ends at once when the carcass is taken away or the animal cannot eat it any more from
  * where it stands ({@link ActReach#canAct}), and when a hit or a startle takes its place. After a
- * hit the animal begins a new meal.
+ * hit the animal begins a new meal. A brain that does not run in every tick takes the shares that
+ * fell due since its last tick, as in the other meals.
  *
  * <p>Cost: one entity query per hungry meat eater per second, so it grows in a straight line with
  * their number. The searches spread over the ticks as the animals got hungry, and after a load by
@@ -343,13 +344,19 @@ public class EatCarcass<E extends Dinosaur> extends ExtendedBehaviour<E> {
     }
 
     /**
-     * Takes a share when it is time for one. With enough, or with no meat left, it takes none and
-     * no new round begins.
+     * Takes each share that fell due, one after the other. With enough, or with no meat left, it
+     * takes none and no new round begins.
      */
     private void eat(E animal, long now) {
-        if (now >= this.nextBiteTime && this.canEat(animal)) {
-            this.nextBiteTime = now + BITE_TICKS;
-            DinoNeedsUtils.feedAmount(animal, this.carcass.takeShare());
+        // A tick after the end of a round is in the next one: else the meal would have ended.
+        while (now > this.roundEndTime) {
+            this.roundEndTime += this.clipTicks;
+        }
+        while (now >= this.nextBiteTime) {
+            this.nextBiteTime += BITE_TICKS;
+            if (this.canEat(animal)) {
+                DinoNeedsUtils.feedAmount(animal, this.carcass.takeShare());
+            }
         }
         // After the bite: the last one can come in the last tick of a round.
         if (now >= this.roundEndTime && this.canEat(animal)) {

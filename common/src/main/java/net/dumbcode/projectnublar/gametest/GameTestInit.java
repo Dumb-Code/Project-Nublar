@@ -2270,6 +2270,14 @@ public final class GameTestInit {
                 () -> BodyRuleGameTests::aLookAtAPlayerDoesNotTurnTheBody);
         TEST_FUNCTIONS.register("thebitestartsandstopsthechaseattodaysreach",
                 () -> BodyRuleGameTests::theBiteStartsAndStopsTheChaseAtTodaysReach);
+        TEST_FUNCTIONS.register("abiteonaskippingbrainlandsonce",
+                () -> BodyRuleGameTests::aBiteOnASkippingBrainLandsOnce);
+        TEST_FUNCTIONS.register("abiteatpreythatleftitsreachinthedelaydoesnodamage",
+                () -> BodyRuleGameTests::aBiteAtPreyThatLeftItsReachInTheDelayDoesNoDamage);
+        TEST_FUNCTIONS.register("afencebreakonaskippingbrainbreaksonce",
+                () -> BodyRuleGameTests::aFenceBreakOnASkippingBrainBreaksOnce);
+        TEST_FUNCTIONS.register("acutroarleavesnoposeandnomemory",
+                () -> BodyRuleGameTests::aCutRoarLeavesNoPoseAndNoMemory);
         TEST_FUNCTIONS.register("aplayerkillofeachadultgivesitsexperience",
                 () -> BodyRuleGameTests::aPlayerKillOfEachAdultGivesItsExperience);
         TEST_FUNCTIONS.register("akillbyfalldamagewithnoplayerhitgivesnone",
@@ -3135,6 +3143,8 @@ public final class GameTestInit {
                 () -> DrinkGameTests::theClipStartsOnAStandingBody);
         TEST_FUNCTIONS.register("ananimalthatistakenawayfromitswaterdrinksnomore",
                 () -> DrinkGameTests::anAnimalThatIsTakenAwayFromItsWaterDrinksNoMore);
+        TEST_FUNCTIONS.register("adrinkonabrainofevery20thtickfillsthebarasfastasoneverytick",
+                () -> DrinkGameTests::aDrinkOnABrainOfEvery20thTickFillsTheBarAsFastAsOnEveryTick);
         TEST_FUNCTIONS.register("atiredthirstyswimmerdoesnotdrinkbeforeitisonitsfirstbank",
                 () -> SwimEffortGameTests::aTiredThirstySwimmerDoesNotDrinkBeforeItIsOnItsFirstBank);
         TEST_FUNCTIONS.register("aloneanimalstandsbetweentwostrolls",
@@ -3211,6 +3221,12 @@ public final class GameTestInit {
                 () -> MealGameTests::anAnimalThatOthersHoldBackEatsFromTheGround);
         TEST_FUNCTIONS.register("alongstayafteramealandadrinkkeepstheanimalthere",
                 () -> MealGameTests::aLongStayAfterAMealAndADrinkKeepsTheAnimalThere);
+        TEST_FUNCTIONS.register("amealonabrainofevery7thtickgivesthehungerofamealoneverytick",
+                () -> MealGameTests::aMealOnABrainOfEvery7thTickGivesTheHungerOfAMealOnEveryTick);
+        TEST_FUNCTIONS.register("amealthatiscutbeforeitsfirstbitegivesnothing",
+                () -> MealGameTests::aMealThatIsCutBeforeItsFirstBiteGivesNothing);
+        TEST_FUNCTIONS.register("alatebraintickatafeederwithonepiecelandsonebiteandnotasecond",
+                () -> MealGameTests::aLateBrainTickAtAFeederWithOnePieceLandsOneBiteAndNotASecond);
         // F1.15 D6c: a meal from a carcass ends with its clip.
         TEST_FUNCTIONS.register("afullanimalfinishesitsround",
                 () -> CarcassGameTests::aFullAnimalFinishesItsRound);

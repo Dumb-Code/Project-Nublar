@@ -5,6 +5,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 import net.dumbcode.projectnublar.api.dinosaur.WaterMotion.Mode;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.ai.task.Drink;
 import net.dumbcode.projectnublar.registry.EntityInit;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -13,9 +14,11 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.behavior.Behavior;
 import net.minecraft.world.entity.ai.behavior.BlockPosTracker;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
@@ -91,6 +94,15 @@ public final class DrinkGameTests {
 
     /** The blend into the clip. */
     private static final int BLEND_TICKS = 10;
+
+    /** The pool of a second animal, which stands 6 blocks beside the first one. */
+    private static final BlockPos SECOND_POOL = new BlockPos(13, 0, 18);
+
+    /** The ticks between two runs of a brain that skips the others. */
+    private static final int BRAIN_STRIDE = 20;
+
+    /** Three rounds of 142 ticks fill a Triceratops. The last runs of a late brain have room. */
+    private static final int THREE_ROUNDS_TICKS = BLEND_TICKS + 3 * 142 + 2 * BRAIN_STRIDE;
 
     /** The least move of a body in one tick that a client shows as a walk, in blocks. */
     private static final double WALK_BLOCKS = 0.015;
@@ -457,6 +469,61 @@ public final class DrinkGameTests {
                                 }));
     }
 
+    /**
+     * Two Triceratops with the same thirst. Their clips begin in one tick, and from then on one
+     * brain runs in every 20th tick only. In each of these its bar is as full as the other one, but
+     * for the water of 20 ticks.
+     */
+    public static void aDrinkOnABrainOfEvery20thTickFillsTheBarAsFastAsOnEveryTick(
+            GameTestHelper helper) {
+        WalkScenes.requireClockChangeAllowed(helper);
+        WalkScenes.removeLeftoverDinosaurs(helper);
+        PlacedBlocks pools =
+                new PlacedBlocks(helper)
+                        .water(POOL.getX(), POOL.getZ())
+                        .water(SECOND_POOL.getX(), SECOND_POOL.getZ());
+        DrivenDrinker onEach = new DrivenDrinker(helper, POOL);
+        DrivenDrinker onEvery20th = new DrivenDrinker(helper, SECOND_POOL);
+        int[] ticks = new int[1];
+        pools.startSequence()
+                .thenExecute(() -> {
+                    onEach.appears();
+                    onEvery20th.appears();
+                })
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            onEach.begins();
+                            onEvery20th.begins();
+                        })
+                .thenWaitUntil(() -> {
+                    onEach.runBrain();
+                    onEvery20th.runBrain();
+                    onEach.assertDrinks();
+                    onEvery20th.assertDrinks();
+                })
+                .thenExecuteFor(
+                        THREE_ROUNDS_TICKS,
+                        () -> {
+                            ticks[0]++;
+                            onEach.runBrain();
+                            if (ticks[0] % BRAIN_STRIDE == 0) {
+                                onEvery20th.runBrain();
+                                GrowthGameTests.assertNear(
+                                        helper,
+                                        onEvery20th.bar(),
+                                        onEach.bar(),
+                                        onEach.pointsOf(BRAIN_STRIDE),
+                                        "the bar of the late brain after " + ticks[0] + " ticks");
+                            }
+                        })
+                .thenExecute(() -> {
+                    onEach.assertIsFull();
+                    onEvery20th.assertIsFull();
+                })
+                .thenSucceed();
+    }
+
     /** Runs the steps for one species after the other, each at a new pool. */
     private static void eachSpecies(
             GameTestHelper helper, BiConsumer<GameTestSequence, Drinker> scene) {
@@ -697,6 +764,75 @@ public final class DrinkGameTests {
     /** The drink spot that the animal's brain holds, or null. */
     private static @Nullable BlockPos foundWater(Dinosaur animal) {
         return BrainUtil.getMemory(animal, MemoryModuleTypeInit.HAS_FOUND_WATER.get());
+    }
+
+    /**
+     * A thirsty Triceratops at a pool of its own, whose brain runs when the test says so. It has no
+     * AI, so its drink is all that it does.
+     */
+    private static final class DrivenDrinker {
+        /** The clip time that fills an empty bar. */
+        private static final double SECONDS_TO_FULL = 21;
+
+        private final GameTestHelper helper;
+        private final BlockPos pool;
+        private final Drink<Dinosaur> drink = new Drink<>();
+        private @Nullable Dinosaur animal;
+
+        DrivenDrinker(GameTestHelper helper, BlockPos pool) {
+            this.helper = helper;
+            this.pool = pool;
+        }
+
+        void appears() {
+            this.helper.setTime(MORNING);
+            this.animal =
+                    load(
+                            this.helper,
+                            EntityInit.TRICERATOPS.get(),
+                            VERY_THIRSTY_PERCENT,
+                            this.pool.offset(-1, 1, 0));
+            this.animal.setNoAi(true);
+            WalkScenes.face(this.animal, Direction.EAST.toYRot());
+        }
+
+        /** Starts the drink. The first tick of the animal has set its bars. */
+        void begins() {
+            BrainUtil.setMemory(
+                    this.animal,
+                    MemoryModuleTypeInit.HAS_FOUND_WATER.get(),
+                    this.helper.absolutePos(this.pool));
+            ServerLevel level = this.helper.getLevel();
+            this.helper.assertTrue(
+                    this.drink.tryStart(level, this.animal, level.getGameTime()),
+                    "the drink does not start");
+        }
+
+        void runBrain() {
+            if (this.drink.getStatus() == Behavior.Status.RUNNING) {
+                ServerLevel level = this.helper.getLevel();
+                this.drink.tickOrStop(level, this.animal, level.getGameTime());
+            }
+        }
+
+        float bar() {
+            return DinoNeedsUtils.getCurrentThirst(this.animal);
+        }
+
+        /** The thirst points for so many ticks of the clip. */
+        double pointsOf(int ticks) {
+            return DinoNeedsUtils.getMaxThirst(this.animal) * ticks / (20 * SECONDS_TO_FULL);
+        }
+
+        void assertDrinks() {
+            this.helper.assertTrue(this.animal.isDrinking(), "its clip does not play yet");
+        }
+
+        void assertIsFull() {
+            this.helper.assertTrue(
+                    DinoNeedsUtils.isThirstFull(this.animal), "its bar is at " + this.bar());
+            this.helper.assertFalse(this.animal.isDrinking(), "it drinks on");
+        }
     }
 
     /** An animal of one species at its drink, and what a client sees of it in each tick. */
