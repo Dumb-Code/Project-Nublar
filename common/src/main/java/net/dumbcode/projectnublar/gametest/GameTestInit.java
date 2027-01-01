@@ -1243,6 +1243,8 @@ public final class GameTestInit {
         TEST_FUNCTIONS.register("anuneditedanimalkeepstodaysstatsandsize",
                 () -> GenomeGameTests::anUneditedAnimalKeepsTodaysStatsAndSize);
         TEST_FUNCTIONS.register("areloadrebuildsonce", () -> GenomeGameTests::aReloadRebuildsOnce);
+        TEST_FUNCTIONS.register("aconfigreloadrebuildseachanimalonceatitsnextread",
+                () -> GenomeGameTests::aConfigReloadRebuildsEachAnimalOnceAtItsNextRead);
         TEST_FUNCTIONS.register("asizeeditscalestheanimal",
                 () -> GenomeGameTests::aSizeEditScalesTheAnimal);
         // The need, behaviour, breeding and survival genes (F1.5 Task 7).
@@ -2188,6 +2190,10 @@ public final class GameTestInit {
                 () -> BodyRuleGameTests::aCalmHalfTurnTakesAHatchling14TicksAndAnAdult28);
         TEST_FUNCTIONS.register("avelociraptorwithagilityplus30finishesa120degreeturninfewerticksthanonewithminus30",
                 () -> BodyRuleGameTests::aVelociraptorWithAgilityPlus30FinishesA120DegreeTurnInFewerTicksThanOneWithMinus30);
+        TEST_FUNCTIONS.register("twouneditedanimalswithoppositedrawsturnatthesamerate",
+                () -> BodyRuleGameTests::twoUneditedAnimalsWithOppositeDrawsTurnAtTheSameRate);
+        TEST_FUNCTIONS.register("theturnratefollowsachangedspreadinthesametick",
+                () -> BodyRuleGameTests::theTurnRateFollowsAChangedSpreadInTheSameTick);
         TEST_FUNCTIONS.register("awalkinganimalneverturnsfasterthanitstopturn",
                 () -> BodyRuleGameTests::aWalkingAnimalNeverTurnsFasterThanItsTopTurn);
         TEST_FUNCTIONS.register("eachspeciesatfiveageswalksthroughberrybushesunhurtandatitsopengroundspeed",

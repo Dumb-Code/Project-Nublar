@@ -42,6 +42,7 @@ import net.dumbcode.projectnublar.client.renderer.bake.DrawnSkin;
 import net.dumbcode.projectnublar.client.renderer.layer.DinoLayer;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.NublarFeatures;
+import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.data.DietReloadListener;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
@@ -142,6 +143,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.animation.DinoAnimator;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.DinoOneShots;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.OneShotAction;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.WalkLegs;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.GeneTuning;
 import net.tslat.smartbrainlib.api.core.behaviour.base.FirstApplicableBehaviour;
 import net.tslat.smartbrainlib.api.core.behaviour.custom.path.SetRandomWalkTarget;
 import net.tslat.smartbrainlib.api.core.behaviour.custom.path.SetWalkTargetToAttackTarget;
@@ -492,6 +494,8 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
      * ({@link #geneFactors()}), never from the genome.
      */
     private GeneFactors geneFactors = GeneFactors.NEUTRAL;
+    /** Server: what the genes make of the behaviour, from the same rebuild ({@link #tuning()}). */
+    private GeneTuning tuning = GeneTuning.NEUTRAL;
     /** What the last stat rebuild read ({@link GenomeEffects}); null before the first one. */
     private @Nullable EffectStamp effectStamp;
     /** The hidden colour of each layer, beside the genome ({@link #hiddenColours()}). */
@@ -1057,6 +1061,24 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         return this.geneFactors;
     }
 
+    /**
+     * Returns what this animal's genes make of its behaviour. The server's only: on a client it is
+     * {@link GeneTuning#NEUTRAL}. The first read after a reload of the rules rebuilds the stats, and
+     * the tuning with them ({@link GenomeEffects#apply}); every other read is two compares, so tick
+     * code may call it.
+     */
+    public GeneTuning tuning() {
+        if (!this.level().isClientSide() && this.tuning.reloadCount() != RuleReloads.count()) {
+            GenomeEffects.apply(this);
+        }
+        return this.tuning;
+    }
+
+    /** {@link GenomeEffects}: keeps the tuning that a stat rebuild made. */
+    void setTuning(GeneTuning tuning) {
+        this.tuning = Objects.requireNonNull(tuning, "tuning");
+    }
+
     /** {@link GenomeEffects}: the stamp of the last stat rebuild, or null before the first one. */
     @Nullable EffectStamp effectStamp() {
         return this.effectStamp;
@@ -1068,9 +1090,13 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
         this.geneFactors = Objects.requireNonNull(factors, "factors");
     }
 
-    /** {@link GenomeEffects#readFactors}: the gene factors alone; the next growth pass sets every stat. */
+    /**
+     * {@link GenomeEffects#readFactors}: the gene factors alone; the next growth pass sets every stat, and the next
+     * read of the tuning too.
+     */
     void setGeneFactorsOnly(GeneFactors factors) {
         this.effectStamp = null;
+        this.tuning = GeneTuning.NEUTRAL;
         this.geneFactors = Objects.requireNonNull(factors, "factors");
     }
 
@@ -2850,15 +2876,16 @@ public abstract class Dinosaur extends TamableAnimal implements FossilRevived, G
     /**
      * Returns the most that this animal turns in one tick, in degrees: the rate of its skin set between the
      * hatchling's and the adult's by its growth, changed by its agility gene ({@link MassRules#maxTurn}, D757 and
-     * D965). Both sides have the same two rates
+     * D965), without the variation of the clone. Both sides have the same two rates
      * ({@link #skinSet()}); a client turns at the default rate before the first species sync. Computed at each call,
-     * with no allocation.
+     * with no allocation but for the rebuild of {@link #tuning()} after a reload.
      *
      * @return the top turn, in degrees per tick, 2 to 30
      */
     public double maxTurnDegrees() {
         SkinNumbers numbers = this.skinSet().numbers();
-        double agilityPercent = GenomeEffects.percentOf(this.geneFactors.factor(GeneInit.AGILITY.get()));
+        double agilityPercent = this.level().isClientSide()
+                ? this.geneFactors.percent(GeneInit.AGILITY.get()) : this.tuning().agilityPercent();
         return MassRules.maxTurn(numbers.turnRateDegrees(), numbers.hatchlingTurnRateDegrees(),
                 this.getGrowthFraction(), agilityPercent, NublarConfig.species().agilityTurnRateSpread());
     }

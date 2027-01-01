@@ -203,6 +203,7 @@ class DinosaurFieldsTest {
                     notSaved("Dinosaur.drawnHandScale", CLIENT_ONLY),
                     notSaved("Dinosaur.drawnReach", CLIENT_ONLY),
                     notSaved("Dinosaur.geneFactors", "the load works it out from the genome"),
+                    notSaved("Dinosaur.tuning", "the first read works it out from the genome"),
                     notSaved(
                             "Dinosaur.effectStamp",
                             "what the last stat rebuild read; the first growth pass rebuilds"),

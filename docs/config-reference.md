@@ -211,6 +211,16 @@ The "Section 11 ref" column points to a subsection of [section 11 of the codebas
 | `body.death_xp_cap` | `500` | int, 0..5000 (experience points) | 11.9 | F2.1 |
 | `body.remains_min_growth` | `0.75` | double, 0..1 (0 turns the limit off) | 11.9 | F2.1 |
 | `genes.agility.turn_rate_spread` | `0.3` | double, 0..0.6 | 11.9 | F2.1 |
+| `genes.aggression.temperament_line` | `50.0` | double, 0..1000 (percent of aggression) | 11.10 | F2.3 |
+| `genes.aggression.warning_cooldown_spread` | `0.3333333333333333` | double, 0..0.9 (part of the time at a gene of 100%) | 11.10 | F2.3 |
+| `genes.aggression.notice_range_spread` | `0.15` | double, 0..0.9 (part of the range at a gene of 100%) | 11.10 | F2.3 |
+| `genes.nocturnal.edge_shift_hours_max` | `2.0` | double, 0..6 (hours) | 11.10 | F2.3 |
+| `genes.stress_tolerance.threshold_spread` | `15.0` | double, 0..50 (points at a gene of 100%) | 11.10 | F2.3 |
+| `genes.stress_tolerance.drowsy_spread` | `0.25` | double, 0..0.9 (part of the chance at a gene of 100%) | 11.10 | F2.3 |
+| `genes.stress_tolerance.retreat_ratio_spread` | `0.5` | double, 0..1 (added to the ratio at a gene of 100%) | 11.10 | F2.3 |
+| `genes.stroll.energy_spread` | `0.3333333333333333` | double, 0..0.9 (part of the time at a gene of 100%) | 11.10 | F2.3 |
+| `genes.stroll.aggression_spread` | `0.3333333333333333` | double, 0..0.9 (part of the time at a gene of 100%) | 11.10 | F2.3 |
+| `genes.stroll.stress_tolerance_spread` | `0.3333333333333333` | double, 0..0.9 (part of the time at a gene of 100%) | 11.10 | F2.3 |
 | `water.wade_speed_share` | `0.9` | double, 0.1..1 (part of the land speed) | 11.9 | F2.1 |
 | `water.omega_cap` | `1.0` | double, 0.2..1.5 | 11.9 | F2.1 |
 | `water.exit_gap_share` | `0.2` | double, 0.05..0.5 (part of the swim entry depth) | 11.9 | F2.1 |
@@ -461,6 +471,12 @@ Notes:
 - `body.death_xp_cap` sets the most experience that the death of one dinosaur gives (D967).
 - `body.remains_min_growth` sets the growth above which a carcass leaves bones. At 0 every carcass leaves bones, also a newborn's (D961).
 - `genes.agility.turn_rate_spread` sets how much the agility gene changes the turn rate (D757). At the default, a gene of 100% turns the animal 30% faster and a gene of -100% turns it 30% slower.
+- The other `genes.*` keys set how the genes change what a dinosaur does (F2.3). A spread is the change at a gene of 100%. At -100% the change is as large the other way, and a stronger gene changes no more than that. The random difference between two clones of one genome has no part in it, so two dinosaurs with no edit and no donor behave the same. At a spread of 0 the gene does not change that value. A changed value reaches each dinosaur at the next moment that it uses it.
+- `genes.aggression.temperament_line` is the aggression from which a dinosaur of a neutral species attacks also when it is fed. Until F2.19 it changes nothing in the game. The "more aggressive" risk behavior adds `editing.risk_behaviour.aggression_percent` to its aggression. `_basis`: D112, the lead's start value.
+- `genes.aggression.warning_cooldown_spread` and `genes.aggression.notice_range_spread` set how much sooner an aggressive dinosaur warns again, and how much farther away it notices a player. At the defaults, 100% aggression makes the time between two warnings a third shorter and the distance 15% longer. Until F2.21 they change nothing in the game. `_basis`: D724, the lead's start values.
+- `genes.nocturnal.edge_shift_hours_max` sets how far a nocturnal gene below 50% moves the bedtime and the waking time. `_basis`: D112 and D1247, the lead's start value.
+- `genes.stress_tolerance.threshold_spread` and `genes.stress_tolerance.drowsy_spread` set how much more stress a tolerant dinosaur takes, in points, and how much more often it gets drowsy. Until F2.5 they change nothing in the game. `genes.stress_tolerance.retreat_ratio_spread` sets how much stronger an attacker must be before it retreats. Until F2.21 it changes nothing in the game. `_basis`: D724 for the threshold, D722 for the other two, the lead's start values.
+- `genes.stroll.*` sets how the genes change the day of a calm dinosaur. Energy makes it stand shorter between two strolls and stroll longer, aggression makes it stand shorter, and stress tolerance makes it stand longer. All three together make a stand at most half as long or twice as long. Two effects have no key: aggression also makes a stroll faster, and stress tolerance makes the looks around rarer. `_basis`: D1247, the lead's "up to a third". The limits of half and double and the two effects with no key are guesses.
 - `water.wade_speed_share` sets the speed of a wading dinosaur as a part of its land speed (D383). `water.omega_cap` limits how stiffly the water lifts a swimmer to its float height (D742). `water.exit_gap_share` and `water.exit_gap_min_blocks` set how much shallower than the swim depth the water must be before a swimmer wades again (BD-15).
 - `water.bank_toll` is an extra path cost at each step between land and water (D743). `water.swim_sprint_factor` sets the speed of a swim sprint. `water.bank_search_radius`, `water.bank_retry_ticks` and `water.bank_resume_share` set how far a tired swimmer looks for a bank, how long it waits before it looks again, and at what stamina it is no longer tired (D755).
 - `water.swim_cost`, `water.wade_cost` and `path.danger_fire_cost` are the path prices of deep water, of shallow water and of a place beside fire (BD-34). A dinosaur prefers a path with a lower total. A value that is not a finite number above 0 takes its default, and the log gets one warning at each load of the file that names the key.

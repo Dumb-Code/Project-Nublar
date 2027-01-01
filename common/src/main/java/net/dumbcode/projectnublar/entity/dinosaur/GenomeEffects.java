@@ -2,10 +2,12 @@ package net.dumbcode.projectnublar.entity.dinosaur;
 
 import java.util.Objects;
 import java.util.OptionalInt;
+import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EffectStamp;
 import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
 import net.dumbcode.projectnublar.api.dinosaur.GrowthCurve;
 import net.dumbcode.projectnublar.api.dinosaur.MassRules;
+import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
 import net.dumbcode.projectnublar.config.EditGates;
 import net.dumbcode.projectnublar.config.EditingConfig;
@@ -14,6 +16,8 @@ import net.dumbcode.projectnublar.config.RiskCoefficients;
 import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.config.SpeciesCoreConfig;
 import net.dumbcode.projectnublar.data.SpeciesRegistry;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.BehaviourGenes;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.GeneTuning;
 import net.dumbcode.projectnublar.registry.GeneInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.minecraft.world.entity.LivingEntity;
@@ -25,14 +29,16 @@ import org.jetbrains.annotations.Nullable;
  * effective value of a stat is the species base × {@code (1 + gene % ÷ 100)} × the growth share ×
  * the clone variation ({@link #effective}).
  *
- * <p>{@link #apply} runs on the server when a new genome is set ({@code Dinosaur.setDinoData}), and
- * the growth pass runs the same rebuild for everything else that changes a stat: the first server
- * tick, a data pack or config reload and the growth of the animal ({@link #applyInPass}). It keeps
- * an {@link EffectStamp} of what it read; with an equal stamp it does no work and writes no
- * attribute, and the animal keeps the same {@link GeneFactors} object. A rebuild sets a new one; a
- * new growth step alone keeps it and writes only the stats that grow. A client builds only the
- * factors, from the synced genome ({@link #refreshFactors}) and again when its gene table changes
- * ({@link #followGeneTable}), so its reads match the server's.
+ * <p>{@link #apply} runs on the server when a new genome is set ({@code Dinosaur.setDinoData}) and
+ * at the first read of an animal's tuning after a reload ({@link Dinosaur#tuning}), and the growth
+ * pass runs the same rebuild for everything else that changes a stat: the first server tick, a data
+ * pack or config reload and the growth of the animal ({@link #applyInPass}). It keeps an {@link
+ * EffectStamp} of what it read; with an equal stamp it does no work and writes no attribute, and
+ * the animal keeps the same {@link GeneFactors} object. A rebuild sets a new one, and with it the
+ * {@link GeneTuning} that the animal's behaviour reads; a new growth step alone keeps both and
+ * writes only the stats that grow. A client builds only the factors, from the synced genome ({@link
+ * #refreshFactors}) and again when its gene table changes ({@link #followGeneTable}), so its reads
+ * match the server's.
  *
  * <p>The rules that take a gene's factor to the value that its reader uses are here too: the group
  * capacity, the trust threshold, the fire damage, the Poison time, the oxygen bonus and the jump
@@ -71,6 +77,9 @@ public final class GenomeEffects {
     /** The health of one natural heal: 1 point, half a heart. */
     private static final float REGEN_HEALTH_POINTS = 1F;
 
+    /** The special gene that raises the intelligence ({@code SpecialGenes.NAMES}). */
+    private static final String HYPER_INTELLIGENCE = "hyper_intelligence";
+
     private GenomeEffects() {
         throw new AssertionError("No GenomeEffects instances");
     }
@@ -92,10 +101,11 @@ public final class GenomeEffects {
 
     /**
      * Server: rebuilds the animal's derived stats from its genome when its stamp changed. It sets
-     * the gene factors and every attribute that the species record, the genome and the growth
-     * fraction give ({@link DinoNeedsUtils#applySpeciesAttributes}). The animal keeps its missing
-     * health points under a new maximum ({@code Dinosaur.withHealthKept}). The health regen gene
-     * sets no attribute: {@link #tickRegen} reads its factor from the gene factors each tick.
+     * the gene factors, the tuning of its behaviour and every attribute that the species record,
+     * the genome and the growth fraction give ({@link DinoNeedsUtils#applySpeciesAttributes}). The
+     * animal keeps its missing health points under a new maximum ({@code Dinosaur.withHealthKept}).
+     * The health regen gene sets no attribute: {@link #tickRegen} reads its factor from the gene
+     * factors each tick.
      *
      * <p>It does not change the size: the next growth pass sees the new factors, gives the body its
      * new size and calls the growth-step hook ({@link GrowthPass}).
@@ -159,11 +169,60 @@ public final class GenomeEffects {
             return false;
         }
         GeneFactors factors = factorsOf(stamp);
+        SpeciesData species = animal.getSpeciesData();
         animal.setGenomeEffects(stamp, factors);
+        animal.setTuning(tuningOf(stamp.ruleLoads(), animal.getDinoData(), factors, species));
         animal.withHealthKept(() ->
                 DinoNeedsUtils.applySpeciesAttributes(
-                        animal, animal.getSpeciesData(), factors, stamp.growthFraction()));
+                        animal, species, factors, stamp.growthFraction()));
         return true;
+    }
+
+    /**
+     * Returns the tuning of an animal's behaviour: its gene percents without the rolled variation,
+     * the spread keys of the server file, and its intelligence from the rating of its species.
+     *
+     * @param ruleLoads the loads of the rules so far, read before the numbers of the server file
+     * @param genome its genome, for the risk behaviour and the special genes
+     * @param factors the gene factors of the genome
+     * @param species its species record
+     */
+    private static GeneTuning tuningOf(
+            int ruleLoads, DinoData genome, GeneFactors factors, SpeciesData species) {
+        double aggression =
+                BehaviourGenes.aggressionPercent(
+                        factors.percent(GeneInit.AGGRESSION.get()),
+                        genome.variation().riskBehaviour() == RiskBehaviour.MORE_AGGRESSIVE,
+                        risk().aggressionPercent());
+        GeneTuning.Percents percents =
+                new GeneTuning.Percents(
+                        aggression,
+                        factors.percent(GeneInit.STRESS_TOLERANCE.get()),
+                        factors.percent(GeneInit.ENERGY.get()),
+                        factors.percent(GeneInit.AGILITY.get()),
+                        factors.percent(GeneInit.NOCTURNAL.get()));
+        SpeciesCoreConfig config = NublarConfig.species();
+        GeneTuning.Spreads spreads =
+                new GeneTuning.Spreads(
+                        config.warningCooldownSpread(),
+                        config.noticeRangeSpread(),
+                        config.stressThresholdSpread(),
+                        config.drowsySpread(),
+                        config.retreatRatioSpread(),
+                        config.strollEnergySpread(),
+                        config.strollAggressionSpread(),
+                        config.strollStressToleranceSpread());
+        SpeciesData.Behaviour behaviour = species.behaviour();
+        boolean hyper =
+                behaviour.defaultSpecialGene().filter(HYPER_INTELLIGENCE::equals).isPresent()
+                        || genome.lookChoices().specialGenes().contains(HYPER_INTELLIGENCE);
+        double intelligence =
+                BehaviourGenes.intelligence(
+                        behaviour.intelligenceRatingMin(),
+                        behaviour.intelligenceRatingMax(),
+                        factors.percent(GeneInit.INTELLIGENCE.get()),
+                        hyper);
+        return GeneTuning.of(ruleLoads, percents, spreads, intelligence);
     }
 
     /**

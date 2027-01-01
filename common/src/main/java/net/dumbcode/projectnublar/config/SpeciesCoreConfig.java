@@ -9,8 +9,8 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  * The keys of the server file ({@link NublarConfig#SERVER_FILE}) for the body of a dinosaur (F2.1
  * part A): growth, mass, death, water, path prices, the reverse and the jump; and for its travel
  * (F2.2): path searches, gates, the stuck rule and the pen check; and for the lines of its need
- * bands (F2.3). The server sends the file to each client. {@link NublarConfig#species()} gives the
- * one instance.
+ * bands and what its genes do to its behaviour (F2.3). The server sends the file to each client.
+ * {@link NublarConfig#species()} gives the one instance.
  *
  * <p>Each getter reads the loaded value, so a reload reaches the next call. While no server file is
  * loaded, and for a value that is not a number, it returns the default of its key. All defaults are
@@ -30,7 +30,7 @@ public final class SpeciesCoreConfig {
     private final GrowthKeys growth;
     private final MovementKeys movement;
     private final BodyKeys body;
-    private final ModConfigSpec.DoubleValue agilityTurnRateSpread;
+    private final GeneKeys genes;
     private final WaterKeys water;
     private final PathKeys path;
     private final AiKeys ai;
@@ -44,13 +44,7 @@ public final class SpeciesCoreConfig {
         growth = new GrowthKeys(builder);
         movement = new MovementKeys(builder);
         body = new BodyKeys(builder);
-        builder.push("genes");
-        agilityTurnRateSpread =
-                builder.comment(
-                                "How far the agility gene changes the turn rate, up or down: the",
-                                "part of the rate at a gene of 100 % (D757). " + TUNED)
-                        .defineInRange("agility.turn_rate_spread", 0.3, 0.0, 0.6);
-        builder.pop();
+        genes = new GeneKeys(builder);
         water = new WaterKeys(builder);
         path = new PathKeys(builder);
         ai = new AiKeys(builder);
@@ -262,7 +256,87 @@ public final class SpeciesCoreConfig {
      * genes.agility.turn_rate_spread}), 0 to 0.6.
      */
     public double agilityTurnRateSpread() {
-        return read(agilityTurnRateSpread);
+        return read(genes.agilityTurnRateSpread);
+    }
+
+    /**
+     * Returns the percent of aggression from which an animal of a neutral species attacks also when
+     * it is fed ({@code genes.aggression.temperament_line}), 0 to 1,000.
+     */
+    public double temperamentLine() {
+        return read(genes.temperamentLine);
+    }
+
+    /**
+     * Returns the part that an aggression gene of 100 % takes off the time between two warnings
+     * ({@code genes.aggression.warning_cooldown_spread}), 0 to 0.9.
+     */
+    public double warningCooldownSpread() {
+        return read(genes.warningCooldownSpread);
+    }
+
+    /**
+     * Returns the part that an aggression gene of 100 % adds to the range at which an animal
+     * notices a player ({@code genes.aggression.notice_range_spread}), 0 to 0.9.
+     */
+    public double noticeRangeSpread() {
+        return read(genes.noticeRangeSpread);
+    }
+
+    /**
+     * Returns the most hours by which the nocturnal gene moves the bedtime and the waking time
+     * ({@code genes.nocturnal.edge_shift_hours_max}), 0 to 6.
+     */
+    public double nocturnalEdgeShiftHoursMax() {
+        return read(genes.nocturnalEdgeShiftHoursMax);
+    }
+
+    /**
+     * Returns the points that a stress tolerance gene of 100 % adds to the stress threshold ({@code
+     * genes.stress_tolerance.threshold_spread}), 0 to 50.
+     */
+    public double stressThresholdSpread() {
+        return read(genes.stressThresholdSpread);
+    }
+
+    /**
+     * Returns the part that a stress tolerance gene of 100 % adds to the chance to get drowsy
+     * ({@code genes.stress_tolerance.drowsy_spread}), 0 to 0.9.
+     */
+    public double drowsySpread() {
+        return read(genes.drowsySpread);
+    }
+
+    /**
+     * Returns what a stress tolerance gene of 100 % adds to the threat ratio at which an animal
+     * retreats ({@code genes.stress_tolerance.retreat_ratio_spread}), 0 to 1.
+     */
+    public double retreatRatioSpread() {
+        return read(genes.retreatRatioSpread);
+    }
+
+    /**
+     * Returns the part that an energy gene of 100 % takes off the time that a calm animal stands
+     * and adds to the time that it strolls ({@code genes.stroll.energy_spread}), 0 to 0.9.
+     */
+    public double strollEnergySpread() {
+        return read(genes.strollEnergySpread);
+    }
+
+    /**
+     * Returns the part that an aggression gene of 100 % takes off the time that a calm animal
+     * stands ({@code genes.stroll.aggression_spread}), 0 to 0.9.
+     */
+    public double strollAggressionSpread() {
+        return read(genes.strollAggressionSpread);
+    }
+
+    /**
+     * Returns the part that a stress tolerance gene of 100 % adds to the time that a calm animal
+     * stands ({@code genes.stroll.stress_tolerance_spread}), 0 to 0.9.
+     */
+    public double strollStressToleranceSpread() {
+        return read(genes.strollStressToleranceSpread);
     }
 
     /**
@@ -620,6 +694,87 @@ public final class SpeciesCoreConfig {
 
         private boolean massesInOrder() {
             return read(knockbackMassFullKg) > read(knockbackMassZeroKg);
+        }
+    }
+
+    /**
+     * The {@code genes} keys: how far a gene of 100 % changes what an animal does. The spread of a
+     * factor stays below 1, so that no gene makes the factor 0.
+     */
+    private static final class GeneKeys {
+        private static final double THIRD = 1.0 / 3.0;
+
+        private final ModConfigSpec.DoubleValue agilityTurnRateSpread;
+        private final ModConfigSpec.DoubleValue temperamentLine;
+        private final ModConfigSpec.DoubleValue warningCooldownSpread;
+        private final ModConfigSpec.DoubleValue noticeRangeSpread;
+        private final ModConfigSpec.DoubleValue nocturnalEdgeShiftHoursMax;
+        private final ModConfigSpec.DoubleValue stressThresholdSpread;
+        private final ModConfigSpec.DoubleValue drowsySpread;
+        private final ModConfigSpec.DoubleValue retreatRatioSpread;
+        private final ModConfigSpec.DoubleValue strollEnergySpread;
+        private final ModConfigSpec.DoubleValue strollAggressionSpread;
+        private final ModConfigSpec.DoubleValue strollStressToleranceSpread;
+
+        private GeneKeys(ModConfigSpec.Builder builder) {
+            builder.push("genes");
+            agilityTurnRateSpread =
+                    builder.comment(
+                                    "How far the agility gene changes the turn rate, up or down:",
+                                    "the part of the rate at a gene of 100 % (D757). " + TUNED)
+                            .defineInRange("agility.turn_rate_spread", 0.3, 0.0, 0.6);
+            temperamentLine =
+                    builder.comment(
+                                    "From F2.19: the percent of aggression from which a neutral",
+                                    "species attacks also when it is fed (D112). " + TUNED)
+                            .defineInRange("aggression.temperament_line", 50.0, 0.0, 1000.0);
+            warningCooldownSpread =
+                    builder.comment(
+                                    "From F2.21: the part that an aggression gene of 100 % takes",
+                                    "off the time between two warnings (D724). " + TUNED)
+                            .defineInRange("aggression.warning_cooldown_spread", THIRD, 0.0, 0.9);
+            noticeRangeSpread =
+                    builder.comment(
+                                    "From F2.21: the part that an aggression gene of 100 % adds to",
+                                    "the distance at which players are noticed (D724). " + TUNED)
+                            .defineInRange("aggression.notice_range_spread", 0.15, 0.0, 0.9);
+            nocturnalEdgeShiftHoursMax =
+                    builder.comment(
+                                    "The most hours by which the nocturnal gene moves the bedtime",
+                                    "and the waking time (D112, D1247). " + TUNED)
+                            .defineInRange("nocturnal.edge_shift_hours_max", 2.0, 0.0, 6.0);
+            stressThresholdSpread =
+                    builder.comment(
+                                    "From F2.5: the points that a stress tolerance gene of 100 %",
+                                    "adds to the stress threshold (D724). " + TUNED)
+                            .defineInRange("stress_tolerance.threshold_spread", 15.0, 0.0, 50.0);
+            drowsySpread =
+                    builder.comment(
+                                    "From F2.5: the part that a stress tolerance gene of 100 %",
+                                    "adds to the chance to get drowsy (D722). " + TUNED)
+                            .defineInRange("stress_tolerance.drowsy_spread", 0.25, 0.0, 0.9);
+            retreatRatioSpread =
+                    builder.comment(
+                                    "From F2.21: what a stress tolerance gene of 100 % adds to the",
+                                    "threat ratio at which a dinosaur retreats (D722). " + TUNED)
+                            .defineInRange("stress_tolerance.retreat_ratio_spread", 0.5, 0.0, 1.0);
+            strollEnergySpread =
+                    builder.comment(
+                                    "The part that an energy gene of 100 % takes off the time that",
+                                    "a calm dinosaur stands, and adds to the time that it strolls",
+                                    "(D1247). " + TUNED)
+                            .defineInRange("stroll.energy_spread", THIRD, 0.0, 0.9);
+            strollAggressionSpread =
+                    builder.comment(
+                                    "The part that an aggression gene of 100 % takes off the time",
+                                    "that a calm dinosaur stands (D1247). " + TUNED)
+                            .defineInRange("stroll.aggression_spread", THIRD, 0.0, 0.9);
+            strollStressToleranceSpread =
+                    builder.comment(
+                                    "The part that a stress tolerance gene of 100 % adds to the",
+                                    "time that a calm dinosaur stands (D1247). " + TUNED)
+                            .defineInRange("stroll.stress_tolerance_spread", THIRD, 0.0, 0.9);
+            builder.pop();
         }
     }
 

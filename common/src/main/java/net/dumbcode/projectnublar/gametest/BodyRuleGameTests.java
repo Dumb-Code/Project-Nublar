@@ -3,14 +3,19 @@ package net.dumbcode.projectnublar.gametest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
+import net.dumbcode.projectnublar.api.dinosaur.CloneVariation;
 import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
+import net.dumbcode.projectnublar.api.dinosaur.RiskBehaviour;
 import net.dumbcode.projectnublar.block.entity.DinosaurFeederBlockEntity;
+import net.dumbcode.projectnublar.config.NublarConfig;
+import net.dumbcode.projectnublar.config.RuleReloads;
 import net.dumbcode.projectnublar.entity.dinosaur.CarcassEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.NeedState;
@@ -64,6 +69,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.pattern.BlockInWorld;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.ModConfigSpec;
 import net.tslat.smartbrainlib.registry.SBLMemoryTypes;
 import net.tslat.smartbrainlib.util.BrainUtil;
 
@@ -254,6 +260,64 @@ public final class BodyRuleGameTests {
         DinoData genome = DefaultBase.cleanGenome(type);
         genome.setGeneValue(GeneInit.AGILITY.get(), percent);
         return GrowthGameTests.place(helper, GrowthGameTests.create(helper, type), pos, genome, 1);
+    }
+
+    /**
+     * The hatch gave one Velociraptor the highest agility and one the lowest, 8 % each way. Both
+     * turn 10 degrees in a tick, as their species does. One with an edit turns faster.
+     */
+    public static void twoUneditedAnimalsWithOppositeDrawsTurnAtTheSameRate(GameTestHelper helper) {
+        for (double draw : new double[] {1.08, 0.92}) {
+            Dinosaur raptor = adultRaptor(helper, 0, draw);
+            double factor = raptor.geneFactors().factor(GeneInit.AGILITY.get());
+            assertNear(helper, factor, draw, "the agility factor of the draw");
+            assertNear(helper, raptor.maxTurnDegrees(), 10, "the top turn with the draw " + draw);
+        }
+        double edited = adultRaptor(helper, AGILITY_EDIT, 1).maxTurnDegrees();
+        assertNear(helper, edited, 10.9, "the top turn with the edit");
+        helper.succeed();
+    }
+
+    /** A +30 % agility edit under a spread of 0.3, then 0.6, and 0.3 again. */
+    public static void theTurnRateFollowsAChangedSpreadInTheSameTick(GameTestHelper helper) {
+        Dinosaur raptor = adultRaptor(helper, AGILITY_EDIT, 1);
+        assertNear(helper, raptor.maxTurnDegrees(), 10.9, "the top turn");
+        ModConfigSpec.DoubleValue spread =
+                NublarConfig.SERVER_SPEC.getValues().get("genes.agility.turn_rate_spread");
+        double before = spread.getAsDouble();
+        spread.set(0.6);
+        RuleReloads.changed();
+        try {
+            assertNear(helper, raptor.maxTurnDegrees(), 11.8, "the top turn after the change");
+        } finally {
+            spread.set(before);
+            RuleReloads.changed();
+        }
+        assertNear(helper, raptor.maxTurnDegrees(), 10.9, "the top turn at the old spread");
+        helper.succeed();
+    }
+
+    /** An adult Velociraptor that is not in the world, with an agility edit and an agility draw. */
+    private static Dinosaur adultRaptor(GameTestHelper helper, double percent, double draw) {
+        EntityType<? extends Dinosaur> type = EntityInit.VELOCIRAPTOR.get();
+        CloneVariation variation =
+                new CloneVariation(
+                        Map.of(GeneInit.AGILITY.get(), draw),
+                        1,
+                        Optional.empty(),
+                        RiskBehaviour.NONE,
+                        Map.of(),
+                        Map.of());
+        DinoData genome = DefaultBase.cleanGenome(type).withVariation(variation);
+        genome.setGeneValue(GeneInit.AGILITY.get(), percent);
+        Dinosaur raptor = GrowthGameTests.create(helper, type);
+        raptor.prepareSpawn(genome, 1);
+        return raptor;
+    }
+
+    private static void assertNear(
+            GameTestHelper helper, double actual, double expected, String what) {
+        GrowthGameTests.assertNear(helper, actual, expected, GrowthGameTests.TOLERANCE, what);
     }
 
     /**

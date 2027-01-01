@@ -1705,6 +1705,8 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             speciesTest("asecondrebuildwithanunchangedstampwritesnothing"),
             speciesTest("anuneditedanimalkeepstodaysstatsandsize"),
             speciesTest("areloadrebuildsonce"),
+            // It sets a value of the server file (F2.3).
+            speciesTest("aconfigreloadrebuildseachanimalonceatitsnextread"),
             speciesTest("asizeeditscalestheanimal"),
             // The stat rebuild with no gene data (F1.5 Task 6, fix round 1), registered by
             // GeneTestInit; it empties the static gene table, so it runs alone.
@@ -2331,6 +2333,9 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             growthTest("avelociraptorhatchlingturnsat20andanadultat10", 20),
             growthTest("acalmhalfturntakesahatchling14ticksandanadult28", 20),
             growthTest("avelociraptorwithagilityplus30finishesa120degreeturninfewerticksthanonewithminus30", 20),
+            growthTest("twouneditedanimalswithoppositedrawsturnatthesamerate", 20),
+            // It sets a value of the server file (F2.3).
+            ownGrowthTest("theturnratefollowsachangedspreadinthesametick", 20),
             growthTest("awalkinganimalneverturnsfasterthanitstopturn", 150),
             new TestEntry("eachspeciesatfiveageswalksthroughberrybushesunhurtandatitsopengroundspeed",
                     WalkScenes.TRACK, 20, GROWTH, true, true),

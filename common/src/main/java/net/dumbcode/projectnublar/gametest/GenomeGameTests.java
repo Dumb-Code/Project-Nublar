@@ -1,11 +1,13 @@
 package net.dumbcode.projectnublar.gametest;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import net.dumbcode.projectnublar.api.dinosaur.AnimalVariants;
 import net.dumbcode.projectnublar.api.dinosaur.BaseSpecies;
+import net.dumbcode.projectnublar.api.dinosaur.DefaultBase;
 import net.dumbcode.projectnublar.api.dinosaur.DinoData;
 import net.dumbcode.projectnublar.api.dinosaur.EffectStamp;
 import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
@@ -65,6 +67,7 @@ import org.jetbrains.annotations.Nullable;
  *   <li>{@code asecondrebuildwithanunchangedstampwritesnothing}
  *   <li>{@code anuneditedanimalkeepstodaysstatsandsize}
  *   <li>{@code areloadrebuildsonce}
+ *   <li>{@code aconfigreloadrebuildseachanimalonceatitsnextread}
  *   <li>{@code asizeeditscalestheanimal}
  *   <li>{@code anenergyeditchangesthestaminamaximum}
  *   <li>{@code athirstdonorchangesthethirstfall}
@@ -156,6 +159,12 @@ public final class GenomeGameTests {
 
     /** The server file key of the rolled spread of each stat ({@code EditingConfig}). */
     private static final String VARIATION_PERCENT = "editing.variation_percent";
+
+    /** The server file key of how much aggression changes the notice range. */
+    private static final String NOTICE_RANGE_SPREAD = "genes.aggression.notice_range_spread";
+
+    private static final int HERD_SIZE = 50;
+    private static final int HERD_ROW = 10;
 
     private GenomeGameTests() {
         throw new AssertionError("No GenomeGameTests instances");
@@ -275,6 +284,99 @@ public final class GenomeGameTests {
                                         raptor.geneFactors() == seen[0],
                                         "one reload rebuilt the stats twice"))
                 .thenSucceed();
+    }
+
+    /**
+     * A config reload reaches the behaviour of an animal at its next read, which rebuilds its stats
+     * once: 50 Gallimimus, each second one with a +100 % aggression edit, read a doubled spread of
+     * the notice range. A second read and two growth passes rebuild nothing more.
+     */
+    public static void aConfigReloadRebuildsEachAnimalOnceAtItsNextRead(GameTestHelper helper) {
+        EntityType<? extends Dinosaur> type = EntityInit.GALLIMIMUS.get();
+        List<Dinosaur> herd = new ArrayList<>(HERD_SIZE);
+        for (int i = 0; i < HERD_SIZE; i++) {
+            BlockPos pos = new BlockPos(3 + 2 * (i % HERD_ROW), FLOOR_Y, 4 + 4 * (i / HERD_ROW));
+            DinoData genome = DefaultBase.cleanGenome(type);
+            if (isAggressive(i)) {
+                genome.setGeneValue(GeneInit.AGGRESSION.get(), FULL_BAR);
+            }
+            Dinosaur animal = GrowthGameTests.create(helper, type);
+            herd.add(GrowthGameTests.place(helper, animal, pos, genome, ADULT));
+        }
+        GeneFactors[] seen = new GeneFactors[HERD_SIZE];
+        helper.startSequence()
+                .thenExecuteAfter(
+                        SETTLE_TICKS,
+                        () -> {
+                            checkNoticeRange(helper, herd, 1.15);
+                            countRebuilds(herd, seen);
+                            readADoubledNoticeSpread(helper, herd, seen);
+                        })
+                .thenExecuteAfter(
+                        WATCH_TICKS,
+                        () -> {
+                            helper.assertValueEqual(
+                                    countRebuilds(herd, seen), 0, "rebuilds in the growth passes");
+                            checkNoticeRange(helper, herd, 1.30);
+                        })
+                .thenSucceed();
+    }
+
+    private static boolean isAggressive(int animal) {
+        return animal % 2 == 0;
+    }
+
+    /**
+     * Reloads the server file with a notice range spread of 0.30 and reads each animal two times.
+     * The file has its own value again at the end of this call, also after a failure. No reload
+     * counts that, so the herd keeps what it read.
+     */
+    private static void readADoubledNoticeSpread(
+            GameTestHelper helper, List<Dinosaur> herd, GeneFactors[] seen) {
+        ModConfigSpec.DoubleValue spread =
+                NublarConfig.SERVER_SPEC.getValues().get(NOTICE_RANGE_SPREAD);
+        double before = spread.getAsDouble();
+        spread.set(0.30);
+        RuleReloads.changed();
+        try {
+            checkNoticeRange(helper, herd, 1.30);
+            helper.assertValueEqual(
+                    countRebuilds(herd, seen), HERD_SIZE, "rebuilds at the first read");
+            checkNoticeRange(helper, herd, 1.30);
+            helper.assertValueEqual(countRebuilds(herd, seen), 0, "rebuilds at the second read");
+        } finally {
+            spread.set(before);
+        }
+    }
+
+    /** Reads the notice range of each animal: {@code edited}, and 1 for one with no edit. */
+    private static void checkNoticeRange(
+            GameTestHelper helper, List<Dinosaur> herd, double edited) {
+        for (int i = 0; i < herd.size(); i++) {
+            assertNear(
+                    helper,
+                    herd.get(i).tuning().noticeRangeFactor(),
+                    isAggressive(i) ? edited : 1,
+                    "the notice range factor of animal " + i);
+        }
+    }
+
+    /**
+     * Returns how many animals had a stat rebuild since the last call: a rebuild makes new gene
+     * factors.
+     *
+     * @param seen the gene factors of each animal at the last call; this call writes those of now
+     */
+    private static int countRebuilds(List<Dinosaur> herd, GeneFactors[] seen) {
+        int rebuilds = 0;
+        for (int i = 0; i < seen.length; i++) {
+            GeneFactors now = herd.get(i).geneFactors();
+            if (now != seen[i]) {
+                seen[i] = now;
+                rebuilds++;
+            }
+        }
+        return rebuilds;
     }
 
     /**
