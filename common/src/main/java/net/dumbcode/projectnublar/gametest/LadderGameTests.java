@@ -1448,7 +1448,10 @@ public final class LadderGameTests {
                 .thenSucceed();
     }
 
-    /** Nothing else to eat is there, so the hungry raptor then looks for prey. */
+    /**
+     * Nothing else to eat is there, so the hungry raptor then looks for prey, as soon as it has
+     * searched for a carcass.
+     */
     public static void aLidThatShutsDuringAMealEndsTheMeal(GameTestHelper helper) {
         SteppedRaptor.prepare(helper);
         PlacedBlocks blocks = new PlacedBlocks(helper).openFeeder(FAR_EAST, Items.BEEF);
@@ -1468,12 +1471,17 @@ public final class LadderGameTests {
                                 helper.assertFalse(
                                         raptor.isEating() || eats(raptor), "its meal goes on"))
                 .thenExecuteAfter(
-                        REFRESH_TICKS, () -> assertInRung(helper, raptor, DinoActivity.HUNT))
+                        REFRESH_TICKS,
+                        () ->
+                                helper.assertTrue(
+                                        raptor.activity() != DinoActivity.FEED,
+                                        "it is still in the feed rung"))
                 .thenExecuteFor(
                         ONE_MEAL_TICKS,
                         () ->
                                 helper.assertValueEqual(
                                         foodIn(helper, FAR_EAST), left[0], "the food in it"))
+                .thenExecute(() -> assertInRung(helper, raptor, DinoActivity.HUNT))
                 .thenSucceed();
     }
 
