@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:braincostsearchingtriceratops50",
+  "function": "projectnublar:braincostsearchingtriceratops50",
+  "max_ticks": 3000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}

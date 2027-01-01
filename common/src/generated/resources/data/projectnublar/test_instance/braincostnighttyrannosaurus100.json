@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "projectnublar:braincostnighttyrannosaurus100",
+  "function": "projectnublar:braincostnighttyrannosaurus100",
+  "max_ticks": 3000,
+  "sky_access": true,
+  "structure": "projectnublar:herd_field"
+}
