@@ -61,6 +61,7 @@ import java.util.Optional;
 import java.util.Set;
 import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.TestBootstrap;
+import net.dumbcode.projectnublar.api.animation.Act;
 import net.dumbcode.projectnublar.api.animation.IdleHabits;
 import net.dumbcode.projectnublar.api.dinosaur.MassRules;
 import net.dumbcode.projectnublar.api.dinosaur.SkinNumbers;
@@ -772,7 +773,9 @@ class DinoAnimatorTest {
         Set<String> notSeen = new HashSet<>();
         for (int i = 0; i < AnimationChoice.IDLE.size(); i++) {
             Animation idle = file.getAnimation(AnimationChoice.IDLE.name(i));
-            if (idle != null && idle.loopType() != LoopType.LOOP) {
+            // The client never picks a call to its own kind.
+            boolean isPicked = idle != null && !Act.GREET.clips().contains(idle.name());
+            if (isPicked && idle.loopType() != LoopType.LOOP) {
                 notSeen.add(idle.name());
             }
         }

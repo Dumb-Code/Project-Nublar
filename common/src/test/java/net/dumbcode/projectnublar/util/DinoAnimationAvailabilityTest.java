@@ -134,7 +134,7 @@ class DinoAnimationAvailabilityTest {
         assertEquals(List.of(), namesIn(file, AnimationChoice.GET_UP));
         assertEquals(List.of("rest"), namesIn(file, AnimationChoice.SIT));
         assertEquals(
-                List.of("sniffair", "sniffground", "lookleft", "lookright", "headshake"),
+                List.of("sniffair", "sniffground", "lookleft", "lookright", "headshake", "speak"),
                 namesIn(file, AnimationChoice.IDLE));
     }
 

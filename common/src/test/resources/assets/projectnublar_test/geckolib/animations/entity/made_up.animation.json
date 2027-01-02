@@ -1,0 +1,18 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "yawn": { "animation_length": 2, "bones": {} },
+    "scratch": { "animation_length": 2 },
+    "sneeze": { "animation_length": 2, "bones": { "head": { "rotation": [10, 0, 0] } } },
+    "quadruped_to_stand": {
+      "loop": "hold_on_last_frame",
+      "animation_length": 1,
+      "bones": { "body": { "rotation": [10, 0, 0] } }
+    },
+    "drop_to_quadruped": {
+      "loop": "hold_on_last_frame",
+      "animation_length": 1,
+      "bones": { "body": { "rotation": [0, 0, 0] } }
+    }
+  }
+}

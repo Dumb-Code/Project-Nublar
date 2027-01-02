@@ -13,6 +13,7 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -24,7 +25,7 @@ import java.util.Set;
  * Common code only, no GeckoLib and no client class: the server must not touch the client's resource cache
  * ({@code GeckoLibResources} belongs to the client's resource reload). It reads the animation file of the model that
  * the animal draws ({@code Dinosaur.drawnModel}) from the mod's own classpath, once per model, and keeps each
- * animation's {@code animation_length} in seconds. The file is
+ * animation's {@code animation_length} in seconds, and whether it has bones and holds its last frame. The file is
  * {@code assets/<namespace>/geckolib/animations/entity/<path>.animation.json}, the rule
  * {@code DinoAnimationAvailability} uses. A resource pack that replaces the file on a client is not seen.
  * When the file cannot be read, every answer is {@link AnimationChoice#LENGTH_UNKNOWN} and callers use their
@@ -34,8 +35,19 @@ import java.util.Set;
  * is counted, and when an operator asks for a clip by its name.
  */
 public final class DinoAnimationLengths {
-    /** Model to (animation name to seconds, NaN without a length); an empty map when the file is unreadable. */
-    private static final Map<Identifier, Map<String, Double>> SECONDS = new HashMap<>();
+    private static final Map<Identifier, ClipFile> FILES = new HashMap<>();
+
+    /** The loop type of a clip that plays once and stays on its last frame. */
+    private static final String HOLD = "hold_on_last_frame";
+
+    /**
+     * What one animation file says of its clips. All three are empty when the file is unreadable.
+     *
+     * @param seconds the length of each clip by its name, NaN without a length
+     * @param withBones the clips that move at least one bone
+     * @param held the clips that hold their last frame
+     */
+    private record ClipFile(Map<String, Double> seconds, Set<String> withBones, Set<String> held) {}
 
     private DinoAnimationLengths() {}
 
@@ -78,34 +90,60 @@ public final class DinoAnimationLengths {
         return secondsOf(model).getOrDefault(clip, Double.NaN);
     }
 
+    /** Returns whether one clip of the file of {@code model} moves a bone; false for no such clip. */
+    public static boolean hasBones(Identifier model, String clip) {
+        return fileOf(model).withBones.contains(clip);
+    }
+
+    /**
+     * Returns whether one clip of the file of {@code model} plays once and stays on its last frame;
+     * false for no such clip.
+     */
+    public static boolean holdsLastFrame(Identifier model, String clip) {
+        return fileOf(model).held.contains(clip);
+    }
+
     private static Map<String, Double> secondsOf(Identifier model) {
-        synchronized (SECONDS) {
-            return SECONDS.computeIfAbsent(model, DinoAnimationLengths::read);
+        return fileOf(model).seconds;
+    }
+
+    private static ClipFile fileOf(Identifier model) {
+        synchronized (FILES) {
+            return FILES.computeIfAbsent(model, DinoAnimationLengths::read);
         }
     }
 
-    private static Map<String, Double> read(Identifier model) {
+    private static ClipFile read(Identifier model) {
         String path = "/assets/" + model.getNamespace() + "/geckolib/animations/entity/" + model.getPath()
                 + ".animation.json";
-        Map<String, Double> seconds = new HashMap<>();
+        ClipFile file = new ClipFile(new HashMap<>(), new HashSet<>(), new HashSet<>());
         try (InputStream stream = DinoAnimationLengths.class.getResourceAsStream(path)) {
             if (stream == null) {
                 Constants.LOG.warn("No animation file {} on the classpath; {} uses fallback animation lengths",
                         path, model);
-                return seconds;
+                return file;
             }
             try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
                 JsonObject animations = GsonHelper.parse(reader).getAsJsonObject("animations");
                 for (Map.Entry<String, JsonElement> entry : animations.entrySet()) {
-                    JsonElement length = entry.getValue().getAsJsonObject().get("animation_length");
-                    seconds.put(entry.getKey(), length != null && length.isJsonPrimitive() ? length.getAsDouble() : Double.NaN);
+                    JsonObject clip = entry.getValue().getAsJsonObject();
+                    JsonElement length = clip.get("animation_length");
+                    file.seconds.put(entry.getKey(), length != null && length.isJsonPrimitive() ? length.getAsDouble() : Double.NaN);
+                    if (clip.has("bones") && !clip.getAsJsonObject("bones").isEmpty()) {
+                        file.withBones.add(entry.getKey());
+                    }
+                    // The other values are true, false and no value at all.
+                    JsonElement loop = clip.get("loop");
+                    if (loop != null && loop.isJsonPrimitive() && loop.getAsString().equals(HOLD)) {
+                        file.held.add(entry.getKey());
+                    }
                 }
             }
         } catch (Exception e) {
             Constants.LOG.warn("Could not read animation lengths from {}; {} uses fallback animation lengths",
                     path, model, e);
-            seconds.clear();
+            return new ClipFile(Map.of(), Set.of(), Set.of());
         }
-        return seconds;
+        return file;
     }
 }

@@ -23,6 +23,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import net.dumbcode.projectnublar.Constants;
+import net.dumbcode.projectnublar.api.animation.Act;
 import net.dumbcode.projectnublar.api.animation.IdleHabits;
 import net.dumbcode.projectnublar.entity.dinosaur.GaitMix;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.ModelClips.Files;
@@ -61,7 +62,9 @@ class ModelClipsTest {
                     "velociraptor",
                     "velociraptor_sorna");
 
-    /** The idles that each file has, as {@link AnimationChoice#IDLE} names them. */
+    /**
+     * The idles of each file that the client can pick, as {@link AnimationChoice#IDLE} names them.
+     */
     private static final Map<Identifier, Set<String>> IDLES =
             Map.of(
                     RAPTOR,
@@ -624,6 +627,11 @@ class ModelClipsTest {
             for (int index = 0; index < AnimationChoice.IDLE.size(); index++) {
                 int ticks = DinoAnimationLengths.lengthTicks(model, AnimationChoice.IDLE, index);
                 String name = AnimationChoice.IDLE.name(index);
+                // The client never picks a call to its own kind.
+                if (Act.GREET.clips().contains(name)) {
+                    assertFalse(idles.contains(name), model + " " + name);
+                    continue;
+                }
                 assertEquals(
                         idles.contains(name),
                         ticks != AnimationChoice.LENGTH_NOT_DEFINED,

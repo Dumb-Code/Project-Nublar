@@ -22,8 +22,11 @@ record TwoLegs(int riseTicks, int dropTicks) {
     /** How long it stays up to look around, in ticks (start value for the playtest). */
     static final int LOOK_TICKS = 100;
 
-    private static final String LOOK_CLIP = "stood_idle";
-    private static final String DROP_CLIP = "drop_to_quadruped";
+    /** The clip in which it looks around. It loops and has no length. */
+    static final String LOOK_CLIP = "stood_idle";
+
+    /** The clip in which it comes down. */
+    static final String DROP_CLIP = "drop_to_quadruped";
 
     static final RawAnimation RISE = RawAnimation.begin().thenPlayAndHold(AnimationChoice.RISE);
 
@@ -52,7 +55,12 @@ record TwoLegs(int riseTicks, int dropTicks) {
 
     /** Returns the ticks of the whole act: up, the look around, and down. */
     int actTicks() {
-        return this.riseTicks + LOOK_TICKS + this.dropTicks;
+        return actTicks(this.riseTicks, this.dropTicks);
+    }
+
+    /** Returns the ticks of the whole act from the lengths of the way up and the way down. */
+    static int actTicks(int riseTicks, int dropTicks) {
+        return riseTicks + LOOK_TICKS + dropTicks;
     }
 
     /**

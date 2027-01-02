@@ -1,5 +1,6 @@
 package net.dumbcode.projectnublar.entity.dinosaur.animation;
 
+import net.dumbcode.projectnublar.api.animation.Act;
 import net.dumbcode.projectnublar.api.animation.IdleHabits;
 import org.jetbrains.annotations.Nullable;
 
@@ -37,12 +38,13 @@ public enum AnimationChoice {
      * Standing idle. The first name is the main idle ({@link #MAIN_IDLE}), in which the animal is
      * calm; the others are acts, which it does now and then ({@link IdleRhythm}). The model's
      * always-on sway ({@code IdleSway}) shows the breathing motion in every idle (P12a). An act is
-     * picked with {@link #pickIdle}, not with {@link #pick}.
+     * picked with {@link #pickIdle}, not with {@link #pick}. A call to its own kind ({@code
+     * speak}) is an act that only the server picks. {@link #RISE} stays the last name.
      */
     IDLE(Loop.FILE, "misc.idle", "idle2", "sniffair", "sniffground", "lookleft", "lookright", "lookaround",
             "shakehead", "headshake", "head_shake", "shakebody", "scratch",
             "scratch_2", "sneeze", "yawn", "sniffair_2", "curious", "snort", "head_tilt", "peek_left", "peek_right",
-            "claw_tap", AnimationChoice.RISE),
+            "claw_tap", "speak", "speak_2", "speak2", AnimationChoice.RISE),
     /** Sitting down. The file's own loop type: some species hold the last frame, some loop. */
     SIT(Loop.FILE, DinoAnimator.FAR_TRANSITION_TICKS, "rest"),
     REST(Loop.LOOP, DinoAnimator.FAR_TRANSITION_TICKS, "restidle"),
@@ -252,7 +254,11 @@ public enum AnimationChoice {
     }
 
     private static int actWeight(int idle, IdleHabits habits, int leftOut, int alsoLeftOut) {
-        boolean isFree = idle != MAIN_IDLE && idle != leftOut && idle != alsoLeftOut;
+        boolean isFree =
+                idle != MAIN_IDLE
+                        && idle != leftOut
+                        && idle != alsoLeftOut
+                        && !Act.GREET.clips().contains(IDLE.names[idle]);
         return isFree ? habits.weightOf(IDLE.names[idle]) : 0;
     }
 

@@ -1,9 +1,16 @@
 package net.dumbcode.projectnublar.entity.dinosaur.animation;
 
+import com.geckolib.animation.RawAnimation;
+import com.geckolib.cache.animation.BakedAnimations;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.animation.IdleHabits;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.InclusiveRange;
+import net.minecraft.util.RandomSource;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -145,6 +152,66 @@ class AnimationChoiceTest {
         }
         assertEquals(Map.of("lookleft", 300, "lookright", 300, "sniffair", 100), counts);
         assertEquals(Map.of("lookright", 525, "sniffair", 175), afterALook);
+    }
+
+    /** Only the server lets an animal call to its own kind. */
+    @Test
+    void theClientPickNeverTakesASpeakClip() {
+        Set<String> calls = Set.of("speak", "speak_2", "speak2");
+        int[] callsAlone = AnimationChoice.IDLE.availableIndices(calls::contains);
+        assertEquals(calls.size(), callsAlone.length, "each one is a clip of the list");
+        int[] withASniff =
+                AnimationChoice.IDLE.availableIndices(
+                        name -> calls.contains(name) || name.equals("sniffair"));
+        // The species gives them a weight, and the server has the last word.
+        IdleHabits habits =
+                new IdleHabits(new InclusiveRange<>(100, 200), Map.of("speak", 100));
+        for (int i = 0; i < 100; i++) {
+            double roll = i / 100D;
+            assertEquals(
+                    NO_ACT,
+                    AnimationChoice.pickIdle(callsAlone, habits, NO_ACT, NO_ACT, roll));
+            int act = AnimationChoice.pickIdle(withASniff, habits, NO_ACT, NO_ACT, roll);
+            assertEquals("sniffair", AnimationChoice.IDLE.name(act));
+        }
+    }
+
+    /** {@code ModelClips} knows the act on two legs by its place, the last one. */
+    @Test
+    void theRisingActIsStillTheLastNameOfTheIdleList() throws IOException {
+        assertEquals(
+                AnimationChoice.RISE,
+                AnimationChoice.IDLE.name(AnimationChoice.IDLE.size() - 1));
+
+        BakedAnimations file = MissingClipPoseTest.load("parasaurolophus");
+        ModelClips clips =
+                ModelClips.of(
+                        null,
+                        Constants.modLoc("parasaurolophus"),
+                        new ModelClips.Files() {
+                            @Override
+                            public int[] available(Identifier model, AnimationChoice choice) {
+                                return choice.availableIndices(AnimationChoice.RISE::equals);
+                            }
+
+                            @Override
+                            public BakedAnimations loaded(Identifier model) {
+                                return file;
+                            }
+                        });
+        IdleHabits habits = new IdleHabits(new InclusiveRange<>(10, 10), Map.of());
+        RandomSource random = RandomSource.create(1);
+        List<RawAnimation> played = new ArrayList<>();
+        for (int now = 0; now < 400 && !played.contains(TwoLegs.DROP); now++) {
+            RawAnimation clip = clips.idle(now, IDLE_ENTRY, habits, random);
+            clips.play(clip);
+            if (played.isEmpty() || played.getLast() != clip) {
+                played.add(clip);
+            }
+        }
+        assertEquals(
+                List.of(ModelClips.STAND_STILL, TwoLegs.RISE, TwoLegs.LOOK, TwoLegs.DROP),
+                played);
     }
 
     @Test
