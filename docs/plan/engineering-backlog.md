@@ -5035,7 +5035,7 @@ Feature spec "Dinosaur behaviour", section "How genes change behaviour".
 
   | Gene | Behaviour parameter | Owner |
   | --- | --- | --- |
-  | Aggression | Dominance input. Temperament line at +50 %. Notice range × 0.85 to × 1.15 and warning cooldown × 1.33 to × 0.67, from −100 % to +100 % (D724) | F2.10 (dominance), F2.21 |
+  | Aggression | Dominance input. Temperament line at +50 %. Notice range × 0.85 to × 1.15 and warning cooldown × 1.33 to × 0.67, from −100 % to +100 % (D724). Courage in a fight: 0.6 of it (D1250) | F2.10 (dominance), F2.21 |
   | Intelligence | See notes below | F2.9, F2.19, F2.21 |
   | Social | `group_size_min` and `group_size_max` × (1 + gene %), rounded, at least 1 | F2.10 |
   | Tamability | Trust threshold ÷ (1 + gene %), floor a quarter. No effect before Release 1 | R03 |
@@ -5048,7 +5048,7 @@ Feature spec "Dinosaur behaviour", section "How genes change behaviour".
   | Energy, Aggression, Stress Tolerance | Stand and walk times of a calm animal, each by up to a third at ±100 % (D1247) | F2.3 |
   | Special genes, diet genes, quirks | As F2.20 builds them, with the behaviour rows of the spec | F2.20 |
   | Abnormal behaviour | One `risk_behaviours` entry at hatch (F1.5). Flipped day and night, and "more aggressive" (+30 points, not for the hunt shift), are read here | F1.5, F2.3 |
-  | Stress Tolerance (design doc name: Lower Threshold Stress) | `stress_threshold` ± 15 points (D724). Drowsy chance × 0.75 to × 1.25, so 1/40 to 1/24 per second. Retreat threat ratio 1.5 to 2.5 around 2, also in the D523 re-check (D722) | F2.5, F2.21 |
+  | Stress Tolerance (design doc name: Lower Threshold Stress) | `stress_threshold` ± 15 points (D724). Drowsy chance × 0.75 to × 1.25, so 1/40 to 1/24 per second. Retreat threat ratio 1.5 to 2.5 around 2, also in the D523 re-check (D722). Courage in a fight: 0.4 of it (D1250) | F2.5, F2.21 |
   | Heredity | See notes below | F2.22 |
 
   - **Intelligence (I):** I = clamp(m × (1 + gene %) × 1.15 with hyper intelligence, 0, 10), m = the middle of the species' intelligence rating range. No roll at hatch and no clone variation. One rating reader serves every user of I (D726, BD-4). Search radius and retry factor 0.75 + 0.05 × I. Failed-target time × (1 + 0.05 × I). Detection + I points. Remembered food and water spots per need: 1, 2 or 3 (F2.9, D386).
@@ -5593,7 +5593,7 @@ Stress start values for playtest (proposal, lead decides):
 | Key | Default |
 | --- | --- |
 | `needs.stress_uneasy_margin` | 20 |
-| `behaviour.stress_idle_scale.uneasy`, `.stressed` | sit 0.5, call 2 and sit 0, call 3 |
+| `behaviour.stress_call_scale.uneasy`, `.stressed` | 2, 3 |
 | `genes.stress_tolerance.threshold_spread` | 15 points (D724). The key exists since F2.3 |
 | `genes.stress_tolerance.drowsy_spread` | 0.25 (D722). The key exists since F2.3 |
 | `needs.starvation_damage` | 1 |
@@ -6158,7 +6158,7 @@ Feature spec "Dinosaur behaviour", section "Feeding together".
 - The animal finds a stand point from the reach envelope of its species. The envelope and a contact tolerance are measured on the model here; F2.13 uses them for contact.
 - The server decides contact, from the envelope, also with no player near. The neck that a player sees follows that decision.
 - Neck reach is an F2.13 code layer (D333). It closes the last height gap between the snout and the surface.
-- The Drink task turns the animal to face the water before the drink clip starts. Today it does not, so a drink can dip beside the water.
+- The Drink task brings the animal to the water on a curve, so that it faces the water before the drink clip starts. Today it does not, so a drink can dip beside the water.
 - **Arrival:** horizontal distance ≤ 1.75 + width ÷ 2, vertical ≤ body height + 1. From F2.13 on, head contact then decides the bite.
 - **Dropped items (BD-33, rows M56b, M56c):** an eater latches onto a dropped item once it has arrived at it and holds until the item drifts 0.5 block past that reach (`needs.food_item.arrival_hold_blocks`). A dropped item that it failed to reach is skipped by its entity id for the failed-target ring's 600 ticks, wherever it drifts, and forgotten as soon as it is eaten or picked up.
 
@@ -6170,7 +6170,7 @@ Feature spec "Dinosaur behaviour", section "Feeding together".
 - A found shore block stays in `HAS_FOUND_WATER` while it holds water.
 - The animal walks there, plays its drink clip and refills bit by bit until it is full (audit 855). Then the cooldown starts.
 - Seek below 75 %, run below 25 %.
-- **Facing the water:** it turns at most 15° per tick, slides to the edge with a 0.35-block final approach, and drinks under 20° of error. It gives up after 60 ticks.
+- **Facing the water:** it walks its last curve so that it arrives facing the water, and drinks under 20° of error. If it stands at the water and faces wrong, it walks a round, or backs up once and comes in again (D346). It gives up after 60 ticks.
 
 ##### Diets and food tiers
 
@@ -6454,8 +6454,9 @@ These rules come from the old F2.2 and from other packages. A D number marks an 
 
 - **A part that stays apart:** members more than 32 blocks from the rest of the herd for 3 Minecraft days become a herd of their own, with their strongest animal as leader. The two join again when they meet. The time also counts in unloaded land.
 - **After a restart** a herd is the same herd, with the same limit. Parts of it that lost each other through a restart become one herd again. The places of members that are not loaded wait for them for an hour of play.
-- Newcomer look (D732): after each join, merge or new group, each awake member within 28 blocks that sees a newcomer looks at it once, for 40 ticks. A standing animal turns its body with stepping legs. A lying one keeps still; its head look comes with F2.13. A member with no newcomer that near looks when the first one has come near, for up to 1,200 ticks after the join (start value). Looks start spread over 20 ticks by entity id. Each animal queues at most 5 looks, and a queued look drops after 200 ticks. The member does not walk, and nothing is saved (BD-18).
-- Members of different herds step aside for each other. When two herds meet at one spot, no member stands in a member of the other herd. The distances are part of the design of this package.
+- Newcomer look (D732): after each join, merge or new group, each awake member within 28 blocks that sees a newcomer looks at it once, for 40 ticks. Only the head turns, standing or lying (head look, F2.13). The body keeps still (D346). A member with no newcomer that near looks when the first one has come near, for up to 1,200 ticks after the join (start value). Looks start spread over 20 ticks by entity id. Each animal queues at most 5 looks, and a queued look drops after 200 ticks. The member does not walk, and nothing is saved (BD-18).
+- Members of different herds step aside for each other. When two herds meet at one spot, no member stands in a member of the other herd. Two Gallimimus herds do not step aside (next rule). The distances are part of the design of this package.
+- **Two Gallimimus herds that meet** mix into one loose crowd and stay two herds. They part when a leader calls and sets off. In about 1 of 4 meetings one animal leaves with the other herd, never a leader or a young. If one herd bolts, the other bolts too (D1252). Two small herds that fit in one herd may still become one by the normal rules.
 - A `/reload` that changes `group_size_max` reaches the herds that exist (D437).
 - Groups never mix species.
 - **Group split:** above its maximum, a group splits into two groups, each with its own leader. Crowding gives no stress; herd size only raises the room that a herd needs (F2.17, D774).
@@ -6609,8 +6610,8 @@ A test of one herd that is larger than the species file allows raises the maximu
   - Load A, 20 Gallimimus: 2 to 3 ms.
   - Load B, 100 dinosaurs in five herds: 9 to 15 ms plus repath spikes.
   - Herd AI for 20 animals: under 1 ms on average, under 5 ms in any tick.
-- Two herds sent to one spot: members of the two herds step aside for each other, and no member pushes through a member of the other herd.
-- Newcomer look: a groupless Gallimimus joins a herd of 8. Each awake member within 28 blocks that sees it turns to it once. A member behind a wall or asleep does not (D732).
+- Two herds sent to one spot, not Gallimimus: members of the two herds step aside for each other, and no member pushes through a member of the other herd. Two full Gallimimus herds mix, stay two herds and part after a leader calls and sets off. Scare one while they are mixed: both run (D1252).
+- Newcomer look: a groupless Gallimimus joins a herd of 8. Each awake member within 28 blocks that sees it turns its head to it once. A member behind a wall or asleep does not (D732).
 - Juvenile companion: three young Gallimimus (growth 0.10, 0.12, 0.30) are linked within 400 ticks, the closest in age first, and the links survive a reload. Two Triceratops calves of one mother lie side by side at night and walk at her side (D736).
 - Two herds of six Triceratops walk through a 2-wide gap in opposite directions: every member arrives within 3,000 ticks, and no two of different herds are in the gap at once. Hold the first herd in the gap for 200 ticks: the order changes. The same with a Triceratops herd against a Gallimimus herd. F3.3 repeats it with a gate. (audit 851)
 - A diurnal Gallimimus herd lies down after 16,000 and is up by 24,000, within the leader's offset. A Velociraptor pack naps together in both of its windows. A Dilophosaurus naps 2,000 to 5,000 and 8,000 to 10,000, within its offset.
@@ -7768,14 +7769,14 @@ F2.18 gives each herd and pack a voice: calls that gather, warn and alarm. It al
   - A member switches to its own flee when the threat is inside its personal space and the heading would take it past the threat, or when that path fails.
   - Switch `ai.flee.herd_heading`, on by default. The front, rear, blocked-route and leader-lost scenes must pass (BD-2).
 - The alarm reaches herbivores of other species within 8 blocks.
-  - Flee species run. Standing species face the threat.
+  - Flee species run. Standing species face the threat: one that faces away walks a curve to face it (D346).
   - Any herbivore that hears an alarm becomes alert and reacts by its own rule.
 
 ##### Rivals
 
 - **Contests:** settled with `ThreatDisplay` and no damage.
   - A challenge starts when a member passes the leader by the margin with its cooldown over.
-  - Both face each other and play their own display clip.
+  - Both walk a curve until they face each other, then stand and play their own display clip.
   - Higher dominance wins, a tie goes to the leader, the loser gets a cooldown.
   - Dominance comes from saved values, so a reload elects the same leader.
   - Start values (estimate): weights from `dominance_weights`, cooldown 1,200 to 2,400 ticks, margin 10 %.
@@ -7791,8 +7792,8 @@ F2.18 gives each herd and pack a voice: calls that gather, warn and alarm. It al
   - Aimed displays: the leader contest, the F2.21 warning, the F2.21 display at a remembered attacker when it plays a clip, and the crowding warn below, also when the warner can only face its target. Facing a remembered attacker with no display clip aims nothing.
   - A vanilla animal gives way too. A threat, a fight or a hunt ends it. No attack, no fight record, no stress.
 - **Crowding (D766):** a crowder is an animal of another herd or species inside an animal's personal space, on its floor and in its line of sight.
-  - The crowded animal steps back for up to 40 ticks. If the crowder stays, it faces it and plays its warning clip where the Art list marks it Done, for up to 80 ticks; with no Done clip it faces only. It stops when the crowder leaves, then rests 200 ticks.
-  - Never shooed: herd mates and family, an animal that holds a spot or a queue place at a feeder or carcass, a predator and its prey (D438 lists), a remembered attacker (the F2.21 rules answer it).
+  - The crowded animal steps back for up to 40 ticks. If the crowder stays, it walks a curve to face it and plays its warning clip where the Art list marks it Done, for up to 80 ticks; with no Done clip it only faces it. It stops when the crowder leaves, then rests 200 ticks.
+  - Never shooed: herd mates and family, a Gallimimus of another herd, a Brachiosaurus of a herd that feeds together with its own (D1252), an animal that holds a spot or a queue place at a feeder or carcass, a predator and its prey (D438 lists), a remembered attacker (the F2.21 rules answer it).
   - No attack, no grudge, no herd alarm, nothing saved. Each 20-tick check reads at most 8 nearby-entity entries.
 
 ##### Engineering rules
@@ -7843,16 +7844,16 @@ F2.18 gives each herd and pack a voice: calls that gather, warn and alarm. It al
 #### Acceptance (both loaders)
 
 - Hurt a Gallimimus with herd mates 7 and 9 blocks away and nothing else that scares them. Only the nearer one flees, and no alarm spreads it (D990).
-- With stress forced to STRESSED, sits fall to zero and calls rise, over 2,400 ticks, against the calm baseline.
+- With stress forced to STRESSED, relaxed acts and yawns fall to zero and calls rise, over 2,400 ticks, against the calm baseline.
 - A calm Gallimimus calls within ± 50 % of its interval over one in-game day, apart from the first 1,200 ticks after it wakes (audit 780). A lone Velociraptor calls twice as often. No call plays while asleep.
 - Kill a pack leader: the pack flees to safety, then the two highest-dominance members contest, and one leads.
 - A contest does no damage, and a reload keeps the same leader.
 - One startled Gallimimus makes its herd flee.
-- An alarm from a Gallimimus makes a near Triceratops alert. The Triceratops faces the threat and does not join the Gallimimus herd.
+- An alarm from a Gallimimus makes a near Triceratops alert. The Triceratops comes to face the threat on a curve and does not join the Gallimimus herd.
 - Herd flight with the switch on, 12 Gallimimus: the threat behind, the threat in front, a fence across the heading, and the leader killed mid-flight each pass. With the threat behind, every member's heading lies inside the 30° spread of the shared heading after 60 ticks, and the members' headings are not all equal. One hit on 20 members from one source starts exactly one flight (D710).
 - Flight speed (D960), on flat ground with a threat that follows: from 20 ticks after the start, each adult of a Gallimimus herd and a lone adult Gallimimus cover 8.6 blocks per second ± 5 %, so a sprinting player (5.6) falls behind. The threat at 5 or at 12 blocks changes nothing. A Gallimimus at zero stamina walks.
 - Predator startle by size, with hungry predators that can reach the animal (audit 593): a predator twice the animal's height startles it at 12 blocks, one of the same height at 6, one half its height at 3. A predator four times its height still startles it at 12 blocks. A player in view at 4 blocks does not startle it (D706, D704).
-- Crowding: a Triceratops of another herd held at 6 blocks makes a Triceratops step back, face it and play `roar` once at tick 40; the shoo ends by tick 120. No attack, fight record or stress. A herd mate, an animal with a queue place at the feeder and a Gallimimus beside a T. rex get no shoo (D766).
+- Crowding: a Triceratops of another herd held at 6 blocks makes a Triceratops step back, walk a curve to face it and play `roar` once; the shoo ends within 80 ticks of the roar. No attack, fight record or stress. A herd mate, an animal with a queue place at the feeder, a Gallimimus beside a T. rex and two Gallimimus of two herds get no shoo (D766, D1252).
 - Force a due contact call in a stalk, an ambush and a chase: none plays. The pack attack call plays. After the hunt, contact calls come again. (audit 144)
 - Startle a herd of 12 Gallimimus: the alarm event and every flight start in the same ticks as with the delay set to 0. The screeches start on at least 5 different ticks within 20 ticks, and each animal screeches once. (audit 438)
 - One Velociraptor greets another: exactly one answer comes, after 20 to 40 ticks, and then none. A greeted Gallimimus turns its head and plays no call. (audit 472)
@@ -7887,7 +7888,7 @@ F2.19 makes carnivores pick prey, stalk, chase and hunt as a pack.
 
 ##### Dominance and leaders
 
-- **Hungry members (D522):** the leader also starts a pack hunt when a member inside follow range has hunger below 25 %, or when half or more of the adult members want food (hunger below 75 %). The leader's own hunger need not be low. Its hunt cooldown must be over and its stamina above a third. The manager tests this on its 20-tick step. Start values, a proposal for playtest.
+- **Hungry members (D522):** the leader also starts a pack hunt when a member inside follow range has hunger below 25 %, or when half or more of the adult members want food (hunger below 75 %). The leader's own hunger need not be low. Its hunt cooldown must be over and its stamina at 40 % or more (D1253). The manager tests this on its 20-tick step. Start values, a proposal for playtest.
 - **Feeding order:** the dominance of F2.10 sets the order in the queue of F2.9. Within a group the higher dominance eats first, then the longest wait, at every feeder, carcass and plant source.
 
 ##### Pack hunting
@@ -7936,8 +7937,8 @@ F2.19 makes carnivores pick prey, stalk, chase and hunt as a pack.
 
 - A chase ends when stamina reaches zero. `needs.hunt_cooldown_seconds` passes before the next hunt. Prey and players can escape.
 - Build: add "stamina is empty" to the one target test of F2.1 (audit 71), never a second `invalidateIf` in its place; then `HUNT_COOLDOWN` with an expiry, saved with the animal (audit 75), and rest.
-- A new hunt needs the cooldown over and stamina above 0.33. After a chase that emptied the bar, the hunter first rests until its stamina is full (D969).
-- A pack hunt needs the leader's cooldown over and half the members above 0.33.
+- A new hunt needs the cooldown over and stamina at 0.40 or more, the tired line of F2.3 (D1253). After a chase that emptied the bar, the hunter first rests until its stamina is full (D969).
+- A pack hunt needs the leader's cooldown over and half the members at 0.40 or more (D1253).
 - Each member that bites the kill gets hunger and the live-bait relief.
 - The cooldown counts down in one place.
 - Playtest that every carnivore still feeds.
@@ -8217,12 +8218,12 @@ F2.21 decides how a dinosaur notices a player, how it warns, and whether it then
 - **Research designs:** `BD-<n>` is design D<n> in `reports/Book of Dragons and FAUNA Engine designs.md`. The task plan takes the detail from there.
 - **Touches:** `ThreatDisplay`, new `DetectionService`, `J/entity/dinosaur/ai/sensor/*`, new `KeeperBook` (fear and familiarity rows).
 
-**In game:** a dinosaur notices a player by sight or sound, and a sneaking player far away often stays unseen. Before it attacks, it stops, faces the player and plays its own warning for 2 to 4 s, a Brachiosaurus for 9.5 s.
+**In game:** a dinosaur notices a player by sight or sound, and a sneaking player far away often stays unseen. Before it attacks in the open, it walks a curve to face the player, stops and plays its own warning for 2 to 4 s, a Brachiosaurus for 9.5 s. An attack out of a stalk or an ambush comes with no warning (D1251).
 
 #### At a glance
 
 - **Hungry warning (D492).** A hungry animal that is not yet starving is short-tempered: it warns a player in its space sooner, and it attacks if the player stays. The task plan sets the need band and the values.
-- **Warning first.** A standing species warns with its own clip and sound before its usual attack on a player. A cornered adult Gallimimus kicks or bites with no warning (D711).
+- **Warning first.** A standing species warns with its own clip and sound before its usual attack on a player. An attack out of a stalk or an ambush has no warning (D1251). A cornered adult Gallimimus kicks or bites with no warning (D711).
 - **Flee or stand.** A Gallimimus runs from threats. A Triceratops stands and charges. A Brachiosaurus roars, then whips its tail and stomps.
 - **Young.** A player near a baby provokes its parents at any distance they can see.
 
@@ -8338,13 +8339,13 @@ F2.21 decides how a dinosaur notices a player, how it warns, and whether it then
 Connect `ThreatDisplay`:
 
 - Display and attack run as one track: display clip, one hit tick with the hit area of that attack (D991, F2.11), or contact for the ram (D992), then recovery. One trigger per attack, no animation packet per tick.
-- A player target starts the display if the cooldown is over. The animal stops, faces the target, starts its clip through the synced pose state (F2.6) and plays its own sound. A player who appears inside its reaction distance (D702) gets the display at once, with no cooldown check, and the answer follows when the clip ends.
-- A hunt of a mob (stalk, pounce, ambush, pack hunt) attacks with no display.
+- A player target starts the display if the cooldown is over. The animal walks a curve until it faces the target, stops, starts its clip through the synced pose state (F2.6) and plays its own sound. A player who appears inside its reaction distance (D702) gets the display at once, with no cooldown check, and the answer follows when the clip ends.
+- A hunt of a mob (stalk, pounce, ambush, pack hunt) attacks with no display. The same holds for a player whom it stalked or ambushed: no roar before the jump. It may roar during the jump (D1251). An open attack with no stalk keeps its display.
 - The display lasts the clip length. If the target leaves the reaction distance (D702) or follow range, the display ends with no attack.
 - The target of a warning display gives way, by the F2.18 rule "Give way" (D765).
 - After damage, the display is skipped. The cooldown starts at its end, so each fight opens with one display at most.
 - Start value: cooldown 200 to 400 ticks. The aggression factor multiplies the draw: × 1.33 at −100 % to × 0.67 at +100 % (F2.21, D724). The D102 aggressive mood halves it on top.
-- Charge details for the Triceratops ram: the charge starts only when the target is 6 blocks or more away. The animal stops and turns until it faces the target within 15°, or until 15 ticks pass. It plays the warning, then runs with a time limit of 7 to 9 s and refreshes its path every 4 to 8 ticks. During the run, and during a bluff, it turns at most 2° per tick, and inside 2 blocks of the target not at all, so a step aside beats the ram (audit 143). A ram that misses is over: it takes no new path to the target, runs at most 10 blocks past the place where the target stood, brakes and turns round (audit 234). The charge also ends if the target leaves follow range. Start values, set in the task plan.
+- Charge details for the Triceratops ram: the charge starts only when the target is 6 blocks or more away. The target must be within 15° straight ahead. If it is not, the animal first walks a curve until it is (D346). It stops, plays the warning, then runs with a time limit of 7 to 9 s and refreshes its path every 4 to 8 ticks. During the run, and during a bluff, it turns at most 2° per tick, and inside 2 blocks of the target not at all, so a step aside beats the ram (audit 143). A ram that misses is over: it takes no new path to the target, runs at most 10 blocks past the place where the target stood, brakes and comes round on a curve (audit 234). The charge also ends if the target leaves follow range. Start values, set in the task plan.
   - The ram hurts when the horns touch (D992). Each tick of the run the server tests the path of the horn box since the last tick. It hits each body once per charge, at first contact, also when a shield stops the hit, and saves which bodies it has hit, so a new loop of the clip or a reload never hits twice. A warning, a bluff or the recovery never does ram damage.
 - During a strike with a sweep or a stomp, the animal does not turn. F2.11 sets the turn lock of the other strikes.
 
@@ -8369,13 +8370,13 @@ Connect `ThreatDisplay`:
 - The three carnivores stand or retreat by threat. Each adds the summed threat of its pair or pack to its own. It stands unless the attacker's threat is more than the retreat ratio × that sum.
 - A standing animal retreats from an attacker with more than the retreat ratio × its threat. The ratio is gene-scaled: `genes.retreat_threat_ratio` + `genes.stress_tolerance.retreat_ratio_spread` × u, so 1.5 to 2.5 at the start values (F2.21, D722, BD-5). The D523 re-check and the limit for a starving hunter in F2.19 (audit 233) use the same ratio. The low-health override and the never-retreat cases stay.
 - **Re-check in a fight (D523):** every 20 ticks of a fight, each fighter runs the stand-or-retreat test again. The threat reads current health, so the ratio moves as the fight goes on.
-  - A fighter also retreats when it is below the limp line (30 % health) and its opponent is not.
-  - These never retreat: the Brachiosaurus, a parent that guards young or eggs (a Brachiosaurus guards only its young, D864), and an animal with no flee path.
+  - A fighter also retreats when it is below its own line and its opponent has more than 30 % health. The line is 30 % health − 10 % × courage: 20 % for the boldest, 40 % for the most timid, 30 % for an unedited animal. With its own young within 8 blocks the line is 10 points lower (D1250). Courage, from −1 to 1, is 0.6 × the Aggression gene + 0.4 × the Stress Tolerance gene.
+  - These never retreat: the Brachiosaurus and an animal with no flee path. A parent that guards young or eggs (a Brachiosaurus guards only its young, D864) does not count the strength ratio. It leaves only at its own line (D1250).
   - No flee path: 3 failed escape attempts against one opponent inside 200 ticks. An attempt fails with no flee point, no path, a path that gains less than 4 blocks, or a walk that ends stuck; a refused path search neither counts nor resets. The animal then keeps the opponent as its target. Every 60 ticks it tests one flee path; when one opens, it retreats at the next re-check that still calls for a retreat (BD-2, row I1). In a closed pen, attempts count only after the F2.2 far-point walk (D739).
   - A retreat uses the avoid memory of "Lost sight and fleeing". A defender does not follow past its personal space. A hunter follows by the hunt rules.
   - A retreat writes the fight result that F2.21 reads (D524). Start values, a proposal for playtest.
 - **Break-off (D769):** a fight that is not a hunt ends after 200 ticks of fight time with no hit by either fighter on the other and no gain of more than 1 block on the best gap. Ticks of a warning display or a bluff do not count. A hunt keeps the D389 rules.
-  - The never-retreat cases fight on, the cornered adult Gallimimus included.
+  - The never-retreat cases fight on, the cornered adult Gallimimus included. So does a parent that guards young or eggs.
   - The fighter drops the target and does not target or warn that opponent again for 600 ticks. The opponent does the same only when it is a dinosaur with a live non-hunt fight on that fighter and no never-retreat case; a hunting or never-retreat opponent fights on. New harm starts a new fight: a hit on it or its young.
   - No D524 record, no flee, no stress (BD-24).
 - **Bluff charge (D528):** Triceratops, Tyrannosaurus, Velociraptor and Dilophosaurus, with each species' run clip (the Triceratops `Sprint ` clip, renamed `run` in F2.12). No new clip.
@@ -8401,7 +8402,7 @@ Connect `ThreatDisplay`:
   - It reads the D488 switch `targeting.wild_target_players`. A threat that leaves the reaction distance ends the defence, and the flight goes on.
   - Young of every species never do this. Species key `behaviour.cornered_defence`: true only in the files of the Gallimimus and the Parasaurolophus; true in any other file fails that file (BD-2).
 - **Parasaurolophus (D1238):** the first one that sees a hunter calls. The others look up, then the herd runs. With young in danger the nearest adult stands up and hits the hunter, then runs after the herd. The call also puts Gallimimus and Triceratops nearby on alert.
-- **Display at a remembered attacker (D706):** a standing species that is awake and in no fight, hunt or flight faces a remembered attacker (F2.21 "Attacker memory") that it sees inside that reaction distance. It plays its Done display clip once per warning cooldown, one cooldown shared with the player warning. No attack target, fight record, bluff, herd alarm or stress step comes from it. Only a played display is aimed at the attacker, and the attacker gives way (F2.18, D765). A species with no Done display clip faces only, and that asks nothing of the attacker (BD-1 part M).
+- **Display at a remembered attacker (D706):** a standing species that is awake and in no fight, hunt or flight walks a curve to face a remembered attacker (F2.21 "Attacker memory") that it sees inside that reaction distance. It plays its Done display clip once per warning cooldown, one cooldown shared with the player warning. No attack target, fight record, bluff, herd alarm or stress step comes from it. Only a played display is aimed at the attacker, and the attacker gives way (F2.18, D765). A species with no Done display clip faces only, and that asks nothing of the attacker (BD-1 part M).
 - **Its own species:** an animal startles another of its species only when it comes running. F2.3 built it in `DinoOneShots` (D1248).
 - **Startle by size (D706):** a player startles an animal at 6 blocks, only by the F2.21 surprise and familiarity checks (D704). A non-player predator startles it only when it is a danger (F2.18, audit 593), once per predator: when a predator it saw walks inside the startle distance, or when a predator is first seen inside it. Startle distance = `ai.startle.predator_base_blocks` (6) × (predator height ÷ the animal's own height), held to `ai.startle.predator_min_blocks` (3) to `ai.startle.predator_max_blocks` (12) blocks. Heights come from F2.1 `BodyMass.heightBlocks`; a vanilla mob uses its box height. One 400-tick cooldown. The first meeting counts, so no memory is read (D706, BD-1).
 
@@ -8568,14 +8569,14 @@ See Art list → each species (warning clips and sounds, `ramwindup`, `ram`, `sp
 - A player sneaks to 1 block from a sleeping Triceratops and it sleeps on. A walking player wakes it at 4 blocks and not at 5, a sprinting one at 8 and not at 9. It looks around, and its mates sleep on. A herd alarm wakes them all (D857).
 - An animal with thermal detection finds a player behind a wall, and does not find the same player beside a lit campfire (D870).
 - At night with no light, a Gallimimus notices a glowing T. rex as often as by day (D871).
-- A dinosaur plays its threat display before the first hit. A player who leaves its reaction distance (D702) during it takes no hit.
+- A dinosaur plays its threat display before the first hit. A player who leaves its reaction distance (D702) during it takes no hit. A Velociraptor that stalked the player jumps with no display and no roar before the jump. So does one in ambush (D1251).
 - Each standing species warns with its own clip and its own sound. A Gallimimus gives no warning: it flees at once and plays `calling` with its alarm screech as it starts to run (D218, D230).
 - A player who leaves during a pack leader's warning takes no hit from any member.
 - A Triceratops charges after `ramwindup`. A Gallimimus flees.
 - A Brachiosaurus that a player hits from behind whips its tail with no roar first. It does not flee.
 - A player hits the leader of a Triceratops herd of 4, and the leader charges. The other three move a short way off, wait, and regroup with the leader when the fight ends. They do not follow it into the fight (herd decision 32).
 - A lone Velociraptor retreats from a T. rex. A pack of four Velociraptors stands against it.
-- A Triceratops that fights a T. rex and falls below 30 % health while the T. rex is above it breaks off and retreats. A Triceratops with a baby within 8 blocks fights on. A Brachiosaurus never breaks off (D523).
+- A Triceratops that fights a T. rex and falls below 30 % health while the T. rex is above it breaks off and retreats. With its own baby within 8 blocks it fights on and breaks off below 20 %. With no baby near, one with Aggression and Stress Tolerance at +100 % breaks off below 20 %, and one with both at −100 % below 40 %. A Brachiosaurus never breaks off (D523, D1250).
 - A Triceratops of aggression 5 warns a player who stays 7 blocks away. In about half of 20 trials it bluffs: it runs, stops at least 2 blocks short, deals no damage and warns again. A player who then leaves takes no hit, and one who stays is charged. A Triceratops below 30 % health never bluffs (D528).
 - A T. rex that fights a Triceratops walks an arc of 30° to 90° around it between two bites, with its head on the Triceratops, and never spins on the spot. In a 6-block corridor it does not circle. A Brachiosaurus never circles (D529).
 - A Gallimimus runs as soon as a noticed player enters its personal space, with no warning.
@@ -8917,7 +8918,7 @@ F2.23 lets a player get close to an animal by feeding it from the hand.
 - **Food look and approach (D730):** an animal with hunger 75 % or lower and stress below 20 turns its head to a player within 8 blocks who holds food it would accept now. Within 8 blocks it walks up at speed 0.6 and stops where the player can reach it, never closer than 1 block, on a stand point that no fence blocks.
   - A player it would warn is met 1 block outside its reaction distance; it comes on when the player crouches with its food (D287). The approach ends when the player moves beyond 10 blocks.
   - At most 3 animals walk up to one player at a time (`attention.walkers_per_player`); the others keep looking. It waits 200 ticks, walks at most 600, and then waits 1,200 ticks before it tries that player again. Held food ranks after feeders and before diet blocks among its food sources (F2.9) (BD-18).
-- **Touch look (D740):** an empty-hand use by a player whom the animal knows (familiarity 50 or more, fear below 10) makes it turn and look. The animal is awake (lying awake counts), in the calm stress band, and in no flight, fight, hunt or warning display. The 40-tick wait (saved) starts only when the look starts. No trust (BD-18).
+- **Touch look (D740):** an empty-hand use by a player whom the animal knows (familiarity 50 or more, fear below 10) makes it turn its head and look. The animal is awake (lying awake counts), in the calm stress band, and in no flight, fight, hunt or warning display. The 40-tick wait (saved) starts only when the look starts. No trust (BD-18).
 - **Lead length (D788):** vanilla lead physics use the species key `behaviour.lead_snap_distance` (4 to 32, default 12 for all six) as the snap distance, centre to centre. Tying a lead on and moving it to a fence knot keep vanilla's 12. Playtest tries Tyrannosaurus 16 and Brachiosaurus 20 (BD-28).
 - One keeper use on a dinosaur runs one handler, first match on the main hand: Debug Stick, diet food, then the empty hand.
   - Empty main hand: a player with an empty off hand gets the touch look; a player with an item in the off hand passes.
@@ -11700,7 +11701,7 @@ R03 lets a player tame a dinosaur by care.
   - **Thrown food (D776):** when an animal eats food that a player threw or dropped (the vanilla item thrower), that player gets 0.5 × the hand-feed trust × the food class (5, favourite 7.5, treat 10). Gates: hunger 75 % or lower before the meal, the shared 2,400-tick feed wait, stress below 20, the care lock.
     - It credits for the item's whole life on the ground, and through a carried piece. The thrower need not be online; a gain that would tame the animal to a player who is not online in that level stops just below the threshold.
     - Item stacks of two different throwers do not merge. Death, block, mob and dispenser drops credit nobody. A fetched unit never credits (D786) (BD-26).
-  - **Need cue (D777):** the owner, or a player with trust above 0, who comes back within 16 blocks after at least 1,200 ticks away is a return. On a return, an animal with hunger, thirst or stamina in the urgent or harmful band, or with the D271 alone cause for 72,000 ticks, faces that player once and calls once through the F2.18 ambient call (clip and sound only where Done). That player's hover box shows "Hungry: needs food", "Thirsty: needs water", "Worn out: needs rest" or "Lonely: needs its own kind" until the need is met or 1,200 ticks pass.
+  - **Need cue (D777):** the owner, or a player with trust above 0, who comes back within 16 blocks after at least 1,200 ticks away is a return. On a return, an animal with hunger, thirst or stamina in the urgent or harmful band, or with the D271 alone cause for 72,000 ticks, looks at that player once, with the head, and calls once through the F2.18 ambient call (clip and sound only where Done). That player's hover box shows "Hungry: needs food", "Thirsty: needs water", "Worn out: needs rest" or "Lonely: needs its own kind" until the need is met or 1,200 ticks pass.
     - At most one call per 200 ticks per animal, 8 cue entries per animal. A first meeting is never a return. No trust, fear or familiarity (BD-26).
   - **Defender credit (D779):** a keeper who hits an attacker of a tame animal gains +5 trust with that tame, once per attack and keeper, at most 4 keepers per attack. The attacker must have hurt the tame in the last 200 ticks, and both must be within 16 blocks of the tame. A pack is one attack. An attack closes when every attacker is dead or gone, after 24,000 ticks with no hit, or when the owner changes.
     - Never for hitting the tame's prey, the keeper's own pet, mount or leashed animal. No daily cap (BD-26).
@@ -12592,7 +12593,7 @@ These rows come from the rebuild of this plan by milestone, with the design requ
 | D96 | F1.8 | Incubator arm extras: do the two claw fingers (`RoboticHand5`, `RoboticHand6`) open and close, and do the arm parts on the lamp side light up brighter? The original claw did not move. Proposal: the claw opens while the arm reaches, closes in the grip pause and opens at release (F1.8). The current model has the fingers as separate bones, so no new part is needed. | Answered 2026-10-13 (lead, final pass): the claw opens while the arm reaches, closes on the egg and opens at release. The fingers `RoboticHand5` and `RoboticHand6` are separate bones, so no new art. No arm light gradient | Answered |
 | D97 | F2.3, M0.B00 | Active hours per species? No source sets them | Answered 2026-10-12 (lead): Tyrannosaurus, Velociraptor and Dilophosaurus cathemeral, with windows per species (D98). Triceratops, Brachiosaurus and Gallimimus diurnal | Answered |
 | D98 | F2.5 | Cathemeral sleep window? | Answered 2026-10-12 (lead): two windows per cathemeral species, config defaults tuned in playtest. T. rex 16,000 to 21,000 and 7,000 to 9,000 (22:00 to 03:00, 13:00 to 15:00). Velociraptor 20,000 to 23,000 and 6,000 to 8,500. Dilophosaurus 2,000 to 5,000 and 8,000 to 10,000. Offsets: D150. The old "dawn and dusk" label was wrong: its values were midnight and noon | Answered |
-| D99 | F2.5 | Stress band edges: uneasy margin, and how the idle pool shifts by band | Answered 2026-10-12 (lead): uneasy from 20 below the threshold. Uneasy sits half as often and calls twice as often. Stressed never sits and calls three times as often. Tuned in playtest | Answered |
+| D99 | F2.5 | Stress band edges: uneasy margin, and how the idle pool shifts by band | Answered 2026-10-12 (lead): uneasy from 20 below the threshold. Uneasy sits half as often and calls twice as often. Stressed never sits and calls three times as often. Tuned in playtest. Changed 2026-12-31: no species has a sit act (D176, D1248), so only the calls scale, and a stressed animal does no relaxed act | Answered |
 | D100 | F2.17 | A contentment or welfare score, as in the reference games? | Answered 2026-10-12 (lead): yes, adopted for Beta as a readout plus effects of its own. One 0 to 100 score from needs, stress, health and safety. Stress stays the gate. Which effects: D109. Formula and bands: D110 | Answered |
 | D101 | F2.18 | Idle weights and ambient call rates per species | Answered 2026-10-12 (lead), call rates: T. rex about every 5 minutes. Velociraptor and Gallimimus about every minute. Triceratops, Brachiosaurus and Dilophosaurus every 2 to 3 minutes. Tuned in playtest. Idle weights stay as in Config and species data | Answered |
 | D102 | F2.21 | What does "aggressive" change? | Answered 2026-10-12 (lead): notice range +50 %, warning cooldown halved. A standing species attacks a player even outside its personal space, after a warning. A fleeing species still flees | Answered |
@@ -13219,7 +13220,7 @@ These rows come from a review of the Prehistoric Kingdom Update 17 notes of 2026
 | D520 | F2.19, F2.21 | The prey pick ranks by clade and by food value over threat. Prehistoric Kingdom's hunters weigh age, health and threat, and prefer young, sick or otherwise vulnerable animals. Should a hunter prefer easy prey? | Answered 2026-12-08 (lead instruction above). Yes. The score is multiplied by 1.5 for a young target, 1.5 for a target below 30 % health and 1.25 for a stray (no group, or outside its herd area). Disease is not in Beta, so "sick" is "hurt" | Answered |
 | D521 | F2.19 | A stalker walks at half speed until 8 blocks, also when a flee species has seen it at 12 blocks. In Prehistoric Kingdom the stalk ends at once when the prey or a member of its group detects the hunters, and it becomes a chase or a fight. Should the stalk end on detection? | Answered 2026-12-08 (lead instruction above). Yes. The stalk ends when the target or its group notices the hunter. The hunter sprints, a Velociraptor in range pounces, and prey that stands gets a fight by the stand-or-retreat rule | Answered |
 | D522 | F2.19 | Only the leader's own hunger starts a pack hunt. In Prehistoric Kingdom very hungry members can make the leader start one, and only the leader organises and leads it. Should hungry members count? | Answered 2026-12-08 (lead instruction above). Yes. The leader also starts a hunt when a member is below 25 % hunger or half the adults want food. A member still never starts or leads a hunt | Answered |
-| D523 | F2.21 | Stand or retreat is one test with a ratio of 2. Prehistoric Kingdom's animals weigh confidence, the opponent's strength and the risk of going on, during the fight. When is the test run again? | Answered 2026-12-08 (lead instruction above). Every 20 ticks of a fight, with current health in the threat. A fighter below 30 % health also breaks off when its opponent is above it. The Brachiosaurus, a guarding parent and an animal with no way out fight on | Answered |
+| D523 | F2.21 | Stand or retreat is one test with a ratio of 2. Prehistoric Kingdom's animals weigh confidence, the opponent's strength and the risk of going on, during the fight. When is the test run again? | Answered 2026-12-08 (lead instruction above). Every 20 ticks of a fight, with current health in the threat. A fighter below 30 % health also breaks off when its opponent is above it. The Brachiosaurus, a guarding parent and an animal with no way out fight on. Changed 2026-12-28 (lead): the health line follows courage, and a parent leaves at its line too (D1250) | Answered |
 | D524 | F2.21 | Dominance comes from size, age and the aggression gene only. In Prehistoric Kingdom, wins and losses change herd rank and leadership. Should a fight change dominance? | Answered 2026-12-08 (lead instruction above). Yes. A win adds 10 % for one in-game day, a retreat takes 10 % off, and an animal below 30 % health counts for half. Rank still changes only through a display contest with no damage. The leader stat bonus stays out (D486) | Answered |
 | D525 | F2.2, F2.19, F2.21 | The plan slows an animal in a turn and forbids a spin on the spot (D346), but no rule says how fast an animal gathers speed or stops. Prehistoric Kingdom's locomotion pass gives large species mass and momentum, and a tired animal cannot run. Should speed change over a time by body size, and should stamina limit the gait? | Answered 2026-12-08 (lead instruction above). Yes. Rest to full speed takes 6 ticks for the Gallimimus and the Velociraptor, 8 for the Dilophosaurus, 20 for the Triceratops and the Tyrannosaurus and 30 for the Brachiosaurus. Braking takes two thirds of that. Below a third of stamina an animal sprints only to flee, and at zero it walks. Turn lean stays after Beta (D337) | Answered |
 | D526 | F2.1 | A carcass looks the same from death until it vanishes. Prehistoric Kingdom shows decomposition with an overlay. Should a carcass show its age? | Answered 2026-12-08 (lead instruction above). Yes, with a code tint in 4 steps: darker and less saturated. No overlay texture, so no new art. An artist's overlay can replace it later | Answered |
@@ -13426,7 +13427,7 @@ These rows come from the lead's answers to the research on the mods Book of Drag
 | D737 | F2.22 | Does a lone juvenile get a play object? | Answered 2026-12-08 (lead): later, when art exists. A ball for a lone juvenile is wanted; the ball model and sprite go on the Art list as a need | Answered |
 | D738 | F2.5, R04 | Does an animal look for a place to sleep? | Answered 2026-12-08 (lead): yes. At rest time it checks reachable spots once, prefers a covered one and returns to it each night while it stays reachable. Follow-ups 2026-12-09: leaves count as cover; a juvenile rests at its companion's side first and uses its own bed on nights apart. A tame juvenile with an owner-set sleeping place goes there, and its companion lies beside it (D781). Answered 2026-12-09 (lead, D804): the tame juvenile's sleeping place comes with R04. | Answered |
 | D739 | F2.21 | Where does a cornered animal in a closed pen run before a failed escape counts? | Answered 2026-12-08 (lead): yes. It first runs to the farthest point it can reach; only then does a failed escape count. Adds to D711 and the D523 count | Answered |
-| D740 | F2.23, R04 | Does an empty-hand touch make a calm animal react? | Answered 2026-12-08 (lead): a calm look. A calm animal that knows the player turns and looks, at most once per 40 ticks. No trust. Answered 2026-12-09 (lead, D806): in the Beta a player is known at familiarity 50 and fear below 10, with no trust clause. The owner's look comes with R03. | Answered |
+| D740 | F2.23, R04 | Does an empty-hand touch make a calm animal react? | Answered 2026-12-08 (lead): a calm look. A calm animal that knows the player turns and looks, at most once per 40 ticks. No trust. Answered 2026-12-09 (lead, D806): in the Beta a player is known at familiarity 50 and fear below 10, with no trust clause. The owner's look comes with R03. Changed 2026-12-27 (lead): only the head turns (D346) | Answered |
 | D741 | F2.1, F2.7, Unassigned backlog (D532) | Does each species have a body mass that changes how far a hit moves it? | Answered 2026-12-08 (lead): yes, with knockback now. Each species has an adult mass, scaled with growth. A hit moves a light animal more than a heavy one. Carrying capacity and load slowing use it later. Answered 2026-12-09 (lead): the adult mass is the franchise mass scaled to the in-game body height (Tyrannosaurus 3,820 kg, Velociraptor 425 kg, Triceratops 6,940 kg, Gallimimus 600 kg, Brachiosaurus 56,400 kg); Dilophosaurus keeps 400 kg. Mass also resists the push of an explosion. Resistance follows a capped log curve with a maximum of 1.0, so an animal of 3,162 kg or more (the adult Tyrannosaurus, Triceratops and Brachiosaurus) is not moved by a hit or a blast | Answered |
 | D742 | F2.1 | At what height does a swimming animal float? | Answered 2026-12-08 (lead): at a set waterline per species, start half the body under water, tuned per species. Answered 2026-12-09 (lead): the waterline of each species is set from its model. Each of the six species files writes `body.waterline` (start 0.5), and a playtest checks each species' float height | Answered |
 | D743 | F2.1 | Should a route pay a toll each time it changes between land and water? | Answered 2026-12-08 (lead): yes, as a trial: a small toll at each change. Answered 2026-12-09 (lead): the toll applies at every change between land and water, shallow fords included | Answered |
@@ -13452,7 +13453,7 @@ These rows come from the lead's answers to the research on the mods Book of Drag
 | D763 | F2.26 | Do body sections push players and small animals? | Answered 2026-12-08 (lead): yes. Each body section gently pushes players and small animals aside, once per creature. Answered 2026-12-09 (lead): any small animal is pushed, the pusher's own young and herd mates included. The push has no safety guard: it can push into a fence, fire or lava, or off a ledge | Answered |
 | D764 | F2.16 | Do arrows stay stuck in a dinosaur? | Answered 2026-12-08 (lead): up to 24 arrows stay where they hit, move with the body and drop off over time. Answered 2026-12-09 (lead): an arrow that drops off falls visibly and leaves no entity and no item; a Piercing arrow leaves none; a carcass shows none | Answered |
 | D765 | F2.18, F2.21 | Does an animal react when a warning display is aimed at it? | Answered 2026-12-09 (lead): yes. It gives way for up to 80 ticks, longer the closer it stood. No fight | Answered |
-| D766 | F2.18, F2.21 | What does an animal do when an animal of another herd or species crowds its personal space? | Answered 2026-12-09 (lead): it steps back for up to 40 ticks, warns for up to 80 and stops when the other leaves. No attack, no grudge; herd mates keep the feeding queue. Follow-ups: at a feeder or carcass the feeding queue wins, so an animal that holds a spot or a queue place is not shooed; a predator and its prey never crowd each other, and only the hunt and flee rules answer them | Answered |
+| D766 | F2.18, F2.21 | What does an animal do when an animal of another herd or species crowds its personal space? | Answered 2026-12-09 (lead): it steps back for up to 40 ticks, warns for up to 80 and stops when the other leaves. No attack, no grudge; herd mates keep the feeding queue. Follow-ups: at a feeder or carcass the feeding queue wins, so an animal that holds a spot or a queue place is not shooed; a predator and its prey never crowd each other, and only the hunt and flee rules answer them. Changed 2026-12-27 (lead): two Gallimimus herds, and Brachiosaurus herds that feed together, never shoo each other (D1252) | Answered |
 | D767 | F2.9 | Does a hungry animal take dropped food from under a larger animal? | Answered 2026-12-09 (lead): no. It skips the piece while a larger animal stands over it, and picks another or waits. Hunger keeps falling; feeders do not change. Follow-up: a parent never blocks the piece it dropped for its own young | Answered |
 | D768 | F2.21 | Does an adult remember its last rival? | Answered 2026-12-09 (lead): yes, for one in-game day. It keeps its personal-space distance from that rival. The memory never starts a fight | Answered |
 | D769 | F2.21, R04 | Does a fight with no progress end? D523 ended a fight on health only | Answered 2026-12-09 (lead): yes. A fight that is not a hunt ends after 200 ticks with no hit landed and no ground gained. The never-retreat cases stay. Answered 2026-12-09 (lead, D804): the defend clause comes with R04. | Answered |
@@ -13871,7 +13872,7 @@ The numbers in brackets are findings of the audit. The full rule stands in the p
 | D1113 | F2.10 | How much free ground lies between two bands? | Answered 2026-12-23 (lead): Gallimimus 12, Triceratops 12, Brachiosaurus 16 blocks. Tune in playtest | Answered |
 | D1114 | F2.10, F2.19 | When does a predator pack make a journey? | Answered 2026-12-23 (lead): when its home area lacks water or food that it can eat, also when no animal is hungry. It ends where the leader finds what was missing. Replaces D56 | Answered |
 | D1115 | F2.2 | Turning, stuck and food: how do they work together? | Answered 2026-12-23 (lead): a tight-turn reverse goes on while the turn has no room. A swimmer never counts as stuck. Food behind a leaf that the animal passes can be eaten | Answered |
-| D1116 | F2.10, F2.13 | Newcomer look, young and slots? | Answered 2026-12-23 (lead): a standing animal turns its body with stepping legs, a lying one keeps still, the head look is F2.13. A young follows its parent, else the nearest adult that it sees within 16 blocks, lab hatchlings too. A follower settles at its slot | Answered |
+| D1116 | F2.10, F2.13 | Newcomer look, young and slots? | Answered 2026-12-23 (lead): a standing animal turns its body with stepping legs, a lying one keeps still, the head look is F2.13. A young follows its parent, else the nearest adult that it sees within 16 blocks, lab hatchlings too. A follower settles at its slot. Changed 2026-12-27 (lead): no body turns on the spot, so a standing animal turns its head only (D346, D1193) | Answered |
 | D1117 | F2.10 | Which journey goes first? | Answered 2026-12-23 (lead): the due journey of a pack goes before the hunt roam. A leader that ate or drank below 25 % goes on with its journey | Answered |
 | D1118 | F2.10 | Is the herd limit the same after a restart? | Answered 2026-12-23 (lead): yes, the Social value of the founder is saved with the herd. The ranges of the new config keys stand as proposed | Answered |
 | D1119 | F2.2 | Large pens, and animals with the size switch off? | Answered 2026-12-23 (lead): a herd whose measure met a fence or a wall takes no jump on a roaming journey (taken back by the lead on 2026-12-27: any animal that can clear a fence may jump it). With `size.use_scale_attribute` off an animal has its normal size for hits, carcass, experience and room to grow | Answered |
@@ -14001,6 +14002,10 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1247 | F2.3 | How does each species stroll, and which genes change it? | Answered 2026-12-31 (lead): walk and stand times for all seven species, several kinds each; energy, aggression and stress tolerance change them by up to a third at ±100 %. All seven but the Velociraptor sometimes stand in the shallows. A baby naps 2 minutes 30 seconds and sleeps 2 minutes 30 seconds longer. Below +50 % the Nocturnal gene moves bed and waking by the same time | Answered |
 | D1248 | F2.3, F2.15, F2.21 | When does a dinosaur do a small act? | Answered 2026-12-31 (lead): each act has a reason and no timer, and a reason gives only a chance: "The idea was so that small acts wouldn't occur randomly without a reason. But not to have them play 100% of the time." Yawn 1 of 3, shake after a swim 3 of 4, Tyrannosaurus snort 1 of 2 per visit, look at a passer-by 3 of 4 for Gallimimus, Parasaurolophus and Velociraptor. The greet waits for its sound. Its own species startles an animal only when it comes running | Answered |
 | D1249 | F2.3, F2.9 | What does a look do? | Answered 2026-12-31 (lead): "a dinosaur actually attempts to look for the right path/target". Near by it smells, far off it finds what it looks at and sees. At a new place it looks both ways. At a blocked way the route search decides and the animal looks toward the way that was found. Below 25 % it looks to one side per stop | Answered |
+| D1250 | F2.21 | At what health does a losing fighter leave? | Answered 2026-12-28 (lead): at 20 to 40 % by courage, and a parent with its young near stays longer, about 10 points. Answered 2027-01-01 (lead): the parent does leave at that lower line, and courage is 60 % Aggression and 40 % Stress Tolerance. Changes D523 | Answered |
+| D1251 | F2.21 | Does a hunter roar before it jumps at a player it stalked or ambushed? | Answered 2026-12-28 (lead): no. Answered 2027-01-01 (lead), for an ambush: "there can be a roar during the jump but not before". A warning stays before an attack in the open | Answered |
+| D1252 | F2.10, F2.18 | What do two Gallimimus herds do when they meet? | Answered 2026-12-27 (lead): they mix into one loose crowd and part when a leader calls and sets off. In about 1 of 4 meetings one animal changes herd, never the leader or a young one. If one herd bolts, the other bolts too. Two Brachiosaurus herds may feed together. Answered 2027-01-01 (lead): two small herds that fit in one herd may join for good | Answered |
+| D1253 | F2.19 | How much stamina does a new hunt need? | Answered 2027-01-01 (lead): 40 %, the line below which an animal is tired (F2.3). It was a third. The sprint limit stays at a third | Answered |
 
 ## Change log
 
@@ -14205,3 +14210,4 @@ An entry before 2026-12-22 that says "old" before a package number means the old
 - **2026-12-31 (lead: Brachiosaurus):** D1245. Adults are roughly 12 to 15 blocks tall.
 - **2026-12-31 (lead: animation rhythm):** D1246. Each dinosaur plays its small acts at its own speed, a little slower or faster (F2.6).
 - **2026-12-31 (lead: F2.3 approved):** D1247 to D1249. Strolls per species, small acts with a reason and a chance, and looks that search. The task plan has 29 tasks, and Claude 2 builds it.
+- **2027-01-01 (lead: fights, hunts and herds that meet):** D1250 to D1253. Health at which a fighter leaves, no roar after a stalk, Gallimimus herds that mix, stamina for a hunt. Leftover lines that turned a standing body or made an animal sit are gone.

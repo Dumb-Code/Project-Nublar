@@ -1580,7 +1580,7 @@ The features: "Dinosaur behaviour" (the model that ties the others together), "S
 - **One thing at a time.** A dinosaur rests, eats, drinks, travels with its herd, calls, hunts, fights or flees. The more urgent activity wins: a fleeing Gallimimus does not stop to graze.
 - **A daily rhythm.** A Gallimimus herd grazes and travels by day and lies down together at night. A fed T. rex patrols, sniffs the air and roars now and then.
 - **Shared food.** A herd gathers around one feeder or one tree. Each animal takes its own place, and the others wait their turn. A content herbivore grazes in its spare time and leaves the grass in place.
-- **Read at a glance.** Content animals sit, sniff, look around, graze and call softly. Hungry, thirsty, lonely or stressed animals pace to food and water, call more, sit less and turn aggressive.
+- **Read at a glance.** Content animals lie down, sniff, look around, graze and call softly. Hungry, thirsty, lonely or stressed animals pace to food and water, call more, rest less and turn aggressive.
 - **Hover box.** Any player who looks at a dinosaur sees a mood face and the icon of the need it lacks most. When a reason applies to that player, one more line says why the animal acts as it does. Otherwise there is no reason line (D715).
 - **Neglect kills.** If the park keeps failing them, animals lose health and die. They never attack a fence. Animals break only an unpowered fence: every species but the Gallimimus breaks a Low Security fence, and the Tyrannosaurus, the Triceratops, the Brachiosaurus and the Parasaurolophus also break a High Security fence (D536).
 - **Escape.** A hyper-intelligent animal that notices a dead fence section walks there and climbs out.
@@ -1637,7 +1637,7 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 
 | Activity | Starts when | Ends when |
 | --- | --- | --- |
-| Hunting | A hungry adult carnivore with no hunt cooldown, stamina above a third and no stocked feeder that it knows and can reach (one with an aggression gene of +50 % or more hunts anyway) picks prey by clade | Prey dies, prey is lost, or stamina reaches zero. A hunt cooldown follows |
+| Hunting | A hungry adult carnivore with no hunt cooldown, stamina at 40 % or more and no stocked feeder that it knows and can reach (one with an aggression gene of +50 % or more hunts anyway) picks prey by clade | Prey dies, prey is lost, or stamina reaches zero. A hunt cooldown follows |
 | Hunting with the pack (Velociraptor pack, T. rex pair) | The pack leader picks prey. Members take flank places | The leader's chase ends, prey is lost, or under half the members still chase |
 
 - A lone predator that loses sight of its prey first checks where the prey was heading, up to 2 s of its run ahead. Then it searches the last seen spot. A pack and a T. rex pair search the last seen spot only (D712).
@@ -1693,7 +1693,7 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 
 | Activity | Starts when | Ends when |
 | --- | --- | --- |
-| Warning display (every species) | A player or rival that the animal will attack, a remembered attacker that it sees, or an animal of another herd or species that crowds it | Before an attack: the clip ends, then it attacks, or stops if the target left. At a remembered attacker: a species with a display plays it and the attacker gives way; a species with none only faces it, and the attacker does not give way. At a crowding animal: the animal faces it or plays its display, and the crowding animal gives way. No attack follows either of these two (D706, D765, D766) |
+| Warning display (every species) | A player or rival that the animal will attack, a remembered attacker that it sees, or an animal of another herd or species that crowds it | Before an attack: the clip ends, then it attacks, or stops if the target left. At a remembered attacker: a species with a display plays it and the attacker gives way; a species with none only faces it, and the attacker does not give way. At a crowding animal: the animal comes round to face it or plays its display, and the crowding animal gives way. No attack follows either of these two (D706, D765, D766) |
 | Fighting | A target after a warning, or a hit on the animal | The target dies or leaves, or stamina reaches zero |
 | Fighting back, guarding young and nest | The animal or its young is hurt or threatened | The threat leaves |
 | Fleeing | A threat comes too near | The threat is far, or the flee time ends |
@@ -1705,7 +1705,7 @@ Each activity below is in Beta. "Ends when" names what stops it. The ladder afte
 - A fleeing species flees with no warning when a noticed player comes inside its reaction distance: half to 1.5 times its personal space, closer for a known keeper, sooner for a feared player (D702).
 - A calm animal (stress below 20) lets a sneaking player who holds its food into its personal space, with no warning. Any other act, or more stress, brings back the warning, unless the player is a keeper it knows well (D702).
 - A standing animal retreats from an attacker with more than 2 × its threat; its Stress Tolerance gene moves this from 1.5 × to 2.5 × (D722). A carnivore adds its group's threat to its own. The Brachiosaurus defends and does not flee.
-- A fight is weighed again while it runs. Threat counts the health that an animal has left. An animal that now faces more than 2 × its threat (1.5 to 2.5 × after a Stress Tolerance edit, D722), or that falls below 30 % health while its opponent is above it, breaks off and retreats. The Brachiosaurus, a parent that guards young and an animal with no way out fight on (D523). A fight that is not a hunt ends after 10 s of fighting with no hit and no ground gained; time spent warning or bluffing does not count (D769).
+- A fight is weighed again while it runs. Threat counts the health that an animal has left. An animal that now faces more than 2 × its threat (1.5 to 2.5 × after a Stress Tolerance edit, D722), or that is badly hurt while its opponent is not, breaks off and retreats. Badly hurt is below 30 % health, from 20 % for a bold animal to 40 % for a timid one. A parent with its own young near leaves 10 points later, and the strength of the opponent does not drive it off. The Brachiosaurus and an animal with no way out fight on (D523, D1250). A fight that is not a hunt ends after 10 s of fighting with no hit and no ground gained; time spent warning or bluffing does not count (D769).
 - A Triceratops, a Tyrannosaurus, a Velociraptor or a Dilophosaurus may bluff first. After its warning it runs at the target, stops short and warns again. It attacks only if the target still stays. A calm animal bluffs more often than an aggressive one. A hurt animal, a parent that guards young and a hunter never bluff (D528).
 - Between its strikes a fighter circles its opponent. It walks an arc just outside reach with its head turned to the opponent, then closes in and strikes again. The Brachiosaurus stands its ground and does not circle (D529).
 
@@ -1783,7 +1783,7 @@ flowchart TB
     SLEEP -->|"damage or threat wakes it"| R1
     R9 -->|"hunger below 75 %, or thirst below the seek line"| R4
     R4 -->|"full, cooldown starts"| R9
-    R9 -->|"hungry carnivore, no hunt cooldown, stamina above a third"| R3
+    R9 -->|"hungry carnivore, no hunt cooldown, stamina 40 % or more"| R3
     R3 -->|"kill made: eat"| R4
     R3 -->|"stamina zero: chase ends, rest"| REST
     R9 -->|"leader starts a journey"| R6
@@ -1806,7 +1806,7 @@ A healthy, needs-met dinosaur meets every part of this table at once.
 | --- | --- |
 | Hunger | Never below 25 %. Back above 90 % after each full meal, then a cooldown with no food search |
 | Thirst | Never below 25 %. Back above 75 % after each drink. Seeks water at 75 %, runs to it at 25 % |
-| Stamina | Above a third outside a chase. A herd leader is at 75 % or more when it starts a journey |
+| Stamina | Above a third outside a chase. 40 % or more to start a hunt (D1253). A herd leader is at 75 % or more when it starts a journey |
 | Sleep | Sleeps in each of its sleep windows each in-game day. Damage or a threat does not wake it |
 | Company | Its group near it has at least the species minimum (see "The seven species") |
 | Stress | In the calm band all the time |
@@ -1859,7 +1859,7 @@ A shifted Triceratops grazes in the late evening and at dawn, and rests through 
 | Pair feeding | A pair shares one feeder or carcass. Both eat at once if there is room for two. If not, the leader eats first |
 | Night | Lies down and sleeps with Zzz and bubbles. Snow cover in snow biomes. Wakes with a yawn and a shake, and patrols until dawn |
 | Alone or in its group | Alone is normal. A pair keeps within 16 blocks. In a hunt, one chases and one circles to cut off the prey |
-| Idle behaviours | Idle, look left and right, sniff air, sniff ground, shake head, shake body, scratch, speak, startled, breathing, short sit (rest), yawn, sneeze |
+| Idle behaviours | Idle, look left and right, sniff air, sniff ground, shake head, shake body, scratch, speak, startled, breathing, yawn, sneeze |
 | Calls | Rare. A growl or call about every 5 minutes. A full roar only as a warning or contest |
 | Pace | Slow, heavy walk (speed 0.50). Stalks at half pace with its walk clip (its stalk clip once the export is verified), sprints at 8 blocks when unedited; gene edits move this from 6 to 14 blocks ("Groups: herds, packs, leaders, breeding, nests", D709). Screen shake near the player |
 | Player near | Rolls to notice the player by distance and activity. A noticed player inside its warning distance (10 blocks for a stranger, D702) gets a roar warning, then an attack |
@@ -1874,7 +1874,7 @@ A shifted Triceratops grazes in the late evening and at dawn, and rests through 
 | Feeding | The pack shares one feeder or carcass. The leader eats first, then the others by rank and wait time, as many as the source has spots |
 | Night | Pack members lie down near each other and nap together, on the leader's offset. One at the edge keeps watch in turns (D858). Zzz and bubbles |
 | Alone or in its group | Needs 3 or more. A lone raptor calls often, paces and gets stressed. It joins any raptor pack in range |
-| Idle behaviours | Idle 1, idle 2, look left and right, look around, sniff air, sniff ground, shake head, shake body, scratch, speak, sit, sneeze, yawn, startled |
+| Idle behaviours | Idle 1, idle 2, look left and right, look around, sniff air, sniff ground, shake head, shake body, scratch, speak, sneeze, yawn, startled |
 | Calls | Chatty. A soft contact call between mates about every minute. Screech only as a warning, with its own clip and sounds |
 | Pace | Quick and light (speed 0.65). Creeps at half pace with its walk clip, then runs at 8 blocks when unedited (6 to 14 with gene edits, "Groups: herds, packs, leaders, breeding, nests", D709) and pounces with its pounce clip from 8 blocks at most |
 | Ambush | A hungry raptor hides in cover by a path and springs out |
@@ -1891,7 +1891,7 @@ A shifted Triceratops grazes in the late evening and at dawn, and rests through 
 | Night | Walks its paddock, sniffs, waits still near water or a feeder. Eats at the feeder or a carcass |
 | Ambush | A hungry Dilophosaurus hides in cover by a path and springs out at prey. In a group, one hides and the others drive the prey toward it (D865) |
 | Alone or in its group | Alone is normal. Up to 3 share a paddock and hunt together |
-| Idle behaviours | Idle 1, idle 2, curious, speak, look left and right, sniff air, sniff ground, head shake, shake body, scratch, startled, call 2, sit, yawn, sneeze |
+| Idle behaviours | Idle 1, idle 2, curious, speak, look left and right, sniff air, sniff ground, head shake, shake body, scratch, startled, call 2, yawn, sneeze |
 | Calls | Hoots and soft calls about every 2 to 3 minutes |
 | Pace | Medium (speed 0.55). Stands still for long spells |
 | Player near | Personal space 6 blocks, the base of its warning distance (D702). Intimidate display with the frill open, and a hoot as a warning |
@@ -1907,7 +1907,7 @@ A shifted Triceratops grazes in the late evening and at dawn, and rests through 
 | Travel | Open (F2.10) |
 | Night | No journeys from sunset. Members spread out, lie down one by one and sleep. Around midnight the herd gets up, grazes near its beds for a minute or two and lies down again (D863). One animal at the edge keeps watch in turns (D858) |
 | Alone or in its group | Needs 4 or more. Below that it calls, wanders to find a herd and gets stressed |
-| Idle behaviours | Idle 1, idle 2, graze, eat 2, drink 2, look left and right, sniff air, sniff ground, head shake, shake body, scratch, startled, speak, sit (own clip), snort, yawn, sneeze |
+| Idle behaviours | Idle 1, idle 2, graze, eat 2, drink 2, look left and right, sniff air, sniff ground, head shake, shake body, scratch, startled, speak, snort, yawn, sneeze |
 | Idle grazing | A content Triceratops grazes a low plant or grass block in reach with its graze clip. A little hunger gain, and the block stays |
 | Calls | A call or snort about every 2 to 3 minutes. Calls at a journey start |
 | Pace | Slow, heavy (speed 0.35) |
@@ -1923,7 +1923,7 @@ A shifted Triceratops grazes in the late evening and at dawn, and rests through 
 | Feeding | The herd spreads around one tall tree. Each animal takes its own high leaf blocks, and eats all it can reach before it walks on (D866) |
 | Night | Rests in open ground and sleeps. Around midnight the herd gets up, grazes near its beds for a minute or two and lies down again (D863). One animal at the edge keeps watch in turns (D858) |
 | Alone or in its group | Needs 3 or more. A lone animal broadcasts calls and gets stressed |
-| Idle behaviours | Idle 1, idle 2, look left and right, low look left and right, sniff air, sniff ground, shake head, shake body, scratch, startled, speak, drink 2, sit (own clip), yawn, sneeze |
+| Idle behaviours | Idle 1, idle 2, look left and right, low look left and right, sniff air, sniff ground, shake head, shake body, scratch, startled, speak, drink 2, yawn, sneeze |
 | Idle grazing | A content Brachiosaurus browses a high leaf block in reach with its eat clip. A little hunger gain, and the block stays |
 | Calls | Deep broadcast calls about every 2 to 3 minutes, which carry far |
 | Pace | Very slow (speed 0.25). Ripples in water and screen shake nearby |
@@ -1942,7 +1942,7 @@ A shifted Triceratops grazes in the late evening and at dawn, and rests through 
 | Omnivore | Eats dropped meat and eggs that it finds. Uses both feeder kinds. Gets the blood effects after meat |
 | Night | The herd stays in one place from sunset, and its members lie down. They settle one at a time (proposal, lead decides). One or two at the edge keep watch in turns with the sentry clip (D858) |
 | Alone or in its group | Needs 6 or more. A small herd calls often and is easily startled (proposal, lead decides) |
-| Idle behaviours | Idle 1, idle 2, ground peck, look left and right, sniff air, sniff ground, head shake, shake body, scratch, speak, startled, sit, sentry (leader), burp, yawn, sneeze |
+| Idle behaviours | Idle 1, idle 2, ground peck, look left and right, sniff air, sniff ground, head shake, shake body, scratch, speak, startled, sentry (leader), burp, yawn, sneeze |
 | Idle grazing | A content Gallimimus pecks a grass or plant block in reach with its ground peck clip. A little hunger gain, and the block stays |
 | Calls | Frequent chirps between mates about every minute. A call at each journey start |
 | Pace | Fast and light (speed 0.75) |
@@ -2031,7 +2031,7 @@ Each need has four bands: satisfied, wants, urgent, harmful. A need that the par
 | Band | Range | Behaviour change | Visible signal |
 | --- | --- | --- | --- |
 | Satisfied | 75 to 100 % | No food search. After a meal, a 5-minute cooldown (6,000 ticks, config) with no search. An urgent need skips it | Normal small acts. Plant bits or a bloody mouth fade after the meal |
-| Wants | 25 to 75 % | Seeks food. A carnivore hunts if its hunt cooldown is over and stamina is above a third. Stress +2 per step | Sniffs air and ground more. Walks to the feeder. A carnivore stalks |
+| Wants | 25 to 75 % | Seeks food. A carnivore hunts if its hunt cooldown is over and stamina is at 40 % or more. Stress +2 per step | Sniffs air and ground more. Walks to the feeder. A carnivore stalks |
 | Urgent | Below 25 % | Runs to food. Does not sleep. Natural healing stops (D771). Leaves the herd line on a journey | Running gait toward food. More calls and growls (proposal, lead decides) |
 | Harmful | 0 % | Loses 1 health each 4 s (config). Turns aggressive. Never attacks a fence | Hurt flash and its own hurt sound at each loss. Limp below 30 % health |
 
@@ -2056,7 +2056,7 @@ Playtests tune the thirst damage.
 | --- | --- | --- | --- |
 | Satisfied | 75 to 100 % stamina. Slept in its window | A herd leader may start a journey. A carnivore may hunt | Normal gait and idle |
 | Wants | A third to 75 % | No new roaming journey for a leader. Rests at a herd pause | Lies down with its rest clip. Yawns |
-| Urgent | Below a third | No new hunt. A follower on a roaming journey rests only at critical stamina | Lies down, rest idle. Slow walk. Breathes faster (D338) |
+| Urgent | Below a third | No new hunt (none below 40 %, D1253). A follower on a roaming journey rests only at critical stamina | Lies down, rest idle. Slow walk. Breathes faster (D338) |
 | Harmful | 0 % | A chase ends at once. A hunt cooldown follows (120 s, proposal, lead decides), and the hunter rests until its stamina is full (D969). Prey and players escape | The predator stops, pants (fast breathing and breath sound) and lies down |
 
 Sleep rules:
@@ -2073,7 +2073,7 @@ Sleep rules:
 | --- | --- | --- | --- |
 | Satisfied | Group near it at or above the species minimum | Normal group life | Soft contact calls. Greets a mate with its speak clip |
 | Wants | Below the minimum, but with at least one other adult of its species in its group | Calls to gather. Joins any same-species group in range. No stress from company. A hatchling looks for an adult within 16 blocks | More contact calls. Looks around |
-| Urgent | Alone: no other adult of its species in its group | Stress +2 per step from the first step | Calls often, paces, sits less |
+| Urgent | Alone: no other adult of its species in its group | Stress +2 per step from the first step | Calls often, paces |
 | Harmful | Stress reaches the stressed band | Stressed-band results (below) | See stress |
 
 Loneliness has no bar of its own. It is part of stress:
@@ -2090,8 +2090,8 @@ Loneliness has no bar of its own. It is part of stress:
 | Band | Range (threshold 50, default) | Behaviour change | Visible signal |
 | --- | --- | --- | --- |
 | Calm | 0 to 29 | Neutral mood. Can breed | Small acts and strolls of a calm animal, rests often, soft calls |
-| Uneasy | 30 to 49 | Can still breed | Sits half as often, calls twice as often, looks around and sniffs more |
-| Stressed | 50 to 99 | Aggressive. No breeding | Growls and warning calls, three times as many calls, paces, never sits |
+| Uneasy | 30 to 49 | Can still breed | Calls twice as often, looks around and sniffs more |
+| Stressed | 50 to 99 | Aggressive. No breeding | Growls and warning calls, three times as many calls, paces, no relaxed acts |
 | Harmful | 100 | Stress itself does no damage. Hunger and thirst cause the damage | As stressed |
 
 Stress inputs:
@@ -2184,17 +2184,17 @@ The hover box names the problem. The animal's body and voice show it without a l
 | Thirsty | Walks to water, drinks, water drips |
 | Tired | Yawns, lies down, slow walk. A predator gives up its chase |
 | Lonely | Calls to gather more often, looks around |
-| Stressed | Sits less, calls more, paces, warns sooner |
+| Stressed | Calls more, paces, warns sooner |
 | Hurt or starving | Hurt flash and own hurt sound, a flinch at a hard hit, limp below 30 % health |
 
 Per species, what tells a keeper content from stressed. Clips and sounds are the species' own, with no stand-ins. The stressed signs are a proposal, lead decides.
 
 | Species | Content signs | Stressed signs |
 | --- | --- | --- |
-| Tyrannosaurus | Slow patrol, sniffing, scratch and shake body, breath sound, sleeps through the night | Growls, roars without a target, paces the fence line, never sits |
-| Velociraptor | Pack close together, soft calls, sits and sneezes, sleeps in turns | Screeches and hisses, lone raptor calling, restless look around, pacing |
+| Tyrannosaurus | Slow patrol, sniffing, scratch and shake body, breath sound, sleeps through the night | Growls, roars without a target, paces the fence line |
+| Velociraptor | Pack close together, soft calls, sneezes, sleeps in turns | Screeches and hisses, lone raptor calling, restless look around, pacing |
 | Dilophosaurus | Curious head tilts, speak, still waits by water | Hoots, half-open frill without a target (needs the intimidate clip), pacing |
-| Triceratops | Grazing, snorts, sits, herd spread out | Growls, head shakes, faces the keeper, ram wind-up sooner |
+| Triceratops | Grazing, snorts, herd spread out | Growls, head shakes, faces the keeper, ram wind-up sooner |
 | Brachiosaurus | High browsing, slow look around, deep calls, rests in open ground | Bellows, stomps, keeps moving, does not lie down |
 | Gallimimus | Ground pecking, burps, chirps, sentry by the leader, spread herd | Bunched herd, startles at small things, screech alarm calls, runs often |
 
@@ -3019,7 +3019,7 @@ Dinosaurs get hungry, thirsty, tired, sleepy, lonely and stressed, and a park th
 - **Carnivores.** A hungry carnivore hunts, scavenges a carcass or eats dropped meat.
 - **Herbivores.** A hungry herbivore grazes the plants its head can reach and removes the block, or one growth stage of a crop. A content herbivore grazes when idle, gains a little hunger and leaves the block in place.
 - **Herds eat together.** A herd gathers around one tree or plant patch, and each animal eats a different block.
-- **Water.** A thirsty animal walks to water, turns to face it, and drinks with its head at the surface.
+- **Water.** A thirsty animal walks to water, comes in on a curve so that it faces it, and drinks with its head at the surface.
 - **Escape.** A tired predator gives up the chase, so a player can escape.
 - **Neglect kills.** A starving or stressed animal turns aggressive, loses health and dies.
 
@@ -3180,8 +3180,8 @@ Rules that "Dinosaur behaviour" holds in full:
   - Only an animal with no herd joins this way, at most once per in-game day for each animal.
   - A lone animal that such a keeper has just fed waits 10 s before it joins a herd by itself, so the keeper can choose the herd (D750).
 - **Companions.** Each juvenile picks one other juvenile of its species near it as its companion, the closest in age. It walks and rests beside its companion and plays with it first. One in-game day apart ends the bond (D736).
-- **Crowding.** An animal of another herd or species that comes into an animal's personal space makes it step back for up to 2 s. If the other stays, it faces the other and warns for up to 4 s. It stops when the other leaves. Nobody attacks, and nothing is remembered.
-  - Herd mates, animals that wait in a feeding queue, and a predator and its prey never shoo each other (D766).
+- **Crowding.** An animal of another herd or species that comes into an animal's personal space makes it step back for up to 2 s. If the other stays, it comes round on a curve to face the other and warns for up to 4 s. It stops when the other leaves. Nobody attacks, and nothing is remembered.
+  - Herd mates, Gallimimus of two herds, Brachiosaurus herds that feed together, animals that wait in a feeding queue, and a predator and its prey never shoo each other (D766, D1252).
 - **Giving way.** An animal at which a warning display is aimed walks away and keeps clear for up to 4 s, longer the closer it stood. There is no fight (D765).
 - **Rivals.** After a fight, each adult keeps its personal-space distance from its last rival for one in-game day. It does not graze, rest or wait for food beside the rival. The memory never starts a fight (D768).
 - **Witnesses.** A group member that sees a player hurt a mate, or a parent that sees a player hurt its own young, fears that player: about a quarter of the fear of a direct hit, twice that for its own young. It counts the hardest hit that it saw, once. It warns or flees from that player sooner. The group does not attack together (D703).
@@ -3193,7 +3193,7 @@ Rules that "Dinosaur behaviour" holds in full:
 
 #### Closing up under threat
 
-- A Triceratops or Brachiosaurus herd that sees a hunter, hears an alarm or has a hurt member (a fence shock does not count, D990) closes up around its leader. The young go to the safe side. The nearest adults face the threat (D859).
+- A Triceratops or Brachiosaurus herd that sees a hunter, hears an alarm or has a hurt member (a fence shock does not count, D990) closes up around its leader. The young go to the safe side. The nearest adults walk round to face the threat (D859).
 - Raptors look for young and stray animals, so a closed herd is hard to hunt. The danger is the animal that stands far away.
 - A player starts it only as a real threat: after a hit, at a warning, or when the herd fears that player. A trusted keeper walks through a grazing herd.
 - About 10 s after the last sign of danger the herd spreads out and grazes.
@@ -3220,7 +3220,7 @@ Rules that "Dinosaur behaviour" holds in full:
 #### Herd travel
 
 - **Shape and distance.** Open, per species (F2.10).
-- **Two herds.** When two herds meet at one spot, members of different herds step aside for each other.
+- **Two herds.** When two herds meet at one spot, members of different herds step aside for each other. Two Gallimimus herds mix into one loose crowd and part when a leader calls and sets off. Now and then one animal leaves with the other herd. If one herd bolts, the other bolts too (D1252).
 - **Brachiosaurus.** An adult Brachiosaurus stays in open ground.
 - **When and how far a herd moves.** Open, per species (F2.10). No timer starts a move.
 - **Paddocks.** A herd goes where its members can get to. A fence that they can clear does not hold them, also when they are calm.
@@ -3292,7 +3292,7 @@ See Art list → Eggs and hatching (natural egg textures), each species (Animati
 
 **Engineering:** backlog F2.10.
 
-**Changed since last review:** New section "Living together": newcomers, keeper introductions, juvenile companions, crowding, giving way, rivals, witnesses, remembered attackers, play turns. Keeper tag moves to Release 1 (R04). Gene edits change how hunters approach and wait. A fleeing herd runs together, each animal a little off the herd's heading. A penned animal runs to the far side first. The herd sleeps close together. Hidden colours in heredity. A play ball waits for its art. Hungry members make the leader start a hunt (D522). A stalk ends when the prey's group notices the hunters (D521). Fights move rank (D524). Water trips go to a spot where a member drank before (D385). Herd water trips when the leader's thirst falls below 75 %. Herd meals queue first. Urgent needs allow a detour from a journey. Nest from vanilla blocks, no nest model. Large clutches where most eggs fail, and failed eggs drop tissue. Group feeding for every species. Crowding gives no stress, but a bigger herd needs a bigger pen (D774).
+**Changed since last review:** Two Gallimimus herds that meet mix and part again (D1252). Rivals, warners and newcomers come round on a curve (D346). New section "Living together": newcomers, keeper introductions, juvenile companions, crowding, giving way, rivals, witnesses, remembered attackers, play turns. Keeper tag moves to Release 1 (R04). Gene edits change how hunters approach and wait. A fleeing herd runs together, each animal a little off the herd's heading. A penned animal runs to the far side first. The herd sleeps close together. Hidden colours in heredity. A play ball waits for its art. Hungry members make the leader start a hunt (D522). A stalk ends when the prey's group notices the hunters (D521). Fights move rank (D524). Water trips go to a spot where a member drank before (D385). Herd water trips when the leader's thirst falls below 75 %. Herd meals queue first. Urgent needs allow a detour from a journey. Nest from vanilla blocks, no nest model. Large clutches where most eggs fail, and failed eggs drop tissue. Group feeding for every species. Crowding gives no stress, but a bigger herd needs a bigger pen (D774).
 
 ### The player: threat displays, detection, keeper memory
 
@@ -3303,7 +3303,7 @@ Dinosaurs notice you, warn you before they strike, run or stand by species, and 
 #### At a glance
 
 - **Noticing.** An animal notices a player by sight or sound. A sneaking player far away often stays hidden.
-- **Warning.** Before it attacks, a dinosaur stops, faces the player and gives its own warning. A T. rex roars. A Dilophosaurus spreads its frill in its intimidate display.
+- **Warning.** Before it attacks, a dinosaur comes round to face the player, stops and gives its own warning. A T. rex roars. A Dilophosaurus spreads its frill in its intimidate display. An animal that stalked the player or lay in ambush gives no warning before it jumps. It may roar during the jump (D1251).
 - **Backing off.** A player who backs off avoids the fight.
 - **Species answers.** A Gallimimus runs, a Triceratops charges, and a Brachiosaurus swings its tail.
 - **Keepers.** A calm, hungry animal takes food from your hand. It remembers who fed it and who hurt it.
@@ -3317,7 +3317,7 @@ Dinosaurs notice you, warn you before they strike, run or stand by species, and 
 
 #### Warnings and threat answers
 
-- A standing species gives a warning before its usual attack on a player, with its own clip and its own sound. A player who appears inside its warning distance (D702) still gets the warning, and the answer follows when the clip ends. A cornered adult Gallimimus kicks or bites with no warning (D711). Young keep fleeing.
+- A standing species gives a warning before its usual attack on a player, with its own clip and its own sound. An attack out of a stalk or an ambush has no warning (D1251). A player who appears inside its warning distance (D702) still gets the warning, and the answer follows when the clip ends. A cornered adult Gallimimus kicks or bites with no warning (D711). Young keep fleeing.
 - A player who leaves the warning distance during the warning takes no hit (D702).
 - **Aggressive animals.** An aggressive animal notices players 50 % farther away, and its warning cooldown halves.
   - A standing species attacks a player outside its personal space, after a warning.
@@ -3364,7 +3364,7 @@ Rules that "Dinosaur behaviour" holds in full:
 - **Hand-feeding.** A player sneaks up to a calm animal with its food and feeds it by hand. Feeding works once every 2 minutes, and only while the animal is hungry.
 - Every player sees the contentment band and worst need in the hover box: see "Dinosaur behaviour", Contentment.
 - **Food in hand** (D730). A hungry, calm animal turns its head to a nearby player who holds its food, walks up and waits to be fed. At most 3 animals walk up to one player at a time; the others watch. A stranger is met at the edge of the warning distance, and the animal comes all the way when the player crouches.
-- **Touch** (D740). An empty-hand touch on a calm animal that knows the player makes it turn and look, at most once per 2 s. The animal must be awake (lying awake counts), and it must not flee, fight, hunt or warn. A touch gives no trust.
+- **Touch** (D740). An empty-hand touch on a calm animal that knows the player makes it turn its head and look, at most once per 2 s. The animal must be awake (lying awake counts), and it must not flee, fight, hunt or warn. A touch gives no trust.
 - **Lead length** (D788). A lead snaps at 12 blocks for every species. Playtests tune it for the Brachiosaurus and the Tyrannosaurus.
 
 #### Numbers
@@ -3408,7 +3408,7 @@ See Art list → each species (Animations: warning clips. Sounds: warning sounds
 
 **Engineering:** backlog F2.21.
 
-**Changed since last review:** Taming, the orders and the owner tools move to Release 1 (R04). Bluff charges and circling (D528, D529). A fight is weighed again while it runs (D523). No warning skip radius: a player inside the personal space still gets the warning, and the notice roll runs every 20 ticks near the animal. No vision gene. No scent trails. No home territory: personal space instead. Brachiosaurus defends instead of fleeing. Carnivores stand or retreat by group threat. Every player sees contentment. A hand-feed counts once per 2 minutes while the animal is hungry. A sneaking player with its food can come close to feed a calm animal. Each animal remembers fear and familiarity per player; the warning distance follows the player; a startle needs surprise. Sight by distance, angle, size, water and darkness; sight through fences and panes; hearing by sound type; noise checks. A fight with no progress ends after 10 s. A cornered adult Gallimimus kicks. Lead length. Food look and approach, touch look. Spit holds for mates, stops at water, opens hunts and cannot keep a player blind.
+**Changed since last review:** A losing fighter leaves at 20 to 40 % health by courage (D1250). No warning before a jump out of a stalk or an ambush (D1251). A new hunt needs 40 % stamina (D1253). Taming, the orders and the owner tools move to Release 1 (R04). Bluff charges and circling (D528, D529). A fight is weighed again while it runs (D523). No warning skip radius: a player inside the personal space still gets the warning, and the notice roll runs every 20 ticks near the animal. No vision gene. No scent trails. No home territory: personal space instead. Brachiosaurus defends instead of fleeing. Carnivores stand or retreat by group threat. Every player sees contentment. A hand-feed counts once per 2 minutes while the animal is hungry. A sneaking player with its food can come close to feed a calm animal. Each animal remembers fear and familiarity per player; the warning distance follows the player; a startle needs surprise. Sight by distance, angle, size, water and darkness; sight through fences and panes; hearing by sound type; noise checks. A fight with no progress ends after 10 s. A cornered adult Gallimimus kicks. Lead length. Food look and approach, touch look. Spit holds for mates, stops at water, opens hunts and cannot keep a player blind.
 
 ### Special genes and quirks, DNA from your own dinosaurs
 
@@ -4589,7 +4589,7 @@ A calm dinosaur that trusts you can be tamed. Its owner gives it orders, cares f
 - **Tame "stay".** It blocks journeys, social moves and breeding only. The animal may walk to food and water, then it returns to its spot. It may also play keeper tag and fetch near its spot, also at a reached go-there spot, then it returns (D785, D786). It sleeps on its spot.
 - **Tame rhythm.** A tame animal keeps its species rhythm. It sleeps in its window and calls. Follow pauses while it sleeps.
 - **Meals heal** (D775). A hand-fed meal heals a wounded tame by up to half the food's value. The rest fills hunger. It counts as the feed of those 2 minutes.
-- **Asking for help** (D777). When its owner, or a player it trusts, comes back within 16 blocks after a minute away, an animal with an urgent need turns to that player and calls once. That player's hover box shows the need, for example "Hungry: needs food", until the need is met or 1 minute passes. No extra trust.
+- **Asking for help** (D777). When its owner, or a player it trusts, comes back within 16 blocks after a minute away, an animal with an urgent need turns its head to that player and calls once. That player's hover box shows the need, for example "Hungry: needs food", until the need is met or 1 minute passes. No extra trust.
 - **Roam free** (D735). The fifth order. The tame joins a herd of its species and lives as a wild member does: it grazes, travels, sleeps and flees with it. It keeps its owner. Alone it gets stressed, and the bond can break as for any tame. Its young are wild.
 - **Order wheel** (D782). A click with an empty hand cycles the order. Holding the use key for half a second opens a wheel with the six orders.
 - **Give or release** (D719). The owner sneaks and uses an empty hand on the animal: this offers it to the nearest player within 8 blocks, or releases it when nobody is near. A click switches between give and release. A second sneak-use within 5 s confirms. A given animal stays where it stands for its new owner. A released animal is wild again.
