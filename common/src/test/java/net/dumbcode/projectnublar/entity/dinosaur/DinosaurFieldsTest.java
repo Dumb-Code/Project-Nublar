@@ -65,6 +65,8 @@ class DinosaurFieldsTest {
                     + " and finds out again";
     private static final String FOUND_FOOD =
             "a hungry animal searches again within 2 seconds after a load";
+    private static final String NEED_BAND =
+            "the load works it out from the bars and the lines of the species file and the config";
     private static final String CLOSE_PREY =
             "after a load a hungry sleeper looks for prey near by at the next scan, within 20 ticks";
     private static final String TEST_COUNT = "a count for tests";
@@ -171,6 +173,7 @@ class DinosaurFieldsTest {
                     notSaved("LadderGates.nearbyScanTime", CLOSE_PREY),
                     notSaved("LadderGates.closePrey", CLOSE_PREY),
                     notSaved("LadderGates.hasWishForClosePrey", CLOSE_PREY),
+                    notSaved("LadderGates.subjects", "they are for one pick of the brain"),
                     // Whether its diet holds meat.
                     notSaved(
                             "CarcassEntity.MeatDiet.checkedDiet",
@@ -212,6 +215,7 @@ class DinosaurFieldsTest {
                             "Dinosaur.ACTION_VARIANT",
                             "a meal and a drink end at a load, and the next one picks its own clip"),
                     notSaved("Dinosaur.STEP_STATE", "a walk ends at a load"),
+                    notSaved("Dinosaur.NEED_BANDS", NEED_BAND),
                     // The objects of the animal that are not saved as a whole.
                     notSaved("Dinosaur.animator", CLIENT_ONLY),
                     notSaved("Dinosaur.cache", "GeckoLib's: " + CLIENT_ONLY),
@@ -231,6 +235,18 @@ class DinosaurFieldsTest {
                             "Dinosaur.activity",
                             "after a load the brain begins idle, and it picks its rung at the end of"
                                     + " its first tick"),
+                    notSaved(
+                            "Dinosaur.lastChange",
+                            "the Debug Stick names no change until the animal changes its mind again"),
+                    notSaved(
+                            "Dinosaur.shownTuningLines",
+                            "the Debug Stick begins with the first effect of the genes again"),
+                    notSaved(
+                            "Dinosaur.spinWatch",
+                            "in a development run only: a new window of 100 ticks begins"),
+                    notSaved("Dinosaur.hungerBand", NEED_BAND),
+                    notSaved("Dinosaur.thirstBand", NEED_BAND),
+                    notSaved("Dinosaur.staminaBand", NEED_BAND),
                     notSaved(
                             "Dinosaur.oneShots",
                             "a one-shot clip and the waits between two of them start anew after a"

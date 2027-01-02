@@ -164,6 +164,7 @@ public final class BareDinosaur extends TyrannosaurusRexEntity {
             put(values, SIZE_RATIO, 1.0F);
             put(values, ACTION_VARIANT, (byte) 0);
             put(values, STEP_STATE, 0);
+            put(values, NEED_BANDS, (byte) 0);
             Constructor<SynchedEntityData> constructor =
                     SynchedEntityData.class.getDeclaredConstructor(
                             SyncedDataHolder.class, items.getType());

@@ -156,7 +156,10 @@ public final class DebugToolGameTests {
 
     // The Debug Stick.
 
-    /** The holder gets the status line and the info lines; a player on the same server nothing. */
+    /**
+     * The holder gets the status line and the info lines; a player on the same server nothing. Its
+     * hunger bar is full, whatever the test writes into the bytes, and so is its band.
+     */
     public static void theStickShowsNeedAndActivityToItsHolderOnly(GameTestHelper helper) {
         Dinosaur animal = GrowthGameTests.spawn(helper, EntityInit.VELOCIRAPTOR.get(), 1);
         setStatus(animal, UrgentNeed.HUNGER.id(), DinoActivity.FEED.id());
@@ -173,7 +176,7 @@ public final class DebugToolGameTests {
             useStick(holder, animal);
             helper.assertValueEqual(
                     messages(holder, true),
-                    List.of(status("need.hunger", "activity.feed")),
+                    List.of(status("activity.feed", "need.hunger", "band.satisfied")),
                     "the lines above the holder's hotbar");
             List<Component> lines = messages(holder, false);
             helper.assertTrue(
@@ -187,8 +190,8 @@ public final class DebugToolGameTests {
                     messages(holder, true).getLast(),
                     Component.translatable(
                             DebugStick.STATUS_KEY,
-                            Component.translatable("debug.projectnublar.need.none"),
-                            Component.translatable("debug.projectnublar.unknown", 200)),
+                            Component.translatable("debug.projectnublar.unknown", 200),
+                            Component.translatable("debug.projectnublar.need.none")),
                     "the line for an activity byte of 200");
         } finally {
             leave(online, holder);
@@ -246,7 +249,7 @@ public final class DebugToolGameTests {
                             useStick(holder, animal);
                             helper.assertValueEqual(
                                     messages(holder, true),
-                                    List.of(status("need.thirst", "activity.rest")),
+                                    List.of(status("activity.rest", "need.thirst", "band.wants")),
                                     "the lines above the hotbar");
                         })
                 .thenSucceed();
@@ -312,14 +315,17 @@ public final class DebugToolGameTests {
         animal.getEntityData().set(Dinosaur.ACTIVITY, activity);
     }
 
-    private static Component status(String need, String activity) {
+    private static Component status(String activity, String need, String band) {
         return Component.translatable(
                 "debug.projectnublar.status",
-                Component.translatable("debug.projectnublar." + need),
-                Component.translatable("debug.projectnublar." + activity));
+                Component.translatable("debug.projectnublar." + activity),
+                Component.translatable(
+                        "debug.projectnublar.status.need",
+                        Component.translatable("debug.projectnublar." + need),
+                        Component.translatable("debug.projectnublar." + band)));
     }
 
-    private static void useStick(ServerPlayer player, Dinosaur animal) {
+    static void useStick(ServerPlayer player, Dinosaur animal) {
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ItemInit.DEV_STICK.get()));
         player.interactOn(animal, InteractionHand.MAIN_HAND, Vec3.ZERO);
     }

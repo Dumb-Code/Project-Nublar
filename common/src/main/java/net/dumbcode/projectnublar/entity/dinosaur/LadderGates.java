@@ -1,17 +1,19 @@
 package net.dumbcode.projectnublar.entity.dinosaur;
 
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import net.dumbcode.projectnublar.api.dinosaur.DinoActivity;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesCapabilities;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesCapabilities.Capability;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.RuleReloads;
-import net.dumbcode.projectnublar.config.SpeciesCoreConfig;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.behavior.need.SoloHuntingBehaviour;
 import net.dumbcode.projectnublar.entity.dinosaur.ai.task.Rest;
-import net.dumbcode.projectnublar.entity.dinosaur.behaviour.NeedBands;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.NeedBands.Band;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -67,6 +69,10 @@ public final class LadderGates {
     /** The wish to hunt is there for the close prey only, so it goes with that prey. */
     private boolean hasWishForClosePrey;
 
+    /** What gates opened for, until the brain has picked its rung ({@link #nameSubject}). */
+    private final Map<DinoActivity, RungChange.Subject> subjects =
+            new EnumMap<>(DinoActivity.class);
+
     /**
      * Makes the gates of an animal. None is open before the first refresh.
      *
@@ -93,8 +99,8 @@ public final class LadderGates {
     /**
      * Works the gates out again when the animal is marked, when a data pack or the config has
      * changed, and else in its own tick of each {@value #REFRESH_TICKS}. Call it once in each brain
-     * tick, before the pick of the rung. It makes no object, unless a search runs or the animal
-     * rides.
+     * tick, before the pick of the rung. It makes no object, unless a search runs, the animal rides
+     * or a gate opens for something that it names.
      */
     public void refresh(ServerLevel level, long now) {
         int reloadsNow = RuleReloads.count();
@@ -129,6 +135,38 @@ public final class LadderGates {
         return BrainUtil.hasMemory(this.animal, memory);
     }
 
+    /**
+     * Says what the gate of a rung opens for. Who opens a gate may call it in the same moment: when
+     * the brain takes that rung at its next pick, the Debug Stick names the subject ({@link
+     * Dinosaur#lastChange}). After that pick the subject is forgotten, whatever rung it was.
+     *
+     * @param rung the rung whose gate opens
+     * @param subject the entity or the block
+     */
+    public void nameSubject(DinoActivity rung, RungChange.Subject subject) {
+        this.subjects.put(rung, subject);
+    }
+
+    /**
+     * Returns what the gate of a rung has just opened for, or null when nobody said so. The gate of
+     * the fight is the attack target itself.
+     */
+    @Nullable
+    RungChange.Subject subjectOf(DinoActivity rung) {
+        if (rung != DinoActivity.FIGHT) {
+            return this.subjects.get(rung);
+        }
+        LivingEntity target = this.animal.remembered(MemoryModuleType.ATTACK_TARGET);
+        return target == null ? null : RungChange.Subject.of(target);
+    }
+
+    /** The brain has picked its rung: the next pick has subjects of its own. */
+    void forgetSubjects() {
+        if (!this.subjects.isEmpty()) {
+            this.subjects.clear();
+        }
+    }
+
     // Water and food.
 
     private boolean isFeedDue(ServerLevel level, long now) {
@@ -145,35 +183,32 @@ public final class LadderGates {
             return false;
         }
         // The need comes before its source, because a source can cost a search.
-        return this.has(MemoryModuleTypeInit.IS_THIRSTY.get())
-                        && (!isDown || isUrgent(this.thirstBand()))
-                        && finds.hasWaterSource(level)
-                || isHungry
-                        && (!isDown || isUrgent(this.hungerBand()))
-                        && !SwimEffort.restsBeforeItEats(this.animal)
-                        && finds.hasFoodSource(level, now);
+        if (this.has(MemoryModuleTypeInit.IS_THIRSTY.get())
+                && (!isDown || isUrgent(this.animal.thirstBand()))
+                && finds.hasWaterSource(level)) {
+            this.nameWater(level);
+            return true;
+        }
+        return isHungry
+                && (!isDown || isUrgent(this.animal.hungerBand()))
+                && !SwimEffort.restsBeforeItEats(this.animal)
+                && finds.hasFoodSource(level, now);
+    }
+
+    /** Names the water that opens the gate of the feed rung. */
+    private void nameWater(ServerLevel level) {
+        if (this.has(MemoryModuleTypeInit.FEED_DUE.get())) {
+            return;
+        }
+        BlockPos water = this.animal.foodFinds().usableWater(level);
+        if (water != null) {
+            this.nameSubject(DinoActivity.FEED, RungChange.Subject.of(level, water));
+        }
     }
 
     private boolean isAtItsMeal() {
         return this.has(MemoryModuleTypeInit.IS_EATING.get())
                 || this.has(MemoryModuleTypeInit.IS_DRINKING.get());
-    }
-
-    private Band thirstBand() {
-        return NeedBands.of(
-                DinoNeedsUtils.getCurrentThirst(this.animal),
-                DinoNeedsUtils.getMaxThirst(this.animal),
-                this.animal.getSpeciesData().carriedOver().uncomfortableThreshold(),
-                NublarConfig.species().thirstUrgentLine());
-    }
-
-    private Band hungerBand() {
-        SpeciesCoreConfig config = NublarConfig.species();
-        return NeedBands.of(
-                DinoNeedsUtils.getCurrentHunger(this.animal),
-                DinoNeedsUtils.getMaxHunger(this.animal),
-                config.hungerWantsLine(),
-                config.hungerUrgentLine());
     }
 
     private static boolean isUrgent(Band band) {
@@ -219,7 +254,7 @@ public final class LadderGates {
             this.forgetClosePrey();
             return false;
         }
-        boolean isUrgent = isUrgent(this.hungerBand());
+        boolean isUrgent = isUrgent(this.animal.hungerBand());
         boolean isSleepTime = this.animal.inOwnSleepWindow();
         if (isSleepTime && !isUrgent) {
             return this.isCloseHuntDue(level, now);
@@ -270,6 +305,9 @@ public final class LadderGates {
             return false;
         }
         this.closePrey = prey;
+        if (!this.has(MemoryModuleTypeInit.HUNT_DUE.get())) {
+            this.nameSubject(DinoActivity.HUNT, RungChange.Subject.of(prey));
+        }
         if (!this.has(MemoryModuleTypeInit.HUNTING.get())) {
             this.write(MemoryModuleTypeInit.HUNTING.get(), true);
             this.hasWishForClosePrey = true;
@@ -317,7 +355,8 @@ public final class LadderGates {
         if (this.animal.foodFinds().looksForWhatItsPreyLeft()) {
             return false;
         }
-        boolean hasUrgentNeed = isUrgent(this.hungerBand()) || isUrgent(this.thirstBand());
+        boolean hasUrgentNeed =
+                isUrgent(this.animal.hungerBand()) || isUrgent(this.animal.thirstBand());
         return Rest.isRestTime(this.animal, hasUrgentNeed);
     }
 }

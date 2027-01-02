@@ -3,6 +3,7 @@ package net.dumbcode.projectnublar.util;
 import net.dumbcode.projectnublar.api.dinosaur.DinoDietData;
 import net.dumbcode.projectnublar.api.dinosaur.GeneFactors;
 import net.dumbcode.projectnublar.api.dinosaur.SpeciesData;
+import net.dumbcode.projectnublar.api.dinosaur.UrgentNeed;
 import net.dumbcode.projectnublar.entity.dinosaur.RunGait;
 import net.dumbcode.projectnublar.entity.dinosaur.CarnivoreDinosaur;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
@@ -235,10 +236,28 @@ public class DinoNeedsUtils {
     public static boolean isSociallyDrained(Dinosaur dinosaur){return dinosaur.needs().getStamina() == 0.0F;}
 
 
-    public static void setCurrentHunger(Dinosaur dinosaur, float pHunger){dinosaur.needs().setHunger(pHunger);}
-    public static void setCurrentThirst(Dinosaur dinosaur, float pThirst){dinosaur.needs().setThirst(pThirst);}
+    // Each of the three bars with a band sets it at once. So all code of the mod changes these bars here, and not
+    // through NeedState.
+
+    /** Sets the hunger bar, and how pressing the hunger is with it ({@link Dinosaur#updateBand}). */
+    public static void setCurrentHunger(Dinosaur dinosaur, float pHunger){
+        dinosaur.needs().setHunger(pHunger);
+        dinosaur.updateBand(UrgentNeed.HUNGER);
+    }
+
+    /** Sets the thirst bar, and how pressing the thirst is with it. */
+    public static void setCurrentThirst(Dinosaur dinosaur, float pThirst){
+        dinosaur.needs().setThirst(pThirst);
+        dinosaur.updateBand(UrgentNeed.THIRST);
+    }
+
+    /** Sets the stamina bar, and how pressing the tiredness is with it. */
+    public static void setCurrentStamina(Dinosaur dinosaur, float pStamina){
+        dinosaur.needs().setStamina(pStamina);
+        dinosaur.updateBand(UrgentNeed.REST);
+    }
+
     public static void setCurrentSocial(Dinosaur dinosaur, float pSocial){dinosaur.needs().setSocial(pSocial);}
-    public static void setCurrentStamina(Dinosaur dinosaur, float pStamina){dinosaur.needs().setStamina(pStamina);}
 
     public static float getCurrentHunger(Dinosaur dinosaur){return dinosaur.needs().getHunger();}
     public static float getCurrentThirst(Dinosaur dinosaur){return dinosaur.needs().getThirst();}
@@ -455,15 +474,7 @@ public class DinoNeedsUtils {
         float currentStamina = dinosaur.needs().getStamina();
         float staminaDecrease = (float) (SwimEffort.swims(dinosaur)
                 ? SwimEffort.drainPerSecond(dinosaur) : landDrainPerSecond(dinosaur));
-        float newCurrentValue;
-
-        newCurrentValue = currentStamina - staminaDecrease;
-        if (newCurrentValue <= 0) {
-            dinosaur.needs().setStamina(0.0F);
-        } else {
-            dinosaur.needs().setStamina(newCurrentValue);
-        }
-
+        setCurrentStamina(dinosaur, Math.max(currentStamina - staminaDecrease, 0.0F));
     }
 
     /** P13b (ruling Q3): a walk drains 0.75 of the species' drain, a sprint twice it (as before). */

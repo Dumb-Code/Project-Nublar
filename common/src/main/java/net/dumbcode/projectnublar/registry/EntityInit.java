@@ -19,6 +19,7 @@ import net.dumbcode.projectnublar.entity.dinosaur.herbivore.ParasaurolophusEntit
 import net.dumbcode.projectnublar.entity.dinosaur.herbivore.TriceratopsEntity;
 import net.dumbcode.projectnublar.entity.dinosaur.omnivore.GallimimusEntity;
 import net.dumbcode.projectnublar.item.RemainsRoll;
+import net.dumbcode.projectnublar.platform.Services;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.Entity;
@@ -148,6 +149,14 @@ public class EntityInit {
 
     public static void loadClass() {
         ENTITIES.register();
+    }
+
+    /**
+     * Returns whether this is a development run. A dinosaur asks it here: its own package may not use the platform,
+     * because that would close a new package cycle ({@code ArchitectureTest}).
+     */
+    public static boolean isDevelopmentRun() {
+        return Services.PLATFORM.isDevelopmentEnvironment();
     }
 
     /** Pairs an entity type with the attribute builder the loader must register for it. */

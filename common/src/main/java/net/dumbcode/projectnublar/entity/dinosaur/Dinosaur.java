@@ -2,6 +2,7 @@ package net.dumbcode.projectnublar.entity.dinosaur;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import net.dumbcode.projectnublar.Constants;
 import net.dumbcode.projectnublar.api.animation.IdleHabits;
 import net.dumbcode.projectnublar.api.dinosaur.ActivityWindow;
 import net.dumbcode.projectnublar.api.dinosaur.BodySpine;
@@ -87,6 +88,7 @@ import net.dumbcode.projectnublar.util.DinoAnimationUtils;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
 import net.dumbcode.projectnublar.util.SaveVersion;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponents;
@@ -113,6 +115,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.Brain;
+import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -145,6 +148,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
@@ -158,6 +162,8 @@ import net.dumbcode.projectnublar.entity.dinosaur.animation.DinoOneShots;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.OneShotAction;
 import net.dumbcode.projectnublar.entity.dinosaur.animation.WalkLegs;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.GeneTuning;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.NeedBands;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.SpinWatch;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Kind;
 import net.dumbcode.projectnublar.entity.dinosaur.behaviour.WriteLedger.Owner;
@@ -175,6 +181,8 @@ import net.tslat.smartbrainlib.util.SensoryUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.geckolib.animatable.GeoAnimatable;
 import com.geckolib.animatable.GeoEntity;
 import com.geckolib.animatable.instance.AnimatableInstanceCache;
@@ -203,6 +211,12 @@ import net.minecraft.network.chat.Component;
 public abstract class Dinosaur extends TamableAnimal
         implements FossilRevived, GeoEntity, SmartBrainOwner<Dinosaur>, GeoAnimatable,
                 WaterSpots.Drinker {
+
+    /**
+     * The mod's logger, by its name: a read of {@code Constants.LOG} would close a new package cycle
+     * ({@code ArchitectureTest}).
+     */
+    private static final Logger LOG = LoggerFactory.getLogger(Constants.MOD_NAME);
 
     /** {@link #BIRTH_STAMP} of an animal that has none yet: {@link GrowthPass} gives it one. */
     static final long NO_BIRTH_STAMP = Long.MIN_VALUE;
@@ -289,7 +303,7 @@ public abstract class Dinosaur extends TamableAnimal
 
     // Synced values. Every EntityDataAccessor of a dinosaur is defined in this class: NeoForge 26.2 refuses a
     // definition made in another class (it stops the game in development). The game numbers these values in the
-    // order they are defined here, from DINO_DATA down to ACTION_VARIANT, and the server and every
+    // order they are defined here, from DINO_DATA down to NEED_BANDS, and the server and every
     // client must give each value the same number. Do not move or reorder them; add a new value only
     // after the last one.
     public static EntityDataAccessor<DinoData> DINO_DATA = SynchedEntityData.defineId(Dinosaur.class, DataSerializerInit.DINO_DATA);
@@ -439,6 +453,13 @@ public abstract class Dinosaur extends TamableAnimal
     public static final EntityDataAccessor<Integer> STEP_STATE =
             SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.INT);
     /**
+     * How pressing the needs are: the {@link NeedBands.Band#id()} of the hunger in the bits 0 and 1, of the thirst in 2 and 3, of
+     * the stamina in 4 and 5. The bits 6 and 7 are 0 until F2.5 gives them the band of the stress. The server writes it
+     * when a band changes ({@link #updateBand}).
+     */
+    public static final EntityDataAccessor<Byte> NEED_BANDS =
+            SynchedEntityData.defineId(Dinosaur.class, EntityDataSerializers.BYTE);
+    /**
      * The {@code MOVEMENT_SPEED} attribute of a dinosaur before its first stats, and the adult's value for a species
      * with no walk speed in its file. The ground speed is 0.138 x modifier^2 blocks per tick at this value.
      */
@@ -486,6 +507,10 @@ public abstract class Dinosaur extends TamableAnimal
     private final GrowthPass.State growth = new GrowthPass.State(this);
     /** Server: the need bars and scores ({@link #needs}). */
     private final NeedState needs = new NeedState();
+    // Server: how pressing each of the three needs is. They follow the bars (updateBand).
+    private NeedBands.Band hungerBand = NeedBands.Band.SATISFIED;
+    private NeedBands.Band thirstBand = NeedBands.Band.SATISFIED;
+    private NeedBands.Band staminaBand = NeedBands.Band.SATISFIED;
     /** Server: what the water rules keep between two ticks ({@link SwimTravel}). */
     private final SwimTravel.State water = new SwimTravel.State();
     /**
@@ -509,6 +534,13 @@ public abstract class Dinosaur extends TamableAnimal
     private @Nullable OwnSleep ownSleep;
     /** Server: the rung that the brain runs since its last tick ({@link #activity()}). */
     private DinoActivity activity = DinoActivity.IDLE;
+    /** Server: {@link #lastChange()}. Not saved. */
+    private @Nullable RungChange lastChange;
+    /** Server: how many effects of its tuning a Debug Stick has shown ({@link #nextTuningLine}). Not saved. */
+    private int shownTuningLines;
+    /** Server, and in a development run only: whether this animal spins on its spot. Else null. Not saved. */
+    private final @Nullable SpinWatch spinWatch =
+            !this.level().isClientSide() && EntityInit.isDevelopmentRun() ? new SpinWatch() : null;
     /** Server: the goals that this animal could not get to ({@link #failedGoals}). Not saved. */
     private final FailedGoals failedGoals = new FailedGoals();
     /** Server: the little food that this animal gets where it stands on grass. It is not saved. */
@@ -1155,6 +1187,15 @@ public abstract class Dinosaur extends TamableAnimal
     }
 
     /**
+     * Returns the next effect of {@link #tuning()} in words, for the Debug Stick: each call the one after that of the
+     * call before, and after the last one the first again. The server's only.
+     */
+    public Component nextTuningLine() {
+        TuningLine[] lines = TuningLine.values();
+        return lines[this.shownTuningLines++ % lines.length].text(this);
+    }
+
+    /**
      * Returns the compound of this animal's save that holds the new keys of the mod (F2.1). A key that this version
      * does not know stays in it.
      */
@@ -1168,6 +1209,75 @@ public abstract class Dinosaur extends TamableAnimal
      */
     public NeedState needs() {
         return this.needs;
+    }
+
+    /** Returns how pressing the hunger of this animal is. The server's only; a client reads {@link #NEED_BANDS}. */
+    public NeedBands.Band hungerBand() {
+        return this.hungerBand;
+    }
+
+    /** Returns how pressing the thirst of this animal is. The server's only; a client reads {@link #NEED_BANDS}. */
+    public NeedBands.Band thirstBand() {
+        return this.thirstBand;
+    }
+
+    /** Returns how pressing the tiredness of this animal is, by its stamina. The server's only, as the others. */
+    public NeedBands.Band staminaBand() {
+        return this.staminaBand;
+    }
+
+    /**
+     * Server: works out again how pressing a need is. Whoever changes its bar or its maximum calls this, and a bar that
+     * {@link DinoNeedsUtils} sets has had its call. A reload that moves a line needs none: the rebuild of the stats
+     * after it, in the next growth pass at the latest, sets each bar again ({@link GenomeEffects}). On a client this
+     * does nothing.
+     *
+     * @param need the need; {@link UrgentNeed#REST} for the stamina
+     */
+    public void updateBand(UrgentNeed need) {
+        if (this.level().isClientSide()) {
+            return;
+        }
+        SpeciesCoreConfig config = NublarConfig.species();
+        switch (need) {
+            case HUNGER -> this.setBands(
+                    NeedBands.of(DinoNeedsUtils.getCurrentHunger(this), DinoNeedsUtils.getMaxHunger(this),
+                            config.hungerWantsLine(), config.hungerUrgentLine()),
+                    this.thirstBand, this.staminaBand);
+            case THIRST -> this.setBands(this.hungerBand,
+                    NeedBands.of(DinoNeedsUtils.getCurrentThirst(this), DinoNeedsUtils.getMaxThirst(this),
+                            this.getSpeciesData().carriedOver().uncomfortableThreshold(), config.thirstUrgentLine()),
+                    this.staminaBand);
+            case REST -> this.setBands(this.hungerBand, this.thirstBand,
+                    NeedBands.of(DinoNeedsUtils.getCurrentStamina(this), DinoNeedsUtils.getMaxStamina(this),
+                            config.staminaWantsLine(), config.staminaUrgentLine()));
+            case NONE -> throw new IllegalArgumentException("no need has no band");
+        }
+    }
+
+    /** A band that changes is an event: the clients hear of it, and the gates of the ladder are marked. */
+    private void setBands(NeedBands.Band hunger, NeedBands.Band thirst, NeedBands.Band stamina) {
+        if (hunger == this.hungerBand && thirst == this.thirstBand && stamina == this.staminaBand) {
+            return;
+        }
+        this.hungerBand = hunger;
+        this.thirstBand = thirst;
+        this.staminaBand = stamina;
+        this.entityData.set(NEED_BANDS, (byte) (hunger.id() | thirst.id() << 2 | stamina.id() << 4));
+        this.ladderGates.mark();
+    }
+
+    /** A command or an effect can change the maximum of a need alone, which moves its band. */
+    @Override
+    protected void onAttributeUpdated(Holder<Attribute> attribute) {
+        super.onAttributeUpdated(attribute);
+        if (attribute.value() == AttributesInit.DINO_HUNGER_NEED.get()) {
+            this.updateBand(UrgentNeed.HUNGER);
+        } else if (attribute.value() == AttributesInit.DINO_THIRST_NEED.get()) {
+            this.updateBand(UrgentNeed.THIRST);
+        } else if (attribute.value() == AttributesInit.DINO_ENERGY_NEED.get()) {
+            this.updateBand(UrgentNeed.REST);
+        }
     }
 
     /**
@@ -2181,6 +2291,7 @@ public abstract class Dinosaur extends TamableAnimal
         builder.define(REVERSING, false);
         builder.define(ACTION_VARIANT, (byte) 0);
         builder.define(STEP_STATE, 0);
+        builder.define(NEED_BANDS, (byte) 0);
     }
 
     @Override
@@ -2255,7 +2366,7 @@ public abstract class Dinosaur extends TamableAnimal
         this.thirstFromSave = input.read(THIRST_BAR_KEY, Codec.FLOAT).isPresent();
         this.staminaFromSave = input.read(STAMINA_BAR_KEY, Codec.FLOAT).isPresent();
         this.readNeedBars(input);
-        this.needs.setStamina(input.getFloatOr(STAMINA_BAR_KEY, 0F));
+        DinoNeedsUtils.setCurrentStamina(this, input.getFloatOr(STAMINA_BAR_KEY, 0F));
         // One new day runs at the first tick if the world day differs, however many dawns passed.
         this.cachedDayTime = input.getIntOr(DAY_COUNT_KEY, NO_DAY);
         readNeedTimes(input, HUNGER_TIMES_KEY, this.hungerSchedule);
@@ -2308,9 +2419,9 @@ public abstract class Dinosaur extends TamableAnimal
         if (!this.level().isClientSide()) {
             DinoNeedsUtils.applyNeedMaxima(this, this.getSpeciesData());
         }
-        this.needs.setHunger(loadedBar(input, HUNGER_BAR_KEY, HUNGER_MAX_KEY,
+        DinoNeedsUtils.setCurrentHunger(this, loadedBar(input, HUNGER_BAR_KEY, HUNGER_MAX_KEY,
                 DinoNeedsUtils.getMaxHunger(this)));
-        this.needs.setThirst(loadedBar(input, THIRST_BAR_KEY, THIRST_MAX_KEY,
+        DinoNeedsUtils.setCurrentThirst(this, loadedBar(input, THIRST_BAR_KEY, THIRST_MAX_KEY,
                 DinoNeedsUtils.getMaxThirst(this)));
     }
 
@@ -2929,22 +3040,36 @@ public abstract class Dinosaur extends TamableAnimal
     }
 
     /**
+     * Returns the last change of {@link #activity()} with its cause, or null for an animal that has run one rung since
+     * it was loaded or made. The server's only.
+     */
+    public @Nullable RungChange lastChange() {
+        return this.lastChange;
+    }
+
+    /**
      * Server: runs after each tick of the brain, before the body moves. When the brain has picked
      * another rung, the clients hear of it, and all that the left one wrote ends now: its walk with
      * the step of this tick, its look and its poses. The library stops the behaviours themselves one
-     * brain tick later.
+     * brain tick later. What the change came from is kept ({@link #lastChange}).
      */
     void afterBrainTick() {
         Brain<Dinosaur> brain = this.getBrain();
         if (!brain.isActive(this.activity.activity())) {
-            Activity left = this.activity.activity();
+            DinoActivity from = this.activity;
+            Activity left = from.activity();
+            long now = this.level().getGameTime();
             this.activity = Ladder.activeRung(brain);
             this.entityData.set(ACTIVITY, this.activity.id());
-            this.ledger.release(left, this.level().getGameTime(), this::endWritten);
+            boolean isHigher = Ladder.isHigher(this.activity, from);
+            this.lastChange = new RungChange(from, this.activity, now, isHigher,
+                    isHigher ? this.ladderGates.subjectOf(this.activity) : null);
+            this.ledger.release(left, now, this::endWritten);
             this.ownMoveControl().letGoOf(left);
             // A search that a fight held back runs now, before a rest or a new hunt can begin.
             this.ladderGates.mark();
         }
+        this.ladderGates.forgetSubjects();
         this.endStrollToItsOwnPlace();
     }
 
@@ -3827,9 +3952,35 @@ public abstract class Dinosaur extends TamableAnimal
         if (this.level() instanceof ServerLevel serverLevel && !this.isRemoved()) {
             this.bodyHits.tick(serverLevel);
         }
+        if (this.spinWatch != null) {
+            this.reportSpin(this.spinWatch);
+        }
         if (!this.level().isClientSide()) {
             BrainCount.tickEnds();
         }
+    }
+
+    /** Writes one line with what this animal does when it has turned round and round on its spot. */
+    private void reportSpin(SpinWatch watch) {
+        boolean standsAlone = this.onGround() && !this.isPassenger() && !this.isVehicle();
+        if (!watch.tick(this.getYRot(), this.getX(), this.getY(), this.getZ(), standsAlone,
+                this.level().getGameTime())) {
+            return;
+        }
+        List<String> behaviours = new ArrayList<>();
+        for (BehaviorControl<?> behaviour : this.getBrain().getRunningBehaviors()) {
+            behaviours.add(behaviour.debugString());
+        }
+        WalkTarget walk = this.remembered(MemoryModuleType.WALK_TARGET);
+        PositionTracker look = this.remembered(MemoryModuleType.LOOK_TARGET);
+        Path path = this.getNavigation().getPath();
+        LOG.warn("Dinosaur {} ({}) spins on its spot at {}: {}, running {}, walk target {}, next node {}, last node {},"
+                        + " look target {}",
+                this.getId(), EntityType.getKey(this.getType()), this.blockPosition().toShortString(), this.activity,
+                behaviours, walk == null ? null : walk.getTarget().currentBlockPosition(),
+                path == null || path.isDone() ? null : path.getNextNodePos(),
+                path == null || path.getEndNode() == null ? null : path.getEndNode().asBlockPos(),
+                look == null ? null : look.currentBlockPosition());
     }
 
     private boolean leavesHuntForFeeder() {
@@ -4839,6 +4990,16 @@ public abstract class Dinosaur extends TamableAnimal
                 }
             }
             return DinoActivity.IDLE;
+        }
+
+        /** Whether the first of two rungs is the higher one. */
+        private static boolean isHigher(DinoActivity rung, DinoActivity other) {
+            for (Rung each : RUNGS) {
+                if (each.name() == rung || each.name() == other) {
+                    return each.name() == rung;
+                }
+            }
+            return false;
         }
 
         private static @Nullable MemoryModuleType<Boolean> gateOf(Activity activity) {

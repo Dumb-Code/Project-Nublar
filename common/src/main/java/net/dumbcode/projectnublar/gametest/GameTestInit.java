@@ -4950,6 +4950,32 @@ public final class GameTestInit {
                 () -> SleepHoursGameTests::aFlippedTriceratopsIsAwakeAt18000AndItsNextDrinkTimeLiesInItsNewDay);
         TEST_FUNCTIONS.register("areloadthatchangesthesleepwindowsofaspeciesisreadatthenextgaterefresh",
                 () -> SleepHoursGameTests::aReloadThatChangesTheSleepWindowsOfASpeciesIsReadAtTheNextGateRefresh);
+        TEST_FUNCTIONS.register("abandchangewritesthebyteonceandnotickwritesitagain",
+                () -> NeedBandGameTests::aBandChangeWritesTheByteOnceAndNoTickWritesItAgain);
+        TEST_FUNCTIONS.register("abarexactlyonalinehasthebandabove",
+                () -> NeedBandGameTests::aBarExactlyOnALineHasTheBandAbove);
+        TEST_FUNCTIONS.register("thebandcomesbackaftersaveandloadwithnobarchange",
+                () -> NeedBandGameTests::theBandComesBackAfterSaveAndLoadWithNoBarChange);
+        TEST_FUNCTIONS.register("achangedmaximumkeepstheshareandtheband",
+                () -> NeedBandGameTests::aChangedMaximumKeepsTheShareAndTheBand);
+        TEST_FUNCTIONS.register("amaximumthatacommanddoublesmovesthebandofitsneed",
+                () -> NeedBandGameTests::aMaximumThatACommandDoublesMovesTheBandOfItsNeed);
+        TEST_FUNCTIONS.register("areloadthatmovesalinechangesthebandwithnobarchange",
+                () -> NeedBandGameTests::aReloadThatMovesALineChangesTheBandWithNoBarChange);
+        TEST_FUNCTIONS.register("hungerstillendsamealat90percentandadrinkwhenfull",
+                () -> NeedBandGameTests::hungerStillEndsAMealAt90PercentAndADrinkWhenFull);
+        TEST_FUNCTIONS.register("ananimalwhoserealfeedendsbecausearealfightstartsshowsbothnamesthecauseandthetime",
+                () -> DebugStickGameTests::anAnimalWhoseRealFeedEndsBecauseARealFightStartsShowsBothNamesTheCauseAndTheTime);
+        TEST_FUNCTIONS.register("arungthatendsbyitselfshowsitsgatethatwentaway",
+                () -> DebugStickGameTests::aRungThatEndsByItselfShowsItsGateThatWentAway);
+        TEST_FUNCTIONS.register("afallbacktoarungthatwasdueallthetimeshowsthegatethatwentaway",
+                () -> DebugStickGameTests::aFallBackToARungThatWasDueAllTheTimeShowsTheGateThatWentAway);
+        TEST_FUNCTIONS.register("asleeperthatgetsupforclosepreyshowsthatprey",
+                () -> DebugStickGameTests::aSleeperThatGetsUpForClosePreyShowsThatPrey);
+        TEST_FUNCTIONS.register("ananimalthatistiredfromaswimshowsthatitsfeedisover",
+                () -> DebugStickGameTests::anAnimalThatIsTiredFromASwimShowsThatItsFeedIsOver);
+        TEST_FUNCTIONS.register("asneakuseshowsoneeffectandthenextusethenext",
+                () -> DebugStickGameTests::aSneakUseShowsOneEffectAndTheNextUseTheNext);
     }
 
     /**

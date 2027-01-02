@@ -732,7 +732,19 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
                     environment("ababynapsatmiddayandanadultbesideitdoesnot"),
                     environment("anocturnaleditofplus25percentgoestobedandgetsupanhourlater"),
                     environment("aflippedtriceratopsisawakeat18000anditsnextdrinktimeliesinitsnewday"),
-                    environment("areloadthatchangesthesleepwindowsofaspeciesisreadatthenextgaterefresh"));
+                    environment("areloadthatchangesthesleepwindowsofaspeciesisreadatthenextgaterefresh"),
+                    environment("abandchangewritesthebyteonceandnotickwritesitagain"),
+                    environment("abarexactlyonalinehasthebandabove"),
+                    environment("thebandcomesbackaftersaveandloadwithnobarchange"),
+                    environment("achangedmaximumkeepstheshareandtheband"),
+                    environment("amaximumthatacommanddoublesmovesthebandofitsneed"),
+                    environment("areloadthatmovesalinechangesthebandwithnobarchange"),
+                    environment("hungerstillendsamealat90percentandadrinkwhenfull"),
+                    environment("ananimalwhoserealfeedendsbecausearealfightstartsshowsbothnamesthecauseandthetime"),
+                    environment("arungthatendsbyitselfshowsitsgatethatwentaway"),
+                    environment("afallbacktoarungthatwasdueallthetimeshowsthegatethatwentaway"),
+                    environment("asleeperthatgetsupforclosepreyshowsthatprey"),
+                    environment("ananimalthatistiredfromaswimshowsthatitsfeedisover"));
 
     /**
      * The environments of the tests that move the world border or turn the leaf rule off: both are
@@ -4255,7 +4267,20 @@ public class ModGameTestProvider extends DatapackBuiltinEntriesProvider {
             ownGrowthTest("ababynapsatmiddayandanadultbesideitdoesnot", 1000),
             ownGrowthTest("anocturnaleditofplus25percentgoestobedandgetsupanhourlater", 1500),
             ownGrowthTest("aflippedtriceratopsisawakeat18000anditsnextdrinktimeliesinitsnewday", 1000),
-            ownGrowthTest("areloadthatchangesthesleepwindowsofaspeciesisreadatthenextgaterefresh", 500));
+            ownGrowthTest("areloadthatchangesthesleepwindowsofaspeciesisreadatthenextgaterefresh", 500),
+            ownGrowthTest("abandchangewritesthebyteonceandnotickwritesitagain", 200),
+            ownGrowthTest("abarexactlyonalinehasthebandabove", 100),
+            ownGrowthTest("thebandcomesbackaftersaveandloadwithnobarchange", 100),
+            ownGrowthTest("achangedmaximumkeepstheshareandtheband", 100),
+            ownGrowthTest("amaximumthatacommanddoublesmovesthebandofitsneed", 100),
+            ownGrowthTest("areloadthatmovesalinechangesthebandwithnobarchange", 200),
+            ownGrowthTest("hungerstillendsamealat90percentandadrinkwhenfull", 1500),
+            ownGrowthTest("ananimalwhoserealfeedendsbecausearealfightstartsshowsbothnamesthecauseandthetime", 400),
+            ownGrowthTest("arungthatendsbyitselfshowsitsgatethatwentaway", 1500),
+            ownGrowthTest("afallbacktoarungthatwasdueallthetimeshowsthegatethatwentaway", 100),
+            ownGrowthTest("asleeperthatgetsupforclosepreyshowsthatprey", 600),
+            ownGrowthTest("ananimalthatistiredfromaswimshowsthatitsfeedisover", 300),
+            ownGrowthTest("asneakuseshowsoneeffectandthenextusethenext", 100));
 
     /** The shared environment of the vehicle tests that drive nowhere and change no config. */
     private static final ResourceKey<TestEnvironmentDefinition<?>> VEHICLES =

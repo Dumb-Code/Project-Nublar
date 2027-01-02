@@ -50,10 +50,10 @@ public record GeneTuning(
     private static final double MOST_STAND_FACTOR = 2;
 
     /** What aggression adds to the wish of a stroll at 100 % (a guess). */
-    private static final double STROLL_WISH_SPREAD = 0.1;
+    public static final double STROLL_WISH_SPREAD = 0.1;
 
     /** What stress tolerance adds to the time between two check looks at 100 % (a guess). */
-    private static final double CHECK_SPREAD = 0.5;
+    public static final double CHECK_SPREAD = 0.5;
 
     /** No gene changes anything: an animal before its first rebuild, and every one of a client. */
     public static final GeneTuning NEUTRAL =

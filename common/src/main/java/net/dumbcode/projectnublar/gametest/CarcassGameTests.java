@@ -1325,7 +1325,7 @@ public final class CarcassGameTests {
     }
 
     static void makeHungry(Dinosaur animal, float hunger) {
-        animal.needs().setHunger(hunger);
+        DinoNeedsUtils.setCurrentHunger(animal, hunger);
         BrainUtil.setMemory(animal, MemoryModuleTypeInit.IS_HUNGRY.get(), true);
     }
 

@@ -10,6 +10,8 @@ import net.dumbcode.projectnublar.entity.dinosaur.ai.SearchControl;
 import net.dumbcode.projectnublar.entity.dinosaur.RoomRecord;
 import net.dumbcode.projectnublar.entity.dinosaur.RoomRecords;
 import net.dumbcode.projectnublar.entity.dinosaur.Dinosaur;
+import net.dumbcode.projectnublar.entity.dinosaur.RungChange;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.NeedBands;
 import net.dumbcode.projectnublar.registry.MemoryModuleTypeInit;
 import net.dumbcode.projectnublar.util.DebugFlags;
 import net.dumbcode.projectnublar.util.DinoNeedsUtils;
@@ -30,6 +32,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 import net.tslat.smartbrainlib.util.BrainUtil;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -39,16 +42,38 @@ import java.util.stream.Collectors;
 /**
  * The lead's in-game probe. Its combos (none hurts the animal):
  * <ul>
- *   <li><b>Use on a dinosaur</b>, sneaking or not: its most urgent need and its activity above the
- *       hotbar, and the info dump in chat and the log. Only a creative player or a player with
- *       permission level 2 gets them, and nobody else sees them.</li>
+ *   <li><b>Use on a dinosaur</b>: its activity and its most urgent need above the hotbar, and the
+ *       info dump in chat and the log.</li>
+ *   <li><b>Sneak-use on a dinosaur</b>: one effect of its genes on its behaviour above the hotbar,
+ *       and with each more use the next one.</li>
  *   <li><b>Sneak-use in the air</b>: the dinosaur colour layers off and on (client, frame-rate measuring).</li>
  * </ul>
+ * Only a creative player or a player with permission level 2 gets what it says of an animal, and
+ * nobody else sees it.
  */
 public class DebugStick extends Item {
 
-    /** The line above the hotbar; its arguments are the names of the need and of the activity. */
+    /** The line above the hotbar; its arguments are the names of the activity and of the need. */
     public static final String STATUS_KEY = "debug.projectnublar.status";
+
+    /** A need in {@link #STATUS_KEY}; its arguments are the name of the need and that of its band. */
+    public static final String NEED_KEY = "debug.projectnublar.status.need";
+
+    /**
+     * The last change of the activity. Its arguments are the names of the old and the new one, the cause, and the
+     * seconds since then.
+     */
+    public static final String CHANGE_KEY = "debug.projectnublar.change";
+
+    /** {@link #CHANGE_KEY} for an animal that has had one activity only. */
+    public static final String NO_CHANGE_KEY = "debug.projectnublar.change.none";
+
+    /** A cause that names something; its arguments are the cause and the name. */
+    public static final String SUBJECT_KEY = "debug.projectnublar.change.subject";
+
+    private static final String BAND_KEY = "debug.projectnublar.band.";
+    private static final String GATE_KEY = "debug.projectnublar.gate.";
+    private static final int TICKS_PER_SECOND = 20;
 
     /**
      * The path in the info dump. Its arguments are the number of the next node, the number of nodes, whether the path
@@ -87,11 +112,27 @@ public class DebugStick extends Item {
         };
     }
 
+    /** Returns the key of the name of a band in {@link #NEED_KEY}. */
+    public static String bandKey(NeedBands.Band band) {
+        return BAND_KEY + band.name().toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Returns the key of the cause of a change.
+     *
+     * @param rung the activity whose gate is the cause
+     * @param hasOpened whether the gate opened; else it went away
+     */
+    public static String causeKey(DinoActivity rung, boolean hasOpened) {
+        return GATE_KEY + rung.name().toLowerCase(Locale.ROOT) + (hasOpened ? ".due" : ".over");
+    }
+
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity interactionTarget, InteractionHand usedHand) {
         if(interactionTarget instanceof Dinosaur dinosaur) {
-            if (!dinosaur.level().isClientSide() && mayRead(player)) {
-                ServerLevel level = (ServerLevel) dinosaur.level();
+            if (dinosaur.level() instanceof ServerLevel && player.isShiftKeyDown() && mayRead(player)) {
+                player.sendOverlayMessage(dinosaur.nextTuningLine());
+            } else if (dinosaur.level() instanceof ServerLevel level && mayRead(player)) {
                 player.sendOverlayMessage(statusLine(dinosaur));
                 List<Component> lines = new ArrayList<>();
                 lines.add(Component.literal(dinosaur.getName().getString() + " #" + dinosaur.getId() + " at " + dinosaur.blockPosition().toShortString()));
@@ -99,6 +140,7 @@ public class DebugStick extends Item {
                 lines.add(Component.literal("Leashed: " + dinosaur.isLeashed() + ", restriction: " + (dinosaur.hasHome()
                         ? "centre " + dinosaur.getHomePosition().toShortString() + ", radius " + dinosaur.getHomeRadius()
                         : "none")));
+                lines.add(changeLine(dinosaur, level));
                 addMovementDebug(dinosaur, level, lines);
                 lines.add(Component.literal("Health: " + dinosaur.getHealth() + ", hunger: " + DinoNeedsUtils.getCurrentHunger(dinosaur)
                         + ", thirst: " + DinoNeedsUtils.getCurrentThirst(dinosaur)
@@ -129,11 +171,40 @@ public class DebugStick extends Item {
                 || player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
     }
 
-    /** The need and the activity from the two synced bytes, as a client has them too. */
+    /** The activity and the need from the two synced bytes, as a client has them too, and the band of that need. */
     private static Component statusLine(Dinosaur dinosaur) {
+        byte need = dinosaur.getEntityData().get(Dinosaur.URGENT_NEED);
+        NeedBands.Band band = bandOf(dinosaur, UrgentNeed.byId(need));
+        Component needText = UrgentNeed.textOf(need);
         return Component.translatable(STATUS_KEY,
-                UrgentNeed.textOf(dinosaur.getEntityData().get(Dinosaur.URGENT_NEED)),
-                DinoActivity.textOf(dinosaur.getEntityData().get(Dinosaur.ACTIVITY)));
+                DinoActivity.textOf(dinosaur.getEntityData().get(Dinosaur.ACTIVITY)),
+                band == null ? needText
+                        : Component.translatable(NEED_KEY, needText, Component.translatable(bandKey(band))));
+    }
+
+    private static @Nullable NeedBands.Band bandOf(Dinosaur dinosaur, UrgentNeed need) {
+        return switch (need) {
+            case NONE -> null;
+            case HUNGER -> dinosaur.hungerBand();
+            case THIRST -> dinosaur.thirstBand();
+            case REST -> dinosaur.staminaBand();
+        };
+    }
+
+    /** What the animal did before, what it does since then, why it changed, and when. */
+    private static Component changeLine(Dinosaur dinosaur, ServerLevel level) {
+        RungChange change = dinosaur.lastChange();
+        if (change == null) {
+            return Component.translatable(NO_CHANGE_KEY);
+        }
+        Component cause = Component.translatable(causeKey(change.gate(), change.hasOpened()));
+        if (change.subject() != null) {
+            cause = Component.translatable(SUBJECT_KEY, cause, change.subject().text());
+        }
+        return Component.translatable(CHANGE_KEY,
+                Component.translatable(change.from().translationKey()),
+                Component.translatable(change.to().translationKey()),
+                cause, (level.getGameTime() - change.gameTime()) / TICKS_PER_SECOND);
     }
 
     /**

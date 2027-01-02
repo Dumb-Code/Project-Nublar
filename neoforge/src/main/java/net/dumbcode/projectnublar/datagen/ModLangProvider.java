@@ -29,6 +29,9 @@ import net.dumbcode.projectnublar.client.screen.AdvancedGeneratorScreen;
 import net.dumbcode.projectnublar.config.NublarConfig;
 import net.dumbcode.projectnublar.config.SpeciesNameTranslations;
 import net.dumbcode.projectnublar.entity.dinosaur.RoomRecord;
+import net.dumbcode.projectnublar.entity.dinosaur.RungChange;
+import net.dumbcode.projectnublar.entity.dinosaur.TuningLine;
+import net.dumbcode.projectnublar.entity.dinosaur.behaviour.NeedBands;
 import net.dumbcode.projectnublar.entity.vehicle.VehicleInit;
 import net.dumbcode.projectnublar.gametest.machine.TestMachine;
 import net.dumbcode.projectnublar.gametest.machine.TestMachineBlockEntity;
@@ -916,14 +919,19 @@ public class ModLangProvider extends LanguageProvider {
 
     /** The status line of the Debug Stick and the answers of the {@code debug} commands. */
     private void addDebugTools() {
-        add(DebugStick.STATUS_KEY, "Need: %s · Activity: %s");
+        add(DebugStick.STATUS_KEY, "%s · %s");
+        add(DebugStick.NEED_KEY, "%s (%s)");
         add(DinoActivity.UNKNOWN_KEY, "unknown (%s)");
         for (UrgentNeed need : UrgentNeed.values()) {
             add(need.translationKey(), wordsOf(need));
         }
         for (DinoActivity activity : DinoActivity.values()) {
-            add(activity.translationKey(), wordsOf(activity));
+            add(activity.translationKey(), wordsOf(activity).toUpperCase(Locale.ROOT));
         }
+        for (NeedBands.Band band : NeedBands.Band.values()) {
+            add(DebugStick.bandKey(band), wordsOf(band));
+        }
+        addDebugStickChange();
         addDebugStickLines();
         addRouteCommandAnswers();
         add(DebugSpawnCommand.SUCCESS_KEY, "Spawned an adult %s");
@@ -949,6 +957,35 @@ public class ModLangProvider extends LanguageProvider {
         add(DebugPoseCommand.UNKNOWN_KEY, "%s has no clip %s. It has: %s");
         add(DebugPoseCommand.TICKS_KEY, "The ticks are %s. The limits are 1 and %s.");
         add(DebugPoseCommand.NO_LENGTH_KEY, "The clip %s has no length. Add the ticks.");
+    }
+
+    /** The line of the Debug Stick on the last change of the activity, and those on the genes. */
+    private void addDebugStickChange() {
+        add(DebugStick.CHANGE_KEY, "%s → %s: %s, %s s ago");
+        add(DebugStick.NO_CHANGE_KEY, "No change of activity yet");
+        add(DebugStick.SUBJECT_KEY, "%s (%s)");
+        add(RungChange.Subject.ENTITY_KEY, "%s #%s");
+        add(RungChange.Subject.BLOCK_KEY, "%s at %s");
+        for (DinoActivity rung : DinoActivity.values()) {
+            String words = wordsOf(rung);
+            switch (rung) {
+                // Neither has a gate: the one always runs, and the other when no gate is open.
+                case CORE, IDLE -> { }
+                case FIGHT -> {
+                    add(DebugStick.causeKey(rung, true), "attack target");
+                    add(DebugStick.causeKey(rung, false), "no attack target");
+                }
+                case AVOID, HUNT, FEED, REST, HERD_TRAVEL, BREED, SOCIAL -> {
+                    add(DebugStick.causeKey(rung, true), words + " due");
+                    add(DebugStick.causeKey(rung, false), words + " over");
+                }
+            }
+        }
+        add(TuningLine.LINE_KEY, "%s %s · %s · base %s");
+        add(TuningLine.GENE_KEY, "%s %s %%");
+        for (TuningLine line : TuningLine.values()) {
+            add(line.translationKey(), wordsOf(line));
+        }
     }
 
     /** The lines of the Debug Stick on path and ground (F2.2). */
