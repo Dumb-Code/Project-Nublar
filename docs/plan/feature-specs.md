@@ -4493,7 +4493,7 @@ See Art list → Guns (blocked, list only).
 
 #### At a glance
 
-- **Dart.** A dart gun puts a dinosaur to sleep. A heavier animal needs more. It falls asleep 5 to 10 seconds after the last dart that it needs, a Velociraptor first and a Brachiosaurus last. More darts make it a little faster (D1259).
+- **Dart.** A dart gun puts a dinosaur to sleep. A heavier animal needs more. It falls asleep 5 to 10 seconds after the last dart that it needs, a Velociraptor first and a Brachiosaurus last. More darts make it a little faster, but from the third extra dart on each one costs a tenth of its health, and it can die (D1259).
 - **Load a dinosaur.** The player clicks a sleeping dinosaur beside an open cage, and it moves inside. An awake dinosaur can also walk in on a lead or after food, and the player darts it through the bars.
 - **Ride.** The dinosaur lies in the cage in its sleep or rest pose. The player sees it through the bars. It stays asleep while the door is shut.
 - **Handle a cage.** An empty-hand click opens and shuts the door. An empty cage can be picked up as an item. A click moves a cage between the ground and the flatbed beside it.

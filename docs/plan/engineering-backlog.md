@@ -11093,6 +11093,7 @@ Cage sizes come from the OBJ exports in REPO `cages/`. Dinosaur sizes are adults
 - [ ] The DAN-Inject JM is the one gun of this package (D852). It shoots a dart, which is a server projectile.
 - [ ] Tranquilizer points scale down by body mass. Above the species threshold, the tranquilised state stops movement and behaviours. The threshold of each species is open.
 - [ ] The dinosaur does not drop at once. From the last dart that it needs, it falls asleep after 5 s (Velociraptor), 5.5 s (Dilophosaurus, Gallimimus), 7 s (Triceratops, Tyrannosaurus, Parasaurolophus) or 10 s (Brachiosaurus). Each dart more takes 1 s off, never below 5 s (D1259).
+- [ ] Too many darts hurt. Two darts more than it needs are safe. Each one from the third on costs 10 % of maximum health over 10 s, 1 % per second, and several add up. The drug does the damage, not the hit, and it plays no flinch. The animal can die of it (D1259).
 - [ ] A tranquilised dinosaur plays its sleep clip, or its rest clip where the sleep clip is missing. No `tranqed` clip is needed for a cage.
 - [ ] The sleep time in the open: value open. The earlier input of 650 to 699 ticks (about 33 s) may be too short to bring a cage.
 - [ ] In a shut cage the dinosaur stays asleep until the door opens.
@@ -11140,6 +11141,7 @@ See Art list → Dinosaur cages, and the lying clips of the Brachiosaurus, the G
 - A Triceratops released 100 blocks from its herd and its loading place forgets its bed at once. It is still in its herd after 71,999 ticks and out of it after 72,000, also with a save and reload between. A mate within 32 blocks starts the time again. A new herd takes it at once, and none of its old mates (D996).
 - A darted Triceratops beside an open trike cage goes in with one click and lies down inside it.
 - The last needed dart hits a Triceratops: it sleeps after 140 ticks, and after 120 with one dart more. A Velociraptor sleeps after 100 ticks, with any number of extra darts (D1259).
+- A healthy Velociraptor with two darts more than it needs loses no health. With three it loses 10 % in 200 ticks, with four 20 % in 400 ticks. One with 5 % health and three extra darts dies (D1259).
 - A Velociraptor on a lead walks into an open raptor cage. The player shuts the door and darts it, and it lies down.
 - A Tyrannosaurus does not go into a raptor cage, and a message says that the cage is too small.
 - A caged dinosaur stays asleep for 24,000 ticks. It wakes when the door opens.
@@ -14025,7 +14027,7 @@ They replace D288 where it names air tricks, D325, the seat counts and D843 for 
 | D1256 | F2.19, F2.21 | How does an animal judge a fight? | Answered 2026-12-28 (lead): by who would fall first, armour included, and an animal can be wrong. Changes the score of D963. The size of the error is a start value | Answered |
 | D1257 | F2.21 | How long does a fighter wait between two strikes? | Answered 2026-12-28 (lead): it follows the fight, 0.5 to 7 seconds. Changes D529. What makes it longer or shorter are start values | Answered |
 | D1258 | F2.11 | Which side does the Brachiosaurus tail whip hit? | Answered 2027-01-01 (lead): both. "animations can/should be mirrored so they can hit the left as well". Code mirrors the existing clip. This replaces the answer of 2026-12-28 (right and behind only) | Answered |
-| D1259 | F4.5 | How long after the last needed dart does a dinosaur fall asleep? | Answered 2026-12-28 (lead): Velociraptor 5 s, Dilophosaurus and Gallimimus 5.5 s, Triceratops and Tyrannosaurus 7 s, Brachiosaurus 10 s. Each extra dart takes 1 s off, never below 5 s. Answered 2027-01-01 (lead): Parasaurolophus 7 s | Answered |
+| D1259 | F4.5 | How long after the last needed dart does a dinosaur fall asleep? | Answered 2026-12-28 (lead): Velociraptor 5 s, Dilophosaurus and Gallimimus 5.5 s, Triceratops and Tyrannosaurus 7 s, Brachiosaurus 10 s. Each extra dart takes 1 s off, never below 5 s. Answered 2027-01-01 (lead): Parasaurolophus 7 s. From the third extra dart on, each costs 10 % of maximum health over 10 s, and the animal can die of it | Answered |
 | D1260 | F2.19 | What does a stalking Velociraptor do when the player looks at it, or walks at it? | Answered 2026-12-28 (lead): looked at, it stands still or slips into cover (cover within about 4 blocks, distance, character, chance). Walked at, a lone one leaves for good, backs off and returns, or attacks (courage, hunger, weapon and armour, distance, chance) | Answered |
 
 ## Change log
